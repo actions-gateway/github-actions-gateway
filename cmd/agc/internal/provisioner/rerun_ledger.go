@@ -664,20 +664,21 @@ func (p *Provisioner) readRerunLedger(ctx context.Context, target Target) (*reru
 // re-reading and re-applying on a conflict. mutate reports whether it changed anything;
 // one that did not costs no write. The ledger is pruned on every write, the only
 // cadence available, and a write is refused rather than made when this AGC may not
-// write the ledger or the result would pass the size cap.
-func (p *Provisioner) updateRerunLedger(ctx context.Context, target Target, mutate func(l *rerunLedger, now time.Time) bool) error {
+// write the ledger or the result would pass the size cap. An update cut off by ctx or by
+// its own timeout returns errLedgerTimedOut.
+func (p *Provisioner) updateRerunLedger(ctx context.Context, target Target, mutate func(l *rerunLedger, now time.Time) bool) (err error) {
 	if p.Client == nil {
 		return errors.New("provisioner: no Kubernetes client to write the failure ledger with")
 	}
 	p.ledgerMu.Lock()
 	defer p.ledgerMu.Unlock()
+	ctx, cancel := p.boundLedgerWrite(ctx)
+	defer cancel()
+	defer func() { markLedgerTimeout(ctx, &err) }()
 
-	// A conflict means another replica's write landed, so the loop retries rather than
-	// counting: a replica writing a drain's worth of reservations back to back wins one
-	// round per write, which outlasted a fixed bound of five with two replicas in about
-	// one run in 20. Each round needs a rival write, so the loop ends when those stop;
-	// ctx ends it sooner where the caller set a deadline, as the watch path's
-	// disruptedWorkerRecoveryBudget does and the reconcile scan does not.
+	// Retries are not counted: a replica writing a drain's worth of reservations back to
+	// back wins a round per write, which outlasts any fixed count. The loop ends when those
+	// writes stop, or when ctx does.
 	for {
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("provisioner: write failure ledger: %w", err)

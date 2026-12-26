@@ -192,7 +192,7 @@ func NewMetrics() *Metrics {
 
 		EvictionRecoveryEvidenceLost: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "actions_gateway_eviction_recovery_evidence_lost_total",
-			Help: "Disrupted scale-set worker pods deleted before their recovery could be claimed, so no automatic re-run was attempted and none can be attempted later — the pod is the disruption's only record (Q809). By cause (eviction, preemption, node_shutdown, deletion, oom); preemption, node_shutdown and deletion are the exposed arms, since each can act on a pod that is already terminating.",
+			Help: "Disrupted scale-set worker pods deleted before their recovery could be claimed, so no automatic re-run was attempted and none can be attempted later — the pod is the disruption's only record (Q809). A claim whose write timed out counts too, though its job may still be re-run. By cause (eviction, preemption, node_shutdown, deletion, oom); preemption, node_shutdown and deletion are the exposed arms, since each can act on a pod that is already terminating.",
 		}, []string{"namespace", "runner_group", "cause"}),
 
 		QuotaRetries: prometheus.NewCounterVec(prometheus.CounterOpts{

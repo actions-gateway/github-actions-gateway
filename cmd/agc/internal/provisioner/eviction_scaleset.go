@@ -207,19 +207,20 @@ func (p *Provisioner) recoverDisruptedScaleSetWorker(ctx context.Context, target
 			// The other detection path, another reconcile, or another replica owns this
 			// recovery. The mechanism working, not an error.
 			podLog.Debug("scale-set worker disruption already claimed elsewhere; skipping", "cause", cause)
+		case errors.Is(err, errLedgerTimedOut):
+			// A claim that was recorded turns every later scan away, so the sweeper has to
+			// look for it; one that was not leaves the pod to the next scan.
+			p.watchInterrupted(target)
+			podLog.Warn("claiming a scale-set worker disruption timed out; it is recovered if the claim was recorded, or if a later scan still finds the pod",
+				"cause", cause, "error", err)
+			p.recordEvidenceLost(target, cause, fmt.Sprintf("worker pod %s was lost to %s, and recording its recovery timed out. Its job is still re-run automatically if the record was written, or if the pod is still there at the next reconcile. If the run concludes and is not re-run within a few minutes, re-run it by hand", pod.Name, cause))
 		default:
 			// No durable claim could be recorded, so re-running would risk a second
 			// claimant spending another slot of the run's budget for one disruption.
-			// This is the only way a detected disruption goes unrecovered. It counts
-			// EvictionRecoveryEvidenceLost and records a Warning Event, and what an
-			// operator does about it is a manual re-run.
+			// An operator has to re-run the job by hand.
 			podLog.Warn("scale-set worker disruption could not be claimed durably; its run will not be re-run automatically",
 				"cause", cause, "error", err)
-			if p.Metrics != nil {
-				p.Metrics.EvictionRecoveryEvidenceLost.WithLabelValues(key.Namespace, key.Name, cause).Inc()
-			}
-			target.RecordEvent(corev1.EventTypeWarning, "EvictionRecoveryEvidenceLost", "RecoverEvictedWorker",
-				fmt.Sprintf("worker pod %s was lost to %s, but its recovery could not be recorded durably, so its job cannot be re-run automatically; a manual re-run is required", pod.Name, cause))
+			p.recordEvidenceLost(target, cause, fmt.Sprintf("worker pod %s was lost to %s, but its recovery could not be recorded durably, so its job cannot be re-run automatically; a manual re-run is required", pod.Name, cause))
 		}
 		return closedChan()
 	}
@@ -234,6 +235,15 @@ func (p *Provisioner) recoverDisruptedScaleSetWorker(ctx context.Context, target
 
 	d.pod = pod
 	return p.recoverHeld(ctx, target, spec, podLog, d, waits, ownLimitEviction(pod))
+}
+
+// recordEvidenceLost counts and reports a disruption whose claim was not seen to be recorded.
+func (p *Provisioner) recordEvidenceLost(target Target, cause, message string) {
+	key := target.Key()
+	if p.Metrics != nil {
+		p.Metrics.EvictionRecoveryEvidenceLost.WithLabelValues(key.Namespace, key.Name, cause).Inc()
+	}
+	target.RecordEvent(corev1.EventTypeWarning, "EvictionRecoveryEvidenceLost", "RecoverEvictedWorker", message)
 }
 
 // resolveStart returns pod carrying its runner's job start where this process has handled

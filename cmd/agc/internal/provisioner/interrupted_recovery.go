@@ -68,7 +68,8 @@ func (w claimedWorker) pod(namespace, name, startedJobID string) *corev1.Pod {
 }
 
 // interruptedRecoveries is the claims this process is recovering, and the sets it checks
-// for claims another process left open. Its zero value is ready to use.
+// for claims left open by another process or by a ledger update of its own that timed out.
+// Its zero value is ready to use.
 type interruptedRecoveries struct {
 	mu sync.Mutex
 	// running counts recoveries by set and worker pod.

@@ -131,13 +131,14 @@ func (p *Provisioner) retargetRecoveryClaim(ctx context.Context, target Target, 
 
 // updateRecoveryClaims applies mutate to target's recovery-claim ledger under the
 // ConfigMap's optimistic lock, re-reading and re-applying on a conflict. mutate reports
-// whether it changed the ledger, and an error it returns ends the update unwritten.
+// whether it changed the ledger, and an error it returns ends the update unwritten. An
+// update cut off by ctx or by its own timeout returns errLedgerTimedOut.
 //
 // The ConfigMap is created on first use and owner-ref'd to target, so the garbage
 // collector reaps it with the owner. Reads go through the uncached reader for the same
 // reason the guard store's do: the AGC runs no ConfigMap informer, and a cached read
 // would answer "unclaimed" from a copy that predates the rival's write.
-func (p *Provisioner) updateRecoveryClaims(ctx context.Context, target Target, mutate func(ledger *recoveryClaimLedger, now time.Time) (bool, error)) error {
+func (p *Provisioner) updateRecoveryClaims(ctx context.Context, target Target, mutate func(ledger *recoveryClaimLedger, now time.Time) (bool, error)) (err error) {
 	// Serialise this process's own claims, so the compare-and-swap below arbitrates
 	// between REPLICAS rather than between the goroutines of one AGC. A node drain
 	// disrupts every worker it holds at once and both detection paths see each of them,
@@ -146,6 +147,9 @@ func (p *Provisioner) updateRecoveryClaims(ctx context.Context, target Target, m
 	// serialises — one round trip — is what the per-pod claim it replaced cost anyway.
 	p.claimMu.Lock()
 	defer p.claimMu.Unlock()
+	ctx, cancel := p.boundLedgerWrite(ctx)
+	defer cancel()
+	defer func() { markLedgerTimeout(ctx, &err) }()
 
 	key := target.Key()
 	cmKey := types.NamespacedName{Namespace: key.Namespace, Name: scaleSetRecoveryClaimsConfigMapName(key.Name)}
@@ -154,12 +158,9 @@ func (p *Provisioner) updateRecoveryClaims(ctx context.Context, target Target, m
 		reader = p.APIReader
 	}
 
-	// A conflict means another replica's claim landed, so the loop retries rather than
-	// counting: claimMu turns a replica's claims into a back-to-back burst that wins one
-	// round per write, which outlasts any count sized to the replica set (the
-	// failure ledger's loop measured it). Each round needs a rival write, so the loop ends
-	// when those stop; ctx ends it sooner where the caller set a deadline — the watch
-	// path's disruptedWorkerRecoveryBudget, but not the reconcile scan's.
+	// Retries are not counted: claimMu turns another replica's claims into a back-to-back
+	// burst that wins a round per write, which outlasts any fixed count. The loop ends when
+	// those writes stop, or when ctx does.
 	for {
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("provisioner: write recovery claims: %w", err)
