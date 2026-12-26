@@ -1,0 +1,68 @@
+# Release 2.3 Milestone Definition
+
+> **Status: scoped 2026-12-26; the [scope ledger](#scope-ledger) says what has landed and what still gates the tag.** The theme is bugs and security.
+> This is intent, and it sets no date.
+
+## Why this release exists
+
+`scripts/release/semver-floor.sh v2.2.0` read `FLOOR: MINOR` on 2026-12-26: 11 commits since the tag touch the released surface, and #2654 adds a feature to it.
+So the next release from `main` is a minor whatever else lands, and most of what is waiting to ship is fixes.
+
+Two changes give an operator a reason to upgrade beyond those fixes:
+
+- **The published chart carries its own image digests.** Today an operator copies four digests from the docs into the install command, and a version bump that misses them installs the new chart with the previous release's images.
+- **The Actions Gateway Controller (AGC) retires a scale set nobody serves any more.** Today a renamed or deleted `RunnerSet` leaves its scale set at GitHub, and the next tenant to claim the name receives the jobs still queued on it.
+
+Two hardened worker templates are named beside them and do not hold the tag, for [the reason below](#q1369-and-q1370-ride).
+
+## What this release must NOT do
+
+**It must not break an upgrade.** A minor removes no field, value or exported Go name, so what Q1439 deprecates here stays until `v3.0.0`.
+
+**It must not let an unpinned image render.** Baking digests into the published chart leaves [render-time enforcement](../design/05-security.md#first-party-digests-are-enforced-at-chart-render-time) as it is: a chart rendered from a checkout still fails while any of the four is empty.
+
+**It must not ship a template nothing runs.** The [library's membership rule](../../deploy/templates/README.md#what-may-ship-here) holds for both new entries: each needs a dogfood job that runs on every candidate.
+
+## Scope ledger
+
+What the `v2.3.0` tag waits for, per the [scope-ledger convention](../development/maintaining-backlog.md#cutting-a-release-the-scope-ledger).
+The ledger takes a row for each other item that merges onto the released surface before the tag.
+
+| Q-ID | Item | Gates? | Status |
+|---|---|---|---|
+| [Q1354](../queue/Q1354.md) | Bake the image digests into the published chart | `2.3-gate` | 🔲 open |
+| [Q1344](../queue/Q1344.md) | Drain, then delete, the scale set a rename or a delete leaves behind | `2.3-gate` | 🔲 open; a design doc comes before code |
+| [Q1369](../queue/Q1369.md) | Ship a CI-validated `kata-plain` template | rides | 🔲 open; whether the runner starts under it is unmeasured |
+| [Q1370](../queue/Q1370.md) | Ship a CI-validated rootless BuildKit template | rides | 🔲 open; the seccomp profile it needs is unmeasured |
+| [Q1134](../queue/Q1134.md) | Keep GitHub's `latest` on the highest stable version | rides | 🔲 open |
+| [Q1439](../queue/Q1439.md) | Deprecate the four condition reasons nothing sets | rides | 🔲 open |
+| [Q1493](../queue/Q1493.md) | Take deleted backlog IDs out of the operator docs | rides | 🔲 open |
+| Q1424 | Hold a sizing profile's requests to the template's pod-level resources | rides | ✅ landed (#2683) |
+| Q1479 | Honour `maxEvictionRetries: 0` while a set's references do not resolve | rides | ✅ landed (#2682) |
+| Q1520 | Keep the PriorityClass allowlist current while a terminating GMC pod serves | rides | ✅ landed (#2685) |
+| - | RC validated on dogfood | gates | 🔲 no candidate cut |
+
+## Why the gating rows gate
+
+### Q1354
+
+The failure it removes is silent: the chart checks that a digest is set, and not that it belongs to the chart's version.
+`publish.yml` already runs `chart-publish` only after every image leg succeeds, and each leg resolves the index digest it pushed; handing those digests to the chart job is still to be built.
+The first upgrade is the part to get right: the documented `--reset-then-reuse-values` replays an operator's stored digests over the baked ones, which is the same silent mismatch, so the upgrade note has to clear them ([measured](../queue/Q1354.md)).
+
+### Q1344
+
+It closes an open residual in [the threat model](../design/05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name) that today depends on an operator remembering a manual step.
+GitHub's half is [measured](q1344-scaleset-delete.md#the-readings-2026-11-22): it accepts the delete, and a queued job survives it, so only draining protects the queue.
+What is left is GAG's own design, which makes this the row most likely to hold the tag.
+
+## Q1369 and Q1370 ride
+
+Each starts with a measurement that can come back negative, and a tag cannot wait on an answer nobody controls, the rule [1.8 set](release-ladder.md#why-18-exists-rather-than-cutting-20-next) for its soak readings.
+
+- **Q1369:** nobody has run the stock runner image under Kata without the Docker sidecar, nor checked that the pod shape is admitted under Pod Security Admission (PSA) `baseline`.
+- **Q1370:** nobody has run rootless BuildKit on GAG's nodes under the `RuntimeDefault` seccomp profile.
+  If it needs `Unconfined`, the template loses most of the reason to ship it over `kata-dind`.
+
+Either ships in `v2.3.0` if its reading is positive and its dogfood job lands before the candidate.
+If not, it moves to a later release and the tag does not wait.

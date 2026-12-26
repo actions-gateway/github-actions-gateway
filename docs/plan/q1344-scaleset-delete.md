@@ -3,7 +3,7 @@
 **Status:** measured.
 Investigation J ran both arms against github.com on 2026-11-22, and the readings are in [The readings](#the-readings-2026-11-22).
 The delete is accepted and takes the runner record with it, but the queued job survives it and a scale set re-created under the same name receives that job, so a delete alone does not protect the queued jobs; only draining does.
-Which fix follows is open in [Q1344](../queue/Q1344.md), laid out in [What the readings leave to decide](#what-the-readings-leave-to-decide).
+The fix is to [drain, then delete, in the AGC](#what-the-readings-leave-to-decide), which [Q1344](../queue/Q1344.md) builds.
 
 ## The question
 
@@ -100,7 +100,8 @@ The readings are the `JOB-INHERITED` and `RUNNER-REMOVED` rows.
 ## What the readings leave to decide
 
 A delete alone closes only the group half: the successor creates a fresh scale set, so it no longer inherits the first tenant's runner group, but it still receives the queued jobs.
-Two directions remain, and they differ in what an operator does and what the AGC has to carry:
+Two directions were weighed, and they differ in what an operator does and what the AGC has to carry.
+**Decided 2026-12-26: drain, then delete, in the AGC**, because the other leaves one tenant's queued jobs depending on an operator remembering a step.
 
 - **Drain, then delete, in the AGC.** On a rename or a `RunnerSet` delete, the old name's listener keeps serving until no job is queued on it, then deletes the scale set, which also removes its runner records.
   For that to protect the queue, admission has to keep the old name claimed until the delete lands, because today it releases the name the moment the change is stored and a successor could claim it mid-drain.

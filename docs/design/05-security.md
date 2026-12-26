@@ -929,7 +929,7 @@ A job queued after the name changes hands is not part of this residual: it targe
 Deleting the old scale set does not protect the queued jobs, measured by [Investigation J](../plan/q1344-scaleset-delete.md) against github.com on 2026-11-22.
 GitHub accepts the delete with a job queued and with a runner record live, and removes the record with it, but the job stays queued, and a scale set re-created under the same name about 20 minutes later received it on both arms.
 So only draining protects the queued jobs; a delete after the drain stops the successor inheriting the runner group and retires the runner records.
-Whether the AGC should drain and delete on its own, holding the name at admission until it has, is open under Q1344.
+The AGC is to drain and delete on its own, holding the name at admission until it has; Q1344 builds that.
 Until it does, the operator closes the residual by draining the old name and then deleting its scale set before another tenant can claim the name, and by binding every set to a runner group ([security operations](../operations/security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted)).
 
 **The AGC adopts only a scale set whose name is its own (Q1325).** The by-name lookup is the Actions service's filter, and whether that filter is exact and case-sensitive is unmeasured.
