@@ -9929,7 +9929,8 @@ Deleting and re-creating it, or changing the list to another order that does not
 <a id="__codelineno-198-3" name="__codelineno-198-3" href="#__codelineno-198-3"></a>Post "https://gmc-webhook-service.gmc-system.svc:443/...?timeout=10s":
 <a id="__codelineno-198-4" name="__codelineno-198-4" href="#__codelineno-198-4"></a>context deadline exceeded
 </code></pre></div>
-<p>The webhook recovers seconds later; the same <code>kubectl apply</code> succeeds on retry.
+<p>The error can instead end in <code>connect: connection refused</code> or <code>EOF</code>.
+The webhook recovers seconds later; the same <code>kubectl apply</code> succeeds on retry.
 Common pattern in CI / e2e suites that change GMC env vars then immediately apply a CR.</p>
 <p><strong>Likely causes.</strong></p>
 <ul>
@@ -9937,6 +9938,9 @@ Common pattern in CI / e2e suites that change GMC env vars then immediately appl
   The default Kubebuilder scaffold registers <code>mgr.AddReadyzCheck("readyz", healthz.Ping)</code>, which returns OK as soon as the manager process is up — <em>before</em> the webhook listener on port 9443 is bound.
   The new pod is briefly added to the <code>gmc-webhook-service</code> endpoints in a not-yet-serving state.</li>
 <li>A custom probe override that replaces <code>/readyz</code> with a cheap liveness check.</li>
+<li><code>connection refused</code> or <code>EOF</code>: the request reached a GMC pod that was shutting down.
+  A GMC from before the shutdown linger closes its webhook port at once on termination, while the cluster can still route to it (<a href="../upgrade/#non-breaking-a-gmc-rollout-no-longer-refuses-admission-requests">what changed</a>).
+  Later versions keep serving for 5 seconds, so this error there means endpoint removal took longer than that, or the node granted the pod less than its grace period.</li>
 </ul>
 <p><strong>Diagnostics.</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-199-1" name="__codelineno-199-1" href="#__codelineno-199-1"></a><span class="c1"># 1. Probe the GMC's /readyz directly. With the fix, output should include</span>
@@ -9952,6 +9956,7 @@ Common pattern in CI / e2e suites that change GMC env vars then immediately appl
 <p><strong>Resolution.</strong></p>
 <ul>
 <li>Upgrade the GMC image to one built from commit <code>0eaa30e</code> or later — the readyz check now waits for the webhook server's <code>StartedChecker()</code>.</li>
+<li>For <code>connection refused</code> or <code>EOF</code>, upgrade to a GMC that has the shutdown linger.</li>
 <li>Until the upgrade is in place, retry the failing <code>kubectl apply</code> after 5–10 seconds.</li>
 </ul>
 <hr />

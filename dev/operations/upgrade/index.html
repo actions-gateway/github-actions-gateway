@@ -1899,6 +1899,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-gmc-rollout-no-longer-refuses-admission-requests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a GMC rollout no longer refuses admission requests
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4633,6 +4644,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-gmc-rollout-no-longer-refuses-admission-requests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a GMC rollout no longer refuses admission requests
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6157,6 +6179,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started">Non-breaking: <code>maxEvictionRetries: 0</code> no longer force-cancels the run of a worker that never started</a></li>
 <li><a href="#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter">Action required if you alert on or count exhausted retries for a set at <code>maxEvictionRetries: 0</code>: those disruptions move to the withheld counter</a></li>
 <li><a href="#action-required-if-you-run-a-copy-of-the-reference-prometheusrule-re-apply-it">Action required if you run a copy of the reference PrometheusRule: re-apply it</a></li>
+<li><a href="#non-breaking-a-gmc-rollout-no-longer-refuses-admission-requests">Non-breaking: a GMC rollout no longer refuses admission requests</a></li>
 <li><a href="#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens">Action required if worker pods are meshed: set allowProjectedTokens</a></li>
 <li><a href="#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined">Action required if a ServiceAccount of your own ends in -agc: its pod and Secret writes are now confined</a></li>
 <li><a href="#non-breaking-egress-proxy-pods-no-longer-hold-a-serviceaccount-token-so-every-pool-rolls-once">Non-breaking: egress proxy pods no longer hold a ServiceAccount token, so every pool rolls once</a></li>
@@ -6486,6 +6509,13 @@ The others are <code>ActionsGatewayRetryCauseMisclassified</code>, <code>Actions
 <p><strong>What to do.</strong> Re-apply the file, or carry the new expressions into your copy.
 Until then those alerts keep missing a first event.
 <a href="../observability-alerting/">Alerting</a> explains the longer expression, when it can fire once after a scrape gap of more than an hour, and the 7d1h of retention <code>ActionsGatewayRetryCauseMisclassified</code> needs.</p>
+<h3 id="non-breaking-a-gmc-rollout-no-longer-refuses-admission-requests">Non-breaking: a GMC rollout no longer refuses admission requests<a class="headerlink" href="#non-breaking-a-gmc-rollout-no-longer-refuses-admission-requests" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> every install, during a GMC rollout or a drain of a node that runs a GMC pod.</p>
+<p><strong>What changed.</strong> A terminating GMC pod used to stop serving admission within milliseconds, while the cluster could still send requests to it.
+A create or update of an <code>actions-gateway.com</code> object could then fail with <code>failed calling webhook</code> and <code>connection refused</code> or <code>EOF</code>.
+The pod now keeps serving for 5 seconds after it is told to stop, and its <code>terminationGracePeriodSeconds</code> goes from 10 to 20 to make room.</p>
+<p><strong>What you will see.</strong> Each GMC pod takes about 5 seconds longer to terminate.
+The upgrade that brings this change still terminates pods of the old version, so a write during that one rollout can still fail; retry it.</p>
 <h3 id="action-required-if-worker-pods-are-meshed-set-allowprojectedtokens">Action required if worker pods are meshed: set allowProjectedTokens<a class="headerlink" href="#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens" title="Permanent link">&para;</a></h3>
 <p>The chart's new <code>agc-workload-guard</code> policy, shipped under <code>admissionPolicy.enabled</code>, refuses a worker pod that carries a projected ServiceAccount token (Q1483).
 The AGC never adds one, but a mutating webhook can: a service-mesh sidecar injector (Istio, Linkerd) or a cloud workload-identity webhook adds a projected token to every pod it injects.
@@ -8405,7 +8435,8 @@ Only one replica reconciles at any time.
 The outgoing leader releases its lease on shutdown, so leadership transfers in seconds during a rolling update rather than at a lease timeout.
 In-flight reconciliations are idempotent — the new leader re-derives state and converges without producing duplicate resources.</p>
 <p>The active replica releases its leader lease on graceful shutdown (<code>--leader-elect-release-on-cancel</code>, on by default), so during a rollout the standby takes over within one retry period (~2s) instead of waiting out the full lease (~15s).
-This is why the Deployment's short <code>terminationGracePeriodSeconds: 10</code> introduces no reconcile gap.
+A terminating replica first keeps serving admission requests for 5 seconds, and a terminating leader keeps reconciling for the same 5 seconds, so neither gap widens.
+The GMC bounds its whole shutdown at 15 seconds, inside the Deployment's <code>terminationGracePeriodSeconds: 20</code>.
 If you run on a slow or heavily loaded API server and see spurious leader-lease losses (the GMC restarting with "failed to renew lease"), widen the timing with the tunables below rather than disabling leader election:</p>
 <table>
 <thead>

@@ -3460,6 +3460,12 @@ Wait until none has arrived for a short quiescence interval, measured from <code
 Cap it, because a quiet interval is evidence and not proof.</p>
 <p>The egress proxy is the worked example (Q386): <code>lingerForEndpointRemoval</code> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/proxy/proxy.go">cmd/proxy/proxy.go</a>, ceiling <code>PROXY_SHUTDOWN_LINGER</code> (negative disables, for exactly the truncated-window case above), spent inside <code>PROXY_SHUTDOWN_DRAIN_TIMEOUT</code>.
 Worst case is <code>max(linger, drain)</code> rather than their sum, so <code>terminationGracePeriodSeconds</code> did not have to grow to accommodate it.</p>
+<p><strong>Arrivals only measure convergence when clients dial per request.</strong> The apiserver pools its connections to an admission webhook, so new ones are rare however busy the webhook is, and an arrival-based linger would always exit at its floor.
+The GMC therefore lingers for a fixed 5 seconds (<code>webhookLinger</code> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/cmd/shutdown.go">cmd/gmc/cmd/shutdown.go</a>); its shutdown is otherwise idle, so the wait takes budget from nothing.
+It is a manager <code>Runnable</code> outside leader election, the group controller-runtime stops first, so reconcilers and caches keep running while it waits.</p>
+<p><strong>A linger must also retire pooled connections.</strong> One still open when the listener closes fails the request sent on it, with <code>EOF</code> rather than a refusal.
+Answer with <code>Connection: close</code> while lingering, so the client redials through the Service.
+Measured on kind (Kubernetes 1.37) with 12 clients writing through GMC rollouts: no linger failed 14 of 12,923 writes over three rollouts (12 refused, 2 <code>EOF</code>), the linger alone failed 4 of 30,403 over six (all <code>EOF</code>), and the two together failed none of 45,048 over nine.</p>
 <p><strong>Use the native <code>sleep</code> handler if you do need <code>preStop</code>.</strong> Our images are distroless: there is no shell and no <code>sleep</code> binary, so <code>exec: ["sleep", …]</code> fails at runtime and the pod proceeds straight to SIGTERM — reintroducing the race, but silently.
 The native handler (KEP-3960) is beta and on by default from Kubernetes 1.30, older than the project's blocking install floor.</p>
 <p><strong>7.
