@@ -168,9 +168,10 @@ func addFlags(fs *flag.FlagSet) *gmcFlags {
 			"(Q245): none|cilium|calico|gke. This is the operator's install-wide choice — a "+
 			"tenant expresses intent (egressPolicyMode: FQDN) and this flag picks how it is "+
 			"enforced (cilium=CiliumNetworkPolicy, calico=Calico NetworkPolicy, gke=GKE "+
-			"Dataplane V2 FQDNNetworkPolicy). The secure default 'none' declares no backend, "+
-			"so an EgressProxy requesting FQDN intent is rejected at admission rather than "+
-			"silently degrading. An unrecognized value fails startup.")
+			"Dataplane V2 FQDNNetworkPolicy). calico needs Calico Enterprise: open-source "+
+			"Calico has no hostname rule, so its pools report Degraded. The secure default "+
+			"'none' declares no backend, so an EgressProxy requesting FQDN intent is rejected "+
+			"at admission rather than silently degrading. An unrecognized value fails startup.")
 	fs.StringVar(&f.apiServerCIDRs, "apiserver-cidrs", "",
 		"Comma-separated CIDR allowlist for the AGC NetworkPolicy's Kubernetes API server "+
 			"(443/6443) egress rule. When set, the rule is scoped to these CIDRs (ipBlock) "+

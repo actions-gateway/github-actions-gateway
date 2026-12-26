@@ -18,6 +18,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Before upgrading to v2.0.0: no v1alpha1 object is left](#before-upgrading-to-v200-no-v1alpha1-object-is-left)
   - [Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels](#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels)
 - [Migration Notes](#migration-notes)
+  - [Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress](#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress)
   - [Non-breaking: a one-replica egress proxy no longer blocks a node drain](#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain)
   - [Non-breaking: the kubelet restarts an AGC or GMC whose loop has stopped](#non-breaking-the-kubelet-restarts-an-agc-or-gmc-whose-loop-has-stopped)
   - [Action required if an action or script needs Node 20: the default worker image no longer bundles it](#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it)
@@ -233,6 +234,7 @@ kubectl get egressproxies.v2beta1.actions-gateway.com -A -o jsonpath='{range .it
 
 Each line it prints is a pool to migrate before the upgrade: set `egressPolicyMode: FQDN` on the `EgressProxy` and have the platform operator set the matching GMC `--fqdn-policy-backend` (`cilium` or `calico`).
 The enforced policy is identical either way, so this is a re-label rather than a change in what is enforced.
+On open-source Calico set `egressPolicyMode: CIDR` instead: it cannot limit egress by hostname under either name.
 
 Two details the command depends on:
 
@@ -315,6 +317,38 @@ Also check the release notes for the new version before upgrading, particularly:
 ## Migration Notes
 
 Each note is written as of its release, so one older than `v2.0.0` can name a version or a kind that has since been removed.
+
+### Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress
+
+**Who is affected:** operators running the GMC with `fqdnPolicyBackend: calico` on open-source Calico, with any `EgressProxy` at `egressPolicyMode: FQDN`.
+
+**What changed.** Open-source Calico's `NetworkPolicy` has no `domains` field, and its API server dropped it from the policy the GMC wrote.
+What it stored allowed TCP 443 to every address, while the pool reported `Ready`.
+The GMC now deletes that policy, records an Event saying so, and reports the pool `Degraded` with reason `FQDNPolicyUnenforceable`.
+
+**What you will see.** The affected pools stop reaching GitHub when the new GMC reconciles them, because only the open policy was letting them through.
+Jobs behind them stop until the pool moves to `CIDR`.
+
+**Before you upgrade,** list the policies that are open now:
+
+```bash
+kubectl get networkpolicies.projectcalico.org -A -o json \
+  | jq -r '.items[] | select(.metadata.name | endswith("-proxy-fqdn")) | select(any(.spec.egress[]?; .action == "Allow" and ((.destination // {}) | (has("domains") or has("selector")) | not))) | "\(.metadata.namespace)/\(.metadata.name)"'
+```
+
+Each line is a pool whose proxy pods can reach any address on TCP 443 today.
+Set `egressPolicyMode: CIDR` on it, removing `destinationFQDNs` if it is set.
+The GMC then deletes the Calico policy and allows GitHub's published ranges instead, so a pool moved before the upgrade keeps its GitHub egress.
+
+**If Calico refuses the GMC,** delete the policy yourself.
+Calico 3.29 and later checks a separate permission on policy tiers, which the chart does not grant, so a policy stored before Calico was upgraded stays in place.
+The pool then reports `ProvisioningFailed` and names the tier:
+
+```bash
+kubectl delete networkpolicies.projectcalico.org -n <namespace> <proxy>-proxy-fqdn
+```
+
+**Rolling back** makes the older GMC write the open policy again for any pool still at `FQDN`.
 
 ### Non-breaking: a one-replica egress proxy no longer blocks a node drain
 

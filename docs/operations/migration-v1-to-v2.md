@@ -28,6 +28,7 @@ Multi-label matching is not a reason to stay on Classic: `v2` registers every `r
 - **Per-gateway managed right-sizing.** `ActionsGateway.spec.agcAutoscaling` has the GMC stamp a `VerticalPodAutoscaler` next to the AGC `Deployment` so an autoscaler sizes its requests instead of you tuning `agcResources` by hand.
   Opt-in, recommendation-only by default, and it composes with `agcResources` rather than overriding it. v1 has no equivalent field ([tenant-onboarding](tenant-onboarding.md#letting-an-autoscaler-size-the-agc-agcautoscaling)).
 - **DNS-aware egress policy.** `EgressProxy.egressPolicyMode` adds an `FQDN` intent (default `CIDR`) to allowlist GitHub by hostname; the operator picks the enforcement mechanism with the GMC `--fqdn-policy-backend` flag (`none`|`cilium`|`calico`|`gke`).
+  Open-source Calico cannot use `calico`.
   The earlier per-CNI `CiliumFQDN` / `CalicoFQDN` values are removed at `v2.0.0`, along with the versions that define them ([why](v1alpha1-deprecation.md#the-ciliumfqdn--calicofqdn-aliases-ride-the-v200-clock)).
   Migrate any `EgressProxy` naming one before upgrading to `v2.0.0`: the GA `v2` version cannot represent it, so `v2.0.0` stores it as plain `FQDN`.
 

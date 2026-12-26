@@ -151,9 +151,11 @@ allowedEgressCIDRs: []
 # GMC as --fqdn-policy-backend: none | cilium | calico | gke. The tenant expresses
 # intent (egressPolicyMode: FQDN); this flag picks the mechanism — cilium emits a
 # CiliumNetworkPolicy, calico a Calico NetworkPolicy, gke a GKE Dataplane V2
-# FQDNNetworkPolicy. Empty/"none" (default) declares NO backend, so an EgressProxy
-# requesting FQDN intent is rejected at admission rather than silently degrading —
-# the secure default. The gke backend is additive-allow, so the base default-deny
+# FQDNNetworkPolicy. calico needs Calico Enterprise: open-source Calico cannot
+# filter by hostname, so its pools report Degraded and get no GitHub egress.
+# Empty/"none" (default) declares NO backend, so an EgressProxy requesting FQDN
+# intent is rejected at admission rather than silently degrading — the secure
+# default. The gke backend is additive-allow, so the base default-deny
 # NetworkPolicy is always kept alongside it (never replaced). See
 # docs/operations/security-operations.md § Expressing GitHub egress by FQDN.
 # e.g. fqdnPolicyBackend: cilium
