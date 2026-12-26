@@ -1016,6 +1016,7 @@ A `helm upgrade` does not touch them; the change arrives when you next apply the
 **What changed.** Each of those Deployments now carries a required pod anti-affinity against worker pods in every namespace.
 A new pod that finds no node free of workers stays `Pending`, and each placed pod closes its node to new workers.
 The `actions/cache` server uses the `Recreate` strategy, so its old pod is already gone while the new one waits.
+The persistent mirror and Athens overlays keep the default rolling update on a `ReadWriteOnce` volume, so a replacement moved to another node may not attach it until you delete the old pod (inferred from the manifests, not tested).
 
 **Before you apply,** run workers on their own pool ([procedure](security-operations.md#recommended-separate-pools-for-the-control-plane-egress-and-workers)), or, on a cluster with one schedulable node, remove the term with the [kustomize patch](https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/registry-mirror/README.md#keeping-off-worker-nodes).
 `controllerWorkerSeparation=none` does not remove it.
