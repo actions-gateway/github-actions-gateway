@@ -334,7 +334,9 @@ A probe pod looked up each name, then opened an HTTPS connection to every addres
 | 22, the 216 names in parts of ten | 216 | 122 | 515 of 515 | 0 |
 
 - **Nothing was evicted.** After each run, GitHub's four fixed hosts and then every address from the run were tried again without a new lookup of the storage names, and all were open.
-- **The policy was still enforced past 50.** With each set but the first loaded, `www.wikipedia.org`, `gitlab.com`, `www.google.com` and `1.1.1.1` were refused, and a pod no policy selects reached all of them.
+- **The policy was still enforced past 50.** With each set but the first loaded, `www.wikipedia.org`, `gitlab.com`, `www.google.com` and `1.1.1.1` were refused.
+  A pod no policy selects reached all of them, and `azurecliprod.blob.core.windows.net` as well.
+  The single 144-name policy was not tried against them; the same names in 15 policies were.
 - **The published list does what it is for.** `azurecliprod.blob.core.windows.net`, an Azure account GitHub does not publish, was open under the wildcard and refused under the three lists of exact names it was tried against.
 - **A name counts only once a pod looks it up.** Six storage addresses stayed refused for five minutes with all 144 names in the policy, and opened when the pod looked their names up.
   An idle pool therefore holds no addresses, however many names its policy carries.

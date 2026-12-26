@@ -832,6 +832,7 @@ Optionally, jobs intermittently fail to reach newly-rotated GitHub endpoints.
 If that refresh loop stalls (GitHub meta API unreachable, persistent fetch errors), the allowlist freezes.
 GitHub periodically rotates its published IP ranges, so a frozen allowlist eventually drops egress to the new ranges silently.
 The same refresh supplies the [storage account names](security-operations.md#which-azure-storage-accounts-are-admitted) an FQDN-mode pool admits, so there a frozen list denies uploads to any account GitHub adds.
+The names are timed on their own: if GitHub stops listing them while the ranges keep refreshing, only pools that use the names report it.
 
 The condition trips when the last successful refresh is older than the staleness window (just over two refresh cycles), so a single missed/slow refresh does not false-trip it.
 It is advisory and does **not** gate `Ready` — existing egress keeps working until GitHub rotates.
@@ -843,7 +844,7 @@ The reason says which of two states you are in:
 
 | Reason | Meaning | Where to go |
 |---|---|---|
-| `RefreshStalled` | The ranges in force are older than the staleness window. Existing egress works until GitHub rotates, unless the message says the GMC serves no ranges: then its persisted copy has expired and GitHub egress is denied, except through a direct-egress policy the message names as keeping its ranges. On an FQDN-mode pool the last known storage accounts stay in force and never expire. | The diagnostics below. |
+| `RefreshStalled` | The ranges in force are older than the staleness window. Existing egress works until GitHub rotates, unless the message says the GMC serves no ranges: then its persisted copy has expired and GitHub egress is denied, except through a direct-egress policy the message names as keeping its ranges. If the message names storage accounts, the last known ones stay in force and never expire; look in the GMC log for `named no storage accounts`, which means GitHub's response left them out. | The diagnostics below. |
 | `RefreshNeverSucceeded` | The GMC holds no ranges at all, from neither a fetch nor its persisted copy. On a `CIDR`-mode `EgressProxy` the policy carries no GitHub rule, so GitHub egress is denied now. On an FQDN-mode one only storage is denied, except for `additionalGithubBlobHosts`: jobs run, and their log, cache and artifact uploads fail. On a direct-egress `ActionsGateway` a policy may still carry the ranges it was last programmed with; the message says which (below). | [Proxy Pools Have No GitHub Egress After a GMC Start](#proxy-pools-have-no-github-egress-after-a-gmc-start). |
 
 **A direct-egress v2 gateway can still be reaching GitHub when the GMC serves no ranges.** The GMC does not blank a direct-egress `NetworkPolicy` that already carries GitHub ranges, so after a restart with no usable persisted copy, or once that copy expires, those policies keep the ranges they were last programmed with.
@@ -943,15 +944,20 @@ kubectl get egressproxy -n <namespace> <name> \
 
 # The accounts GitHub publishes now.
 curl -sS https://api.github.com/meta | jq -r '.domains.actions[] | select(endswith(".blob.core.windows.net"))'
+
+# The ones it publishes for GitHub Packages, which the GMC does not admit by default.
+curl -sS https://api.github.com/meta | jq -r '.domains.packages[] | select(endswith(".blob.core.windows.net"))'
 ```
 
 **Resolution.**
 
 - **`EgressRulesStale` is `True`:** restore the refresh first, as in [ActionsGateway Reports EgressRulesStale](#actionsgateway-reports-egressrulesstale).
-- **GitHub publishes the account and the GMC has not read it yet:** wait for the next refresh, or add the account as below to admit it now.
-- **GitHub does not publish the account:** confirm it is GitHub's before you admit it.
+- **GitHub publishes the account for Packages:** it is GitHub's, and the GMC leaves it out by default.
+  Add it as below if the pool downloads from that registry.
+- **GitHub publishes the account for Actions and the GMC has not read it yet:** wait for the next refresh, or add the account as below to admit it now.
+- **GitHub publishes the account in neither list:** confirm it is GitHub's before you admit it.
   A job can name any storage account, so a refused one may be a workflow's own destination or an attempt to send data out.
-  GitHub's published accounts are named `productionresultssa<N>`, but anyone can register a similar name, so the name is not proof.
+  GitHub's published Actions accounts are named `productionresultssa<N>`, but anyone can register a similar name, so the name is not proof.
   Look for the same host refused under GitHub's own artifact, cache or log steps in unrelated workflows.
 
 To admit an account, add its exact name in a `helm upgrade`:

@@ -325,7 +325,11 @@ Other `CIDR`-mode pools and direct-egress gateways filter by address and do not 
 **What changed.** These pools admitted `*.blob.core.windows.net`, which is every Azure storage account, so a compromised job could send data to one its attacker owned.
 They now admit only the accounts GitHub publishes for Actions, which the GMC reads from `api.github.com/meta` every 24 hours.
 
-**This takes effect when the GMC is upgraded, with no object edited.** A job that reads or writes an Azure storage account of your own through one of these pools fails after the upgrade, as does an upload to a GitHub account that is not on GitHub's list.
+**This takes effect when the GMC is upgraded, with no object edited.** Through one of these pools, a job then fails if it uses:
+
+- an Azure storage account of your own, including the one a GitHub Enterprise Server appliance keeps its Actions logs, artifacts and caches in
+- one of the [four accounts GitHub names for its package registries](security-operations.md#which-azure-storage-accounts-are-admitted), which the list leaves out
+- a GitHub account that GitHub does not publish
 
 **Before you upgrade,** list the affected pools:
 
@@ -335,14 +339,15 @@ kubectl get egressproxies.actions-gateway.com -A -o json \
 ```
 
 If their jobs use a storage account of your own, add its hostname to the platform's `allowedEgressFQDNs` and to the pool's `destinationFQDNs`.
+If they download npm, Maven, NuGet or RubyGems packages from GitHub Packages, consider adding that registry's account to `additionalGithubBlobHosts`; whether those downloads use it has not been measured.
 A `CIDR`-mode pool cannot set `destinationFQDNs`; there, put the account's addresses in `allowedEgressCIDRs` and `destinationCIDRs`, or move the pool to an FQDN mode.
-Check too that the GMC can reach `api.github.com`; if it never can, list GitHub's accounts in `additionalGithubBlobHosts`.
+Check too that the GMC can reach `api.github.com`; if it never can, list GitHub's accounts in `additionalGithubBlobHosts` and [silence the alert](security-operations.md#which-azure-storage-accounts-are-admitted), which then fires permanently.
 
 **What you will see.**
 
 - Until the new GMC's first `/meta` read succeeds, normally seconds after it starts, uploads to GitHub's storage are denied on these pools.
 - A pool that sets `destinationFQDNs` or `destinationCIDRs` rolls its proxy pods at the upgrade, once or twice, and again whenever GitHub's list changes.
-- `EgressRulesStale`, its gauge and its alert now cover FQDN-mode pools.
+- `EgressRulesStale`, its gauge and its critical alert now cover FQDN-mode pools.
   They used to read `False` always.
 - On the `gke` backend, the policy can now resolve to more addresses than GKE documents as its limit.
   The one GKE version measured did not enforce it; on any other, watch those pools for refused connections to GitHub, and read [the limit](security-operations.md#expressing-github-egress-by-fqdn-the-egresspolicymode-opt-in) first.

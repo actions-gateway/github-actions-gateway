@@ -859,12 +859,14 @@ The labels above are what make all of these targetable; the secure floor stays G
 ### Expressing GitHub egress by FQDN: the `egressPolicyMode` opt-in
 
 By default the GMC expresses the proxy pool's GitHub allowlist as **IP CIDR ranges**, refreshed from `api.github.com/meta` every 24h (`egressPolicyMode: CIDR`).
-The GMC keeps the last fetched set in the `actions-gateway-gmc-ip-ranges` ConfigMap in its own namespace and seeds itself from it at startup, so a restart keeps GitHub egress.
+The GMC keeps the last fetched set in the `actions-gateway-gmc-ip-ranges` ConfigMap in its own namespace.
+It reads that copy at startup and again when a standby replica takes the lead, so neither a restart nor a failover drops GitHub egress.
 
-Anyone who can write that ConfigMap can set the ranges a restarted GMC serves, up to and including a default route, for every `CIDR`-mode proxy pool until the GMC's first successful fetch replaces them, which a rate-limited `/meta` can delay for up to the 49-hour window.
+Anyone who can write that ConfigMap can set the ranges a GMC serves after a restart or failover, up to and including a default route, for every `CIDR`-mode proxy pool until the GMC's first successful fetch replaces them, which a rate-limited `/meta` can delay for up to the 49-hour window.
 The GMC checks only that each entry parses, not its width, so grant write access to ConfigMaps in the GMC namespace only to whoever you trust to administer the GMC itself.
-A copy as old as the `EgressRulesStale` window, or with any unreadable entry, is refused, never partly used.
+A copy with any unreadable entry is refused, never partly used, and ranges as old as the `EgressRulesStale` window are refused too.
 The ConfigMap also holds GitHub's storage account names, for the [hostname allowlists](#which-azure-storage-accounts-are-admitted); each must be one exact account, so a writer can add accounts there but not the wildcard.
+The names do not expire: the GMC loads them however old they are.
 This works on every NetworkPolicy-enforcing CNI and needs no DNS awareness.
 If your cluster enforces DNS-based egress, you can instead have the GMC express the allowlist by **hostname** — no CIDR feed to keep current, only [GitHub's storage account names](#which-azure-storage-accounts-are-admitted).
 
@@ -955,13 +957,33 @@ They apply to two places, which always carry the same list:
 
 A `CIDR`-mode `NetworkPolicy` and a direct-egress gateway filter by address, so neither value affects them.
 
+**The default is narrower than GitHub's own guidance.** GitHub's runner documentation asks you to allow `*.blob.core.windows.net` for job logs, artifacts and caches.
+GAG admits only the accounts GitHub names, because the wildcard also admits an account an attacker creates.
+
+**GitHub Packages storage is not included.** GitHub names four more accounts under `domains.packages`, for its npm, Maven, NuGet and RubyGems registries.
+They are left out because runners do not need them for Actions itself.
+Whether a package download is redirected to them has not been measured.
+If a pool allowlists one of those registries and its downloads fail against one of these, add it to `additionalGithubBlobHosts`:
+
+```yaml
+additionalGithubBlobHosts:
+  - npmregistryv2prod.blob.core.windows.net
+  - mavenregistryv2prod.blob.core.windows.net
+  - nugetregistryv2prod.blob.core.windows.net
+  - rubygemsregistryv2prod.blob.core.windows.net
+```
+
 **If a job cannot upload logs, artifacts or caches,** GitHub may be using an account it added since the last refresh.
 [Find the account and add it](troubleshooting.md#uploads-to-azure-blob-storage-fail-on-an-fqdn-mode-pool).
 Set `Wildcard` only while the list keeps breaking jobs: it lets a compromised job send data to a storage account its attacker owns.
 
 **The list needs one successful `/meta` fetch.** Until then a pool admits only `additionalGithubBlobHosts`, and its `EgressProxy` reports `EgressRulesStale=True` with reason `RefreshNeverSucceeded`.
-After that the GMC keeps the last list it read, including across a restart, even if GitHub stops publishing one.
-A GMC that can never reach `api.github.com` needs either every account in `additionalGithubBlobHosts` or `Wildcard`.
+After that the GMC keeps the last list it read, across a restart or a failover, even if GitHub stops publishing one.
+Once that list is older than the staleness window, the condition turns `True` with reason `RefreshStalled`, even while the IP ranges are still refreshing.
+
+**A GMC that can never reach `api.github.com`** needs either every account in `additionalGithubBlobHosts` or `Wildcard`.
+With the first, `EgressRulesStale` stays `True` and its critical alert keeps firing, because the GMC cannot tell whether your list is complete.
+Silence `ActionsGatewayEgressRulesStale` for those pools and check your list against GitHub's yourself.
 
 **A changed list restarts some proxies.** The CONNECT allowlist is part of the proxy's pod template, so a pool that has one rolls when GitHub adds or removes an account.
 A pool without one takes the change in its policy alone.
