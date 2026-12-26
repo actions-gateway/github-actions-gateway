@@ -12,112 +12,118 @@ tests:
     interval: 1m
     input_series:
       - series: 'actions_gateway_eviction_retries_total{namespace="t",runner_group="g",cause="oom"}'
-        values: '_x600 1x30'
+        values: '_x1800 1x30'
       - series: 'actions_gateway_eviction_retries_exhausted_total{namespace="t",runner_group="g",cause="oom"}'
-        values: '_x600 1x30'
+        values: '_x1800 1x30'
       - series: 'actions_gateway_quota_retries_total{namespace="t",runner_group="g"}'
-        values: '_x600 1x30'
+        values: '_x1800 1x30'
       - series: 'actions_gateway_quota_retries_exhausted_total{namespace="t",runner_group="g"}'
-        values: '_x600 1x30'
+        values: '_x1800 1x30'
       - series: 'actions_gateway_abandoned_run_rerun_waits_total{namespace="t",runner_group="g",outcome="expired"}'
-        values: '_x600 1x30'
+        values: '_x1800 1x30'
       - series: 'actions_gateway_scaleset_jobs_completed_total{namespace="t",runner_set="s",result="failed"}'
-        values: '_x600 1x30'
+        values: '_x1800 1x30'
       - series: 'actions_gateway_ip_range_updates_total{namespace="t"}'
-        values: '_x600 1x30'
+        values: '_x1800 1x30'
       - series: 'actions_gateway_job_duration_seconds_sum{namespace="t",runner_group="g"}'
-        values: '_x600 3600x30'
+        values: '_x1800 3600x30'
       - series: 'actions_gateway_job_duration_seconds_count{namespace="t",runner_group="g"}'
-        values: '_x600 1x30'
-      - series: 'actions_gateway_build_info{component="gmc"}'
-        values: '1x700'
+        values: '_x1800 1x30'
+      - series: 'actions_gateway_build_info{namespace="t",component="agc"}'
+        values: '1x1900'
+      - series: 'actions_gateway_build_info{namespace="gmc-system",component="gmc"}'
+        values: '1x1900'
     promql_expr_test:
       - expr: panel:tenant:23:A
-        eval_time: 620m
+        eval_time: 1820m
         exp_samples:
           - labels: 'panel:tenant:23:A{cause="oom", namespace="t", runner_group="g"}'
             value: 1
       - expr: panel:tenant:24:A
-        eval_time: 620m
+        eval_time: 1820m
         exp_samples:
           - labels: 'panel:tenant:24:A{namespace="t", runner_group="g"}'
             value: 1
       - expr: panel:tenant:25:A
-        eval_time: 620m
+        eval_time: 1820m
         exp_samples:
           - labels: 'panel:tenant:25:A{namespace="t", runner_group="g"}'
             value: 1
       - expr: panel:tenant:26:A
-        eval_time: 620m
+        eval_time: 1820m
         exp_samples:
           - labels: 'panel:tenant:26:A{namespace="t", runner_group="g"}'
             value: 1
       - expr: panel:tenant:28:A
-        eval_time: 620m
+        eval_time: 1820m
         exp_samples:
           - labels: 'panel:tenant:28:A{namespace="t", outcome="expired", runner_group="g"}'
             value: 1
       - expr: panel:tenant:44:A
-        eval_time: 620m
+        eval_time: 1820m
         exp_samples:
           - labels: 'panel:tenant:44:A{result="failed"}'
             value: 1
       - expr: panel:platform:13:A
-        eval_time: 620m
+        eval_time: 1820m
         exp_samples:
           - labels: 'panel:platform:13:A'
             value: 1
       - expr: panel:budget:2:A
-        eval_time: 620m
+        eval_time: 1820m
         exp_samples:
           - labels: 'panel:budget:2:A'
             value: 1
       - expr: panel:budget:3:A
-        eval_time: 620m
+        eval_time: 1820m
         exp_samples:
           - labels: 'panel:budget:3:A'
             value: 1
       - expr: panel:budget:4:A
-        eval_time: 620m
+        eval_time: 1820m
         exp_samples:
           - labels: 'panel:budget:4:A'
             value: 1
       - expr: panel:budget:11:A
-        eval_time: 620m
+        eval_time: 1820m
         exp_samples:
           - labels: 'panel:budget:11:A{namespace="t"}'
             value: 1
       - expr: panel:budget:21:A
-        eval_time: 620m
+        eval_time: 1820m
         exp_samples:
           - labels: 'panel:budget:21:A{namespace="t", runner_group="g"}'
             value: 1
       - expr: panel:budget:22:A
-        eval_time: 620m
+        eval_time: 1820m
         exp_samples:
           - labels: 'panel:budget:22:A{namespace="t", runner_group="g"}'
             value: 1
       - expr: panel:budget:5:A
-        eval_time: 620m
+        eval_time: 1820m
         exp_samples:
           - labels: 'panel:budget:5:A'
             value: 3600
       - expr: panel:budget:13:A
-        eval_time: 620m
+        eval_time: 1820m
         exp_samples:
           - labels: 'panel:budget:13:A{namespace="t"}'
             value: 100
 
-  # The count is the AGC's whole life, most of it before the range.
-  - name: a fleet first scraped inside the range is not billed for its past
+  # The rest of the fleet was scraped all along, and the count is mostly older.
+  - name: a tenant first scraped inside the range is not billed for its past
     interval: 1m
     input_series:
       - series: 'actions_gateway_job_duration_seconds_sum{namespace="t",runner_group="g"}'
         values: '_x500 360000x200'
       - series: 'actions_gateway_job_duration_seconds_count{namespace="t",runner_group="g"}'
         values: '_x500 100x200'
-      - series: 'actions_gateway_build_info{component="gmc"}'
+      - series: 'actions_gateway_build_info{namespace="t",component="agc"}'
         values: '_x500 1x200'
+      - series: 'actions_gateway_build_info{namespace="other",component="agc"}'
+        values: '1x700'
+      - series: 'actions_gateway_build_info{namespace="gmc-system",component="gmc"}'
+        values: '1x700'
     promql_expr_test:
       - expr: panel:budget:2:A
         eval_time: 620m
@@ -149,6 +155,43 @@ tests:
         exp_samples:
           - labels: 'panel:budget:22:A{namespace="t", runner_group="g"}'
             value: 0
+
+  - name: a GMC first scraped inside the day shows none of its past refreshes
+    interval: 1m
+    input_series:
+      - series: 'actions_gateway_ip_range_updates_total{namespace="t"}'
+        values: '_x1500 900x200'
+      - series: 'actions_gateway_build_info{namespace="gmc-system",component="gmc"}'
+        values: '_x1500 1x200'
+      - series: 'actions_gateway_build_info{namespace="t",component="agc"}'
+        values: '1x1700'
+    promql_expr_test:
+      - expr: panel:platform:13:A
+        eval_time: 1620m
+        exp_samples:
+          - labels: 'panel:platform:13:A'
+            value: 0
+
+  - name: a first count outlives the pod that recorded it
+    interval: 1m
+    input_series:
+      - series: 'actions_gateway_eviction_retries_exhausted_total{namespace="t",runner_group="g",cause="oom",pod="old"}'
+        values: '_x500 1x10'
+      - series: 'actions_gateway_job_duration_seconds_count{namespace="t",runner_group="g",pod="old"}'
+        values: '_x500 1x10'
+      - series: 'actions_gateway_build_info{namespace="t",component="agc"}'
+        values: '1x700'
+    promql_expr_test:
+      - expr: panel:tenant:24:A
+        eval_time: 540m
+        exp_samples:
+          - labels: 'panel:tenant:24:A{namespace="t", runner_group="g"}'
+            value: 1
+      - expr: panel:budget:4:A
+        eval_time: 540m
+        exp_samples:
+          - labels: 'panel:budget:4:A'
+            value: 1
 
   - name: a count from before the window reads 0
     interval: 1m
@@ -159,7 +202,7 @@ tests:
         values: '100x700'
       - series: 'actions_gateway_eviction_retries_exhausted_total{namespace="t",runner_group="g",cause="oom"}'
         values: '1x700'
-      - series: 'actions_gateway_build_info{component="gmc"}'
+      - series: 'actions_gateway_build_info{namespace="t",component="agc"}'
         values: '1x700'
     promql_expr_test:
       - expr: panel:tenant:24:A
@@ -205,7 +248,7 @@ tests:
         values: '3x500 _x70 1x30'
       - series: 'actions_gateway_job_duration_seconds_count{namespace="t",runner_group="g"}'
         values: '9x200 _x370 1x30'
-      - series: 'actions_gateway_build_info{component="gmc"}'
+      - series: 'actions_gateway_build_info{namespace="t",component="agc"}'
         values: '1x700'
     promql_expr_test:
       - expr: panel:tenant:24:A
