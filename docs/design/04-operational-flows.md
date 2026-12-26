@@ -914,6 +914,7 @@ Two jobs of a run can share a display name, and a worker often runs a job other 
 | One killed job, and another job failed | `POST …/jobs/{id}/rerun` for the killed one, which GitHub extends to its `needs:` dependents | One |
 | Several killed jobs, and another job failed | The first alone. The others stay parked and are judged again once the attempt it starts concludes | One each |
 | No killed job is left, and every failed job is a red dependent beside a cancelled one | `rerun-failed-jobs`, as the [siblings' turn](#the-jobs-a-killed-job-took-with-it-q1401) | One |
+| No killed job is left, another job failed, and one is cancelled that GAG's own force-cancel ended | `POST …/jobs/{id}/rerun` for the [first such job](#the-jobs-gags-own-force-cancel-ended-q1478) | One each |
 | No failed job ran on a killed worker's runner | None: `reason="job_not_found"` | The one taken when the class fired |
 | The list is refused or empty, a display name does not name exactly one job or names one that did not fail, because another runner took it, a worker's runner is not listed beside a failed job that names no runner, 16 workers are listed, or an older AGC wrote the entry | `rerun-failed-jobs`, as before Q1319 | One |
 
@@ -964,6 +965,7 @@ One red in both, such as a cleanup job with a bug, is re-run once more; nothing 
 It holds a slot of its own, under the last killed worker's key with `/siblings` appended, so it needs `maxEvictionRetries` of at least 2; on a spent budget it ends as `EvictionRetriesExhausted`, whose message names the siblings, as the Events that end its wait do.
 A killed job that needs the one the call named was re-run with it, so it is no longer waiting.
 The turn is dropped where the run succeeded, another job failed on its own or was [cancelled on its own](#a-cancel-of-its-own-q1399), no cancelled job is left, or somebody re-ran the run since.
+The one exception beside another failure is a job [GAG's own force-cancel ended](#the-jobs-gags-own-force-cancel-ended-q1478).
 
 What loses that turn, where a killed job still parked goes one at a time instead:
 
@@ -975,6 +977,26 @@ What loses that turn, where a killed job still parked goes one at a time instead
 - Another set's re-run of the same run in between, whose own last release takes the cancelled jobs where that set's ledger allows it.
 
 Only the spent budget, a run gone at GitHub and the end of the 24 hours are reported in an Event; a dropped turn is a log line.
+
+##### The jobs GAG's own force-cancel ended (Q1478)
+
+An [abandoned](#stuck-pending-worker-pod) run's force-cancel ends every unfinished job of the run, healthy ones included, so beside a job that failed on its own the siblings' turn re-runs those jobs and nothing else.
+Each gets a single-job call and a budget slot of its own, under the siblings' key with the job's name appended, once the attempt before it concludes.
+At the default `maxEvictionRetries` of 2 the abandoned job takes one slot and the first of the others the second; where more are left, the run ends as `EvictionRetriesExhausted`.
+
+**A job is GAG's only where the ledger can show it.** The jobs list spells a cancel by GAG, a person, a concurrency group and a failed matrix alike, and undoing anybody else's would be worse than leaving a job for a person to re-run.
+So the AGC stores the names already listed `cancelled` before its force-cancel (`cancelledBefore`), and a job is GAG's where the attempt is GAG's `selfCancelledAttempt`, its name is not one of those, and its annotations name no [cancel of its own](#a-cancel-of-its-own-q1399).
+The stored names need no `Checks: Read`; the annotations cover a cancel that landed between the list and the force-cancel.
+The parked entry keeps the jobs still to re-run as `forceCancelled`, and drops them where somebody else re-ran the run in between.
+
+The jobs go in the order of their IDs.
+A job waiting on `needs:` is listed only once the cancel ends it ([observed 2026-12-26 on one public run](https://github.com/apache/airflow/actions/runs/51939632825)), so its ID follows those of the jobs it needs, and re-running those takes it along on their slot.
+
+They stay cancelled, as every such job did before Q1478, where the AGC cannot tell or would act twice:
+
+- Two jobs of the run share the job's name.
+- The attempt held more than 16 jobs cancelled before the force-cancel, its jobs could not be read, or an older AGC recorded the cancel.
+- The abandoned job is abandoned again in its own re-run: the others were already cancelled in that attempt, so only the abandoned job is recovered from it.
 
 ##### A cancel of its own (Q1399)
 
@@ -1242,7 +1264,7 @@ The job was abandoned because its worker could not be placed, so an immediate re
 The provisioner registers the run instead and releases its re-run when a worker pod of the same owner binds to a node (`PodScheduled=True`) after the abandonment, which is the same evidence-of-capacity test the Q512 capacity-gate latch uses, and for the same reason: binding rather than phase, because a bound pod still pulling images proves the pool has room just as well as a running one.
 Two bounds keep the loop finite.
 The re-run goes through the tier's per-run retry budget as `cause="abandoned"`, so a run abandoned again after its re-run is capped at `maxEvictionRetries` re-runs across all disruption causes together, with exhaustion surfaced as `eviction_retries_exhausted_total{cause="abandoned"}` and an `EvictionRetriesExhausted` Event; and a wait that never sees a placement is dropped after 30 minutes, counted as `actions_gateway_abandoned_run_rerun_waits_total{outcome="expired"}` with an `AbandonedRunRerunExpired` Warning Event naming the run (Q1430).
-The release parks like the other arms', so [beside a job that failed on its own](#the-re-run-takes-only-the-killed-jobs-q1319) only the abandoned job and its `needs:` dependents are re-run, and the other jobs the force-cancel ended stay cancelled (Q1478, Q1429).
+The release parks like the other arms', so [beside a job that failed on its own](#the-re-run-takes-only-the-killed-jobs-q1319) the abandoned job and its `needs:` dependents are re-run alone (Q1429), and [the other jobs the force-cancel ended](#the-jobs-gags-own-force-cancel-ended-q1478) follow one at a time.
 
 #### On the scale-set tier (Q766)
 
@@ -1286,7 +1308,7 @@ An idle worker beside it does not count here: it is most often waiting on the sa
 A finished job leaves the record only in a later save, so its worker pod can be gone first, at once under `completedPodTTL: 0s`.
 The listener therefore marks a job's record started when its `JobStarted` arrives, and the walk names no job whose record is marked.
 Two windows stay open: a start not yet saved, either because the guard save keeps failing or because the job started and its pod went within one poll; and the marks a restart drops, since the next listener rebuilds the record from the jobs still assigned.
-The **budget** is the scale-set tier's ledger budget (Q1182), and the force-cancel is recorded in it: before cancelling, the AGC reads the run's attempt and stores it as `selfCancelledAttempt`, so the graceful-deletion arm's `cancelled` check reads a cancel of that attempt as GAG's own rather than a user's, and the abandoned run's later re-run merges into one another disruption of the same attempt already reserved.
+The **budget** is the scale-set tier's ledger budget (Q1182), and the force-cancel is recorded in it: before cancelling, the AGC reads the run's attempt and stores it as `selfCancelledAttempt`, with the jobs [already cancelled before it](#the-jobs-gags-own-force-cancel-ended-q1478), so the graceful-deletion arm's `cancelled` check reads a cancel of that attempt as GAG's own rather than a user's, and the abandoned run's later re-run merges into one another disruption of the same attempt already reserved.
 And the **wait** is the same capacity test with a size added: a worker pod of the same owner binding after the abandonment, whose CPU and memory requests, pod-level ones where those are larger, are each at least the abandoned worker's (Q1388).
 A smaller worker binding proves the pool holds that worker, not this one: a job whose raised floor fits no node was re-run each time a smaller job's worker placed, into the same `Pending` wait, until its budget was spent.
 So a wait on a set whose workers differ in size now waits for a large-enough placement or the 30-minute expiry, including on a cluster that is only full, where the old test would have re-run it on the first placement of any size.

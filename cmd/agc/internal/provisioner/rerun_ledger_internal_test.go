@@ -393,7 +393,7 @@ func TestScaleSetBudget_SelfCancelIsNotAUsersCancel(t *testing.T) {
 			api.set("cancelled", 3)
 			p := ledgerProvisioner(c, srv)
 			if tc.selfCancelled > 0 {
-				require.NoError(t, p.recordSelfCancel(ctx, target, "811", tc.selfCancelled))
+				require.NoError(t, p.recordSelfCancel(ctx, target, "811", tc.selfCancelled, nil))
 			}
 
 			evictScaleSet(p, target, "811", 2, recoveryCauseDeletion, rerunDisruption{key: "pod-a"})
@@ -444,7 +444,7 @@ func TestScaleSetBudget_AbandonedArmWithholdsAUsersCancel(t *testing.T) {
 			api.set(runConclusionCancelled, 3)
 			p := ledgerProvisioner(c, srv)
 			if tc.selfCancelled > 0 {
-				require.NoError(t, p.recordSelfCancel(ctx, target, "900", tc.selfCancelled))
+				require.NoError(t, p.recordSelfCancel(ctx, target, "900", tc.selfCancelled, nil))
 			}
 
 			p.forceCancelAbandonedRun(ctx, target, "myorg", "myrepo", "900", evictionTierScaleSet, discardLog,

@@ -1,6 +1,7 @@
 package provisioner
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -114,6 +115,60 @@ func cancelledBeside(jobs []workflowJobSummary, workers []killedWorker) bool {
 	return slices.ContainsFunc(jobs, func(j workflowJobSummary) bool {
 		return j.Conclusion == runConclusionCancelled && !ranOnOneOf(j, workers)
 	})
+}
+
+// cancelledNames returns the names jobs lists as cancelled, each once.
+func cancelledNames(jobs []workflowJobSummary) []string {
+	var names []string
+	for _, j := range jobs {
+		if j.Conclusion == runConclusionCancelled && !slices.Contains(names, j.Name) {
+			names = append(names, j.Name)
+		}
+	}
+	return names
+}
+
+// jobsNamed counts the listed jobs of a display name.
+func jobsNamed(jobs []workflowJobSummary, name string) (n int) {
+	for _, j := range jobs {
+		if j.Name == name {
+			n++
+		}
+	}
+	return n
+}
+
+// forceCancelled returns the names of the jobs GAG's own force-cancel of run's attempt
+// ended, up to maxMergedPerAttempt, given the attempt's concluded jobs and its run's budget
+// record. A job own holds is left out, and every job is where what was cancelled before
+// GAG's cancel is not known.
+//
+// They are in ID order: GitHub lists a job that waits on needs only once the cancel ends
+// it, so a job precedes its dependents, which its re-run takes along.
+func forceCancelled(r *rerunRecord, run runState, jobs []workflowJobSummary, own map[int64]bool) []string {
+	if r.CancelledBeforeAttempt != run.attempt {
+		return nil
+	}
+	ended := slices.DeleteFunc(slices.Clone(jobs), func(j workflowJobSummary) bool {
+		return own[j.ID] || slices.Contains(r.CancelledBefore, j.Name)
+	})
+	slices.SortFunc(ended, func(a, b workflowJobSummary) int { return cmp.Compare(a.ID, b.ID) })
+	names := cancelledNames(ended)
+	return names[:min(len(names), maxMergedPerAttempt)]
+}
+
+// nextForceCancelled returns the first of names whose one job run's latest attempt carries
+// cancelled, "" where none is left. A job cancelled in that attempt itself is not carried:
+// where GAG cancelled it again, its own wait for capacity re-runs it.
+func nextForceCancelled(names []string, run runState, jobs []workflowJobSummary) string {
+	for _, name := range names {
+		if jobsNamed(jobs, name) == 1 && slices.ContainsFunc(jobs, func(j workflowJobSummary) bool {
+			return j.Name == name && j.Conclusion == runConclusionCancelled && j.carried(run)
+		}) {
+			return name
+		}
+	}
+	return ""
 }
 
 func ranOnOneOf(j workflowJobSummary, workers []killedWorker) bool {

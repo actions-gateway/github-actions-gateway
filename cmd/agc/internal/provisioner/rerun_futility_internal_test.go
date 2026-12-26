@@ -544,7 +544,7 @@ func TestFutileRerun_WorkerUnstartable(t *testing.T) {
 		t.Run("failing="+strconv.FormatBool(failing), func(t *testing.T) {
 			api := &futilityAPI{run: failedRun(time.Now(), map[string]any{"conclusion": "cancelled", "run_attempt": 3})}
 			p, target := futilityFixture(t, api)
-			require.NoError(t, p.recordSelfCancel(context.Background(), target, "4242", 3))
+			require.NoError(t, p.recordSelfCancel(context.Background(), target, "4242", 3, nil))
 
 			evictScaleSet(p, startupTarget{target, failing}, "4242", 2, recoveryCauseAbandoned, rerunDisruption{key: "pod-a", failedAttempt: 3})
 
@@ -700,7 +700,7 @@ func TestFutileRerun_SupersededListIsFilteredByBranchAndEvent(t *testing.T) {
 func TestFutileRerun_GAGsOwnCancelIsNotWithheld(t *testing.T) {
 	api := &futilityAPI{run: failedRun(time.Now(), map[string]any{"conclusion": "cancelled", "run_attempt": 3})}
 	p, target := futilityFixture(t, api)
-	require.NoError(t, p.recordSelfCancel(context.Background(), target, "4242", 3))
+	require.NoError(t, p.recordSelfCancel(context.Background(), target, "4242", 3, nil))
 
 	evictScaleSet(p, target, "4242", 2, recoveryCauseAbandoned, rerunDisruption{key: "pod-a", failedAttempt: 3})
 

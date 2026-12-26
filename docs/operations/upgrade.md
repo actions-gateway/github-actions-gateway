@@ -41,6 +41,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: a pool with failure attribution reissues its attribution certificates once](#non-breaking-a-pool-with-failure-attribution-reissues-its-attribution-certificates-once)
   - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
   - [Non-breaking: what a deleted EgressProxy left in consumer namespaces is removed](#non-breaking-what-a-deleted-egressproxy-left-in-consumer-namespaces-is-removed)
+  - [Non-breaking: the jobs an abandoned run's force-cancel ended are re-run beside a failed job](#non-breaking-the-jobs-an-abandoned-runs-force-cancel-ended-are-re-run-beside-a-failed-job)
   - [Non-breaking: a recovery the AGC stopped in the middle of is finished by the next AGC](#non-breaking-a-recovery-the-agc-stopped-in-the-middle-of-is-finished-by-the-next-agc)
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
   - [Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run](#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run)
@@ -735,6 +736,27 @@ Each line gives the Secret's namespace and name.
 In the second case it can be a Secret a tenant created under that name, so look before deleting: one the GMC wrote carries the label `actions-gateway.com/proxy-attribution: "true"`, though a tenant can set that too.
 Delete the ones that are the GMC's by hand.
 Nothing else needs doing.
+
+### Non-breaking: the jobs an abandoned run's force-cancel ended are re-run beside a failed job
+
+**Who is affected:** tenants with a scale-set `RunnerSet` whose worker is removed before it starts, in a run where another job failed on its own.
+Nothing to do.
+
+**What changed.** The AGC force-cancels such a run, which ends every job of it still queued, and re-runs the abandoned job once capacity returns.
+Beside a job that failed on its own, the other queued jobs stayed `cancelled` with only a log line.
+They are now re-run after it, one attempt at a time, and the job that failed is still left alone (Q1478).
+
+**What you will see.** It depends on `maxEvictionRetries`, since each job takes a slot:
+
+- **At 2, the default:** the abandoned job and one other are re-run.
+  Where more are left, the run gets a **Warning** `EvictionRetriesExhausted` Event and a count on `actions_gateway_eviction_retries_exhausted_total`, which can fire an alert that was quiet before.
+  Re-run the run's failed jobs by hand, or raise the budget.
+- **At 1:** only the abandoned job is re-run, and the same Event reports that the others were not.
+- **At 0:** nothing changes, since the run is not force-cancelled.
+
+A job somebody else cancelled is never re-run beside a failure; the [troubleshooting runbook](troubleshooting.md#worker-pod-reaped-while-pending-workerpodstuckpending) lists the others that stay `cancelled`.
+
+**Rolling back** to the 2.2 release leaves these jobs `cancelled` again; that version ignores what this one recorded about them.
 
 ### Non-breaking: a recovery the AGC stopped in the middle of is finished by the next AGC
 

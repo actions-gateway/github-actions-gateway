@@ -119,13 +119,16 @@ func (p *Provisioner) recordAbandonedAttempt(ctx context.Context, target Target,
 		p.selfCancelledAttempt(ctx, target, runID) != run.attempt {
 		return run.attempt, true, "", nil
 	}
+	var jobs []workflowJobSummary
 	if run.status != runStatusCompleted {
-		running, err = p.runningJob(ctx, owner, repo, runID, run.attempt)
-		if err != nil || running != "" {
-			return run.attempt, false, running, err
+		if jobs, err = p.attemptJobs(ctx, owner, repo, runID, run.attempt); err != nil {
+			return run.attempt, false, "", fmt.Errorf("list the jobs of run attempt %d: %w", run.attempt, err)
+		}
+		if running = runningJob(jobs); running != "" {
+			return run.attempt, false, running, nil
 		}
 	}
-	if err := p.recordSelfCancel(ctx, target, runID, run.attempt); err != nil {
+	if err := p.recordSelfCancel(ctx, target, runID, run.attempt, jobs); err != nil {
 		log.Warn("could not record GAG's own force-cancel in the failure ledger; force-cancelling anyway, so the cancel may read as a user's",
 			"runID", runID, "runAttempt", run.attempt, "error", err)
 	}
@@ -141,19 +144,15 @@ const rerunWithheldReasonJobRunning = "job_running"
 // whose run or jobs list could not be read, so a running job of it may be unseen.
 const rerunWithheldReasonRunUnread = "run_unread"
 
-// runningJob returns the name of a job of the run's attempt that is running on a runner,
-// "" where none is. An abandoned job is not one: it is listed queued, with no runner.
-func (p *Provisioner) runningJob(ctx context.Context, owner, repo, runID string, attempt int) (string, error) {
-	jobs, err := p.attemptJobs(ctx, owner, repo, runID, attempt)
-	if err != nil {
-		return "", fmt.Errorf("list the jobs of run attempt %d: %w", attempt, err)
-	}
+// runningJob returns the name of a listed job that is running on a runner, "" where none
+// is. An abandoned job is not one: it is listed queued, with no runner.
+func runningJob(jobs []workflowJobSummary) string {
 	for _, j := range jobs {
 		if j.Status == jobStatusInProgress && j.RunnerName != "" {
-			return j.Name, nil
+			return j.Name
 		}
 	}
-	return "", nil
+	return ""
 }
 
 // withholdForRunningJob surfaces an abandoned job whose run is not force-cancelled because
