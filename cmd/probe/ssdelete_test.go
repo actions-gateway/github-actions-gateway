@@ -36,6 +36,11 @@ type ssDeleteFixture struct {
 	runID      int64
 	status     string
 	conclusion string
+	// queueAfterRead moves the job to queued once its status has been read.
+	queueAfterRead bool
+	// enqueueOnCreate, when set, queues one job on the scale set of that name as
+	// it is created, as a dispatched workflow would land on it.
+	enqueueOnCreate string
 
 	refuseDelete atomic.Bool
 	// ignoreDelete answers the next delete 204 without deleting anything.
@@ -72,6 +77,15 @@ func newSSDeleteFixture(t *testing.T) *ssDeleteFixture {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		_, _ = fmt.Fprintf(w, `{"status":%q,"conclusion":%q}`, f.status, f.conclusion)
+		if f.queueAfterRead {
+			f.status, f.queueAfterRead = "queued", false
+		}
+	})
+	mux.HandleFunc("POST /_apis/runtime/runnerscalesets", func(w http.ResponseWriter, r *http.Request) {
+		f.stub.Handler().ServeHTTP(w, r)
+		if id, ok := f.stub.ScaleSetIDByName(f.enqueueOnCreate); ok {
+			f.stub.Enqueue(id)
+		}
 	})
 	mux.HandleFunc("DELETE /_apis/runtime/runnerscalesets/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if f.refuseDelete.CompareAndSwap(true, false) {
@@ -249,20 +263,6 @@ func TestSSDelete_QueuedArm_SuccessorInheritsJob(t *testing.T) {
 	requireNoScaleSet(t, f, "gag-q1344-ssdelete")
 }
 
-// enqueueOnceRegistered queues one fixture job on the probe's scale set as soon as
-// the probe has created it, as a dispatched workflow would land on it.
-func enqueueOnceRegistered(f *ssDeleteFixture) {
-	go func() {
-		for i := 0; i < 200; i++ {
-			if id, ok := f.stub.ScaleSetIDByName("gag-q1344-ssdelete"); ok {
-				f.stub.Enqueue(id)
-				return
-			}
-			time.Sleep(5 * time.Millisecond)
-		}
-	}()
-}
-
 // The assigned arm: the job is assigned through a real session, a JIT runner record
 // is minted for it, and the session is gone before T0. A record the stub keeps reads
 // RUNNER-LEFT, a job that concludes skips measurement 4, and cleanup deregisters the
@@ -278,7 +278,7 @@ func TestSSDelete_AssignedArm_RunnerLeft_JobConcluded(t *testing.T) {
 			var log bytes.Buffer
 			p := newSSDeleteProbeForTest(t, f, ssDeleteArmAssigned, &log)
 			p.afterDelete = func() { f.setJob("completed", "cancelled") }
-			enqueueOnceRegistered(f)
+			f.enqueueOnCreate = p.cfg.ScaleSetName
 
 			if err := p.run(context.Background()); err != nil {
 				t.Fatalf("run: %v\n%s", err, log.String())
@@ -328,10 +328,7 @@ func TestSSDelete_QueuedArm_WaitsForQueuedStatus(t *testing.T) {
 	var log bytes.Buffer
 	p := newSSDeleteProbeForTest(t, f, ssDeleteArmQueued, &log)
 	p.cfg.Recreate = false
-	go func() {
-		time.Sleep(60 * time.Millisecond)
-		f.setJob("queued", "")
-	}()
+	f.queueAfterRead = true
 
 	if err := p.run(context.Background()); err != nil {
 		t.Fatalf("run: %v\n%s", err, log.String())
@@ -367,7 +364,7 @@ func TestSSDelete_RunWithTwoJobs_Refused(t *testing.T) {
 	f.twoJobs.Store(true)
 	var log bytes.Buffer
 	p := newSSDeleteProbeForTest(t, f, ssDeleteArmAssigned, &log)
-	enqueueOnceRegistered(f)
+	f.enqueueOnCreate = p.cfg.ScaleSetName
 
 	err := p.run(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "has 2 jobs") {
