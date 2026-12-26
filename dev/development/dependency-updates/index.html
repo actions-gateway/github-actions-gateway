@@ -2932,9 +2932,29 @@ This doc is the map of those channels: what is automated, by what, and where the
 <td><strong>updatecli</strong> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/kind.yaml"><code>updatecli.d/kind.yaml</code></a>, weekly. This PR doubles as the <a href="../testing/#its-cadence-the-version-bump-not-a-clock">live-autoscaler drift gate's</a> trigger: the autoscaler harness pins no node image, so a kind bump that moves the default node image's Kubernetes minor is the moment <code>CA_VERSION</code> must move too)</td>
 </tr>
 <tr>
-<td>Calico version (2 files)</td>
-<td><code>CALICO_VERSION</code> in <code>pins.env</code> <strong>and</strong> the root <code>Makefile</code></td>
-<td><strong>updatecli</strong> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/calico.yaml"><code>updatecli.d/calico.yaml</code></a>, weekly — rewrites both, so they can't drift)</td>
+<td>Calico version (3 files)</td>
+<td><code>CALICO_VERSION</code> in <code>pins.env</code>, the root <code>Makefile</code> <strong>and</strong> the fallback in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/e2e/kind-with-registry.sh"><code>scripts/e2e/kind-with-registry.sh</code></a></td>
+<td><strong>updatecli</strong> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/calico.yaml"><code>updatecli.d/calico.yaml</code></a>, weekly — rewrites all three, so they can't drift)</td>
+</tr>
+<tr>
+<td>cert-manager version (3 files)</td>
+<td><code>CERTMANAGER_VERSION</code> in <code>pins.env</code> and <code>cmd/gmc/Makefile</code>, and the probe row in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/e2e-mirror-validate.sh"><code>scripts/dogfood/e2e-mirror-validate.sh</code></a></td>
+<td><strong>updatecli</strong> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/cert-manager.yaml"><code>updatecli.d/cert-manager.yaml</code></a>, weekly). Both e2e lanes run in the merge queue, not on the PR, so a green PR has not installed it yet</td>
+</tr>
+<tr>
+<td>metrics-server version (3 files)</td>
+<td><code>METRICSSERVER_VERSION</code> in <code>pins.env</code>, <code>metricsServerVersion</code> in the e2e suite, and the probe row in <code>e2e-mirror-validate.sh</code></td>
+<td><strong>updatecli</strong> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/metrics-server.yaml"><code>updatecli.d/metrics-server.yaml</code></a>, weekly; checked in the merge queue, as for cert-manager)</td>
+</tr>
+<tr>
+<td>e2e test images (curl, Vault, OpenTelemetry Collector)</td>
+<td><code>E2E_*_UPSTREAM_IMAGE</code> in <code>pins.env</code> and the specs' local defaults; curl also in two dogfood scripts and <code>scripts/dev/validate-egress-ip.sh</code></td>
+<td><strong>updatecli</strong> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/curl-image.yaml"><code>updatecli.d/curl-image.yaml</code></a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/vault-image.yaml"><code>updatecli.d/vault-image.yaml</code></a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/otel-collector-image.yaml"><code>updatecli.d/otel-collector-image.yaml</code></a>, weekly; checked in the merge queue, as for cert-manager)</td>
+</tr>
+<tr>
+<td>Kata Containers chart (4 files)</td>
+<td><code>KATA_VERSION</code> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/lib/kata.sh"><code>scripts/dogfood/lib/kata.sh</code></a>, and the install command in <code>deploy/kata-ci/</code> and the <a href="../../operations/kata-dind-workloads/">operator guide</a></td>
+<td><strong>updatecli</strong> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/kata.yaml"><code>updatecli.d/kata.yaml</code></a>, weekly). <strong>No auto-merge</strong>: no CI lane runs Kata, so run the dogfood Kata variant on the bump before merging. The <a href="../../operations/kata-ci-spike-runbook/">spike runbook</a> keeps the version its run was measured on</td>
 </tr>
 <tr>
 <td>shellcheck version + checksum</td>
@@ -3056,7 +3076,7 @@ They share a shape:</p>
      The pinned v3.1.4 verifies the bundle with <code>--new-bundle-format</code>, which v3 accepts as deprecated; passing it names the format rather than leaving it to detection.</li>
 <li><strong>File targets</strong> — regex-replace each pin in place and open one PR.</li>
 </ol>
-<p>Not every source is a <code>githubrelease</code>: <code>yamllint.yaml</code> reads git tags, and three manifests need more explanation.
+<p>Not every source is a <code>githubrelease</code>: <code>yamllint.yaml</code> reads git tags, the three test-image manifests read the registry's tag list, and three manifests need more explanation.
 <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/buildkit.yaml"><code>buildkit.yaml</code></a> pins a Docker image <em>digest</em>, not a release tarball, so its source is a <code>dockerdigest</code> (resolving the current digest of the floating <code>buildx-stable-1</code> tag); it still ends in a file target, rewriting the <code>@sha256:…</code> suffix of <code>BUILDKIT_IMAGE</code> in <code>pins.env</code>.
 <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/envtest.yaml"><code>envtest.yaml</code></a> has no GitHub release to track (envtest binaries are an index, not tagged releases), so its source is a <code>shell</code> script (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/updatecli/latest-envtest-version.sh"><code>scripts/updatecli/latest-envtest-version.sh</code></a>) that reads controller-tools' <code>envtest-releases.yaml</code> and prints the latest stable <code>1.&lt;minor&gt;.x</code> — guaranteeing the chosen minor has published binaries — then rewrites <code>ENVTEST_K8S_VERSION</code> in <code>pins.env</code> and both controller Makefiles.</p>
 <p><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/cluster-autoscaler.yaml"><code>cluster-autoscaler.yaml</code></a> is the only manifest that resolves a version <strong>relative to the pin it is replacing</strong>.
@@ -3080,7 +3100,27 @@ Its source is the registry's own OCI tag list rather than GitHub releases: the h
 </tr>
 <tr>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/calico.yaml"><code>calico.yaml</code></a></td>
-<td><code>CALICO_VERSION</code> in <code>pins.env</code> and the root <code>Makefile</code></td>
+<td><code>CALICO_VERSION</code> in <code>pins.env</code>, the root <code>Makefile</code> and <code>kind-with-registry.sh</code></td>
+<td>none (version-only)</td>
+</tr>
+<tr>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/cert-manager.yaml"><code>cert-manager.yaml</code></a></td>
+<td><code>CERTMANAGER_VERSION</code> in <code>pins.env</code> and <code>cmd/gmc/Makefile</code>, and the mirror probe</td>
+<td>none (version-only)</td>
+</tr>
+<tr>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/metrics-server.yaml"><code>metrics-server.yaml</code></a></td>
+<td><code>METRICSSERVER_VERSION</code> in <code>pins.env</code>, the e2e suite's constant, and the mirror probe</td>
+<td>none (version-only)</td>
+</tr>
+<tr>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/curl-image.yaml"><code>curl-image.yaml</code></a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/vault-image.yaml"><code>vault-image.yaml</code></a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/otel-collector-image.yaml"><code>otel-collector-image.yaml</code></a></td>
+<td>the e2e test images in <code>pins.env</code> and each default that mirrors them</td>
+<td>none (tag-only; <code>dockerimage</code>, so a version is taken only once its image exists)</td>
+</tr>
+<tr>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/kata.yaml"><code>kata.yaml</code></a></td>
+<td>the kata-deploy chart version in the dogfood installer and the docs that quote it</td>
 <td>none (version-only)</td>
 </tr>
 <tr>
@@ -3154,7 +3194,7 @@ Their PRs exist so the <a href="../testing/#its-cadence-the-version-bump-not-a-c
 <code>make cosign-pin-check</code> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/check-cosign-pin.sh"><code>scripts/ci/check-cosign-pin.sh</code></a>) holds the three copies to <em>each other</em>, not to upstream.
 In <code>download-cosign.sh</code> the version sits inside each digest's case key (<code>"v3.1.4 darwin-arm64"</code>), so each of the manifest's four digest targets rewrites the version and its digest in one substitution.</p>
 <p>The pin check is scoped to cosign on purpose.
-<code>CALICO_VERSION</code> is the repo's other Makefile pin duplicated into <code>pins.env</code>, and <code>calico.yaml</code> rewrites both copies together; a general cross-file pin gate is a larger change.</p>
+<code>CALICO_VERSION</code> and <code>CERTMANAGER_VERSION</code> are also Makefile pins duplicated into <code>pins.env</code>, and their manifests rewrite every copy together; a general cross-file pin gate is a larger change.</p>
 <p>cosign's dependency tree is too large to vendor, so <code>make cosign</code> downloads it at the pinned version rather than building it from <code>tools/</code>.
 The pin is a make variable with no file to depend on, so the rule depends on a sentinel, <code>.build/cosign-&lt;version&gt;.pin</code>, that carries the resolved version in its name.
 The download then fires when the version changes, a <code>COSIGN_VERSION=</code> override included, and only then.
