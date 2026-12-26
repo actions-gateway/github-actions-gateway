@@ -497,10 +497,10 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 }
 
 // ownerEvictionRetryDelay reads the owner's evictionRetryDelay from its live spec, zero
-// where the owner no longer resolves.
+// where the owner cannot be read.
 func (p *Provisioner) ownerEvictionRetryDelay(ctx context.Context, target Target) time.Duration {
-	if spec, err := target.Resolve(ctx); err == nil {
-		return spec.EvictionRetryDelay
+	if _, delay, ok := target.EvictionRetries(ctx); ok {
+		return delay
 	}
 	return 0
 }

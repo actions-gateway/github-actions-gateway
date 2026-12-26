@@ -253,6 +253,12 @@ type Target interface {
 	// not bind.
 	ScaleUpLimit(ctx context.Context) *ScaleUpConfig
 
+	// EvictionRetries returns the owner's maxEvictionRetries and evictionRetryDelay from
+	// its fresh spec, defaulted as Resolve defaults them. It reads the owner alone, so a
+	// maxEvictionRetries of 0 holds while a reference does not resolve. ok is false when
+	// the owner cannot be read.
+	EvictionRetries(ctx context.Context) (maxRetries int, delay time.Duration, ok bool)
+
 	// Resolve returns the current, fully-resolved provisioning inputs, re-read on
 	// every acquired job. A non-nil error means a required reference no longer
 	// resolves (v2: missing RunnerTemplate/EgressProxy); the provisioner fails the

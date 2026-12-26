@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/runnercore"
 	"github.com/stretchr/testify/assert"
@@ -65,6 +66,9 @@ func (p *parityTarget) DeclinedCapacity(context.Context, int32) (int32, bool) {
 }
 func (p *parityTarget) ScaleUpLimit(context.Context) *ScaleUpConfig { return p.scaleUp }
 func (p *parityTarget) RecordEvent(_, _, _, _ string)               {}
+func (p *parityTarget) EvictionRetries(context.Context) (int, time.Duration, bool) {
+	return 0, 0, true
+}
 func (p *parityTarget) Resolve(context.Context) (*ResolvedSpec, error) {
 	return &ResolvedSpec{}, nil
 }

@@ -3,6 +3,7 @@ package provisioner
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/runnercore"
 	"github.com/stretchr/testify/assert"
@@ -209,6 +210,9 @@ func (c *capacityTarget) DeclinedCapacity(_ context.Context, max int32) (int32, 
 	return c.declinedLimit, c.declinedBounded
 }
 func (c *capacityTarget) RecordEvent(_, _, _, _ string) {}
+func (c *capacityTarget) EvictionRetries(context.Context) (int, time.Duration, bool) {
+	return 0, 0, true
+}
 func (c *capacityTarget) Resolve(context.Context) (*ResolvedSpec, error) {
 	return &ResolvedSpec{}, nil
 }
