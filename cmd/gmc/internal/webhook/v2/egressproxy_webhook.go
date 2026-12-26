@@ -31,7 +31,7 @@ func validateFQDNBackend(mode agcv2.EgressPolicyMode, backend controller.FQDNBac
 		backend == controller.FQDNBackendGKE
 	if mode == agcv2.EgressPolicyModeFQDN && !backendConfigured {
 		return fmt.Errorf(
-			"spec.egressPolicyMode: FQDN requires the platform operator to configure an FQDN egress backend (GMC --fqdn-policy-backend=cilium|calico|gke); this cluster has none. Use egressPolicyMode: CIDR, or ask the platform operator to enable an FQDN backend")
+			"spec.egressPolicyMode: FQDN requires the platform operator to configure an FQDN egress backend (GMC --fqdn-policy-backend=cilium|calico|gke, where calico needs Calico Enterprise); this cluster has none. Use egressPolicyMode: CIDR, or ask the platform operator to enable an FQDN backend")
 	}
 	return nil
 }

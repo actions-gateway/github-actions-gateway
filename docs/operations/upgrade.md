@@ -348,6 +348,8 @@ The pool then reports `ProvisioningFailed` and names the tier:
 kubectl delete networkpolicies.projectcalico.org -n <namespace> <proxy>-proxy-fqdn
 ```
 
+On Calico 3.29 to 3.31 the pool keeps reporting `ProvisioningFailed` afterwards, although it works in `CIDR` mode ([why, and what clears it](troubleshooting.md#egressproxy-degraded-with-fqdnpolicyunenforceable)).
+
 **Rolling back** makes the older GMC write the open policy again for any pool still at `FQDN`.
 
 ### Non-breaking: a one-replica egress proxy no longer blocks a node drain
@@ -2012,6 +2014,7 @@ The reject is what stops the population growing while there is still time to dra
 Find any that remain with the [pre-upgrade check](#before-upgrading-to-v200-no-egressproxy-still-names-a-deprecated-fqdn-alias).
 
 **What to do.** Set `egressPolicyMode: FQDN` on the `EgressProxy` and have the platform operator set the matching GMC `--fqdn-policy-backend` (`cilium` or `calico`).
+On open-source Calico set `egressPolicyMode: CIDR` instead: it cannot limit egress by hostname under either name.
 Each alias pins its namesake backend and `FQDN` plus the matching selector resolves to the same emitter, so the policy enforced on the wire does not change.
 
 **Rolling back** restores the warning: a new alias write is accepted again.

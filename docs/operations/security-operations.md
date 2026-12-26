@@ -847,7 +847,7 @@ What the project commits to instead is a stable **integration surface**: every w
 
 For anything beyond a handful of static CIDRs, prefer the ecosystem over hand-written `NetworkPolicy`:
 
-- **Your CNI's richer egress** — `CiliumNetworkPolicy` `toFQDNs` (DNS-aware, hostname allowlists), Calico `NetworkSet` (reusable CIDR groups) / DNS policy, and policy tiers.
+- **Your CNI's richer egress** — `CiliumNetworkPolicy` `toFQDNs` (DNS-aware, hostname allowlists), Calico `NetworkSet` (reusable CIDR groups) and policy tiers, or Calico Enterprise DNS policy.
   This is the right tool for "let `gpu-builders` reach `*.internal.corp` and a database."
   It pairs with the `spec.managedNetworkPolicy: false` hand-off above.
 - **`AdminNetworkPolicy`** ([sig-network `network-policy-api`](https://network-policy-api.sigs.k8s.io/)) — cluster-admin-level, cross-namespace egress baselines (`AdminNetworkPolicy` / `BaselineAdminNetworkPolicy`), implemented by Cilium/Calico/OVN-Kubernetes.

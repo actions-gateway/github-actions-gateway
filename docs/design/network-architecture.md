@@ -294,7 +294,7 @@ spec:
 The actual IP ranges are fetched at provisioning time and refreshed every 24 hours.
 The example CIDRs above are illustrative; the authoritative list is at `https://api.github.com/meta`.
 
-If `spec.proxy.managedNetworkPolicy: false` is set, the GMC omits the GitHub-CIDR egress rule from Policy 3 — operators using FQDN-based egress policies (Cilium, Calico) provide their own equivalent rule and the GMC stops fighting them on every IP range refresh.
+If `spec.proxy.managedNetworkPolicy: false` is set, the GMC omits the GitHub-CIDR egress rule from Policy 3 — operators using FQDN-based egress policies (Cilium, Calico Enterprise) provide their own equivalent rule and the GMC stops fighting them on every IP range refresh.
 
 #### CNI-native FQDN egress mode (opt-in, Q208, Q245)
 
