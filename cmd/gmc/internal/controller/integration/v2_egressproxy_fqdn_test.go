@@ -28,8 +28,9 @@ import (
 // reconciler end-to-end against the real apiserver: the FQDN intent under the cilium
 // backend emits a CiliumNetworkPolicy, drops the GitHub CIDR rule from the standard
 // NetworkPolicy (fail-closed), and removes the other-mode policy; under the calico
-// backend with open-source Calico's schema it is refused. The CIDR default is covered by the existing v2_egressproxy_test.go emission
-// test, and the gke backend by v2_egressproxy_gke_fqdn_test.go.
+// backend with open-source Calico's schema it is refused. The CIDR default is covered
+// by the existing v2_egressproxy_test.go emission test, and the gke backend by
+// v2_egressproxy_gke_fqdn_test.go.
 
 var (
 	ciliumGVK = schema.GroupVersionKind{Group: "cilium.io", Version: "v2", Kind: "CiliumNetworkPolicy"}

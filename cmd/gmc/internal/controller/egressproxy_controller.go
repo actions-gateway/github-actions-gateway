@@ -147,7 +147,8 @@ func (r *EgressProxyReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 	// A read failure degrades rather than emitting a policy missing a tenant's host.
 	gitHubHosts, err := resolveReferrerGitHubHosts(ctx, r.Client, &ep, r.EgressAllowlist)
 	if err != nil {
-		return r.setDegraded(ctx, &ep, &provisioningError{step: "resolve referrer GitHub hosts", err: err})
+		return r.setDegraded(ctx, &ep, errors.Join(
+			&provisioningError{step: "resolve referrer GitHub hosts", err: err}, r.removeOpenCalicoPolicy(ctx, &ep)))
 	}
 
 	if err := r.reconcileResources(ctx, &ep, githubCIDRs, gitHubHosts.allowed); err != nil {
@@ -174,24 +175,49 @@ func (r *EgressProxyReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 // in the Degraded condition. The proxy TLS cert is ensured first so the Deployment
 // can mount it on the very first reconcile.
 func (r *EgressProxyReconciler) reconcileResources(ctx context.Context, ep *gmcv2.EgressProxy, githubCIDRs []net.IPNet, gitHubHosts []string) error {
+	attribution, err := r.reconcileBasePolicy(ctx, ep, githubCIDRs)
+	if err != nil {
+		return errors.Join(err, r.removeOpenCalicoPolicy(ctx, ep))
+	}
+	// Right after the base policy, so no later failure keeps an unwanted FQDN policy in
+	// force. Its own failure is reported after the other children: a policy the cluster
+	// can never store must not stall them.
+	var errs []error
+	if err := r.reconcileFQDNPolicy(ctx, ep, gitHubHosts); err != nil {
+		errs = append(errs, &provisioningError{step: "reconcile FQDN egress policy", err: err})
+	}
+	if err := r.reconcilePool(ctx, ep, gitHubHosts, attribution); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// reconcileBasePolicy ensures the pool's certificates and failure attribution, then
+// applies its base NetworkPolicy.
+func (r *EgressProxyReconciler) reconcileBasePolicy(ctx context.Context, ep *gmcv2.EgressProxy, githubCIDRs []net.IPNet) (*attributionPlan, error) {
 	if err := r.ensureProxyCert(ctx, ep); err != nil {
-		return &provisioningError{step: "ensure proxy TLS cert", err: err}
+		return nil, &provisioningError{step: "ensure proxy TLS cert", err: err}
 	}
 	if err := r.ensureMetricsCerts(ctx, ep); err != nil {
-		return &provisioningError{step: "ensure metrics TLS certs", err: err}
+		return nil, &provisioningError{step: "ensure metrics TLS certs", err: err}
 	}
 	attribution, err := r.reconcileAttribution(ctx, ep)
 	if err != nil {
-		return &provisioningError{step: "reconcile failure attribution", err: err}
+		return nil, &provisioningError{step: "reconcile failure attribution", err: err}
 	}
 	// The policy precedes the Deployment, so a step failing between them never
 	// leaves proxy pods running with no policy selecting them. It is fail-closed on
-	// its own in every egress mode; the FQDN policy below only widens it.
+	// its own in every egress mode; the FQDN policy only widens it.
 	np := buildEgressProxyNetworkPolicy(ep, githubCIDRs)
 	applyAttributionToNetworkPolicy(np, ep, attribution.ports, attribution.held)
 	if err := r.applyNetworkPolicy(ctx, ep, np); err != nil {
-		return &provisioningError{step: "apply proxy NetworkPolicy", err: err}
+		return nil, &provisioningError{step: "apply proxy NetworkPolicy", err: err}
 	}
+	return attribution, nil
+}
+
+// reconcilePool creates or patches the proxy workload and the children that describe it.
+func (r *EgressProxyReconciler) reconcilePool(ctx context.Context, ep *gmcv2.EgressProxy, gitHubHosts []string, attribution *attributionPlan) error {
 	dep := buildEgressProxyDeployment(ep, r.ProxyImage, gitHubHosts)
 	applyAttributionToDeployment(dep, ep, attribution)
 	applyWorkerSeparation(&dep.Spec.Template.Spec, r.WorkerSeparation)
@@ -213,9 +239,6 @@ func (r *EgressProxyReconciler) reconcileResources(ctx context.Context, ep *gmcv
 	}
 	if err := r.applyPDB(ctx, ep, buildEgressProxyPDB(ep, replicas)); err != nil {
 		return &provisioningError{step: "apply proxy PDB", err: err}
-	}
-	if err := r.reconcileFQDNPolicy(ctx, ep, gitHubHosts); err != nil {
-		return &provisioningError{step: "reconcile FQDN egress policy", err: err}
 	}
 	if err := r.applyOrPruneServiceMonitor(ctx, ep); err != nil {
 		return &provisioningError{step: "reconcile proxy ServiceMonitor", err: err}
@@ -263,18 +286,26 @@ func (r *EgressProxyReconciler) reconcileFQDNPolicy(ctx context.Context, ep *gmc
 		{calicoNetworkPolicyGVK, buildEgressProxyCalicoNetworkPolicy, emitter == fqdnEmitCalico},
 		{gkeFQDNNetworkPolicyGVK, buildEgressProxyGKEFQDNNetworkPolicy, emitter == fqdnEmitGKE},
 	}
+	// Deletes come first and no failure stops the rest: a policy the cluster refuses must
+	// not keep another backend's in force.
+	var errs []error
 	for _, p := range policies {
 		if p.want {
-			if err := r.applyFQDNPolicy(ctx, ep, p.build(ep, gitHubHosts)); err != nil {
-				return err
-			}
 			continue
 		}
 		if err := r.deleteCNIPolicy(ctx, ep.Namespace, egressProxyFQDNPolicyName(ep), p.gvk); err != nil {
-			return err
+			errs = append(errs, err)
 		}
 	}
-	return nil
+	for _, p := range policies {
+		if !p.want {
+			continue
+		}
+		if err := r.applyFQDNPolicy(ctx, ep, p.build(ep, gitHubHosts)); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // applyCNIPolicy creates or patches an unstructured CNI-native egress policy, writing

@@ -7,10 +7,12 @@ import (
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
+	networkingv1 "k8s.io/api/networking/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
@@ -21,11 +23,16 @@ import (
 // hostname rule, so retrying cannot help until the backend or the mode changes.
 type fqdnUnenforceableError struct {
 	kind string
+	// kept is whether the server still holds a policy it accepted earlier.
+	kept bool
 	err  error
 }
 
 func (e *fqdnUnenforceableError) Error() string {
 	msg := fmt.Sprintf("this cluster's %s cannot filter egress by hostname, so the pool has no FQDN policy and its GitHub egress is denied", e.kind)
+	if e.kept {
+		msg = fmt.Sprintf("this cluster's %s refused a field of the hostname policy, so the policy it stored earlier stays in force and may be out of date", e.kind)
+	}
 	if e.kind == calicoKindName {
 		msg += "; open-source Calico has no DNS policy: use egressPolicyMode CIDR"
 	}
@@ -64,39 +71,70 @@ func (r *EgressProxyReconciler) applyFQDNPolicy(ctx context.Context, ep *gmcv2.E
 	applyErr := r.applyCNIPolicy(ctx, ep, desired)
 
 	if isCalico {
-		open, err := r.storedCalicoPolicyIsOpen(ctx, desired)
+		stored, err := r.storedFQDNPolicy(ctx, ep, calicoNetworkPolicyGVK)
 		if err != nil {
 			return errors.Join(applyErr, fmt.Errorf("could not check whether a stored %s admits every address on TCP 443: %w", kind, err))
 		}
-		if open {
-			if err := r.deleteCNIPolicy(ctx, desired.GetNamespace(), desired.GetName(), calicoNetworkPolicyGVK); err != nil {
-				return errors.Join(applyErr, fmt.Errorf("remove the stored %s, which admits every address on TCP 443: %w", kind, err))
+		if stored != nil && calicoEgressIsOpen(stored) {
+			if err := r.deleteOpenCalicoPolicy(ctx, ep); err != nil {
+				return errors.Join(applyErr, err)
 			}
-			logf.FromContext(ctx).Info("removed a stored Calico NetworkPolicy that admitted every address on TCP 443", "policy", desired.GetName())
-			r.recordEvent(ep, corev1.EventTypeWarning, gmcv2.ReasonFQDNPolicyUnenforceable, "RemovePolicy",
-				"removed Calico NetworkPolicy %s, which admitted every address on TCP 443", desired.GetName())
 			return &fqdnUnenforceableError{kind: kind, err: applyErr}
 		}
 	}
 	if isUnknownFieldError(applyErr) {
-		return &fqdnUnenforceableError{kind: kind, err: applyErr}
+		stored, err := r.storedFQDNPolicy(ctx, ep, desired.GroupVersionKind())
+		if err != nil {
+			return errors.Join(applyErr, fmt.Errorf("read the stored %s: %w", kind, err))
+		}
+		return &fqdnUnenforceableError{kind: kind, kept: stored != nil, err: applyErr}
 	}
 	return applyErr
 }
 
-// storedCalicoPolicyIsOpen reports whether the policy the server now holds under
-// desired's name has an egress Allow rule that restricts no destination. A missing
-// policy, or a cluster with no such kind, is not open.
-func (r *EgressProxyReconciler) storedCalicoPolicyIsOpen(ctx context.Context, desired *unstructured.Unstructured) (bool, error) {
-	stored := &unstructured.Unstructured{}
-	stored.SetGroupVersionKind(calicoNetworkPolicyGVK)
-	if err := r.Get(ctx, client.ObjectKeyFromObject(desired), stored); err != nil {
-		if apierrors.IsNotFound(err) || meta.IsNoMatchError(err) {
-			return false, nil
-		}
-		return false, err
+// removeOpenCalicoPolicy deletes the pool's stored Calico policy if it admits every
+// address, for a reconcile that fails before reconcileFQDNPolicy. It keeps the policy
+// while the base NetworkPolicy is missing: pods that no policy selects can reach
+// everything, not only TCP 443.
+func (r *EgressProxyReconciler) removeOpenCalicoPolicy(ctx context.Context, ep *gmcv2.EgressProxy) error {
+	stored, err := r.storedFQDNPolicy(ctx, ep, calicoNetworkPolicyGVK)
+	if err != nil {
+		return fmt.Errorf("could not check whether a stored %s admits every address on TCP 443: %w", calicoKindName, err)
 	}
-	return calicoEgressIsOpen(stored), nil
+	if stored == nil || !calicoEgressIsOpen(stored) {
+		return nil
+	}
+	if err := r.Get(ctx, client.ObjectKey{Namespace: ep.Namespace, Name: proxyResourceName(ep)}, &networkingv1.NetworkPolicy{}); err != nil {
+		return fmt.Errorf("left the stored %s, which admits every address on TCP 443, because the base NetworkPolicy could not be read: %w", calicoKindName, err)
+	}
+	return r.deleteOpenCalicoPolicy(ctx, ep)
+}
+
+// deleteOpenCalicoPolicy deletes a Calico policy found to admit every address, and
+// records that in an Event.
+func (r *EgressProxyReconciler) deleteOpenCalicoPolicy(ctx context.Context, ep *gmcv2.EgressProxy) error {
+	name := egressProxyFQDNPolicyName(ep)
+	if err := r.deleteCNIPolicy(ctx, ep.Namespace, name, calicoNetworkPolicyGVK); err != nil {
+		return fmt.Errorf("remove the stored %s, which admits every address on TCP 443: %w", calicoKindName, err)
+	}
+	logf.FromContext(ctx).Info("removed a stored Calico NetworkPolicy that admitted every address on TCP 443", "policy", name)
+	r.recordEvent(ep, corev1.EventTypeWarning, gmcv2.ReasonFQDNPolicyUnenforceable, "RemovePolicy",
+		"removed Calico NetworkPolicy %s, which admitted every address on TCP 443", name)
+	return nil
+}
+
+// storedFQDNPolicy returns the pool's FQDN policy of the given kind as the server holds
+// it, or nil if there is none or the cluster has no such kind.
+func (r *EgressProxyReconciler) storedFQDNPolicy(ctx context.Context, ep *gmcv2.EgressProxy, gvk schema.GroupVersionKind) (*unstructured.Unstructured, error) {
+	stored := &unstructured.Unstructured{}
+	stored.SetGroupVersionKind(gvk)
+	if err := r.Get(ctx, client.ObjectKey{Namespace: ep.Namespace, Name: egressProxyFQDNPolicyName(ep)}, stored); err != nil {
+		if apierrors.IsNotFound(err) || meta.IsNoMatchError(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return stored, nil
 }
 
 // calicoDestinationFields are the Calico rule fields that limit an Allow to some

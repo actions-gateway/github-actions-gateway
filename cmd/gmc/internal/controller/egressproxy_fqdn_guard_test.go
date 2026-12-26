@@ -3,15 +3,19 @@ package controller
 import (
 	"context"
 	"errors"
+	"net"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
@@ -117,6 +121,138 @@ func TestApplyFQDNPolicy_Calico(t *testing.T) {
 				require.ErrorIs(t, err, tc.deleteErr)
 			}
 			assert.Equal(t, tc.wantStored, storedCalicoPolicy(t, c, ep) != nil, "policy stored")
+		})
+	}
+}
+
+// An open policy from an earlier release goes in the first reconcile, whichever other
+// step of that reconcile fails.
+func TestEgressProxyReconcile_OpenCalicoPolicyGoesWhateverElseFails(t *testing.T) {
+	refused := errors.New("refused")
+	fqdn := func(ep *gmcv2.EgressProxy) { ep.Spec.EgressPolicyMode = gmcv2.EgressPolicyModeFQDN }
+	cidr := func(ep *gmcv2.EgressProxy) { ep.Spec.EgressPolicyMode = gmcv2.EgressPolicyModeCIDR }
+	is := func(kind string) func(client.Object) bool {
+		return func(obj client.Object) bool {
+			gvk, err := apiutil.GVKForObject(obj, egressProxyTestScheme(t))
+			return err == nil && gvk.Kind == kind && gvk.Group != calicoNetworkPolicyGVK.Group
+		}
+	}
+	for _, tc := range []struct {
+		name     string
+		mode     func(*gmcv2.EgressProxy)
+		backend  FQDNBackend
+		fails    func(client.Object) bool
+		listErr  error
+		noBase   bool
+		wantKept bool
+	}{
+		{name: "nothing else fails", mode: cidr, backend: FQDNBackendCalico},
+		{name: "backend moved to cilium, whose policy is refused", mode: fqdn, backend: FQDNBackendCilium, fails: is("CiliumNetworkPolicy")},
+		{name: "backend moved to gke, whose policy is refused", mode: fqdn, backend: FQDNBackendGKE, fails: is("FQDNNetworkPolicy")},
+		{name: "Deployment refused", mode: fqdn, backend: FQDNBackendCalico, fails: is("Deployment")},
+		{name: "Deployment refused after the move to CIDR", mode: cidr, backend: FQDNBackendCalico, fails: is("Deployment")},
+		{name: "certificate refused", mode: fqdn, backend: FQDNBackendCalico, fails: is("Secret")},
+		{name: "base policy refused", mode: cidr, backend: FQDNBackendCalico, fails: is("NetworkPolicy")},
+		{name: "gateways cannot be listed", mode: fqdn, backend: FQDNBackendCalico, listErr: refused},
+		{name: "base policy refused and none stored", mode: fqdn, backend: FQDNBackendCalico, fails: is("NetworkPolicy"), noBase: true, wantKept: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ep := newEP("shared", "team-a", tc.mode)
+			open := buildEgressProxyCalicoNetworkPolicy(ep, nil)
+			dropDomains(t, open)
+			objs := []client.Object{ep, open}
+			if !tc.noBase {
+				objs = append(objs, buildEgressProxyNetworkPolicy(ep, []net.IPNet{parseCIDR(t, "192.30.252.0/22")}))
+			}
+			fails := func(obj client.Object) bool { return tc.fails != nil && tc.fails(obj) }
+			c := fake.NewClientBuilder().WithScheme(egressProxyTestScheme(t)).WithObjects(objs...).WithStatusSubresource(ep).
+				WithInterceptorFuncs(interceptor.Funcs{
+					Create: func(ctx context.Context, w client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
+						if fails(obj) {
+							return refused
+						}
+						return w.Create(ctx, obj, opts...)
+					},
+					Patch: func(ctx context.Context, w client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+						if fails(obj) {
+							return refused
+						}
+						return w.Patch(ctx, obj, patch, opts...)
+					},
+					List: func(ctx context.Context, w client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+						if _, ok := list.(*gmcv2.ActionsGatewayList); ok && tc.listErr != nil {
+							return tc.listErr
+						}
+						return w.List(ctx, list, opts...)
+					},
+				}).Build()
+			r := &EgressProxyReconciler{Client: c, Scheme: c.Scheme(), IPCache: &IPRangeCache{}, ProxyImage: "proxy:test", FQDNBackend: tc.backend}
+			_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(ep)})
+			if tc.fails != nil || tc.listErr != nil {
+				require.ErrorIs(t, err, refused, "the case must fail the step it names")
+			}
+			stored := storedCalicoPolicy(t, c, ep)
+			assert.Equal(t, tc.wantKept, stored != nil && calicoEgressIsOpen(stored), "open policy stored")
+		})
+	}
+}
+
+// A policy the server will never accept must not stop the pool's other children.
+func TestEgressProxyReconcile_RefusedFQDNPolicyStallsNoOtherChild(t *testing.T) {
+	ep := newEP("shared", "team-a", func(ep *gmcv2.EgressProxy) { ep.Spec.EgressPolicyMode = gmcv2.EgressPolicyModeFQDN })
+	refused := apierrors.NewBadRequest(`strict decoding error: unknown field "spec.egress[4].destination.domains"`)
+	c := fake.NewClientBuilder().WithScheme(egressProxyTestScheme(t)).WithObjects(ep).WithStatusSubresource(ep).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Create: func(ctx context.Context, w client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
+				if obj.GetObjectKind().GroupVersionKind() == calicoNetworkPolicyGVK {
+					return refused
+				}
+				return w.Create(ctx, obj, opts...)
+			},
+		}).Build()
+	r := &EgressProxyReconciler{Client: c, Scheme: c.Scheme(), IPCache: &IPRangeCache{}, ProxyImage: "proxy:test",
+		FQDNBackend: FQDNBackendCalico, EnableServiceMonitor: true}
+	key := client.ObjectKeyFromObject(ep)
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: key})
+	require.ErrorIs(t, err, refused)
+
+	var got gmcv2.EgressProxy
+	require.NoError(t, c.Get(context.Background(), key, &got))
+	degraded := meta.FindStatusCondition(got.Status.Conditions, gmcv2.ConditionDegraded)
+	require.NotNil(t, degraded)
+	assert.Equal(t, gmcv2.ReasonFQDNPolicyUnenforceable, degraded.Reason)
+
+	sm := &unstructured.Unstructured{}
+	sm.SetGroupVersionKind(serviceMonitorGVK)
+	require.NoError(t, c.Get(context.Background(), client.ObjectKey{Namespace: ep.Namespace, Name: egressProxyMetricsServiceMonitorName(ep)}, sm),
+		"the ServiceMonitor is the step after the policy")
+}
+
+// The message says a pool has no policy only when that is so.
+func TestApplyFQDNPolicy_MessageSaysWhetherAPolicyRemains(t *testing.T) {
+	refused := apierrors.NewBadRequest(`strict decoding error: unknown field "spec.egress[1].toFQDNs"`)
+	for name, stored := range map[string]bool{"none stored": false, "an earlier one stored": true} {
+		t.Run(name, func(t *testing.T) {
+			ep := newEP("shared", "team-a", nil)
+			b := fake.NewClientBuilder().WithScheme(egressProxyTestScheme(t)).WithObjects(ep)
+			if stored {
+				b = b.WithObjects(buildEgressProxyCiliumNetworkPolicy(ep, []string{"ghes.example.com"}))
+			}
+			c := b.WithInterceptorFuncs(interceptor.Funcs{
+				Create: func(context.Context, client.WithWatch, client.Object, ...client.CreateOption) error { return refused },
+				Patch: func(context.Context, client.WithWatch, client.Object, client.Patch, ...client.PatchOption) error {
+					return refused
+				},
+			}).Build()
+			r := &EgressProxyReconciler{Client: c, Scheme: c.Scheme()}
+			err := r.applyFQDNPolicy(context.Background(), ep, buildEgressProxyCiliumNetworkPolicy(ep, nil))
+			require.ErrorIs(t, err, refused)
+			if stored {
+				assert.ErrorContains(t, err, "the policy it stored earlier stays in force")
+				assert.NotContains(t, err.Error(), "GitHub egress is denied")
+			} else {
+				assert.ErrorContains(t, err, "GitHub egress is denied")
+			}
 		})
 	}
 }
