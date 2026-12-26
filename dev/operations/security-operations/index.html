@@ -5976,7 +5976,10 @@ The exemption admits nothing new: the write it admits stores a spec byte-identic
    Re-run step 1 until it prints nothing.</p>
 </li>
 <li>
-<p><strong>Remove the class from the allowlist</strong> — take it out of the chart's <code>allowedPriorityClasses</code> value (which renders both the <code>--allowed-priority-classes</code> flag and the <code>PriorityClassAllowlist</code> CR) and upgrade the release.</p>
+<p><strong>Remove the class from the allowlist</strong> — take it out of the chart's <code>allowedPriorityClasses</code> value (which renders both the <code>--allowed-priority-classes</code> flag and the <code>PriorityClassAllowlist</code> CR) and upgrade the release.
+   An infra class comes out of <code>allowedInfraPriorityClasses</code> the same way.
+   A GMC pod started with the old flag admits the class until it exits, which is several seconds after <code>kubectl rollout status</code> returns, so the removal is complete once no old GMC pod is left, <code>Terminating</code> ones included.
+   A class that only the CR lists stops being admitted on the next watch event, by terminating pods too.</p>
 </li>
 <li>
 <p><strong>Delete the <code>PriorityClass</code> object last</strong>, if you are retiring it entirely.
