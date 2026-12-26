@@ -508,11 +508,10 @@ const (
 	// rejected by the namespace ResourceQuota now (observed, from the Deployment's
 	// ReplicaFailure condition).
 	ConditionProxyQuotaExceeded = "ProxyQuotaExceeded"
-	// ConditionEgressRulesStale is True when the shared GitHub IP-range refresh loop's
-	// last success is older than the staleness window, so a CIDR-mode proxy's egress
-	// NetworkPolicy allowlist may have drifted from GitHub's published ranges. False in
-	// the no-evidence cases: an unmanaged NetworkPolicy, a non-CIDR (FQDN) egress mode,
-	// or before the first refresh completes.
+	// ConditionEgressRulesStale is True when the GitHub IP ranges or storage account names
+	// an egress allowlist carries were last read from GitHub longer ago than the staleness
+	// window, or none have loaded, so the allowlist may have drifted from what GitHub
+	// publishes. False where it carries neither.
 	ConditionEgressRulesStale = "EgressRulesStale"
 
 	// ConditionGitHubEgressIncomplete is True when a proxy pool's egress allowlist

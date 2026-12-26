@@ -102,6 +102,7 @@ It does **not** hold `resourcequotas`/`limitranges` write verbs: the namespace `
   Because the periodic interval is 24 hours, the reconciler retries the initial fetch on a capped exponential backoff (1s→30s) until it succeeds rather than waiting a full interval after a transient failure or stall; the subsequent patch pass repairs any `NetworkPolicy` created with the empty cache during the retry window.
   Tenants running Cilium or Calico with FQDN-based egress policies can opt out of this feature via `spec.proxy.managedNetworkPolicy: false`.
   The same response names the Azure storage accounts Actions uses, which the reconciler caches and persists beside the ranges; the `EgressProxy` reconciler puts them in FQDN-mode policies and CONNECT allowlists, and requeues those pools when the set changes.
+  A replica taking the lead reads the persisted copy before that reconciler starts, so a failover does not program pools from a standby's older cache.
   The fetcher is abstracted behind a `GitHubIPRangeFetcher` interface (default implementation calls `https://api.github.com/meta`) so integration tests can inject a stub without network access:
 
 ```go

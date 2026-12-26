@@ -141,25 +141,32 @@ func TestEvalEgressProxyEgressRulesStale(t *testing.T) {
 		blobEgress GitHubBlobEgress
 		refreshed  time.Duration // age of the last refresh; zero is never
 		blobHosts  []string
+		namedAgo   time.Duration // age of blobHosts; zero is with the last refresh
 		wantStale  bool
 		wantReason string
 		wantIn     string
 	}{
-		{"FQDN mode before any refresh", fqdn, "", 0, nil, true, gmcv2.ReasonRefreshNeverSucceeded, "no GitHub storage account names"},
-		{"FQDN mode refreshed without account names", fqdn, "", time.Hour, nil, true, gmcv2.ReasonRefreshNeverSucceeded, "no GitHub storage account names"},
-		{"FQDN mode refreshed", fqdn, "", time.Hour, []string{blobHostA}, false, gmcv2.ReasonRefreshCurrent, "refreshed 1h"},
-		{"FQDN mode past the threshold", fqdn, "", 50 * time.Hour, []string{blobHostA}, true, gmcv2.ReasonRefreshStalled, "storage account names last refreshed 50h"},
-		{"FQDN mode with the wildcard refreshes nothing", fqdn, GitHubBlobEgressWildcard, 0, nil, false, gmcv2.ReasonRefreshPending, "nothing refreshed"},
-		{"CIDR mode with a CONNECT allowlist needs the names", connect, "", time.Hour, nil, true, gmcv2.ReasonRefreshNeverSucceeded, "no GitHub storage account names"},
-		{"CIDR mode with a CONNECT allowlist before any refresh names the ranges", connect, "", 0, nil, true, gmcv2.ReasonRefreshNeverSucceeded, "GitHub egress is denied"},
-		{"CIDR mode without one does not", egressProxy("team-a"), "", time.Hour, nil, false, gmcv2.ReasonRefreshCurrent, "refreshed 1h"},
+		{"FQDN mode before any refresh", fqdn, "", 0, nil, 0, true, gmcv2.ReasonRefreshNeverSucceeded, "no GitHub storage account names"},
+		{"FQDN mode refreshed without account names", fqdn, "", time.Hour, nil, 0, true, gmcv2.ReasonRefreshNeverSucceeded, "no GitHub storage account names"},
+		{"FQDN mode refreshed", fqdn, "", time.Hour, []string{blobHostA}, 0, false, gmcv2.ReasonRefreshCurrent, "refreshed 1h"},
+		{"FQDN mode past the threshold", fqdn, "", 50 * time.Hour, []string{blobHostA}, 0, true, gmcv2.ReasonRefreshStalled, "storage accounts 50h"},
+		{"FQDN mode with the wildcard refreshes nothing", fqdn, GitHubBlobEgressWildcard, 0, nil, 0, false, gmcv2.ReasonRefreshPending, "nothing refreshed"},
+		{"CIDR mode with a CONNECT allowlist needs the names", connect, "", time.Hour, nil, 0, true, gmcv2.ReasonRefreshNeverSucceeded, "no GitHub storage account names"},
+		{"CIDR mode with a CONNECT allowlist before any refresh names the ranges", connect, "", 0, nil, 0, true, gmcv2.ReasonRefreshNeverSucceeded, "GitHub egress is denied"},
+		{"CIDR mode without one does not", egressProxy("team-a"), "", time.Hour, nil, 0, false, gmcv2.ReasonRefreshCurrent, "refreshed 1h"},
+		{"FQDN mode with frozen names and fresh ranges", fqdn, "", time.Hour, []string{blobHostA}, 50 * time.Hour, true, gmcv2.ReasonRefreshStalled, "storage accounts 50h"},
+		{"CIDR mode with a CONNECT allowlist, frozen names and fresh ranges", connect, "", time.Hour, []string{blobHostA}, 50 * time.Hour, true, gmcv2.ReasonRefreshStalled, "storage accounts 50h"},
+		{"CIDR mode without one ignores frozen names", egressProxy("team-a"), "", time.Hour, []string{blobHostA}, 50 * time.Hour, false, gmcv2.ReasonRefreshCurrent, "refreshed 1h"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cache := &IPRangeCache{}
 			if tc.refreshed > 0 {
 				cache.MarkRefreshed(now.Add(-tc.refreshed))
 			}
-			cache.SetBlobHosts(tc.blobHosts)
+			if tc.namedAgo == 0 {
+				tc.namedAgo = tc.refreshed
+			}
+			cache.SetBlobHosts(tc.blobHosts, now.Add(-tc.namedAgo))
 			r := &EgressProxyReconciler{IPCache: cache, EgressStaleThreshold: 49 * time.Hour, GitHubBlobEgress: tc.blobEgress}
 			es := r.evalEgressProxyEgressRulesStale(tc.ep, now)
 			assert.Equal(t, tc.wantStale, es.stale)

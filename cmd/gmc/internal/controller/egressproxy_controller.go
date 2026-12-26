@@ -75,7 +75,11 @@ type EgressProxyReconciler struct {
 	// perform network I/O. A nil cache or empty snapshot is tolerated — the
 	// IPRangeReconciler patches any NetworkPolicy created without CIDRs once its
 	// first fetch lands (the same contract as ActionsGatewayV2Reconciler).
-	IPCache    *IPRangeCache
+	IPCache *IPRangeCache
+	// IPStore, when set, is read into IPCache before this controller's workers start,
+	// so a replica taking the lead does not program pools from a cache as old as its
+	// own process.
+	IPStore    *IPRangeStore
 	ProxyImage string
 	// APIReader is the manager's uncached reader, used for every read of a projected
 	// cross-namespace share ConfigMap (§H.9). It must not be the cached client: the
@@ -787,6 +791,7 @@ func (r *EgressProxyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		).
 		WatchesRawSource(source.Func(r.requeueProjectedPools)).
 		WatchesRawSource(source.Func(r.requeueOnBlobHostChange)).
+		WatchesRawSource(r.IPStore.SeedOnStart(r.IPCache)).
 		Named("egressproxy")
 	return b.Complete(r)
 }

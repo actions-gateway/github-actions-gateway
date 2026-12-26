@@ -3,6 +3,7 @@
 package integration_test
 
 import (
+	"context"
 	"net"
 	"strings"
 	"testing"
@@ -20,6 +21,10 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/config"
+	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 )
 
 // These tests exercise the CNI-native FQDN egress opt-in on the v2 EgressProxy
@@ -463,6 +468,114 @@ func TestV2_EgressProxy_PublishedBlobHostsRefresh(t *testing.T) {
 		policy, connect := blobHosts()
 		return [][]string{policy, connect}
 	}, 20*time.Second, 100*time.Millisecond).Should(gomega.Equal([][]string{{hostA, hostB}, {hostA, hostB}}))
+}
+
+// slowReader delays every Get, so a pool reconciled before the read returns shows.
+type slowReader struct {
+	client.Reader
+	delay time.Duration
+}
+
+func (r slowReader) Get(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+	time.Sleep(r.delay)
+	return r.Reader.Get(ctx, key, obj, opts...)
+}
+
+// TestV2_EgressProxy_FailoverKeepsBlobHosts fails a leader-elected GMC over to a standby
+// that started before anything was persisted. The standby never completes a fetch, so the
+// pool keeps its storage accounts only if the standby reads the persisted copy before it
+// reconciles.
+func TestV2_EgressProxy_FailoverKeepsBlobHosts(t *testing.T) {
+	const (
+		ns    = "v2-ep-blob-failover"
+		hostA = "productionresultssa0.blob.core.windows.net"
+		hostB = "productionresultssa1.blob.core.windows.net"
+	)
+	createNamespace(t, ns)
+	store := func(delay time.Duration) *controller.IPRangeStore {
+		return &controller.IPRangeStore{
+			Reader: slowReader{k8sClient, delay}, Writer: k8sClient,
+			Namespace: ns, Name: controller.IPRangeStoreName, MaxAge: 49 * time.Hour,
+		}
+	}
+	start := func(ipCache *controller.IPRangeCache, ipStore *controller.IPRangeStore) (ctrl.Manager, *reconcileCounter, context.CancelFunc) {
+		mgrCtx, cancel := context.WithCancel(ctx)
+		t.Cleanup(cancel)
+		lease, renew, retry, skip := 4*time.Second, 3*time.Second, 200*time.Millisecond, true
+		mgr, err := ctrl.NewManager(testEnv.Config, ctrl.Options{
+			Scheme:                        testScheme,
+			Metrics:                       metricsserver.Options{BindAddress: "0"},
+			HealthProbeBindAddress:        "0",
+			LeaderElection:                true,
+			LeaderElectionID:              "blob-failover",
+			LeaderElectionNamespace:       ns,
+			LeaderElectionReleaseOnCancel: true,
+			LeaseDuration:                 &lease,
+			RenewDeadline:                 &renew,
+			RetryPeriod:                   &retry,
+			Controller:                    config.Controller{SkipNameValidation: &skip},
+			Cache:                         gmcCacheOptions(nil),
+			NewClient:                     controller.NewManagedChildClient,
+		})
+		require.NoError(t, err)
+		counter := newReconcileCounter(mgr.GetClient())
+		require.NoError(t, (&controller.EgressProxyReconciler{
+			Client: counter, APIReader: mgr.GetAPIReader(), Scheme: mgr.GetScheme(),
+			IPCache: ipCache, IPStore: ipStore, ProxyImage: "proxy:test",
+			FQDNBackend: controller.FQDNBackendCilium, EgressAllowlist: egressTestAllowlist,
+			Recorder: mgr.GetEventRecorder("egressproxy-controller"),
+		}).SetupWithManager(mgr))
+		go func() { _ = mgr.Start(mgrCtx) }()
+		return mgr, counter, cancel
+	}
+	elected := func(mgr ctrl.Manager) bool {
+		select {
+		case <-mgr.Elected():
+			return true
+		default:
+			return false
+		}
+	}
+
+	leaderCache := &controller.IPRangeCache{}
+	leader, _, stopLeader := start(leaderCache, store(0))
+	require.Eventually(t, func() bool { return elected(leader) }, 20*time.Second, 50*time.Millisecond)
+	standbyCache := &controller.IPRangeCache{}
+	standby, reconciles, _ := start(standbyCache, store(2*time.Second))
+
+	_, cidr, err := net.ParseCIDR("140.82.112.0/20")
+	require.NoError(t, err)
+	fetcher := &stubIPFetcher{cidrs: []net.IPNet{*cidr}, blobHosts: []string{hostA, hostB}}
+	(&controller.IPRangeReconciler{Client: k8sClient, Fetcher: fetcher, Cache: leaderCache, Store: store(0)}).ReconcileNow(ctx)
+
+	ep := &gmcv2.EgressProxy{
+		ObjectMeta: metav1.ObjectMeta{Name: egressProxyName, Namespace: ns},
+		Spec:       gmcv2.EgressProxySpec{EgressPolicyMode: gmcv2.EgressPolicyModeFQDN},
+	}
+	require.NoError(t, k8sClient.Create(ctx, ep))
+	t.Cleanup(func() { _ = k8sClient.Delete(ctx, ep) })
+	policy := func() *unstructured.Unstructured {
+		var u *unstructured.Unstructured
+		require.Eventually(t, func() bool {
+			var err error
+			u, err = getCNIPolicy(t, ns, egressProxyName+"-proxy-fqdn", ciliumGVK)
+			return err == nil
+		}, 20*time.Second, 100*time.Millisecond)
+		return u
+	}
+	before := policy()
+	require.Subset(t, ciliumPolicyFQDNEntries(t, before), []string{hostA, hostB})
+	require.False(t, elected(standby), "the standby must not lead yet")
+	require.Empty(t, standbyCache.BlobHosts(), "the standby must hold nothing yet")
+
+	stopLeader()
+	require.Eventually(t, func() bool { return elected(standby) }, 20*time.Second, 50*time.Millisecond)
+	require.Eventually(t, func() bool { return reconciles.startedIn(ns) > 0 }, 20*time.Second, 50*time.Millisecond, "the new leader must reconcile the pool")
+	reconciles.waitIdle(t, ns, time.Second)
+
+	after := policy()
+	assert.Subset(t, ciliumPolicyFQDNEntries(t, after), []string{hostA, hostB})
+	assert.Equal(t, before.GetGeneration(), after.GetGeneration(), "the takeover must not rewrite the policy, even briefly")
 }
 
 func TestV2_EgressProxy_FQDNModeCalico(t *testing.T) {
