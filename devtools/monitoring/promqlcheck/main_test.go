@@ -476,3 +476,29 @@ func TestExtraPathOfUnknownTypeErrors(t *testing.T) {
 		t.Fatal("want an error for a .yaml extra path, got nil")
 	}
 }
+
+func TestReferenceDocSkippedBlockFails(t *testing.T) {
+	second := "\n```yaml\ngroups:\n  - name: second\n    rules:\n      - alert: Second\n        expr: up == 0\n```\n"
+	for name, tc := range map[string]struct {
+		block string
+		want  int
+	}{
+		"clean second block": {second, 0},
+		"yml fence":          {strings.Replace(second, "```yaml", "```yml", 1), 1},
+		"block not yaml":     {strings.Replace(second, "expr: up", "expr: [up", 1), 1},
+		"rules key misspelt": {strings.Replace(second, "rules:", "rulez:", 1), 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			findings, _, err := runReference(t, goodReference+tc.block)
+			if err != nil {
+				t.Fatalf("run: %v", err)
+			}
+			if len(findings) != tc.want {
+				t.Fatalf("want %d finding(s), got %v", tc.want, findings)
+			}
+			if tc.want == 1 && !strings.Contains(findings[0], "parsed 2 of the 3 rules written in it") {
+				t.Fatalf("want the count mismatch, got %v", findings)
+			}
+		})
+	}
+}

@@ -187,8 +187,16 @@ func checkReferenceDoc(path string, raw []byte) ([]string, int, error) {
 	if rules == 0 {
 		return []string{fmt.Sprintf("%s: no rule found in its groups: the reference check is not exercising anything", path)}, 0, nil
 	}
-	return checkExprs(path, groups), rules, nil
+	findings := checkExprs(path, groups)
+	if written := len(ruleEntry.FindAll(raw, -1)); written != rules {
+		findings = append(findings, fmt.Sprintf("%s: parsed %d of the %d rules written in it: a rule block is not fenced as ```yaml, does not decode, or has no top-level `groups:`", path, rules, written))
+	}
+	return findings, rules, nil
 }
+
+// ruleEntry matches the first line of a rule in raw text, so it counts a rule
+// that sits in a block docBlocks skips.
+var ruleEntry = regexp.MustCompile(`(?m)^\s*-\s+(?:alert|record):`)
 
 // checkExprs parses every expression. A recording rule's expression is checked
 // too: it is the same PromQL and the same silent-failure mode.

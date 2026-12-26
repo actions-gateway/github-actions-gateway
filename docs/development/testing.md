@@ -4784,6 +4784,7 @@ Row titles are compared, because a row title is the heading an operator matches 
 `deploy/monitoring/prometheusrule.yaml` is appliable, since its README tells an operator to `kubectl apply` it, but nothing parsed its PromQL, so a malformed expression merged and then silently never fired: the failure the alerts exist to catch, arriving through the alerts.
 It runs five checks, because the artifacts can be wrong in five ways that all read as healthy: every rule's expression parses, the alerting doc reproduces the shipped rules exactly, every alert's `runbook_url` resolves to a runbook heading, every Grafana panel target's expression parses, and every rule in the `actions-gateway-security` group of [security-operations.md](../operations/security-operations.md) parses.
 That last group is an example operators copy and tune rather than a shipped rule, so only its expressions are checked: it needs no `runbook_url` and no twin in the rule file.
+The check also fails when it parses fewer of those rules than the doc writes, which is what a block fenced as `yml` or one that does not decode would otherwise hide.
 The pass line prints how many panel queries and reference rules were parsed, so a walk that stops reaching them shows as a falling count.
 Parsing does not prove a rule can fire: an expression that selects a series nobody exports still passes.
 
