@@ -2952,6 +2952,14 @@ What rules out the alternative reading — a re-run attempted and refused — is
 
 `agcPodIdentity` (the AGC Deployment's sorted pod UIDs) is the pin the scale-set recovery spec uses: an unchanged pin turns "no re-run" into a real failure worth reporting, and a changed one says the attempt measured nothing, so the spec re-stages rather than asserting on it.
 
+### Rolling the GMC in e2e
+
+**After any change that rolls the Gateway Manager Controller (GMC), call `waitForGMCRollout` before anything creates a tenant.** `kubectl rollout status` ignores terminating pods, and a terminating GMC leader keeps reconciling for 5 seconds with the environment it started with.
+A gateway created in that window is built by the outgoing GMC, so the spec tests a control plane configured the old way (Q1519).
+
+The helper, in [`e2e_suite_test.go`](../../cmd/gmc/test/e2e/e2e_suite_test.go), also waits for every replaced pod to be gone and for a current pod to hold the leader lease.
+It needs both: the lease alone says nothing about a replaced standby that is still answering admission requests, and the pods alone can be gone before a new leader exists.
+
 ### Script tests: neutralize the clock, never measure it
 
 The `scripts/` tier is the **most load-contended in the repo**: `make scripts-test` runs every `scripts/` suite concurrently through [`scripts/ci/run-parallel.sh`](../../scripts/ci/run-parallel.sh) (`make list-script-tests` names them), inside a `make check` that is already saturating the machine with the Go tests.

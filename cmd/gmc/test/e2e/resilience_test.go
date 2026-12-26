@@ -77,14 +77,7 @@ var _ = Describe("E2E_GMC_Resilience", Ordered, Serial, func() {
 		_, err := utils.Run(cmd)
 		Expect(err).NotTo(HaveOccurred())
 
-		By("waiting for GMC to be ready again")
-		cmd = exec.Command("kubectl", "rollout", "status",
-			"deployment/gmc-controller-manager",
-			"-n", gmcNamespace,
-			"--timeout=3m",
-		)
-		_, err = utils.Run(cmd)
-		Expect(err).NotTo(HaveOccurred())
+		waitForGMCRollout()
 
 		By("verifying proxy and AGC deployments still exist")
 		Expect(utils.ResourceExists("deployment", tenantNS, proxyName)).To(BeTrue())

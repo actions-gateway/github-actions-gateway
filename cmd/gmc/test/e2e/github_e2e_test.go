@@ -117,14 +117,7 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 		_, err = utils.Run(cmd)
 		Expect(err).NotTo(HaveOccurred(), "set GMC env vars for real GitHub")
 
-		By("waiting for GMC rollout to settle after env change")
-		cmd = exec.Command("kubectl", "rollout", "status",
-			"deployment/gmc-controller-manager",
-			"-n", gmcNamespace,
-			"--timeout=3m",
-		)
-		_, err = utils.Run(cmd)
-		Expect(err).NotTo(HaveOccurred())
+		waitForGMCRollout()
 
 		utils.CreateNamespace(tenantNS, nil)
 		utils.CreateGitHubAppSecret(tenantNS, secretName, creds.appID, creds.installationID, creds.privateKeyPEM)
@@ -179,7 +172,9 @@ var _ = Describe("E2E_GitHub_RealDispatch", Ordered, Label("github-real", realGi
 			fmt.Sprintf("AGC_EXTRA_STUB_AUTH_URL=%s/token", fakegithubBaseURL),
 			fmt.Sprintf("AGC_EXTRA_STUB_BROKER_URL=%s", fakegithubBaseURL),
 		)
-		_, _ = utils.Run(cmd)
+		_, err := utils.Run(cmd)
+		Expect(err).NotTo(HaveOccurred(), "restore fakegithub env vars on the GMC")
+		waitForGMCRollout()
 	})
 
 	SetDefaultEventuallyTimeout(10 * time.Minute)
