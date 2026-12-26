@@ -3,6 +3,7 @@ package provisioner
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -417,4 +418,150 @@ func TestLedgerTimeout_ATimedOutUnknownKillIsReportedOnce(t *testing.T) {
 			assert.Zero(t, f.reruns())
 		})
 	}
+}
+
+// TestLedgerTimeout_AClaimTimedOutDuringASweepIsStillWatched: the claim times out while a
+// sweep is ending the set's watch, and is still recovered with its pod gone.
+func TestLedgerTimeout_AClaimTimedOutDuringASweepIsStillWatched(t *testing.T) {
+	for _, fate := range []writeFate{fateLanded, fateLate} {
+		t.Run(string(fate), func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			pod := evicted(scaleSetWorkerPod(scaleSetPodName("gpu", "job1"), identityAnnotations()))
+			f := newTimeoutFixture(t, pod)
+			// The sweep reads the failure ledger for an open claim, after it copied the watch.
+			require.NoError(t, f.claimDisruptionRecovery(ctx, f.target, "old", "", recoveryCauseDeletion, &claimedWorker{RunID: "7"}))
+			_, _, err := f.reserveScaleSetRerun(ctx, f.target, "7", &rerunDisruption{key: "old", failedAttempt: 1}, recoveryCauseDeletion, 2, nil)
+			require.NoError(t, err)
+			f.watchInterrupted(f.target)
+			f.clock.advance(interruptedWatch)
+
+			var during sync.Once
+			f.APIReader = interceptor.NewClient(f.Client.(client.WithWatch), interceptor.Funcs{
+				Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+					if key.Name == scaleSetRerunLedgerConfigMapName("gpu") {
+						during.Do(func() {
+							f.api.hang(scaleSetRecoveryClaimsConfigMapName("gpu"), fate, 1)
+							f.scan(t)
+							f.api.deliverLate()
+							require.NoError(t, f.Client.Delete(ctx, pod.DeepCopy()))
+						})
+					}
+					return c.Get(ctx, key, obj, opts...)
+				},
+			})
+			f.sweepInterruptedRecoveries(ctx)
+			require.Len(t, f.api.reached, 1, "the claim must have hung")
+			require.Contains(t, openClaims(t, f.Provisioner, f.target), pod.Name)
+
+			f.settle(t)
+			assert.Equal(t, int64(1), f.reruns())
+			assert.Empty(t, openClaims(t, f.Provisioner, f.target))
+		})
+	}
+}
+
+// TestLedgerTimeout_ATimedOutReleaseStillReRunsTheRest: recording the re-run of one killed
+// matrix leg times out, and what is left of the run is re-run as without the timeout.
+func TestLedgerTimeout_ATimedOutReleaseStillReRunsTheRest(t *testing.T) {
+	const none writeFate = "no timeout"
+	for _, tc := range []struct {
+		name   string
+		more   []runJob
+		killed []string
+		want   []string
+	}{
+		{"cancelled siblings", nil, []string{"a"}, []string{"r-a", "failed-jobs"}},
+		{"another matrix that lost a leg", []runJob{
+			{name: "x", runner: "r-x", conclusion: "failure"},
+			{name: "y", runner: "r-y", conclusion: "cancelled"},
+			{name: "gatex", runner: "r-gatex", conclusion: "failure", needs: []string{"x", "y"}, gate: true},
+		}, []string{"a", "x"}, []string{"r-a", "r-x", "failed-jobs"}},
+	} {
+		for _, fate := range append([]writeFate{none}, writeFates...) {
+			t.Run(tc.name+", "+string(fate), func(t *testing.T) {
+				t.Parallel()
+				p, runs, target, clock, _ := jobsFixture(t, matrixJobs("cancelled", "cancelled", tc.more...)...)
+				target.spec.MaxEvictionRetries = 3
+				for _, job := range tc.killed {
+					parkKill(p, target, "pod-"+job, job, "r-"+job)
+				}
+				api := newHungAPI(t)
+				p.Client = interceptor.NewClient(p.Client.(client.WithWatch), api.funcs())
+				p.ledgerWriteContext = newExpiringContext
+				p.EvictionRerunRetryInterval = time.Millisecond
+				var once sync.Once
+				p.Client = interceptor.NewClient(p.Client.(client.WithWatch), interceptor.Funcs{
+					Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
+						cm, isCM := obj.(*corev1.ConfigMap)
+						if isCM && fate != none && strings.Contains(cm.Data[rerunLedgerDataKey], `"startedAttempt"`) {
+							once.Do(func() { api.hang(cm.Name, fate, 1) })
+						}
+						return c.Update(ctx, obj, opts...)
+					},
+				})
+				for range 6 {
+					runs.conclude()
+					clock.advance(10 * time.Minute)
+					for _, done := range p.sweepPendingReruns(context.Background()) {
+						<-done
+					}
+					api.deliverLate()
+				}
+				if fate != none {
+					require.Len(t, api.reached, 1, "the release's write must have hung")
+				}
+				assert.Equal(t, tc.want, runs.accepted())
+				assert.Empty(t, readLedger(t, p, target).Pending)
+				assert.Empty(t, target.events)
+			})
+		}
+	}
+}
+
+// TestLedgerTimeout_ATimedOutExpiryIsReportedOnce: ending an abandoned run's wait times out,
+// and the operator is told once that the run was not re-run.
+func TestLedgerTimeout_ATimedOutExpiryIsReportedOnce(t *testing.T) {
+	for _, fate := range writeFates {
+		t.Run(string(fate), func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			f := newAbandonedWaitFixture(t)
+			p := f.newP()
+			f.abandon(p)
+			require.Len(t, f.parked(t, p), 1)
+			f.target.events = nil
+			api := newHungAPI(t)
+			p.Client = interceptor.NewClient(p.Client.(client.WithWatch), api.funcs())
+			p.ledgerWriteContext = newExpiringContext
+			f.clock.advance(defaultAbandonedRerunWaitWindow)
+
+			api.hang(scaleSetRerunLedgerConfigMapName("gpu"), fate, 1)
+			for range 3 {
+				sweepAndWait(t, p, ctx, 0)
+				api.deliverLate()
+			}
+			require.Len(t, api.reached, 1, "ending the wait must have hung")
+			assert.Equal(t, []string{"AbandonedRunRerunExpired"}, f.target.events)
+			assert.Equal(t, float64(1), testutil.ToFloat64(p.Metrics.AbandonedRunRerunWaits.WithLabelValues("team-a", "gpu", abandonedRerunOutcomeExpired)))
+			assert.Empty(t, f.parked(t, p))
+		})
+	}
+}
+
+// TestAbandonedWait_ExpiryIsReportedByTheProcessThatEndsIt: a wait another process ended is
+// not reported again.
+func TestAbandonedWait_ExpiryIsReportedByTheProcessThatEndsIt(t *testing.T) {
+	ctx := context.Background()
+	f := newAbandonedWaitFixture(t)
+	first, second := f.newP(), f.newP()
+	f.abandon(first)
+	require.NoError(t, second.AdoptPendingReruns(ctx, f.target))
+	require.Len(t, second.pendingAbandonedRerunKeys(), 1)
+	f.target.events = nil
+	f.clock.advance(defaultAbandonedRerunWaitWindow)
+	sweepAndWait(t, first, ctx, 0)
+	sweepAndWait(t, second, ctx, 0)
+	assert.Equal(t, []string{"AbandonedRunRerunExpired"}, f.target.events)
+	assert.Empty(t, second.pendingAbandonedRerunKeys())
 }

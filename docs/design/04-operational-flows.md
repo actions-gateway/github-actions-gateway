@@ -713,7 +713,7 @@ So an update gets 10 seconds from when it takes the mutex, conflicts included, w
 Without that limit, one apiserver call that never answered stopped the recovery bookkeeping of every other set until it returned.
 Ten seconds is a third of the 30 the watch path has for a whole recovery, so a claim that waits behind one stalled update still has time to be made.
 
-A write cut off this way can have been applied, or be applied later, so none of its callers may read the timeout as "nothing was recorded":
+A write cut off this way can have been applied, or be applied later, so where a re-run or its report depends on the answer, the timeout is not read as "nothing was recorded":
 
 | What timed out | What the AGC does |
 |---|---|
@@ -722,6 +722,16 @@ A write cut off this way can have been applied, or be applied later, so none of 
 | Recording a disruption to wait for its runner's start, or taking it back when the start comes | Leaves the claim open and watches it. The sweeper ends the wait if it is in the ledger, and recovers the worker from its claim if it is not |
 | Claiming an out-of-memory kill whose start never came | Reports the kill as if the claim was recorded, since a recorded one stops a later scan from reporting it |
 | Recording a raised memory limit | Withholds the re-run and reports it for a manual one, as for any other failed write |
+| Recording the attempt a killed job's own re-run started | Makes the write again until it is answered. Without it the next sweep takes that attempt for somebody else's, and drops the jobs GitHub cancelled beside the killed one |
+| Ending an abandoned run's wait when its window closes | Keeps the wait for the next pass, and reports the expiry then even if the ledger no longer holds it |
+
+Every other update is treated as any failed write:
+
+- Ending a claim leaves it open, so another process may repeat the recovery, which finds the slot already taken.
+- Dropping a parked re-run is repeated at its next turn, along with any Event that turn records.
+- An abandoned run's wait that could not be parked stays in this process's memory.
+- A force-cancel that could not be recorded reads as a user's cancel, which withholds the re-run.
+- A completion record or pairing is missed, and flaky-job detection with it.
 
 A claim that was not recorded, for a pod that is gone before the next scan, is still lost, and its Event says to check the run.
 

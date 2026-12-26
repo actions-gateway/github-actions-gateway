@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -69,6 +70,9 @@ type pendingAbandonedRerun struct {
 	// parked reports that the wait is also held in the owner's failure ledger, which is
 	// then where it is claimed: a restarted AGC or another replica may hold it too.
 	parked bool
+	// removalTimedOut reports that a claim of the parked wait timed out, so the ledger no
+	// longer holding it does not mean another process ended it.
+	removalTimedOut bool
 }
 
 // abandonedWait is a pendingAbandonedRerun as the failure ledger holds it, keyed by run ID.
@@ -214,10 +218,11 @@ func (p *Provisioner) takeAbandonedRerun(ctx context.Context, key abandonedRerun
 		return held
 	})
 	if err != nil {
+		e.removalTimedOut = e.removalTimedOut || errors.Is(err, errLedgerTimedOut)
 		p.adoptAbandonedRerun(key, e)
 		return e, false, err
 	}
-	return e, held, nil
+	return e, held || e.removalTimedOut, nil
 }
 
 // pendingAbandonedRerunKeys snapshots the waiting keys so the sweep does not hold the

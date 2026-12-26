@@ -334,7 +334,8 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 		p.recordRerunFailure(target, e.RunID, e.Cause, reason, err)
 	}
 	drop := func() {
-		p.pendingSets.settle(entry, runKey, p.finishPendingRerun(ctx, target, key, e, nil, startedJob{}, releaseReadings{}, log))
+		gone, _ := p.finishPendingRerun(ctx, target, key, e, nil, startedJob{}, releaseReadings{}, log)
+		p.pendingSets.settle(entry, runKey, gone)
 	}
 	expire := func(readErr error) {
 		err := fmt.Errorf("the run did not conclude within %s of the job failing", pendingRerunMaxWait)
@@ -495,7 +496,16 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 		}
 		// Dropped only once the release has finished, so a restart mid-release releases
 		// it again and the reservation resumes rather than reserving a second slot.
-		p.pendingSets.settle(entry, runKey, p.finishPendingRerun(context.WithoutCancel(ctx), target, key, e, rest, started, releaseReadings{ownNames, dependentNames}, log))
+		for {
+			gone, err := p.finishPendingRerun(context.WithoutCancel(ctx), target, key, e, rest, started, releaseReadings{ownNames, dependentNames}, log)
+			if !errors.Is(err, errLedgerTimedOut) {
+				p.pendingSets.settle(entry, runKey, gone)
+				return
+			}
+			// Unrecorded, the attempt this release started reads as somebody else's re-run at
+			// the next sweep, which drops the jobs cancelled beside the killed one.
+			<-p.rerunRetryTick()
+		}
 	}()
 	return done, true
 }
@@ -530,10 +540,10 @@ func notReRun(workers []killedWorker, jobs []workflowJobSummary, run runState) [
 
 // finishPendingRerun leaves rest parked of the entry at key, e as its turn read it, and
 // records the single-job re-run started and what the turn read. It deletes the entry where
-// rest is empty and started is zero, reporting whether the entry is gone.
-func (p *Provisioner) finishPendingRerun(ctx context.Context, target Target, key string, e pendingRerun, rest []killedWorker, started startedJob, read releaseReadings, log *slog.Logger) bool {
-	gone := false
-	err := p.updateRerunLedger(ctx, target, func(l *rerunLedger, _ time.Time) bool {
+// rest is empty and started is zero, reporting whether the entry is gone. A call that
+// timed out can be repeated: the entry ends the same whether or not that call was recorded.
+func (p *Provisioner) finishPendingRerun(ctx context.Context, target Target, key string, e pendingRerun, rest []killedWorker, started startedJob, read releaseReadings, log *slog.Logger) (gone bool, err error) {
+	err = p.updateRerunLedger(ctx, target, func(l *rerunLedger, _ time.Time) bool {
 		r := l.Pending[key]
 		if gone = r == nil || r.Disruption != e.Disruption; gone {
 			return false
@@ -560,9 +570,9 @@ func (p *Provisioner) finishPendingRerun(ctx context.Context, target Target, key
 		return true
 	})
 	if err != nil {
-		log.Warn("could not remove a finished parked re-run from the failure ledger; a later sweep retries it",
+		log.Warn("could not update a parked re-run in the failure ledger after its turn; will retry",
 			"entry", key, "error", err)
-		return false
+		return false, err
 	}
-	return gone
+	return gone, nil
 }
