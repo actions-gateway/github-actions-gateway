@@ -1416,12 +1416,12 @@ func (r *ActionsGatewayV2Reconciler) reconcileDelete(ctx context.Context, ag *gm
 	return ctrl.Result{}, r.Update(ctx, ag)
 }
 
-// SetupWithManager wires the v2 ActionsGateway reconciler: it owns the AGC
-// Deployment (so its readiness change refreshes status), receives credential
-// Secret events through SecretWatches (metadata-only, per tenant
-// namespace), and watches EgressProxy so a
-// gateway sitting Ready=False/ProxyNotFound flips when its defaultProxyRef'd proxy
-// appears.
+// SetupWithManager wires the v2 ActionsGateway reconciler. It watches the children it
+// applies, so one deleted or edited out of band is restored at once: the NetworkPolicies
+// are the workers' only egress restriction. Not watched: the metrics Secrets, the
+// ServiceMonitor, and the VerticalPodAutoscaler, whose CRD may be absent like the
+// ServiceMonitor's. Credential Secret events arrive through SecretWatches
+// (metadata-only, per tenant namespace).
 func (r *ActionsGatewayV2Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	c, err := ctrl.NewControllerManagedBy(mgr).
 		For(&gmcv2.ActionsGateway{}).
@@ -1431,6 +1431,14 @@ func (r *ActionsGatewayV2Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// concurrent reconciles of distinct ActionsGateways first.
 		WithOptions(controller.Options{MaxConcurrentReconciles: 1}).
 		Owns(&appsv1.Deployment{}).
+		Owns(&corev1.Service{}).
+		Owns(&corev1.ServiceAccount{}).
+		Owns(&rbacv1.RoleBinding{}).
+		Owns(&networkingv1.NetworkPolicy{}).
+		Watches(
+			&rbacv1.ClusterRoleBinding{},
+			handler.EnqueueRequestsFromMapFunc(clusterRunnerTemplateReaderBindingToActionsGateway),
+		).
 		Watches(
 			&gmcv2.EgressProxy{},
 			handler.EnqueueRequestsFromMapFunc(r.proxyToActionsGateways),
@@ -1459,6 +1467,22 @@ func (r *ActionsGatewayV2Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		r.SecretWatches.AddSink(c, r.secretToActionsGateways)
 	}
 	return nil
+}
+
+// clusterRunnerTemplateReaderBindingToActionsGateway maps a per-gateway reader
+// ClusterRoleBinding to its gateway by name, since a cluster-scoped object cannot carry
+// the owner reference Owns matches on. Any other binding maps to no request.
+func clusterRunnerTemplateReaderBindingToActionsGateway(_ context.Context, obj client.Object) []ctrl.Request {
+	rest, ok := strings.CutPrefix(obj.GetName(), clusterRunnerTemplateReaderRole+".")
+	if !ok {
+		return nil
+	}
+	// A namespace name holds no dot, so the first one ends it.
+	ns, name, ok := strings.Cut(rest, ".")
+	if !ok {
+		return nil
+	}
+	return []ctrl.Request{{NamespacedName: types.NamespacedName{Namespace: ns, Name: name}}}
 }
 
 // runnerSetToActionsGateway maps a RunnerSet event to the ActionsGateway it binds to

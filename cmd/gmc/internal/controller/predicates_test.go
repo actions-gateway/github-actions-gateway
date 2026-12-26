@@ -1,12 +1,16 @@
 package controller
 
 import (
+	"context"
 	"testing"
 
 	gmcv2 "github.com/actions-gateway/github-actions-gateway/api/v2"
 	"github.com/stretchr/testify/assert"
 	corev1 "k8s.io/api/core/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
+	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 )
 
@@ -45,4 +49,16 @@ func TestV2TenantNamespacePredicate_MatchesOnlyMarkedNamespaces(t *testing.T) {
 		Labels: map[string]string{gmcv2.TenantNamespaceMarkerLabel: "false"},
 	}}
 	assert.False(t, p.Create(event.CreateEvent{Object: wrongValue}), "a namespace with a wrong marker value must not match")
+}
+
+func TestClusterRunnerTemplateReaderBindingToActionsGateway(t *testing.T) {
+	ag := v2Gateway("gw", "tenant-a", "gh-creds", "")
+	assert.Equal(t,
+		[]ctrl.Request{{NamespacedName: types.NamespacedName{Namespace: "tenant-a", Name: "gw"}}},
+		clusterRunnerTemplateReaderBindingToActionsGateway(context.Background(), buildClusterRunnerTemplateReaderBinding(ag)))
+
+	for _, name := range []string{"cluster-admin", clusterRunnerTemplateReaderRole, clusterRunnerTemplateReaderRole + ".tenant-a"} {
+		crb := &rbacv1.ClusterRoleBinding{ObjectMeta: metav1.ObjectMeta{Name: name}}
+		assert.Empty(t, clusterRunnerTemplateReaderBindingToActionsGateway(context.Background(), crb), name)
+	}
 }

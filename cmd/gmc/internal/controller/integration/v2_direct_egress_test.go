@@ -210,13 +210,14 @@ func TestV2_DirectEgress_IPRangeRefreshUpdatesDirectPolicies(t *testing.T) {
 	fetcher.SetCIDRs([]net.IPNet{*cidr1, *cidr2})
 	ipRangeReconciler.ReconcileNow(ctx)
 
-	// The read is taken as ReconcileNow returns, with no gateway reconcile since the
-	// quiet window, so only the refresh can have written the new range.
+	// The refresh's own patch wakes the gateway reconciler, so a reconcile here is
+	// expected. The requeue is the one trigger that could write the range without it,
+	// and it is not due yet.
 	var agcNP, directNP networkingv1.NetworkPolicy
 	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "gw-agc"}, &agcNP))
 	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "gw-workload-direct"}, &directNP))
 	assert.True(t, npHasGitHubCIDR(&agcNP, "1.2.3.0/24") && npHasGitHubCIDR(&directNP, "1.2.3.0/24") &&
 		npHasGitHubCIDR(&agcNP, "140.82.112.0/20") && npHasGitHubCIDR(&directNP, "140.82.112.0/20"),
 		"IP refresh must patch the direct-egress NetworkPolicies with the new CIDR")
-	assert.Equal(t, last, reconciles.startedIn(ns), "no gateway reconcile may run between the quiet window and the read")
+	assert.Less(t, time.Since(since), 14*time.Second, "the read must land before the gateway's 15s requeue")
 }
