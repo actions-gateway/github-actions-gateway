@@ -164,8 +164,8 @@ func egressProxyResources(ep *gmcv2.EgressProxy) corev1.ResourceRequirements {
 // When set, the proxy must permit the FULL set the egress policy allows:
 //   - PROXY_ALLOWED_HOST_SUFFIXES carries the implicit GitHub hostnames, gitHubHosts
 //     (GitHub's storage accounts and the GitHub Enterprise Server hosts this proxy's
-//     referrers bind to it), and the operator's destinationFQDNs. The GitHub CIDRs are NOT injected: no worker
-//     CONNECTs to GitHub by literal IP.
+//     referrers bind to it), and the operator's destinationFQDNs. The GitHub CIDRs
+//     are NOT injected: no worker CONNECTs to GitHub by literal IP.
 //   - PROXY_ALLOWED_CIDRS carries the operator's destinationCIDRs only.
 func proxyAllowlistEnv(ep *gmcv2.EgressProxy, gitHubHosts []string) []corev1.EnvVar {
 	if !hasConnectAllowlist(ep) {
