@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q944/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1516/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>No updatecli manifest can be dry-run before it runs unattended - GitHub Actions Gateway</title>
+        <title>Signal when the dogfood e2e-runner image's hand-moved pins go stale - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#no-updatecli-manifest-can-be-dry-run-before-it-runs-unattended" class="md-skip">
+        <a href="#signal-when-the-dogfood-e2e-runner-images-hand-moved-pins-go-stale" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              No updatecli manifest can be dry-run before it runs unattended
+              Signal when the dogfood e2e-runner image's hand-moved pins go stale
             
           </span>
         </div>
@@ -2779,12 +2779,46 @@
   
 
 
-<h1 id="no-updatecli-manifest-can-be-dry-run-before-it-runs-unattended">No updatecli manifest can be dry-run before it runs unattended<a class="headerlink" href="#no-updatecli-manifest-can-be-dry-run-before-it-runs-unattended" title="Permanent link">&para;</a></h1>
-<p><a href="../../development/dependency-updates/#running-it-locally">dependency-updates.md</a> documents <code>updatecli diff</code> as the local dry run, but <code>updatecli</code> is in neither <code>check-tools.sh</code>'s registry nor <code>CONTRIBUTING.md</code>'s prerequisites, so <code>make doctor</code> passes without it and nobody has it.
-Both name it, only as the bumper of <em>other</em> tools' pins (checked against #1673, which reworked that registry), so a grep hit there is not this row being fixed.
-Ten manifests now ship unexercised: a <code>matchpattern</code> that stops matching is silent, and the doc's own "manifest rot" note says the tell is a long-stale pin with no PR.
-Register it as <code>optional</code>-tier, or gate the patterns another way.
-Found writing <code>updatecli.d/cosign.yaml</code>, where the patterns were checked by re-implementing the substitution in <code>python3</code> instead.</p>
+<h1 id="signal-when-the-dogfood-e2e-runner-images-hand-moved-pins-go-stale">Signal when the dogfood e2e-runner image's hand-moved pins go stale<a class="headerlink" href="#signal-when-the-dogfood-e2e-runner-images-hand-moved-pins-go-stale" title="Permanent link">&para;</a></h1>
+<p><strong>Nothing says when the pins in <code>scripts/dogfood/e2e-runner/Dockerfile</code> fall behind.</strong> They are on the "Deliberately manual pins" list in <code>docs/development/dependency-updates.md</code>, because a merged bump PR changes nothing until someone rebuilds and pushes the image.
+That reason holds, and it also means <code>make pin-updaters-check</code> passes over them however old they get.</p>
+<p>The pins on 2026-12-25, against upstream's releases:</p>
+<table>
+<thead>
+<tr>
+<th>Pin</th>
+<th>Here</th>
+<th>Newest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>KUBECTL_VERSION</code></td>
+<td>v1.35.0, released 2025-12-17</td>
+<td>v1.35.12 in the same minor, which follows <code>KIND_NODE_IMAGE</code> (v1.35.5)</td>
+</tr>
+<tr>
+<td><code>HELM_VERSION</code></td>
+<td>v4.3.1, released 2026-10-15</td>
+<td>v4.3.3, released 2026-12-06</td>
+</tr>
+<tr>
+<td><code># syntax=</code> BuildKit frontend</td>
+<td>1.7</td>
+<td>1.29.0</td>
+</tr>
+</tbody>
+</table>
+<p>The Docker CLI and buildx have no pin to compare: <code>apt-get</code> takes the newest at build time, so they are as old as the image.
+Both dogfood overlays run <code>dogfood-e2e-runner:2.338.2-1</code>, which GHCR created on 2026-11-22.</p>
+<p>How it is built: no workflow does.
+<code>e2e-reusable.yml</code> is the only one that names the image, in a comment, and the Dockerfile's header gives a <code>docker buildx build --push</code> command to run by hand.
+Who ran it for the current tag, and from which commit, is not recorded here or checked.</p>
+<p>The answer depends on Q1305, which would build the image in CI.
+Once that lands, a bump PR does change the image, so these pins can have updaters and leave the manual list.
+Without it, the signal has to be a report, such as a scheduled check that compares each pin with upstream.</p>
+<p>The duplicate search flags Q1305, which moves the build and says nothing about the pins, and Q1489, which moves only the base image's <code>actions/runner</code> version, once.</p>
+<p><strong>Done when</strong> a pin in that Dockerfile falling behind upstream opens a PR or shows up in a report without anyone looking for it.</p>
 
 
 

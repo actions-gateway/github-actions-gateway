@@ -2846,6 +2846,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#adding-a-pin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding a pin
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#operating-notes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2890,7 +2901,8 @@
 <h1 id="keeping-pinned-dependencies-current">Keeping pinned dependencies current<a class="headerlink" href="#keeping-pinned-dependencies-current" title="Permanent link">&para;</a></h1>
 <p>Everything this repo builds on is pinned for reproducibility — Go modules, Docker base images, GitHub Actions, and a handful of tool versions.
 Pinning trades automatic freshness for determinism, so each pinned surface needs a channel that bumps it on a schedule.
-This doc is the map of those channels: what is automated, by what, and where the manual edges are.</p>
+This doc is the map of those channels: what is automated, by what, and where the manual edges are.
+<code>make pin-updaters-check</code> holds a pin to it: see <a href="#adding-a-pin">Adding a pin</a>.</p>
 <h2 id="what-updates-each-surface">What updates each surface<a class="headerlink" href="#what-updates-each-surface" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2994,7 +3006,12 @@ This doc is the map of those channels: what is automated, by what, and where the
 <tr>
 <td>updatecli CLI version</td>
 <td><code>UPDATECLI_VERSION</code> in <code>pins.env</code>, read by <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/updatecli.yml"><code>updatecli.yml</code></a></td>
-<td><strong>updatecli</strong> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/updatecli.yaml"><code>updatecli.d/updatecli.yaml</code></a>, weekly). No PR check runs the new version, so dispatch <code>updatecli.yml</code> with <code>dry_run: true</code> on the bump branch before merging</td>
+<td><strong>updatecli</strong> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/updatecli.yaml"><code>updatecli.d/updatecli.yaml</code></a>, weekly). The bump PR runs <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/updatecli-dry-run.yml"><code>updatecli-dry-run.yml</code></a> with the new version</td>
+</tr>
+<tr>
+<td>BuildKit Dockerfile frontend (2 files)</td>
+<td>the <code># syntax=docker/dockerfile:…</code> line of the root <code>Dockerfile</code> and <code>scripts/dogfood/runner/Dockerfile</code></td>
+<td><strong>updatecli</strong> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/dockerfile-frontend.yaml"><code>updatecli.d/dockerfile-frontend.yaml</code></a>, weekly)</td>
 </tr>
 <tr>
 <td>buildkit builder image digest</td>
@@ -3164,6 +3181,11 @@ Its source is the registry's own OCI tag list rather than GitHub releases: the h
 <td>signature-verified <code>cosign_checksums.txt</code> lines (one shell source per platform)</td>
 </tr>
 <tr>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/dockerfile-frontend.yaml"><code>dockerfile-frontend.yaml</code></a></td>
+<td>the <code>docker/dockerfile</code> tag and digest in two Dockerfiles</td>
+<td>none (<code>dockerimage</code> picks the tag, then <code>dockerdigest</code> resolves its digest)</td>
+</tr>
+<tr>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/buildkit.yaml"><code>buildkit.yaml</code></a></td>
 <td><code>BUILDKIT_IMAGE</code> digest in <code>pins.env</code></td>
 <td>none (<code>dockerdigest</code> resolves the digest directly)</td>
@@ -3202,15 +3224,29 @@ A failed download leaves the sentinel newer than the binary, so the next invocat
 <p><code>publish.yml</code> and <code>security-scan.yml</code> both install syft from the pinned tarball through <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/fetch/download-verified.sh"><code>scripts/fetch/download-verified.sh</code></a>, not through <code>anchore/sbom-action</code>'s <code>syft-version</code> input, whose installer has no retry.
 So <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/syft.yaml"><code>syft.yaml</code></a> is the only thing that moves the syft pin.</p>
 <h3 id="running-it-locally">Running it locally<a class="headerlink" href="#running-it-locally" title="Permanent link">&para;</a></h3>
-<p><code>updatecli diff</code> is a read-only dry run — it prints the changes and opens no PR:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Download the binary once (e.g. into the gitignored tmp/), then from the repo root:</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UPDATECLI_OWNER</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>gh<span class="w"> </span>repo<span class="w"> </span>view<span class="w"> </span>--json<span class="w"> </span>owner<span class="w"> </span>-q<span class="w"> </span>.owner.login<span class="k">)</span><span class="s2">"</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UPDATECLI_REPO</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>gh<span class="w"> </span>repo<span class="w"> </span>view<span class="w"> </span>--json<span class="w"> </span>name<span class="w"> </span>-q<span class="w"> </span>.name<span class="k">)</span><span class="s2">"</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UPDATECLI_ACTOR</span><span class="o">=</span><span class="s1">'github-actions[bot]'</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UPDATECLI_GITHUB_TOKEN</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>gh<span class="w"> </span>auth<span class="w"> </span>token<span class="k">)</span><span class="s2">"</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>updatecli<span class="w"> </span>diff<span class="w"> </span>--config<span class="w"> </span>updatecli.d/
+<p><code>make updatecli-dry-run</code> resolves every source and prints the edit each target would make to this checkout, unmerged changes included.
+It opens no PR and writes nothing.
+It needs updatecli on <code>PATH</code>, at <code>UPDATECLI_VERSION</code> or newer; <code>scripts/ci/check-tools.sh updatecli</code> checks that and prints the install command:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>make<span class="w"> </span>cosign
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nv">UPDATECLI_GITHUB_TOKEN</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>gh<span class="w"> </span>auth<span class="w"> </span>token<span class="k">)</span><span class="s2">"</span><span class="w"> </span>make<span class="w"> </span>updatecli-dry-run
 </code></pre></div>
-<p>The scheduled <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/updatecli.yml"><code>updatecli.yml</code></a> workflow runs <code>apply</code> weekly (Mondays, after the Dependabot wave); <code>workflow_dispatch</code> with <code>dry_run: true</code> runs <code>diff</code>.</p>
+<p>To run one manifest, call <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/updatecli/dry-run.sh"><code>scripts/updatecli/dry-run.sh</code></a> with its path.
+A plain <code>updatecli diff</code> is not a substitute: it reads the target files from a fresh clone of <code>main</code>, so it cannot test a branch.</p>
+<p>Without updatecli installed, open the PR: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/updatecli-dry-run.yml"><code>updatecli-dry-run.yml</code></a> does the same on any PR that changes a manifest, a <code>scripts/updatecli/</code> script or <code>pins.env</code>.
+It is not a required check, because it fails when an upstream it queries is down.</p>
+<p>The scheduled <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/updatecli.yml"><code>updatecli.yml</code></a> workflow runs <code>apply</code> weekly (Mondays, after the Dependabot wave); <code>workflow_dispatch</code> with <code>dry_run: true</code> runs <code>diff</code> against <code>main</code>.</p>
+<h2 id="adding-a-pin">Adding a pin<a class="headerlink" href="#adding-a-pin" title="Permanent link">&para;</a></h2>
+<p><code>make pin-updaters-check</code> fails on a pinned version nothing moves.
+Give the pin one of these:</p>
+<ul>
+<li>an <code>updatecli.d/</code> file target whose <code>matchpattern</code> matches the pin's line, in every file that repeats it</li>
+<li>a directory in the matching <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/dependabot.yml"><code>.github/dependabot.yml</code></a> entry</li>
+<li>a name in backticks under <a href="#deliberately-manual-pins">Deliberately manual pins</a>, with the reason</li>
+</ul>
+<p>It also fails when a <code>matchpattern</code> stops matching its file.</p>
+<p>It finds a pin by its shape, so give a new one a name it reads.
+It reads <code>*_VERSION</code>, <code>*_SHA256</code>, <code>*_IMAGE</code> and <code>*_UPSTREAM</code> assignments in shell scripts, Makefiles, Dockerfiles, <code>pins.env</code> and workflow <code>env:</code> blocks, plus <code>go.mod</code> files, requirements files, Dockerfile <code>FROM</code> and <code># syntax=</code> lines, and <code>image:</code> in Kubernetes manifests.
+It does not see a version held in a Go constant, a workflow <code>with:</code> input, a <code>*_DIGEST</code> variable, or a command quoted in a doc.</p>
 <h2 id="operating-notes">Operating notes<a class="headerlink" href="#operating-notes" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Repo setting prerequisite.</strong> updatecli opens PRs with the default <code>GITHUB_TOKEN</code>, so <em>Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests"</em> must be enabled.</li>
@@ -3223,6 +3259,9 @@ So <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/
   A close and reopen followed eleven minutes later and queued a second set of 13 runs that started immediately, so reopening is the costlier click rather than a broken one.
   It cannot say whether reopening <em>alone</em> would release a PR nobody has approved, because that one had already been approved when it happened.
   A stored App token would remove the hold; it is deliberately not used yet (one more secret to manage), matching the go-sync rationale.</li>
+<li><strong>Run the e2e lanes before enqueueing a bump they consume.</strong> That is cert-manager, metrics-server, Calico, kind, buildkit and the three test images.
+  The lanes skip on a PR and run in the merge queue, so a bad bump is otherwise found by an eviction.
+  Dispatch both on the bump branch: <code>gh workflow run e2e-test.yml --ref &lt;branch&gt;</code> and <code>gh workflow run e2e-calico.yml --ref &lt;branch&gt;</code>.</li>
 <li><strong>Triage cadence.</strong> updatecli is scheduled just after Dependabot so all dependency PRs land together and are reviewed in one weekly pass.</li>
 <li><strong>A stale Go bump PR rebases itself, but never merge one by hand.</strong> The vendor sync commit makes Dependabot disown the branch, so a Go bump PR left unmerged while <code>main</code> moves cannot self-rebase.
   It then strands either as a conflict, or as a cleanly mergeable PR that is permanently red, which happens where a required gate reads state that moves on its own: <code>release-pins-check</code> compares the install pins against the newest stable tag, so tagging a release reddens every branch based before it (Q1118).
@@ -3246,6 +3285,12 @@ So <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/
   Deliberately off the cadence rather than pending automation: unlike the autoscaler harnesses, this one detects nothing about upstream.
   It answers whether GAG's worker pod shape mounts an RWX volume, and the driver is scaffolding for that question rather than its subject.
   A bump is worth taking when the worker pod's volume or security handling changes, and only alongside a <code>make test-rwx-storage</code> run in the same PR.</li>
+<li><strong><code>COSIGN_COMPAT_VERSION</code></strong> and its four digests (<code>COSIGN_COMPAT_DARWIN_AMD64_SHA256</code>, <code>COSIGN_COMPAT_DARWIN_ARM64_SHA256</code>, <code>COSIGN_COMPAT_LINUX_AMD64_SHA256</code>, <code>COSIGN_COMPAT_LINUX_ARM64_SHA256</code>) in <code>pins.env</code>: the old cosign that a release is checked against, because operators still run it.
+  Moving it forward would drop the version it exists to test.</li>
+<li><strong><code>scripts/dogfood/e2e-runner/Dockerfile</code></strong>, every pin in it: the image is built and pushed by hand, so a bump PR would change nothing until someone rebuilds it.
+  Its kubectl follows <code>KIND_NODE_IMAGE</code>'s Kubernetes minor.</li>
+<li><strong><code>OOM_REPORTER_VERSION</code></strong> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/lib/oom-reporter.sh"><code>scripts/dogfood/lib/oom-reporter.sh</code></a>: this project's own release, moved after the release it names is published.</li>
+<li><strong><code>MANIFEST_K8S_VERSION</code></strong> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/manifest/manifest-validate.sh"><code>scripts/manifest/manifest-validate.sh</code></a>: the oldest Kubernetes version the charts support, so it moves with their <code>kubeVersion</code> floor.</li>
 </ul>
 
 

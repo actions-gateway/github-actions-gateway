@@ -4028,14 +4028,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><code>make md-reflow</code> rejoins two sentences an author has split onto separate source lines, producing a line that violates the …</td>
 </tr>
 <tr>
-<td><a href="Q944/">Q944</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/check-tools.sh">No updatecli manifest can be dry-run before it runs unattended</a></td>
-<td><code>ci</code> <code>debt</code></td>
-<td>🔲</td>
-<td>S</td>
-<td><a href="../development/dependency-updates/#running-it-locally">dependency-updates.md</a> documents <code>updatecli diff</code> as the local dry run, but …</td>
-</tr>
-<tr>
 <td><a href="Q949/">Q949</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/Makefile"><code>test-integration</code> runs the whole module; CI runs one package</a></td>
 <td><code>ci</code> <code>tests</code></td>
@@ -4842,6 +4834,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>S</td>
 <td><code>scripts/release/api-surface-since.sh v2.0.1</code> reported no new condition types, condition reasons or Event reasons for the v2.1.0 window …</td>
+</tr>
+<tr>
+<td><a href="Q1516/">Q1516</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/e2e-runner/Dockerfile">Signal when the dogfood e2e-runner image's hand-moved pins go stale</a></td>
+<td><code>debt</code> <code>dogfood</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><strong>Nothing says when the pins in <code>scripts/dogfood/e2e-runner/Dockerfile</code> fall behind.</strong> They are on the "Deliberately manual pins" list in …</td>
 </tr>
 <tr>
 <td><a href="Q1463/">Q1463</a></td>
