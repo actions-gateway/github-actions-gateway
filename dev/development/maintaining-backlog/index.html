@@ -3590,7 +3590,8 @@ Count the merge-queue runs in which the covering <strong>job</strong> passed, si
 <a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="k">done</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>wc<span class="w"> </span>-l
 </code></pre></div>
 <p>Count the job and not the run, because a run whose heavy job was path-skipped still concludes <code>success</code>: on 2026-12-24 eight green <code>unit-test.yml</code> queue runs held three in which <code>unit-test</code> ran.
-The queue is where to look because <a href="../testing/#what-runs-on-main">a merge does not re-run the suite on <code>main</code></a>.</p>
+The queue is where to look because <a href="../testing/#what-runs-on-main">a merge does not re-run the suite on <code>main</code></a>.
+The daily run on <code>main</code> runs every job, so for a spec the queue rarely reaches, add <code>--event schedule</code> runs to the count.</p>
 <p>A run that failed on an <em>unrelated</em> flake is excluded, so this undercounts slightly — conservative, which is what we want.
 One thing run-count can't see: a flake suspected to be <strong>time-correlated</strong> (nightly-load or API-rate-limit windows) should also sit through a few day/night cycles before graduating — judgment, not a fixed number.</p>
 <p>On retirement, <strong>move the row to <a href="../flake-watch-retired/">flake-watch-retired.md</a></strong> (a cold, greppable ledger) rather than deleting it.

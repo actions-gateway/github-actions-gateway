@@ -4133,7 +4133,7 @@ On failure it first dumps a cluster snapshot (nodes, pods, unhealthy-pod detail,
 Once it is fixed, <a href="#re-run-only-the-leg-that-failed">re-run only the leg that failed</a>.
 The <a href="#the-legs-the-gate-runs">legs it runs</a> are documented at the end of this section, and are the recovery path if one needs re-running by hand.</p>
 <p><strong>If you just merged something, the gate waits before it spends anything.</strong> The gate's dispatched run enters the e2e workflow's per-ref concurrency group, whose single pending slot the next push to main that starts that workflow would cancel it out of.
-A merge starts one only when it changes a dependency or the image build.
+A merge starts one only when it changes a dependency or the image build, and <a href="../../development/testing/#what-runs-on-main">the daily run</a> starts one each day.
 The gate settles the lane up front — before the node scale-up, the deploy, and the e2e AGC — so a collision costs a wait, not a cluster cycle.
 It polls for up to <code>E2E_WAIT_TIMEOUT</code> seconds (default 1800), then fails with the run id; <code>E2E_WAIT_TIMEOUT=0</code> fails immediately instead of waiting.</p>
 <p><strong>The e2e leg's watch is bounded, so a run that never starts cannot hold the cluster.</strong> The dispatched run is watched for up to <code>E2E_RUN_WATCH_TIMEOUT</code> seconds (default 5400 — 90 minutes: the 60-minute job ceiling plus the same 30 minutes of queue the settle wait allows).

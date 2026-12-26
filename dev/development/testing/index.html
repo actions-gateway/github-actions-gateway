@@ -5525,8 +5525,7 @@ It was caught by hand-driving the step, with actionlint, shellcheck and <code>ma
 <p>Eleven workflows carry no <code>pull_request</code> trigger at all, measured by parsing each <code>on:</code> block.
 A grep answers ten, because <code>release-freeze-watch.yml</code> names <code>pull_request</code> only in a comment explaining why it has none.
 That count is not itself the scope: a workflow with a <code>pull_request</code> trigger can still gate its acting job off that event, which <code>pages.yml</code> does.</p>
-<p>Seven workflows run an acting command.
-Five are driven:</p>
+<p>Of the workflows that run an acting command, these are driven:</p>
 <table>
 <thead>
 <tr>
@@ -5560,6 +5559,12 @@ Five are driven:</p>
 <td><code>updatecli-report</code></td>
 <td><code>gh issue create</code> / <code>comment</code> / <code>close</code></td>
 <td>no <code>pull_request</code> trigger</td>
+</tr>
+<tr>
+<td><code>daily-run-report.yml</code></td>
+<td><code>daily-report</code></td>
+<td><code>gh issue create</code> / <code>comment</code> / <code>close</code>, and the assignment</td>
+<td>runs only after a daily run on <code>main</code> completes</td>
 </tr>
 <tr>
 <td><code>publish.yml</code></td>
@@ -5944,7 +5949,7 @@ Its classification rules are asserted by the package's own tests against a fixtu
 <p><code>make path-filters-check</code> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/ci/check-path-filters.sh"><code>scripts/ci/check-path-filters.sh</code></a>) reconciles the hand-maintained <code>dorny/paths-filter</code> lists in <code>.github/workflows/</code> with what the repo actually contains.
 It exists because a filter that omits a directory makes its gate report green <strong>by skipping</strong> — the worst kind of false negative, since nothing is red and <code>main</code> ends up green on evidence it never gathered.
 That is not hypothetical: <code>api/</code> and <code>scaleset/</code> were absent from the integration, e2e, and security filters, so changes confined to either module merged without ever meeting envtest, e2e, <code>govulncheck</code>, or trivy (Q400, fixed by hand; this gate is the recurrence guard — Q429).</p>
-<p>Nine assertions, cheapest first:</p>
+<p>Ten assertions, cheapest first:</p>
 <ol>
 <li><strong>Registry completeness.</strong> Every filter in every <code>filters:</code> block is listed in the script as either <code>WORKSPACE_FILTERS</code> (must cover the whole workspace) or <code>NARROW_FILTERS</code> (scoped to one gate's inputs, with the reason inline).
    A new workflow, or a new filter in an existing one, fails until someone classifies it — so the hole cannot reopen in a new shape.
@@ -5968,6 +5973,8 @@ That is not hypothetical: <code>api/</code> and <code>scaleset/</code> were abse
 <li><strong>Runs on main.</strong> Every workflow with a push leg to <code>main</code> is in <code>CACHE_WRITERS</code> or <code>MAIN_PUSH</code>, the second with what only that leg does, so a new one cannot quietly re-run what the merge queue just tested.</li>
 <li><strong>Cache-key coverage.</strong> Each <code>CACHE_WRITERS</code> push list names every file its <code>hashFiles</code> calls read, plus the workflow itself, or a new key would never get an entry on <code>main</code>.
    It reads <code>hashFiles</code> only: a key built from a version in <code>env:</code> is covered by the workflow file, and one built from <code>scripts/ci/pins.env</code> needs that file listed by hand.</li>
+<li><strong>Daily run.</strong> Every workflow with a merge-queue leg also has a schedule, skips its <code>paths-filter</code> step on it, gives no job a condition that names <code>merge_group</code> and not <code>schedule</code>, and is listed by <code>name:</code> in <code>daily-run-report.yml</code>.
+    <code>DAILY_SELF_REPORTED</code> holds the one that files its own issue, <code>security-scan</code>.</li>
 </ol>
 <p><strong>So adding a workspace module now fails the gate instead of slipping through</strong> — but the gate only knows about <em>whole-workspace</em> coverage.
 Judgement is still yours for the narrow filters: when you add a module, ask what each gate actually compiles, scans, or bakes, and remember the same applies to a gate that names files individually (<code>manifest-validate.sh</code>'s <code>standalone_manifests</code> — adding a path there means adding its directory to the filter).
@@ -8507,18 +8514,27 @@ Nothing reaches <code>main</code> around the queue: both rulesets on it have no 
 </tr>
 </tbody>
 </table>
-<p><a href="#the-path-filter-gate">Assertions 8 and 9 of the path-filter gate</a> hold that list: a new push leg fails until it is registered.
-<code>security-scan</code> also runs daily on a schedule, which is how an advisory published between merges is caught.</p>
+<p><a href="#the-path-filter-gate">Assertions 8 and 9 of the path-filter gate</a> hold that list: a new push leg fails until it is registered.</p>
+<p><strong>Once a day, every merge-queue workflow runs in full on <code>main</code>.</strong> The scheduled run skips the path filters, so it runs the jobs a filter would have skipped, including both end-to-end lanes.
+It is what notices a path filter that misses an input: the queue skips that job as well, and without the daily run nothing would run it until some later change did.
+It costs about 95 runner-minutes, the sum of each workflow's median push run on <code>main</code> (up to eight runs each, read 2026-12-25).
+The crons say 05:03 to 05:41 UTC; GitHub started <code>security-scan</code>'s 05:31 run between 10:55 and 13:25 UTC on the eight days to 2026-12-25, hours in which the merge queue was idle.</p>
+<p>When a daily run fails, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/daily-run-report.yml"><code>daily-run-report.yml</code></a> opens one issue per workflow, labelled <code>daily-run</code> and assigned to the maintainer named in that file.
+The assignment is the notification: nobody watches this repository, and the account GitHub credits with a scheduled run here is the merge queue's bot.
+The issue closes on the next passing run.
+To triage one, look the job up in the merge-queue run of the commits since the last green day.
+<strong>Skipped there means a filter is missing an input</strong>; fix the filter with the failure.
+Run there and passed means a flake or an outside dependency.</p>
+<p><code>security-scan</code> was already daily, to catch an advisory published between merges, and files its own issue.</p>
 <p>Three habits change with it:</p>
 <ul>
 <li><strong>Look for a commit's verdict by SHA, not on the <code>main</code> branch.</strong> The queue's checks stay attached to the commit after it lands; <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/release/check-gates-green.sh"><code>check-gates-green.sh</code></a> reads them that way.</li>
 <li><strong>Look for flakes in the queue's runs</strong>, with <a href="../maintaining-backlog/#retiring-a-flake-watch-row">the soak count</a> taken there too.</li>
-<li><strong>An evicted cache is refilled by a dispatch</strong>: <code>gh workflow run &lt;workflow&gt;.yml --ref main</code>.
-  <code>manifest-validate</code> takes no dispatch, so its schema cache comes back when that workflow file next changes, and until then each ref downloads its own.</li>
+<li><strong>An evicted cache is refilled by the next daily run</strong>, or sooner by a dispatch: <code>gh workflow run &lt;workflow&gt;.yml --ref main</code>.
+  <code>manifest-validate</code> takes no dispatch, so its schema cache waits for the daily run.</li>
 </ul>
-<p><strong>A path filter that misses an input has no backstop on <code>main</code> any more.</strong> The push runs ignored the filters, so a wrongly skipped test used to surface there after the merge.
-In the three months to 2026-12-24 that found one hole, <code>claude-usage-test</code>, which has run unfiltered since.
-<a href="#the-path-filter-gate">Assertion 7</a> covers inputs behind a symlink, and <a href="../../queue/Q948/">Q948</a> tracks the rest.</p>
+<p><strong>A path filter that misses an input can go a day unnoticed</strong>, and the daily run then points at a day of merges rather than at one.
+<a href="#the-path-filter-gate">Assertion 7</a> covers inputs behind a symlink before the merge, and <a href="../../queue/Q948/">Q948</a> tracks the rest.</p>
 <h3 id="pinned-tool-installs-always-via-download-verifiedsh">Pinned tool installs: always via <code>download-verified.sh</code><a class="headerlink" href="#pinned-tool-installs-always-via-download-verifiedsh" title="Permanent link">&para;</a></h3>
 <p>Every CI step that installs a pinned third-party binary — kind (<code>e2e-reusable.yml</code>, <code>autoscaler-drift.yml</code>), shellcheck (<code>unit-test.yml</code>), kubeconform (<code>manifest-validate.yml</code>), polaris and syft (<code>security-scan.yml</code>, <code>publish.yml</code>) — and the local <code>$(COSIGN)</code> rule fetch it through <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/fetch/download-verified.sh"><code>scripts/fetch/download-verified.sh</code></a> (<code>&lt;url&gt; &lt;sha256&gt; &lt;output-path&gt;</code>).
 Do not hand-roll <code>curl</code> + <code>sha256sum -c</code> in a new step; use the script, and keep the version and its digest side by side in <code>scripts/ci/pins.env</code>.</p>

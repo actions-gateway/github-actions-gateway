@@ -3154,13 +3154,13 @@ HPA scaling is driven by <code>metrics-server</code>.</p>
 <td><strong>cluster-only</strong></td>
 <td>GMC provisioning, proxy scheduling, NetworkPolicy enforcement, HPA, PDB, RBAC, teardown, GMC restart</td>
 <td>nothing — no GitHub at all</td>
-<td>in the merge queue, when a change touches an input</td>
+<td>in the merge queue, when a change touches an input, and daily on <code>main</code></td>
 </tr>
 <tr>
 <td><strong>fake-GitHub</strong></td>
 <td>AGC session polling, job acquisition, pod creation, eviction retry, SIGTERM cleanup</td>
 <td><code>test/fakegithub</code> in-cluster</td>
-<td>in the merge queue, when a change touches an input</td>
+<td>in the merge queue, when a change touches an input, and daily on <code>main</code></td>
 </tr>
 <tr>
 <td><strong>live-GitHub</strong></td>
