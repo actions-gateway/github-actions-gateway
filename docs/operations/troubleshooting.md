@@ -35,6 +35,7 @@ The recommended `app.kubernetes.io/name` label is `actions-gateway-controller` o
 - [Worker / Proxy / AGC Pods Rejected by a Cluster Policy Engine](#worker--proxy--agc-pods-rejected-by-a-cluster-policy-engine)
 - [ActionsGateway Reports EgressRulesStale](#actionsgateway-reports-egressrulesstale)
 - [Proxy Pools Have No GitHub Egress After a GMC Start](#proxy-pools-have-no-github-egress-after-a-gmc-start)
+- [Uploads to Azure Blob Storage Fail on an FQDN-Mode Pool](#uploads-to-azure-blob-storage-fail-on-an-fqdn-mode-pool)
 - [A GHES Tenant's Traffic Never Reaches the Appliance](#a-ghes-tenants-traffic-never-reaches-the-appliance)
 - [A GHES Appliance's Certificate Is Not Trusted](#a-ghes-appliances-certificate-is-not-trusted)
 - [Tenant Namespace Missing the Managed-Tenant Marker Label](#tenant-namespace-missing-the-managed-tenant-marker-label)
@@ -830,17 +831,20 @@ Optionally, jobs intermittently fail to reach newly-rotated GitHub endpoints.
 **Cause.** The GMC refreshes each managed proxy `NetworkPolicy`'s egress allowlist from `api.github.com/meta` on a ~24h cycle, and on a v2 `ActionsGateway` with no `defaultProxyRef` the GitHub allowlist on its AGC and direct-egress `NetworkPolicies` too.
 If that refresh loop stalls (GitHub meta API unreachable, persistent fetch errors), the allowlist freezes.
 GitHub periodically rotates its published IP ranges, so a frozen allowlist eventually drops egress to the new ranges silently.
+The same refresh supplies the [storage account names](security-operations.md#which-azure-storage-accounts-are-admitted) an FQDN-mode pool admits, so there a frozen list denies uploads to any account GitHub adds.
 
 The condition trips when the last successful refresh is older than the staleness window (just over two refresh cycles), so a single missed/slow refresh does not false-trip it.
 It is advisory and does **not** gate `Ready` — existing egress keeps working until GitHub rotates.
-It is only evaluated for gateways whose proxy `NetworkPolicy` is gateway-managed (`spec.managedNetworkPolicy` unset or `true`), on an `EgressProxy` only in `CIDR` mode, and on an `ActionsGateway` only in direct egress: a proxied one reads `False` / `RefreshPending`, and its `EgressProxy` reports the allowlist.
+It is only evaluated for gateways whose proxy `NetworkPolicy` is gateway-managed (`spec.managedNetworkPolicy` unset or `true`), and on an `ActionsGateway` only in direct egress: a proxied one reads `False` / `RefreshPending`, and its `EgressProxy` reports the allowlist.
+An `EgressProxy` that sets `destinationFQDNs` or `destinationCIDRs` is evaluated even with `managedNetworkPolicy: false`, because its CONNECT allowlist carries the storage account names.
+An FQDN-mode pool under `githubBlobEgress: Wildcard` carries nothing the refresh supplies, so it always reads `False`.
 
 The reason says which of two states you are in:
 
 | Reason | Meaning | Where to go |
 |---|---|---|
-| `RefreshStalled` | The ranges in force are older than the staleness window. Existing egress works until GitHub rotates, unless the message says the GMC serves no ranges: then its persisted copy has expired and GitHub egress is denied, except through a direct-egress policy the message names as keeping its ranges. | The diagnostics below. |
-| `RefreshNeverSucceeded` | The GMC holds no ranges at all, from neither a fetch nor its persisted copy. On an `EgressProxy` the policy carries no GitHub rule, so GitHub egress is denied now. On a direct-egress `ActionsGateway` a policy may still carry the ranges it was last programmed with; the message says which (below). | [Proxy Pools Have No GitHub Egress After a GMC Start](#proxy-pools-have-no-github-egress-after-a-gmc-start). |
+| `RefreshStalled` | The ranges in force are older than the staleness window. Existing egress works until GitHub rotates, unless the message says the GMC serves no ranges: then its persisted copy has expired and GitHub egress is denied, except through a direct-egress policy the message names as keeping its ranges. On an FQDN-mode pool the last known storage accounts stay in force and never expire. | The diagnostics below. |
+| `RefreshNeverSucceeded` | The GMC holds no ranges at all, from neither a fetch nor its persisted copy. On a `CIDR`-mode `EgressProxy` the policy carries no GitHub rule, so GitHub egress is denied now. On an FQDN-mode one only storage is denied, except for `additionalGithubBlobHosts`: jobs run, and their log, cache and artifact uploads fail. On a direct-egress `ActionsGateway` a policy may still carry the ranges it was last programmed with; the message says which (below). | [Proxy Pools Have No GitHub Egress After a GMC Start](#proxy-pools-have-no-github-egress-after-a-gmc-start). |
 
 **A direct-egress v2 gateway can still be reaching GitHub when the GMC serves no ranges.** The GMC does not blank a direct-egress `NetworkPolicy` that already carries GitHub ranges, so after a restart with no usable persisted copy, or once that copy expires, those policies keep the ranges they were last programmed with.
 The condition stays `True`, because nothing is refreshing them, and its message says which policies keep their ranges and which carry no GitHub rule.
@@ -907,6 +911,58 @@ With neither, it waits a minute and doubles the wait on each further limit, up t
 A `403` that carries neither GitHub's rate-limit headers nor its rate-limit message, such as a forward proxy's deny page, is not treated as a limit: the GMC logs `GitHub meta returned 403` and retries on its ordinary 30 s backoff.
 Restarting the GMC does not help: it restores no more than the refused copy and spends another call.
 To recover sooner, find what else spends the unauthenticated quota from that egress IP.
+
+---
+
+## Uploads to Azure Blob Storage Fail on an FQDN-Mode Pool
+
+**Symptoms.** Jobs run, but a step that uploads or downloads artifacts, caches or job logs fails or times out against a host ending in `.blob.core.windows.net`.
+The pool is in `egressPolicyMode: FQDN`, or sets `destinationFQDNs` or `destinationCIDRs` in any mode.
+
+**Cause.** These pools admit only the storage accounts GitHub publishes, refreshed every 24 hours ([which accounts are admitted](security-operations.md#which-azure-storage-accounts-are-admitted)).
+Either GitHub is using an account it added since the last refresh or never published, or the GMC has not loaded the list.
+
+**Diagnostics.** The proxy logs name the refused host.
+`CONNECT destination not allowed` comes from the proxy's own allowlist, and `upstream dial failed` with an `i/o timeout` from the network policy:
+
+```sh
+kubectl logs -n <namespace> -l actions-gateway.com/egress-proxy=<egressproxy-name> --since=1h --tail=-1 --prefix \
+  | grep blob.core.windows.net
+```
+
+Then check whether the GMC admits it.
+An empty result from the first command means the GMC has never read a list:
+
+```sh
+# The accounts the GMC last read from GitHub.
+kubectl get configmap -n <gmc-namespace> actions-gateway-gmc-ip-ranges -o jsonpath='{.data.blobHosts}'
+
+# Whether the refresh is working.
+kubectl get egressproxy -n <namespace> <name> \
+  -o jsonpath='{range .status.conditions[?(@.type=="EgressRulesStale")]}{.status} {.reason}: {.message}{"\n"}{end}'
+
+# The accounts GitHub publishes now.
+curl -sS https://api.github.com/meta | jq -r '.domains.actions[] | select(endswith(".blob.core.windows.net"))'
+```
+
+**Resolution.**
+
+- **`EgressRulesStale` is `True`:** restore the refresh first, as in [ActionsGateway Reports EgressRulesStale](#actionsgateway-reports-egressrulesstale).
+- **GitHub publishes the account and the GMC has not read it yet:** wait for the next refresh, or add the account as below to admit it now.
+- **GitHub does not publish the account:** confirm it is GitHub's before you admit it.
+  A job can name any storage account, so a refused one may be a workflow's own destination or an attempt to send data out.
+  GitHub's published accounts are named `productionresultssa<N>`, but anyone can register a similar name, so the name is not proof.
+  Look for the same host refused under GitHub's own artifact, cache or log steps in unrelated workflows.
+
+To admit an account, add its exact name in a `helm upgrade`:
+
+```yaml
+additionalGithubBlobHosts:
+  - productionresultssa999.blob.core.windows.net
+```
+
+The GMC restarts and rewrites every pool's list.
+If the name is on the list and the upload still fails, the CNI is not admitting an address behind it; on GKE, read [the address limit](security-operations.md#expressing-github-egress-by-fqdn-the-egresspolicymode-opt-in).
 
 ---
 

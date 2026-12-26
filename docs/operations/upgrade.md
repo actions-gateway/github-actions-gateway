@@ -18,6 +18,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Before upgrading to v2.0.0: no v1alpha1 object is left](#before-upgrading-to-v200-no-v1alpha1-object-is-left)
   - [Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels](#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels)
 - [Migration Notes](#migration-notes)
+  - [Action required if an EgressProxy filters by hostname: Azure storage narrows to GitHub's own accounts](#action-required-if-an-egressproxy-filters-by-hostname-azure-storage-narrows-to-githubs-own-accounts)
   - [Non-breaking: a one-replica egress proxy no longer blocks a node drain](#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain)
   - [Non-breaking: the kubelet restarts an AGC or GMC whose loop has stopped](#non-breaking-the-kubelet-restarts-an-agc-or-gmc-whose-loop-has-stopped)
   - [Action required if an action or script needs Node 20: the default worker image no longer bundles it](#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it)
@@ -315,6 +316,39 @@ Also check the release notes for the new version before upgrading, particularly:
 ## Migration Notes
 
 Each note is written as of its release, so one older than `v2.0.0` can name a version or a kind that has since been removed.
+
+### Action required if an EgressProxy filters by hostname: Azure storage narrows to GitHub's own accounts
+
+**Who is affected:** every `EgressProxy` with `egressPolicyMode: FQDN`, and every one that sets `destinationFQDNs` or `destinationCIDRs`, in any mode.
+Other `CIDR`-mode pools and direct-egress gateways filter by address and do not change.
+
+**What changed.** These pools admitted `*.blob.core.windows.net`, which is every Azure storage account, so a compromised job could send data to one its attacker owned.
+They now admit only the accounts GitHub publishes for Actions, which the GMC reads from `api.github.com/meta` every 24 hours.
+
+**This takes effect when the GMC is upgraded, with no object edited.** A job that reads or writes an Azure storage account of your own through one of these pools fails after the upgrade, as does an upload to a GitHub account that is not on GitHub's list.
+
+**Before you upgrade,** list the affected pools:
+
+```bash
+kubectl get egressproxies.actions-gateway.com -A -o json \
+  | jq -r '.items[] | select(.spec.egressPolicyMode == "FQDN" or ((.spec.destinationFQDNs // []) + (.spec.destinationCIDRs // []) | length > 0)) | "\(.metadata.namespace)/\(.metadata.name)"'
+```
+
+If their jobs use a storage account of your own, add its hostname to the platform's `allowedEgressFQDNs` and to the pool's `destinationFQDNs`.
+A `CIDR`-mode pool cannot set `destinationFQDNs`; there, put the account's addresses in `allowedEgressCIDRs` and `destinationCIDRs`, or move the pool to an FQDN mode.
+Check too that the GMC can reach `api.github.com`; if it never can, list GitHub's accounts in `additionalGithubBlobHosts`.
+
+**What you will see.**
+
+- Until the new GMC's first `/meta` read succeeds, normally seconds after it starts, uploads to GitHub's storage are denied on these pools.
+- A pool that sets `destinationFQDNs` or `destinationCIDRs` rolls its proxy pods at the upgrade, once or twice, and again whenever GitHub's list changes.
+- `EgressRulesStale`, its gauge and its alert now cover FQDN-mode pools.
+  They used to read `False` always.
+
+**If uploads fail afterwards,** [find the refused account](troubleshooting.md#uploads-to-azure-blob-storage-fail-on-an-fqdn-mode-pool) and add it to `additionalGithubBlobHosts`.
+To restore the old behaviour for the whole cluster, set `githubBlobEgress: Wildcard`, which reopens the route to every storage account.
+
+**Rolling back** the GMC returns these pools to `*.blob.core.windows.net`.
 
 ### Non-breaking: a one-replica egress proxy no longer blocks a node drain
 

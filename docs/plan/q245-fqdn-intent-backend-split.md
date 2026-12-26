@@ -225,7 +225,8 @@ No Q242 code changes; the split only renames the intent the CEL rule keys on (`F
 
 ### `gke` caveats (to document in operator docs)
 
-- **50-IP resolution ceiling per FQDN, 100-IP quota per hostname.** A wildcard like `*.blob.core.windows.net` (Azure-blob-backed Actions cache/artifacts) can resolve to many IPs; if enforcement caps at 50 resolved IPs, some blob egress may be dropped intermittently.
+- **50-IP resolution ceiling per `FQDNNetworkPolicy`, 100-IP quota per hostname** ([GKE's limits](https://cloud.google.com/kubernetes-engine/docs/how-to/fqdn-network-policies), re-read 2026-12-25; this plan first read the 50 as per FQDN).
+  The policy names GitHub's published storage accounts, which resolved to 48 addresses that day, so with the other GitHub hosts it can reach the ceiling; if enforcement caps there, some blob egress may be dropped intermittently.
   This is the same "DNS-based allowlisting is inherently leaky" fragility Q242 documented — reinforce the **in-cluster caching mirror** as the robust path and reserve FQDN egress for what a mirror can't proxy.
   **(to be validated on a real GKE cluster.)**
 - **`v1alpha1`, managed, GKE-version-gated** (1.26.4-gke.500+ / 1.27.1-gke.400+, Dataplane V2, `--enable-fqdn-network-policy`, kube-dns or Cloud DNS).
@@ -316,7 +317,7 @@ Full setup + evidence: [the campaign plan](q243-q245-q230-live-validation-campai
    Restoring the GMC re-emitted the policy and GitHub returned to HTTP 200.
 5. ✅ **DNS unaffected** under the FQDN policy (see Q230 in the campaign — DNS resolves through the base NP's `node-local-dns` peer).
 
-**Still (to be validated):** the wildcard-blob **50-IP resolution ceiling** on `*.blob.core.windows.net` under real Actions cache/artifact load was *not* stressed (no workers/jobs in this control-plane-only validation).
+**Still (to be validated):** the **50-IP resolution ceiling** on GitHub's storage accounts (then admitted as `*.blob.core.windows.net`) under real Actions cache/artifact load was *not* stressed (no workers/jobs in this control-plane-only validation).
 That caveat (§ `gke` caveats) stands; reserve it for a run that drives real artifact traffic.
 
 ## Docs to update when this lands
