@@ -2,7 +2,7 @@
 #
 # check-promql.sh — validate the shipped PromQL against its docs.
 #
-# deploy/monitoring/prometheusrule.yaml and the two Grafana dashboards beside it
+# deploy/monitoring/prometheusrule.yaml and the Grafana dashboards beside it
 # are appliable artifacts: their README tells an operator to apply them, and a
 # malformed expression in one silently never fires. manifest-validate runs
 # `jq empty` over the dashboards, which asserts the JSON is well formed and
@@ -11,15 +11,15 @@
 #
 # The checking is done by devtools/monitoring/promqlcheck, which parses the
 # expressions with Prometheus's own promql parser; this script is the entry point
-# that selects the files, so the gate map stays in scripts/. What each of its four
+# that selects the files, so the gate map stays in scripts/. What each of its
 # checks asserts, and why this is a Go program rather than promtool, are in that
 # program's package comment.
 #
 # Usage:
-#   check-promql.sh [RULE_FILE ALERTING_DOC RUNBOOK [DASHBOARD...]]
+#   check-promql.sh [RULE_FILE ALERTING_DOC RUNBOOK [DASHBOARD.json | REFERENCE.md ...]]
 #
-# With no arguments the shipped paths are used: the rule file, its two docs, and
-# both dashboards. Exits 1 on any finding.
+# A REFERENCE.md holds example rules operators copy, so only its expressions are
+# checked. With no arguments the shipped paths are used. Exits 1 on any finding.
 
 set -euo pipefail
 shopt -s inherit_errexit
@@ -36,11 +36,12 @@ REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 RULE_FILE="deploy/monitoring/prometheusrule.yaml"
 ALERTING_DOC="docs/operations/observability-alerting.md"
 RUNBOOK="docs/operations/runbook.md"
-DASHBOARDS=(
+EXTRAS=(
     "deploy/monitoring/grafana-dashboard-tenant.json"
     "deploy/monitoring/grafana-dashboard-platform.json"
     "deploy/monitoring/grafana-dashboard-budget.json"
     "deploy/monitoring/grafana-dashboard-security.json"
+    "docs/operations/security-operations.md"
 )
 
 if (($# >= 3)); then
@@ -48,15 +49,15 @@ if (($# >= 3)); then
     ALERTING_DOC="$2"
     RUNBOOK="$3"
     shift 3
-    DASHBOARDS=("$@")
+    EXTRAS=("$@")
 elif (($# != 0)); then
-    printf 'check-promql.sh: expected 0 arguments, or 3 plus any dashboards, got %d\n' "$#" >&2
+    printf 'check-promql.sh: expected 0 arguments, or 3 plus any dashboards and reference docs, got %d\n' "$#" >&2
     exit 2
 fi
 
 cd "$REPO_ROOT"
 
-for f in "$RULE_FILE" "$ALERTING_DOC" "$RUNBOOK" "${DASHBOARDS[@]}"; do
+for f in "$RULE_FILE" "$ALERTING_DOC" "$RUNBOOK" "${EXTRAS[@]}"; do
     if [[ ! -f "$f" ]]; then
         printf 'check-promql: %s does not exist\n' "$f" >&2
         exit 2
@@ -69,4 +70,4 @@ done
 # docs/development/go-workspaces.md.
 bin="$(devtool_bin "$DEVTOOLS_DIR" monitoring/promqlcheck)"
 
-"$bin" "$RULE_FILE" "$ALERTING_DOC" "$RUNBOOK" "${DASHBOARDS[@]}"
+"$bin" "$RULE_FILE" "$ALERTING_DOC" "$RUNBOOK" "${EXTRAS[@]}"

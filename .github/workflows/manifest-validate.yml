@@ -121,14 +121,15 @@ jobs:
               - 'scripts/ci/pins.env'
               - 'scripts/ci/load-pins.sh'
               - '.github/workflows/manifest-validate.yml'
-            # The promql gate parses the shipped PrometheusRule and both Grafana
-            # dashboards, and compares the rules against the two docs that
-            # describe its alerts, so its trigger set spans both — the
-            # `manifests` filter above deliberately covers neither doc.
+            # The promql gate parses the shipped PrometheusRule, the Grafana
+            # dashboards and the security doc's example rules, and compares the
+            # shipped rules against the two docs that describe them. The
+            # `manifests` filter above deliberately covers none of the three docs.
             promql:
               - 'deploy/monitoring/**'
               - 'docs/operations/observability-alerting.md'
               - 'docs/operations/runbook.md'
+              - 'docs/operations/security-operations.md'
               - 'devtools/monitoring/**'
               - 'scripts/manifest/check-promql.sh'
               - 'scripts/manifest/check-promql-rules.sh'

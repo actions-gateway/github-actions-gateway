@@ -1,10 +1,11 @@
-// Command promqlcheck validates the shipped monitoring artifacts. Four checks,
+// Command promqlcheck validates the shipped monitoring artifacts. Five checks,
 // each asserted in both directions where it compares two sets:
 //
 //	expr        every rule's expression parses as PromQL
 //	mirror      the alerting doc reproduces the shipped rules exactly
 //	runbook     every alert's runbook_url resolves to a runbook heading
 //	dashboard   every Grafana panel target's expr parses as PromQL
+//	reference   every rule in a doc of copy-in example rules parses as PromQL
 //
 // Why each check exists, and why this is not promtool:
 // docs/development/testing.md § The PromQL gate.
@@ -15,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"sort"
@@ -82,10 +84,10 @@ type dashboard struct {
 
 func main() {
 	if len(os.Args) < 4 {
-		fmt.Fprintln(os.Stderr, "usage: promqlcheck <prometheusrule.yaml> <observability-alerting.md> <runbook.md> [dashboard.json...]")
+		fmt.Fprintln(os.Stderr, "usage: promqlcheck <prometheusrule.yaml> <observability-alerting.md> <runbook.md> [dashboard.json | reference-rules.md ...]")
 		os.Exit(2)
 	}
-	findings, targets, err := run(os.Args[1], os.Args[2], os.Args[3], os.Args[4:])
+	findings, n, err := run(os.Args[1], os.Args[2], os.Args[3], os.Args[4:])
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "promqlcheck: %v\n", err)
 		os.Exit(2)
@@ -97,33 +99,41 @@ func main() {
 		fmt.Fprintf(os.Stderr, "promqlcheck: %d finding(s)\n", len(findings))
 		os.Exit(1)
 	}
-	// The dashboard target count is printed rather than merely tallied: it is
-	// what a reader checks the gate's reach against, and a walk that quietly
-	// stopped reaching panels reads as a pass otherwise.
-	fmt.Printf("promqlcheck: ok (%s, %d dashboard target(s))\n", os.Args[1], targets)
+	// The counts are printed because they are what a reader checks the gate's
+	// reach against: a walk that quietly stopped reaching panels or rules reads
+	// as a pass otherwise.
+	fmt.Printf("promqlcheck: ok (%s, %d dashboard target(s), %d reference rule(s))\n", os.Args[1], n.targets, n.referenceRules)
 }
 
-// run returns the findings and the number of dashboard targets parsed.
-func run(rulePath, docPath, runbookPath string, dashboardPaths []string) ([]string, int, error) {
+// counts is how much of the optional inputs run parsed.
+type counts struct {
+	targets        int
+	referenceRules int
+}
+
+// run checks the shipped rules against their two docs, then each extra path: a
+// .json file as a dashboard, a .md file as a doc of reference rules.
+func run(rulePath, docPath, runbookPath string, extraPaths []string) ([]string, counts, error) {
+	var n counts
 	ruleRaw, err := os.ReadFile(rulePath)
 	if err != nil {
-		return nil, 0, err
+		return nil, n, err
 	}
 	var shipped prometheusRule
 	if err := yaml.Unmarshal(ruleRaw, &shipped); err != nil {
-		return nil, 0, fmt.Errorf("%s: %w", rulePath, err)
+		return nil, n, fmt.Errorf("%s: %w", rulePath, err)
 	}
 	if len(shipped.Spec.Groups) == 0 {
-		return nil, 0, fmt.Errorf("%s: no groups under .spec", rulePath)
+		return nil, n, fmt.Errorf("%s: no groups under .spec", rulePath)
 	}
 
 	docRaw, err := os.ReadFile(docPath)
 	if err != nil {
-		return nil, 0, err
+		return nil, n, err
 	}
 	runbookRaw, err := os.ReadFile(runbookPath)
 	if err != nil {
-		return nil, 0, err
+		return nil, n, err
 	}
 
 	var findings []string
@@ -131,25 +141,53 @@ func run(rulePath, docPath, runbookPath string, dashboardPaths []string) ([]stri
 
 	documented, err := docBlocks(docRaw)
 	if err != nil {
-		return nil, 0, fmt.Errorf("%s: %w", docPath, err)
+		return nil, n, fmt.Errorf("%s: %w", docPath, err)
 	}
 	findings = append(findings, checkMirror(rulePath, docPath, shipped.Spec.Groups, documented)...)
 	findings = append(findings, checkRunbook(rulePath, runbookPath, shipped.Spec.Groups, runbookRaw)...)
 
-	targets := 0
-	for _, path := range dashboardPaths {
+	for _, path := range extraPaths {
+		var check func(string, []byte) ([]string, int, error)
+		var count *int
+		switch filepath.Ext(path) {
+		case ".json":
+			check, count = checkDashboard, &n.targets
+		case ".md":
+			check, count = checkReferenceDoc, &n.referenceRules
+		default:
+			return nil, n, fmt.Errorf("%s: want a .json dashboard or a .md doc of reference rules", path)
+		}
 		raw, err := os.ReadFile(path)
 		if err != nil {
-			return nil, 0, err
+			return nil, n, err
 		}
-		f, n, err := checkDashboard(path, raw)
+		f, c, err := check(path, raw)
 		if err != nil {
-			return nil, 0, fmt.Errorf("%s: %w", path, err)
+			return nil, n, fmt.Errorf("%s: %w", path, err)
 		}
 		findings = append(findings, f...)
-		targets += n
+		*count += c
 	}
-	return findings, targets, nil
+	return findings, n, nil
+}
+
+// checkReferenceDoc parses every expression in a doc whose rules an operator
+// copies and tunes, and returns the number of rules it reached. The policy for
+// shipped rules (a runbook_url, a runbook heading, a shipped twin) does not
+// apply to them.
+func checkReferenceDoc(path string, raw []byte) ([]string, int, error) {
+	groups, err := docBlocks(raw)
+	if err != nil {
+		return nil, 0, err
+	}
+	rules := 0
+	for _, g := range groups {
+		rules += len(g.Rules)
+	}
+	if rules == 0 {
+		return []string{fmt.Sprintf("%s: no rule found in its groups: the reference check is not exercising anything", path)}, 0, nil
+	}
+	return checkExprs(path, groups), rules, nil
 }
 
 // checkExprs parses every expression. A recording rule's expression is checked

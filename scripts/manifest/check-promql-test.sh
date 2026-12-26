@@ -4,8 +4,8 @@
 #
 # The Go checker's own cases (devtools/monitoring/promqlcheck/main_test.go)
 # cover what each finding means. This suite covers the entry point: that the
-# gate defaults to the shipped paths (the rule file, its two docs and both
-# dashboards), reports the real tree as clean, and fails on a defect, where a
+# gate defaults to the shipped paths (the rule file, its two docs, the
+# dashboards and the security doc's reference rules), reports the real tree as clean, and fails on a defect, where a
 # gate checking nothing would pass.
 
 set -euo pipefail
@@ -69,6 +69,29 @@ else
     fail "default run parsed no dashboard targets; got: $default_out"
 fi
 
+# The security doc's rules are reached, counted against the doc itself.
+SECURITY_DOC="$REPO_ROOT/docs/operations/security-operations.md"
+want_rules="$(awk '/^ +- alert: /{n++} END{print n+0}' "$SECURITY_DOC")"
+if ((want_rules > 0)) && [[ "$default_out" == *", $want_rules reference rule(s)"* ]]; then
+    ok "default run parses the security doc's rules ($want_rules)"
+else
+    fail "default run did not report $want_rules reference rules; got: $default_out"
+fi
+
+# A malformed reference rule fails, named by its alert.
+awk '{ sub(/actions_gateway_proxy_connections_active > 500/, "actions_gateway_proxy_connections_active{{ > 500"); print }' \
+    "$SECURITY_DOC" > "$TMP/broken-reference.md"
+expect_rc "the seeded defect landed" 1 -- cmp -s "$SECURITY_DOC" "$TMP/broken-reference.md"
+expect_rc "malformed reference expr fails" 1 -- "$GATE" \
+    "$REPO_ROOT/deploy/monitoring/prometheusrule.yaml" \
+    "$REPO_ROOT/docs/operations/observability-alerting.md" \
+    "$REPO_ROOT/docs/operations/runbook.md" "$TMP/broken-reference.md"
+expect_output "malformed reference expr names the alert" \
+    "ActionsGatewayProxyConnectionsSaturated: expr does not parse" -- "$GATE" \
+    "$REPO_ROOT/deploy/monitoring/prometheusrule.yaml" \
+    "$REPO_ROOT/docs/operations/observability-alerting.md" \
+    "$REPO_ROOT/docs/operations/runbook.md" "$TMP/broken-reference.md"
+
 # The motivating case, end to end. `sum by ((((` is a malformed query, and the
 # jq control below is why this gate exists: manifest-validate's dashboard
 # step is `jq empty`, which accepts this same file.
@@ -102,7 +125,7 @@ expect_output "a documented-but-unshipped rule is caught" "documented but not sh
     "$GATE" "$TMP/missing-rule.yaml" "$REPO_ROOT/docs/operations/observability-alerting.md" \
     "$REPO_ROOT/docs/operations/runbook.md"
 
-# Argument handling: 0, or 3 plus any dashboards — never 1 or 2, and every path
+# Argument handling: 0, or 3 plus any extra files — never 1 or 2, and every path
 # named has to exist.
 expect_rc "one argument is rejected" 2 -- "$GATE" "$TMP/rule.yaml"
 expect_rc "a missing file is rejected" 2 -- "$GATE" "$TMP/nope.yaml" \

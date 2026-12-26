@@ -4782,7 +4782,10 @@ Row titles are compared, because a row title is the heading an operator matches 
 
 `make promql-check` runs [`devtools/monitoring/promqlcheck`](../../devtools/monitoring/promqlcheck/) over the shipped monitoring artifacts.
 `deploy/monitoring/prometheusrule.yaml` is appliable, since its README tells an operator to `kubectl apply` it, but nothing parsed its PromQL, so a malformed expression merged and then silently never fired: the failure the alerts exist to catch, arriving through the alerts.
-It runs four checks, because the artifacts can be wrong in four ways that all read as healthy: every rule's expression parses, the alerting doc reproduces the shipped rules exactly, every alert's `runbook_url` resolves to a runbook heading, and every Grafana panel target's expression parses.
+It runs five checks, because the artifacts can be wrong in five ways that all read as healthy: every rule's expression parses, the alerting doc reproduces the shipped rules exactly, every alert's `runbook_url` resolves to a runbook heading, every Grafana panel target's expression parses, and every rule in the `actions-gateway-security` group of [security-operations.md](../operations/security-operations.md) parses.
+That last group is an example operators copy and tune rather than a shipped rule, so only its expressions are checked: it needs no `runbook_url` and no twin in the rule file.
+The pass line prints how many panel queries and reference rules were parsed, so a walk that stops reaching them shows as a falling count.
+Parsing does not prove a rule can fire: an expression that selects a series nobody exports still passes.
 
 The dashboard check exists because manifest-validate parses the dashboards with `jq empty`, which asserts the JSON is well formed and says nothing about the query strings inside it: `sum by ((((` is a valid JSON string.
 The dashboards are appliable by the same argument as the rule file, since their README tells an operator to import them, and a panel whose query does not parse shows an error where a number should be.

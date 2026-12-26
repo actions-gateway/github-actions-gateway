@@ -196,11 +196,11 @@ func runDashboard(t *testing.T, body string) ([]string, int) {
 	rule := write(t, dir, "rule.yaml", goodRule)
 	doc := write(t, dir, "doc.md", goodDoc)
 	runbook := write(t, dir, "runbook.md", goodRunbook)
-	findings, targets, err := run(rule, doc, runbook, []string{path})
+	findings, n, err := run(rule, doc, runbook, []string{path})
 	if err != nil {
 		t.Fatalf("run: %v", err)
 	}
-	return findings, targets
+	return findings, n.targets
 }
 
 func TestDashboardBaselineIsClean(t *testing.T) {
@@ -413,11 +413,66 @@ func TestNoDashboardsIsClean(t *testing.T) {
 	rule := write(t, dir, "rule.yaml", goodRule)
 	doc := write(t, dir, "doc.md", goodDoc)
 	runbook := write(t, dir, "runbook.md", goodRunbook)
-	findings, targets, err := run(rule, doc, runbook, nil)
+	findings, n, err := run(rule, doc, runbook, nil)
 	if err != nil {
 		t.Fatalf("run: %v", err)
 	}
-	if len(findings) != 0 || targets != 0 {
-		t.Fatalf("want clean and 0 targets, got %v and %d", findings, targets)
+	if len(findings) != 0 || n != (counts{}) {
+		t.Fatalf("want clean and zero counts, got %v and %+v", findings, n)
+	}
+}
+
+// goodReference has no runbook_url and no shipped twin, both of which the
+// shipped-rule checks would report.
+const goodReference = "```yaml\nnot: rules\n```\n\n```yaml\ngroups:\n  - name: reference\n    rules:\n" +
+	"      - alert: ActionsGatewayReferenceOnly\n        expr: |\n          up == 0\n" +
+	"      - alert: ActionsGatewayReferenceToo\n        expr: up == 1\n```\n"
+
+func runReference(t *testing.T, body string) ([]string, counts, error) {
+	t.Helper()
+	dir := t.TempDir()
+	return run(write(t, dir, "rule.yaml", goodRule), write(t, dir, "doc.md", goodDoc),
+		write(t, dir, "runbook.md", goodRunbook), []string{write(t, dir, "reference.md", body)})
+}
+
+func TestReferenceDocGetsNoShippedRulePolicy(t *testing.T) {
+	findings, n, err := runReference(t, goodReference)
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if len(findings) != 0 || n.referenceRules != 2 {
+		t.Fatalf("want clean and 2 rules, got %v and %d", findings, n.referenceRules)
+	}
+}
+
+func TestReferenceDocExprDoesNotParse(t *testing.T) {
+	findings, _, err := runReference(t, strings.Replace(goodReference, "up == 1", "'up == {{'", 1))
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if len(findings) != 1 || !strings.Contains(findings[0], "reference/ActionsGatewayReferenceToo: expr does not parse") {
+		t.Fatalf("want one parse finding naming the rule, got %v", findings)
+	}
+}
+
+func TestReferenceDocReachingNoRuleFails(t *testing.T) {
+	findings, _, err := runReference(t, "```yaml\ngroups:\n  - name: reference\n```\n")
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if len(findings) != 1 || !strings.Contains(findings[0], "no rule found") {
+		t.Fatalf("want a no-rule finding, got %v", findings)
+	}
+	if _, _, err := runReference(t, "no rules here\n"); err == nil {
+		t.Fatal("a doc with no groups block should error, got nil")
+	}
+}
+
+func TestExtraPathOfUnknownTypeErrors(t *testing.T) {
+	dir := t.TempDir()
+	_, _, err := run(write(t, dir, "rule.yaml", goodRule), write(t, dir, "doc.md", goodDoc),
+		write(t, dir, "runbook.md", goodRunbook), []string{write(t, dir, "x.yaml", goodRule)})
+	if err == nil {
+		t.Fatal("want an error for a .yaml extra path, got nil")
 	}
 }
