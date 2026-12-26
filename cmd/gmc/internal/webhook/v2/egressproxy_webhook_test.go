@@ -2,6 +2,7 @@ package v2
 
 import (
 	"context"
+	"math"
 	"net"
 	"strings"
 	"testing"
@@ -507,6 +508,50 @@ func TestEgressProxyCustomValidator_FQDNBackend(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
+		})
+	}
+}
+
+// TestEgressProxyCustomValidator_TargetCPUWarning: a target the HPA would refuse is
+// admitted with a warning on create and update, and only while the GMC manages the HPA.
+func TestEgressProxyCustomValidator_TargetCPUWarning(t *testing.T) {
+	yes, no := true, false
+	target := func(v int32) *int32 { return &v }
+	cases := []struct {
+		name    string
+		target  *int32
+		managed *bool
+		want    string
+	}{
+		{name: "zero, managed", target: target(0), managed: &yes, want: "spec.targetCPUUtilizationPercentage: 0 is below 1"},
+		{name: "negative, managed", target: target(-1), managed: &yes, want: "spec.targetCPUUtilizationPercentage: -1 is below 1"},
+		{name: "zero, managed by default", target: target(0), want: "spec.targetCPUUtilizationPercentage: 0 is below 1"},
+		{name: "zero, bring your own autoscaler", target: target(0), managed: &no},
+		{name: "unset", managed: &yes},
+		{name: "lowest accepted", target: target(1), managed: &yes},
+		{name: "above 100", target: target(101), managed: &yes},
+		{name: "far above 100", target: target(500), managed: &yes},
+		{name: "int32 maximum", target: target(math.MaxInt32), managed: &yes},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			v := &EgressProxyCustomValidator{}
+			ep := newEgressProxy("team-a", "ep", nil, nil)
+			ep.Spec.TargetCPUUtilizationPercentage, ep.Spec.ManagedAutoscaling = tc.target, tc.managed
+
+			created, err := v.ValidateCreate(context.Background(), ep)
+			require.NoError(t, err)
+			updated, err := v.ValidateUpdate(context.Background(), newEgressProxy("team-a", "ep", nil, nil), ep)
+			require.NoError(t, err)
+
+			assert.Equal(t, created, updated)
+			if tc.want == "" {
+				assert.Empty(t, created)
+				return
+			}
+			require.Len(t, created, 1)
+			assert.Contains(t, created[0], tc.want)
+			assert.Contains(t, created[0], "no earlier than v2.4.0")
 		})
 	}
 }
