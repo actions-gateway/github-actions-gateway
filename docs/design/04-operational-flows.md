@@ -1294,6 +1294,9 @@ The abandoned worker's requests are parked with the wait as `requests`; a wait a
 A job left without a runner by another worker taking its job (Q1195) is recovered with no size, since the reaped worker was not built for it.
 It is parked in the same ledger under `abandoned["<runID>"]`, so an AGC restarted while the pool is starved adopts it at its first reconcile of the set, alongside the `pending` map, and still tells GAG's cancel from a user's by `selfCancelledAttempt` (Q1430).
 A wait leaves the ledger once its re-run has parked there, and a replica still holding it in memory fires only a wait the ledger still holds, so an AGC that dies between those two writes fires it again on the slot it already reserved (Q1429); a ledger write that fails keeps the wait in process memory, where it fires as before but a restart drops it.
+A wait can also be left behind after its re-run was made, where the write that removes it fails.
+So a wait whose window closes ends without an Event or an `expired` count where the ledger holds that worker's re-run, parked or already made, and a run abandoned again replaces such a wait with one of its own.
+A re-run held for another worker does not silence it, since that one may not take the abandoned job.
 
 A second, narrower seam covers an *external* delete of a still-`Pending` worker, a drain catching one before it starts.
 That shape does publish the transient `Failed` + mark with no exit record, so the recovery scan can see it; it takes the same claim as a disrupted pod (an entry in the recovery-claim ledger, under an optimistic lock) but the force-cancel path rather than `rerun-failed-jobs`.

@@ -145,11 +145,11 @@ func (p *Provisioner) adoptAbandonedRerun(key abandonedRerunKey, e pendingAbando
 }
 
 // parkAbandonedWait records e in target's ledger, returning the abandonment time the
-// ledger holds: e's own, or an earlier one already parked for the run.
+// ledger holds: e's own, or an earlier one already parked for the run and still waiting.
 func (p *Provisioner) parkAbandonedWait(ctx context.Context, target Target, e pendingAbandonedRerun) (time.Time, error) {
 	var at time.Time
 	err := p.updateRerunLedger(ctx, target, func(l *rerunLedger, _ time.Time) bool {
-		if w := l.Abandoned[e.runID]; w != nil {
+		if w := l.Abandoned[e.runID]; w != nil && !l.reservedDisruption(w.Disruption) {
 			at = w.AbandonedAt
 			return false
 		}
@@ -198,7 +198,7 @@ func (p *Provisioner) peekAbandonedRerun(key abandonedRerunKey) (pendingAbandone
 // takeAbandonedRerun removes and returns an entry, reporting whether this caller claimed
 // it. A parked entry is claimed by deleting it from the ledger, so of the processes
 // holding it only one ends it; where that write fails the entry is put back and the error
-// returned.
+// returned. An entry whose re-run the ledger already holds is removed and not claimed.
 func (p *Provisioner) takeAbandonedRerun(ctx context.Context, key abandonedRerunKey) (pendingAbandonedRerun, bool, error) {
 	p.abandonedRerunsMu.Lock()
 	e, ok := p.abandonedReruns[key]
@@ -211,9 +211,10 @@ func (p *Provisioner) takeAbandonedRerun(ctx context.Context, key abandonedRerun
 	}
 	lctx, cancel := context.WithTimeout(ctx, abandonedWaitLedgerBudget)
 	defer cancel()
-	held := false
+	held, reserved := false, false
 	err := p.updateRerunLedger(lctx, e.target, func(l *rerunLedger, _ time.Time) bool {
 		_, held = l.Abandoned[key.runID]
+		reserved = l.reservedDisruption(e.disruption.key)
 		delete(l.Abandoned, key.runID)
 		return held
 	})
@@ -222,7 +223,7 @@ func (p *Provisioner) takeAbandonedRerun(ctx context.Context, key abandonedRerun
 		p.adoptAbandonedRerun(key, e)
 		return e, false, err
 	}
-	return e, held || e.removalTimedOut, nil
+	return e, (held || e.removalTimedOut) && !reserved, nil
 }
 
 // pendingAbandonedRerunKeys snapshots the waiting keys so the sweep does not hold the
