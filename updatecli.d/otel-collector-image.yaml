@@ -1,0 +1,55 @@
+# Keep the OpenTelemetry Collector image the tracing e2e spec exports to
+# current in scripts/ci/pins.env and the spec's local default. The source is
+# the registry's tag list, so a version is taken only once its image exists:
+# docs/development/dependency-updates.md
+name: 'Bump the OpenTelemetry Collector test image'
+
+scms:
+  workflow:
+    kind: github
+    spec:
+      owner: '{{ requiredEnv "UPDATECLI_OWNER" }}'
+      repository: '{{ requiredEnv "UPDATECLI_REPO" }}'
+      branch: main
+      username: '{{ requiredEnv "UPDATECLI_ACTOR" }}'
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      user: 'github-actions[bot]'
+      email: '41898282+github-actions[bot]@users.noreply.github.com'
+
+actions:
+  pr:
+    kind: github/pullrequest
+    scmid: workflow
+    spec:
+      labels:
+        - dependencies
+
+sources:
+  collectorVersion:
+    name: 'Latest otel/opentelemetry-collector image tag'
+    kind: dockerimage
+    spec:
+      image: otel/opentelemetry-collector
+      tagfilter: '^\d+\.\d+\.\d+$'
+      versionfilter:
+        kind: semver
+
+targets:
+  pins:
+    name: 'otel/opentelemetry-collector in scripts/ci/pins.env'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: scripts/ci/pins.env
+      matchpattern: '(otel/opentelemetry-collector:)\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "collectorVersion" }}'
+  spec:
+    name: 'otel/opentelemetry-collector in cmd/gmc/test/e2e/tracing_collector_test.go'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: cmd/gmc/test/e2e/tracing_collector_test.go
+      matchpattern: '(otel/opentelemetry-collector:)\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "collectorVersion" }}'

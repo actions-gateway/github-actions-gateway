@@ -1,0 +1,55 @@
+# Keep the test Vault image the workload-identity e2e spec runs current in
+# scripts/ci/pins.env and the spec's local default. The source is the
+# registry's tag list, so a version is taken only once its image exists:
+# docs/development/dependency-updates.md
+name: 'Bump the Vault test image'
+
+scms:
+  workflow:
+    kind: github
+    spec:
+      owner: '{{ requiredEnv "UPDATECLI_OWNER" }}'
+      repository: '{{ requiredEnv "UPDATECLI_REPO" }}'
+      branch: main
+      username: '{{ requiredEnv "UPDATECLI_ACTOR" }}'
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      user: 'github-actions[bot]'
+      email: '41898282+github-actions[bot]@users.noreply.github.com'
+
+actions:
+  pr:
+    kind: github/pullrequest
+    scmid: workflow
+    spec:
+      labels:
+        - dependencies
+
+sources:
+  vaultVersion:
+    name: 'Latest hashicorp/vault image tag'
+    kind: dockerimage
+    spec:
+      image: hashicorp/vault
+      tagfilter: '^\d+\.\d+\.\d+$'
+      versionfilter:
+        kind: semver
+
+targets:
+  pins:
+    name: 'hashicorp/vault in scripts/ci/pins.env'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: scripts/ci/pins.env
+      matchpattern: '(hashicorp/vault:)\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "vaultVersion" }}'
+  spec:
+    name: 'hashicorp/vault in cmd/gmc/test/e2e/vault_workload_identity_test.go'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: cmd/gmc/test/e2e/vault_workload_identity_test.go
+      matchpattern: '(hashicorp/vault:)\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "vaultVersion" }}'

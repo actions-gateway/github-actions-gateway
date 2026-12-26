@@ -13,7 +13,7 @@
 #                      which enforces NetworkPolicy egress where kindnet does
 #                      not: docs/development/kind-iteration.md § "CNI
 #                      selection: kindnet (default) vs Calico"
-#   CALICO_VERSION   — Calico release tag for KIND_CNI=calico (default: v3.31.5)
+#   CALICO_VERSION   — Calico release tag for KIND_CNI=calico (default: below)
 #
 # After this script runs:
 #   * Images pushed to 127.0.0.1:${REGISTRY_PORT}/... from the host are

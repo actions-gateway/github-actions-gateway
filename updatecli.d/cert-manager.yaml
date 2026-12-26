@@ -1,0 +1,65 @@
+# Keep the cert-manager release the e2e suite installs current in
+# scripts/ci/pins.env, cmd/gmc/Makefile, and the dogfood mirror probe.
+# Version-only: it is referenced as a manifest URL. The e2e lanes run in the
+# merge queue, not on the PR: docs/development/dependency-updates.md
+name: 'Bump cert-manager (e2e) version'
+
+scms:
+  workflow:
+    kind: github
+    spec:
+      owner: '{{ requiredEnv "UPDATECLI_OWNER" }}'
+      repository: '{{ requiredEnv "UPDATECLI_REPO" }}'
+      branch: main
+      username: '{{ requiredEnv "UPDATECLI_ACTOR" }}'
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      user: 'github-actions[bot]'
+      email: '41898282+github-actions[bot]@users.noreply.github.com'
+
+actions:
+  pr:
+    kind: github/pullrequest
+    scmid: workflow
+    spec:
+      labels:
+        - dependencies
+
+sources:
+  certManagerVersion:
+    name: 'Latest cert-manager release tag'
+    kind: githubrelease
+    spec:
+      owner: cert-manager
+      repository: cert-manager
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      versionfilter:
+        kind: semver
+
+targets:
+  pins:
+    name: 'CERTMANAGER_VERSION in scripts/ci/pins.env'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: scripts/ci/pins.env
+      matchpattern: '(CERTMANAGER_VERSION=)v\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "certManagerVersion" }}'
+  makefile:
+    name: 'CERTMANAGER_VERSION in cmd/gmc/Makefile'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: cmd/gmc/Makefile
+      matchpattern: '(CERTMANAGER_VERSION \?= )v\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "certManagerVersion" }}'
+  mirrorProbe:
+    name: 'the cert-manager-controller probe in scripts/dogfood/e2e-mirror-validate.sh'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: scripts/dogfood/e2e-mirror-validate.sh
+      matchpattern: '(jetstack/cert-manager-controller )v\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "certManagerVersion" }}'

@@ -457,8 +457,8 @@ func teardownFakegithub() {
 	_, _ = utils.Run(cmd)
 }
 
-// metricsServerVersion must match METRICSSERVER_VERSION in
-// .github/workflows/e2e-reusable.yml, which preloads that version's image onto the nodes.
+// metricsServerVersion must match METRICSSERVER_VERSION in scripts/ci/pins.env,
+// whose image CI preloads onto the nodes. updatecli moves both.
 const metricsServerVersion = "v0.8.1"
 
 // setupMetricsServer installs the Kubernetes metrics-server (required for HPA)
