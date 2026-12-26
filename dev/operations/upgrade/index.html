@@ -1833,6 +1833,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a one-replica egress proxy no longer blocks a node drain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4556,6 +4567,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a one-replica egress proxy no longer blocks a node drain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6129,6 +6151,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#before-upgrading-to-v200-no-v1alpha1-object-is-left">Before upgrading to v2.0.0: no v1alpha1 object is left</a></li>
 <li><a href="#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels">Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels</a></li>
 <li><a href="#migration-notes">Migration Notes</a></li>
+<li><a href="#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain">Non-breaking: a one-replica egress proxy no longer blocks a node drain</a></li>
 <li><a href="#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it">Action required if an action or script needs Node 20: the default worker image no longer bundles it</a></li>
 <li><a href="#action-required-if-a-stored-gateway-sets-insecure-true-with-an-https-tracing-endpoint-it-now-exports-over-tls">Action required if a stored gateway sets <code>insecure: true</code> with an <code>https://</code> tracing endpoint: it now exports over TLS</a></li>
 <li><a href="#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started">Non-breaking: <code>maxEvictionRetries: 0</code> no longer force-cancels the run of a worker that never started</a></li>
@@ -6410,6 +6433,13 @@ Label each one it prints, as an administrator:</p>
 <hr />
 <h2 id="migration-notes">Migration Notes<a class="headerlink" href="#migration-notes" title="Permanent link">&para;</a></h2>
 <p>Each note is written as of its release, so one older than <code>v2.0.0</code> can name a version or a kind that has since been removed.</p>
+<h3 id="non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain">Non-breaking: a one-replica egress proxy no longer blocks a node drain<a class="headerlink" href="#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> tenants whose <code>EgressProxy</code> runs one replica, by <code>spec.minReplicas: 1</code> or through their own autoscaler.</p>
+<p><strong>What changed.</strong> The pool's PodDisruptionBudget required one available pod at every size, so a node holding the only proxy could never be drained.
+A pool of one now gets <code>maxUnavailable: 1</code> instead, and the drain evicts it.
+A pool of two or more keeps <code>minAvailable: 1</code>.</p>
+<p><strong>What you see.</strong> Node drains and upgrades finish, and the tenant has no egress through that pool until the replacement pod is ready.
+If that gap matters, set <code>spec.minReplicas: 2</code>.</p>
 <h3 id="action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it">Action required if an action or script needs Node 20: the default worker image no longer bundles it<a class="headerlink" href="#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> tenants whose workers use the default image, <code>worker</code>, <code>build-runner</code> or <code>cache-runner</code>, and whose workflows use an action that declares <code>using: node20</code> or run Node from the runner's own directory.</p>
 <p><strong>What changed.</strong> The images move to the 2.339 series of <code>actions/runner</code>, which ships Node 24 only.

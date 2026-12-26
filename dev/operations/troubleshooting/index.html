@@ -3883,6 +3883,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#node-drain-and-a-one-replica-proxy-pool" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Node Drain and a One-Replica Proxy Pool
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#proxy-pool-never-scales-out" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5464,6 +5475,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#node-drain-and-a-one-replica-proxy-pool" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Node Drain and a One-Replica Proxy Pool
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#proxy-pool-never-scales-out" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5615,6 +5637,7 @@ The recommended <code>app.kubernetes.io/name</code> label is <code>actions-gatew
 <li><a href="#worker-https_proxy-returns-connection-refused-during-proxy-rollout">Worker HTTPS_PROXY Returns connection refused During Proxy Rollout</a></li>
 <li><a href="#prometheus-not-scraping-proxy-or-agc-metrics">Prometheus Not Scraping Proxy or AGC Metrics</a></li>
 <li><a href="#proxy-replica-stuck-pending-after-enabling-ha-defaults">Proxy Replica Stuck Pending After Enabling HA Defaults</a></li>
+<li><a href="#node-drain-and-a-one-replica-proxy-pool">Node Drain and a One-Replica Proxy Pool</a></li>
 <li><a href="#proxy-pool-never-scales-out">Proxy Pool Never Scales Out</a></li>
 </ul>
 <h2 id="how-to-validate-a-fresh-deployment">How to Validate a Fresh Deployment<a class="headerlink" href="#how-to-validate-a-fresh-deployment" title="Permanent link">&para;</a></h2>
@@ -10077,8 +10100,26 @@ On a single-node dev/kind cluster (e.g.
 <p><strong>Resolution.</strong></p>
 <ul>
 <li>Production: ensure the cluster has at least <code>spec.minReplicas</code> schedulable nodes for the proxy pods (the default kind config ships two workers).</li>
-<li>Single-node dev clusters: set <code>spec.minReplicas: 1</code> on the <code>EgressProxy</code> to run a single proxy replica.</li>
+<li>Single-node dev clusters: set <code>spec.minReplicas: 1</code> on the <code>EgressProxy</code> to run a single proxy replica.
+  Its egress then stops whenever <a href="#node-drain-and-a-one-replica-proxy-pool">that replica's node is drained</a>.</li>
 </ul>
+<hr />
+<h2 id="node-drain-and-a-one-replica-proxy-pool">Node Drain and a One-Replica Proxy Pool<a class="headerlink" href="#node-drain-and-a-one-replica-proxy-pool" title="Permanent link">&para;</a></h2>
+<p><strong>Symptom, through <code>v2.2.0</code>.</strong> <code>kubectl drain</code> or a managed node upgrade never finishes, repeating <code>Cannot evict pod as it would violate the pod's disruption budget</code> for a <code>&lt;proxy&gt;-proxy</code> pod.
+<code>kubectl get pdb -n &lt;namespace&gt; &lt;proxy&gt;-proxy</code> shows <code>ALLOWED DISRUPTIONS</code> at <code>0</code>.</p>
+<p><strong>Symptom, on later releases.</strong> The drain finishes, and the tenant's GitHub traffic through that pool fails until the replacement pod is ready.
+Tunnels open on the evicted pod get up to 45 seconds to finish.</p>
+<p><strong>Cause.</strong> The pool is running one replica, because <code>spec.minReplicas</code> is <code>1</code> or your own autoscaler scaled it there.
+Its PodDisruptionBudget used to require one available pod at every size, which leaves nothing to evict from a pool of one.
+It now requires that only while the pool has two or more replicas, and allows a lone replica to go (<code>maxUnavailable: 1</code>).</p>
+<p><strong>Resolution.</strong></p>
+<ul>
+<li>To drain without losing egress, run two replicas on two nodes: set <code>spec.minReplicas: 2</code>, wait for both to be ready, then drain.</li>
+<li>On <code>v2.2.0</code> and earlier, if an egress gap is acceptable, delete the pod the drain is waiting on: <code>kubectl delete pod -n &lt;namespace&gt; &lt;pod&gt;</code>.
+  A plain delete does not consult the budget.</li>
+</ul>
+<p>A pool of two or more still blocks a drain while only one of its replicas is ready, which is the budget doing its job.
+If that lasts, a replica is probably stuck <a href="#proxy-replica-stuck-pending-after-enabling-ha-defaults"><code>Pending</code></a>.</p>
 <hr />
 <h2 id="proxy-pool-never-scales-out">Proxy Pool Never Scales Out<a class="headerlink" href="#proxy-pool-never-scales-out" title="Permanent link">&para;</a></h2>
 <p><strong>Symptom.</strong> Under load the proxy pool sits at <code>minReplicas</code> no matter what the HorizontalPodAutoscaler (HPA) wants.

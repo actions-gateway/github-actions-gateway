@@ -4972,7 +4972,8 @@ If a GAG control-plane pod is one of them, one compromised node becomes access t
 </table>
 <p>The controllers are the pods a tenant can least afford to lose.
 Each tenant runs one AGC pod: the GMC builds its Deployment with <code>replicas: 1</code> and no PodDisruptionBudget, so while it is evicted, no new job starts for that tenant.
-The egress proxy defaults to <code>minReplicas: 2</code> behind a PodDisruptionBudget of <code>minAvailable: 1</code>, and every replica it loses narrows the tenant's only path to GitHub.</p>
+The egress proxy defaults to <code>minReplicas: 2</code> behind a PodDisruptionBudget of <code>minAvailable: 1</code>, and every replica it loses narrows the tenant's only path to GitHub.
+A pool running one replica has no such protection: its budget lets that replica be evicted, so <a href="../troubleshooting/#node-drain-and-a-one-replica-proxy-pool">draining its node cuts the tenant's egress</a> until a replacement is ready.</p>
 <p>Separate pools also take worker preemption off the table.
 The scheduler preempts only on a node where the pending pod could run once its victims are gone (<a href="https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/#preemption">Kubernetes: preemption</a>).
 A worker pinned to the worker pool cannot run on a system or egress node, so whatever its priority, it has no node there on which to evict a controller.</p>
