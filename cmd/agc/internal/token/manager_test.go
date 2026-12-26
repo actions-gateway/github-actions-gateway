@@ -314,6 +314,48 @@ func TestManager_TokenExpiredAfterFailure(t *testing.T) {
 	goleak.VerifyNone(t)
 }
 
+// With refresh failing, the token is served until 30s before expiry and then
+// reported as a local error rather than sent to GitHub to be refused.
+func TestManager_ExpiryMargin(t *testing.T) {
+	expiry := epoch.Add(time.Hour)
+	for name, tc := range map[string]struct {
+		remaining time.Duration
+		served    bool
+	}{
+		"outside the margin": {remaining: 31 * time.Second, served: true},
+		"at the margin":      {remaining: 30 * time.Second},
+		"inside the margin":  {remaining: time.Second},
+		"at expiry":          {remaining: 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			provider := &stubProvider{tokens: []*githubapp.InstallationToken{{Token: "tok-1", ExpiresAt: expiry}}}
+			clk := newFakeClock(epoch)
+			mgr := token.NewManager(provider, clk)
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer func() {
+				cancel()
+				clk.Stop()
+			}()
+			mgr.Start(ctx)
+
+			_, err := mgr.Token(ctx)
+			require.NoError(t, err)
+
+			provider.SetErr(fmt.Errorf("provider down"))
+			clk.Advance(expiry.Sub(epoch) - tc.remaining)
+
+			got, err := mgr.Token(ctx)
+			if tc.served {
+				require.NoError(t, err)
+				assert.Equal(t, "tok-1", got)
+				return
+			}
+			assert.ErrorContains(t, err, "refresh has not succeeded")
+			assert.Empty(t, got)
+		})
+	}
+}
+
 func TestManager_TokenCancelledBeforeReady(t *testing.T) {
 	release := make(chan struct{})
 	bp := &blockingTokenProvider{releaseCh: release}
