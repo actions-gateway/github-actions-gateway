@@ -3033,6 +3033,11 @@ For SLO targets, see <a href="../../design/appendix-a-capacity-slos/">Appendix A
 <td><code>reconcile_errors_total</code></td>
 <td>Non-zero sustained rate indicates operator issue</td>
 </tr>
+<tr>
+<td>GMC/AGC reconcile stuck</td>
+<td><code>workqueue_longest_running_processor_seconds</code> by <code>name</code></td>
+<td>A value that keeps climbing is a reconcile that never returned, which the <a href="../troubleshooting/#agc-or-gmc-restarted-by-its-liveness-probe">liveness probe</a> does not cover</td>
+</tr>
 </tbody>
 </table>
 <hr />
