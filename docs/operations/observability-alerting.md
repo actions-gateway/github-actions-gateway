@@ -30,6 +30,7 @@ For SLO targets, see [Appendix A — Capacity Targets & SLOs](../design/appendix
 | A GHES tenant acquires no jobs | `github_egress_incomplete` | `1` means the pool's `CIDR` allowlist cannot reach the appliance the tenant's gateway names; the connection times out with nothing else naming the cause. See the [runbook](troubleshooting.md#a-ghes-tenants-traffic-never-reaches-the-appliance) |
 | Proxy autoscaling not working | HPA TARGETS showing `<unknown>` | `requests.cpu` not set on proxy pods |
 | GMC/AGC reconcile broken | `reconcile_errors_total` | Non-zero sustained rate indicates operator issue |
+| GMC/AGC reconcile stuck | `workqueue_longest_running_processor_seconds` by `name` | A value that keeps climbing is a reconcile that never returned, which the [liveness probe](troubleshooting.md#agc-or-gmc-restarted-by-its-liveness-probe) does not cover |
 
 ---
 

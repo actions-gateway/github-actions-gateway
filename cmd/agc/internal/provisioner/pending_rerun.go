@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"k8s.io/apimachinery/pkg/types"
+
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 )
 
 // Deferred re-runs. A disruption arm or retry class takes its slot when it fires and
@@ -276,6 +278,7 @@ func (s *pendingSets) settle(entry, run string, dropped bool) {
 func (p *Provisioner) sweepPendingReruns(ctx context.Context) []<-chan struct{} {
 	var released []<-chan struct{}
 	for _, set := range p.pendingSets.snapshot() {
+		heartbeat.Stamp(ctx)
 		setKey := set.target.Key()
 		log := p.logForKey(setKey)
 		l, _, err := p.readRerunLedger(ctx, set.target)
@@ -289,6 +292,7 @@ func (p *Provisioner) sweepPendingReruns(ctx context.Context) []<-chan struct{} 
 			continue
 		}
 		for key, e := range l.Pending {
+			heartbeat.Stamp(ctx)
 			if done, ok := p.sweepPendingRerun(ctx, set.target, key, *e); ok {
 				released = append(released, done)
 			}

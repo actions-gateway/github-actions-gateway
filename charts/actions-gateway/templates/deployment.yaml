@@ -118,6 +118,11 @@ spec:
         # The class every AGC and egress proxy pod gets when its spec names none.
         - --control-plane-priority-class={{ . }}
         {{- end }}
+        {{- /* Compared as a string so a value absent under --reuse-values leaves the check on. */}}
+        {{- if eq (toString .Values.loopLivenessCheck) "false" }}
+        # A stuck loop no longer restarts the GMC or any AGC it builds.
+        - --loop-liveness-check=false
+        {{- end }}
         env:
         # POD_NAMESPACE is read by the admission webhook to forbid ActionsGateway
         # CRs in the GMC's own install namespace. Downward API so custom installs

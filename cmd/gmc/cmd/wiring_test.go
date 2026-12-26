@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"testing"
 	"time"
 
@@ -10,9 +11,12 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/healthz"
 
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 	"github.com/actions-gateway/github-actions-gateway/gmc/internal/allowlist"
 	"github.com/actions-gateway/github-actions-gateway/gmc/internal/controller"
 )
@@ -104,5 +108,80 @@ func TestRunnerTemplateValidator(t *testing.T) {
 		if v.PriorityClasses != rc.priorityClassAllowlist {
 			t.Errorf("opt-out flag %v: validator must share the resolved PriorityClass allowlist", optOut)
 		}
+	}
+}
+
+// probeManager records the checks setupHealthChecks registers.
+type probeManager struct {
+	ctrl.Manager
+	healthz, readyz map[string]healthz.Checker
+}
+
+func (m *probeManager) AddHealthzCheck(name string, c healthz.Checker) error {
+	m.healthz[name] = c
+	return nil
+}
+
+func (m *probeManager) AddReadyzCheck(name string, c healthz.Checker) error {
+	m.readyz[name] = c
+	return nil
+}
+
+func TestSetupHealthChecks_OnlyLivenessFollowsTheLoops(t *testing.T) {
+	now := time.Unix(1_000_000, 0)
+	live := &heartbeat.Monitor{Now: func() time.Time { return now }}
+	m := &probeManager{healthz: map[string]healthz.Checker{}, readyz: map[string]healthz.Checker{}}
+	if err := setupHealthChecks(m, false, live); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.healthz["loops"](nil); err != nil {
+		t.Errorf("a replica running no loop must pass liveness: %v", err)
+	}
+
+	live.Register("loop", time.Minute)
+	now = now.Add(2 * time.Minute)
+	if m.healthz["loops"](nil) == nil {
+		t.Error("liveness passed with a wedged loop")
+	}
+	if err := m.readyz["readyz"](nil); err != nil {
+		t.Errorf("readiness must not follow the loops: %v", err)
+	}
+}
+
+func TestLoopLivenessCheck_OffOnlyOnFalse(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		args     []string
+		wantFail bool
+	}{
+		{name: "default", wantFail: true},
+		{name: "true", args: []string{"--loop-liveness-check=true"}, wantFail: true},
+		{name: "false", args: []string{"--loop-liveness-check=false"}, wantFail: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fs := flag.NewFlagSet("gmc", flag.ContinueOnError)
+			cfg := addFlags(fs)
+			if err := fs.Parse(tc.args); err != nil {
+				t.Fatal(err)
+			}
+			live := newLivenessMonitor(cfg.loopLivenessCheck)
+			now := time.Unix(1_000_000, 0)
+			if live != nil {
+				live.Now = func() time.Time { return now }
+			}
+			m := &probeManager{healthz: map[string]healthz.Checker{}, readyz: map[string]healthz.Checker{}}
+			if err := setupHealthChecks(m, false, live); err != nil {
+				t.Fatal(err)
+			}
+
+			beat := live.Register("loop", heartbeat.DefaultBound)
+			now = now.Add(2 * heartbeat.DefaultBound)
+			if registered := beat != nil; registered != tc.wantFail {
+				t.Errorf("loop registered = %v, want %v", registered, tc.wantFail)
+			}
+			if failed := m.healthz["loops"](nil) != nil; failed != tc.wantFail {
+				t.Errorf("liveness failed on an overdue loop = %v, want %v", failed, tc.wantFail)
+			}
+		})
 	}
 }

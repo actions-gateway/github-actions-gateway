@@ -15,6 +15,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/scalesetlistener"
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/token"
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 	"github.com/actions-gateway/github-actions-gateway/scaleset"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -60,6 +61,8 @@ type RunnerSetReconciler struct {
 	ScaleSetMetrics *scalesetlistener.Metrics
 	Log             *slog.Logger
 	Provisioner     *provisioner.Provisioner
+	// Liveness tracks each scale-set listener's poll loop. Nil disables it.
+	Liveness *heartbeat.Monitor
 	// ImageResolver reads the runner version out of the worker image in its registry.
 	// Nil judges the image by its tag alone.
 	ImageResolver RunnerImageResolver

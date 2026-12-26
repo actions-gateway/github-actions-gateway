@@ -607,7 +607,12 @@ The following metrics are the minimum required for production operation; additio
 The per-tenant proxy and AGC serve metrics over **mutual TLS** on `:8443`: a scraper must present a client certificate signed by the per-tenant metrics CA that the GMC issues, and the GMC publishes the matching scraper bundle in the `actions-gateway-metrics-client` Secret in each tenant namespace.
 The AGC uses mTLS rather than the GMC's `TokenReview`-based filter to avoid giving the per-tenant components kube-API auth dependencies; the proxy — which has no kube-API access at all by design — could not use `TokenReview` without regressing that isolation.
 
-The proxy and the AGC both keep their plaintext `/healthz` + `/readyz` probes on `:8081` (the kubelet presents no client cert), so a wedged AGC is restarted by the kubelet rather than running invisibly.
+The proxy and the AGC both keep their plaintext `/healthz` + `/readyz` probes on `:8081` (the kubelet presents no client cert), and neither probe reports whether GitHub is reachable.
+The AGC's and the GMC's `/healthz` test in-process progress: the scale-set listeners, the token refresh, the abandoned-run re-run sweeper and the GMC's IP-range refresh each stamp a heartbeat, and the check fails once one is 15 minutes overdue, so the kubelet restarts a wedged process rather than leaving it Ready.
+A loop declares a planned wait before it takes it, and every GitHub call between two stamps carries its own timeout, so an outage or a rejected credential never fails the check.
+The check is on by default and has one switch for the install, `--loop-liveness-check` on the GMC: when it is false the GMC runs without the check and sets `AGC_LOOP_LIVENESS_CHECK=false` on every AGC, so a misfire is a configuration change rather than a downgrade.
+Reconcilers carry no heartbeat, because a healthy reconcile's length scales with the workers it reaps and with GitHub's latency; `workqueue_longest_running_processor_seconds` is the signal for a stuck one.
+`/readyz` stays a ping on the AGC, whose only Service carries metrics, and on the GMC also waits for the webhook server to listen.
 The AGC binds its health listener early in manager start — independently of the initial GitHub App token fetch, which runs as a manager runnable rather than a blocking pre-start wait — so the probes report process health without coupling Deployment readiness to GitHub reachability at startup.
 A `startupProbe` gives the informer cache room to sync before liveness takes over.
 

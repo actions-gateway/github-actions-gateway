@@ -7,6 +7,8 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 )
 
 // strandedRecheckWindow bounds how long a declined stranded-job walk waits for every
@@ -99,6 +101,7 @@ func (p *Provisioner) pendingStrandedRecheckKeys() []strandedRecheckKey {
 func (p *Provisioner) sweepStrandedRechecks(ctx context.Context) []<-chan struct{} {
 	var armed []<-chan struct{}
 	for _, key := range p.pendingStrandedRecheckKeys() {
+		heartbeat.Stamp(ctx)
 		e, ok := p.peekStrandedRecheck(key)
 		if !ok {
 			continue

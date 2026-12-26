@@ -385,6 +385,24 @@ if [[ "$(separation_term_lines "$sep_none")" != 0 ]] ||
 fi
 echo "OK: worker separation renders by default, composes with a custom affinity, and turns off"
 
+echo "==> helm template: the loop liveness check is on by default, and the opt-out reaches the GMC"
+# null stands for an upgrade with --reuse-values from a chart that lacked the value.
+for liveness_value in true null false; do
+	liveness_render="$(separation_render --set "loopLivenessCheck=$liveness_value")"
+	liveness_arg="$(grep -oE -- '--loop-liveness-check.*' <<<"$liveness_render" || true)"
+	liveness_want=""
+	[[ "$liveness_value" == false ]] && liveness_want="--loop-liveness-check=false"
+	if [[ "$liveness_arg" != "$liveness_want" ]]; then
+		echo "ERROR: loopLivenessCheck=$liveness_value passes '$liveness_arg' to the GMC, want '$liveness_want'" >&2
+		exit 1
+	fi
+done
+if grep -q -- '--loop-liveness-check' <<<"$sep_default"; then
+	echo "ERROR: the default render passes --loop-liveness-check, so the check may not be on by default" >&2
+	exit 1
+fi
+echo "OK: the loop liveness check turns off only on an explicit false"
+
 echo "==> helm template: the controllers get a non-preempting PriorityClass by default (Q1351)"
 # The chart creates the class and names it on the GMC; a platform class replaces it,
 # and create=false with no name passes nothing.

@@ -350,6 +350,16 @@ systemCriticalPriorityQuota:
 # workers Pending. See docs/operations/security-operations.md.
 controllerWorkerSeparation: required
 
+# loopLivenessCheck makes /healthz fail, so the kubelet restarts the pod, when a
+# long-lived loop of the GMC or of an AGC it builds is 15 minutes overdue. false
+# passes --loop-liveness-check=false to the GMC, which turns the check off in the GMC
+# and in every AGC: /healthz then passes for as long as the process answers HTTP, and
+# a stuck loop stays stuck until someone restarts the pod. Set it only if the check
+# restarts a controller that was working. Changing it rolls the GMC and every AGC; job
+# pods keep running. See docs/operations/troubleshooting.md, "AGC or GMC Restarted by
+# Its Liveness Probe".
+loopLivenessCheck: true
+
 # controlPlanePriorityClass keeps every AGC and egress proxy pod above every worker
 # priority, so no worker can preempt a controller off a node, in any tenant
 # namespace. The GMC gives the class to each AGC and proxy pod whose
