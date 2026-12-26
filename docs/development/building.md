@@ -130,6 +130,6 @@ A few build-time hardening conventions are shared by every Dockerfile and gated 
 - **Explicit non-root `USER`.** Each final stage pins its runtime user even though the base already defaults to one — `USER 65532:65532` on the distroless images, `USER runner` on the actions-runner-based worker — so the non-root guarantee is local to the Dockerfile and survives a base-image/tag change.
   The worker keeps the user **by name** (not a numeric UID) on purpose; see [security §5.3](../design/05-security.md#53-security-profiles-and-the-privileged-opt-in) for why the GMC supplies the numeric `runAsUser: 1001` that lets kubelet verify it. hadolint 2.15.0 added `DL3066`, which wants the numeric form, so each by-name `USER` carries a `# hadolint ignore=DL3066` pragma stating that reason.
   The pragma is scoped to the instruction directly below it, so a new by-name `USER` elsewhere still fails the gate.
-- **Digest-pinned BuildKit frontend.** The `# syntax=docker/dockerfile:1.7` directive carries an `@sha256:…` digest.
-  Dependabot's docker ecosystem does **not** bump syntax directives, so re-pin it manually when bumping the tag: `docker buildx imagetools inspect docker/dockerfile:1.7`.
+- **Digest-pinned BuildKit frontend.** The `# syntax=docker/dockerfile:…` directive carries an `@sha256:…` digest.
+  Dependabot's docker ecosystem does **not** bump syntax directives, so updatecli does, through [`dockerfile-frontend.yaml`](../../updatecli.d/dockerfile-frontend.yaml).
 - **Digest-pinned bases**, multi-stage builds onto a minimal/distroless runtime, `CGO_ENABLED=0` static binaries, and reproducible-build flags — covered above and in [security §threat-model](../design/05-security.md).

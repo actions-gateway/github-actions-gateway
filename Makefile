@@ -882,6 +882,14 @@ actionlint: $(ACTIONLINT) ## Lint .github/workflows/** with actionlint (schema, 
 uses-pinned-check: ## Assert every workflow/action `uses:` is a 40-hex SHA with a version comment (tags are mutable)
 	scripts/ci/check-uses-pinned.sh
 
+.PHONY: pin-updaters-check
+pin-updaters-check: ## Assert every pinned version has an updatecli target, a Dependabot entry, or a documented reason
+	scripts/ci/check-pin-updaters.sh
+
+.PHONY: updatecli-dry-run
+updatecli-dry-run: ## Run the updatecli manifests against this tree without writing (needs updatecli and UPDATECLI_GITHUB_TOKEN)
+	scripts/updatecli/dry-run.sh
+
 # publish.yml signs with the cosign it installs, `make verify-release` verifies
 # with the one COSIGN_VERSION pins, and this gate holds the two to the same
 # binary. Also fails when a cosign-installer step

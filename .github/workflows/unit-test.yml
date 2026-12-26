@@ -739,6 +739,19 @@ jobs:
       - name: action refs are SHA-pinned (make uses-pinned-check)
         run: make uses-pinned-check
 
+  # No path filter: a pin, or the text an updatecli matchpattern reads, can sit
+  # in any file.
+  pin-updaters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+      - name: every pin has an updater (make pin-updaters-check)
+        run: make pin-updaters-check
+
   # Assert the semver floor's surface derivation still covers every release
   # artifact publish.yml builds. Gated on `workflows` rather
   # than `code` because publish.yml is its subject: an artifact added there is
@@ -816,7 +829,7 @@ jobs:
   # and passes only when every needed job succeeded or was legitimately skipped.
   # See docs/development/testing.md#path-gated-workflows-verify-the-heavy-gates-actually-ran.
   unit-test-gate:
-    needs: [changes, lint, shellcheck, scripts-test, actionlint, uses-pinned, cosign-pin, publish-digest, vendor-check, tidy-check, unit-test, coverage, path-filters, gate-needs, semver-floor-sources, claude-usage-test, comment-provenance]
+    needs: [changes, lint, shellcheck, scripts-test, actionlint, uses-pinned, cosign-pin, publish-digest, vendor-check, tidy-check, unit-test, coverage, path-filters, gate-needs, semver-floor-sources, claude-usage-test, comment-provenance, pin-updaters]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

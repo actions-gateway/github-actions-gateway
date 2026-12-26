@@ -1,0 +1,64 @@
+# Keep the BuildKit frontend that the `# syntax=` line of each Dockerfile pins
+# current: the newest release tag and that tag's multi-arch index digest, as
+# "<tag>@sha256:<digest>". Dependabot reads FROM lines only.
+# scripts/dogfood/e2e-runner/Dockerfile is left out: that image is built by
+# hand. docs/development/dependency-updates.md
+name: 'Bump the BuildKit Dockerfile frontend'
+
+scms:
+  workflow:
+    kind: github
+    spec:
+      owner: '{{ requiredEnv "UPDATECLI_OWNER" }}'
+      repository: '{{ requiredEnv "UPDATECLI_REPO" }}'
+      branch: main
+      username: '{{ requiredEnv "UPDATECLI_ACTOR" }}'
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      user: 'github-actions[bot]'
+      email: '41898282+github-actions[bot]@users.noreply.github.com'
+
+actions:
+  pr:
+    kind: github/pullrequest
+    scmid: workflow
+    spec:
+      labels:
+        - dependencies
+
+sources:
+  frontendVersion:
+    name: 'Latest docker/dockerfile image tag'
+    kind: dockerimage
+    spec:
+      image: docker/dockerfile
+      tagfilter: '^\d+\.\d+\.\d+$'
+      versionfilter:
+        kind: semver
+  frontendDigest:
+    name: 'Digest of the resolved docker/dockerfile tag'
+    kind: dockerdigest
+    dependson:
+      - frontendVersion
+    spec:
+      image: docker/dockerfile
+      tag: '{{ source "frontendVersion" }}'
+
+targets:
+  product:
+    name: 'the syntax directive in Dockerfile'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: Dockerfile
+      matchpattern: '(# syntax=docker/dockerfile:)\d+(?:\.\d+)+@sha256:[0-9a-f]{64}'
+      replacepattern: '${1}{{ source "frontendDigest" }}'
+  dogfoodRunner:
+    name: 'the syntax directive in scripts/dogfood/runner/Dockerfile'
+    kind: file
+    disablesourceinput: true
+    scmid: workflow
+    spec:
+      file: scripts/dogfood/runner/Dockerfile
+      matchpattern: '(# syntax=docker/dockerfile:)\d+(?:\.\d+)+@sha256:[0-9a-f]{64}'
+      replacepattern: '${1}{{ source "frontendDigest" }}'

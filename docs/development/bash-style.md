@@ -83,6 +83,7 @@ bash is not the only registry row with a minimum, and each one names something t
 
 - **go**: the `go` directive in `go.work`, because below it the modules need a toolchain download to build at all.
 - **shellcheck, yamllint, kubeconform, polaris**: whatever CI runs, because a linter older than CI's finds less, so local goes green and CI goes red.
+- **updatecli**: the version the weekly run applies the manifests with, so a local dry run is never older than CI.
 - **kind**: node-image and config compatibility with what e2e actually runs.
 - **helm**: 3.20, because `helm template` checks the charts' `kubeVersion` against the Kubernetes version Helm was built for, so a 3.x below 3.20 refuses the 1.35 floor.
   Helm v4.0.x refuses it too and still passes this probe: it builds against client-go 0.34.

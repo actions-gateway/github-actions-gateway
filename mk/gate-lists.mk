@@ -57,7 +57,8 @@ CHECK_FAST_GATES := roadmap-check \
                     oomreporter-reasons-check \
                     webhook-selectors-check \
                     gate-needs-check \
-                    gha-cache-render-check
+                    gha-cache-render-check \
+                    pin-updaters-check
 
 CHECK_HEAVY_GATES := build-tags-check api-fields-check lint cover-check
 
@@ -259,4 +260,5 @@ SCRIPTS_TESTS := agent/claude-go-throttle-hook-test agent/local-throttle-test \
                  ci/check-comment-provenance-test \
                  ci/check-comment-header-test \
                  ci/check-comment-body-test \
-                 lib/bounded-test
+                 lib/bounded-test \
+                 ci/check-pin-updaters-test updatecli/dry-run-test
