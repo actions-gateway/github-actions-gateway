@@ -46,9 +46,10 @@ func egressUsesCIDRMode(ep *gmcv2.EgressProxy) bool {
 }
 
 // evalEgressProxyEgressRulesStale computes the EgressRulesStale condition for a v2
-// EgressProxy (ported from the v1 ActionsGateway): True when the shared GitHub
-// IP-range refresh loop's last success is older than the staleness threshold, so the
-// CIDRs or storage account names the pool carries may have drifted from GitHub's.
+// EgressProxy (ported from the v1 ActionsGateway): True when the CIDRs or the storage
+// account names the pool carries, whichever it uses, were last read from GitHub longer
+// ago than the staleness threshold, so they may have drifted from GitHub's. The two are
+// timed apart because a /meta response can carry ranges and no accounts.
 //
 // It is also True, with its own reason, while the GMC holds none of what the pool
 // carries: no ranges, or no storage account names. It is False for a pool that carries
@@ -64,38 +65,36 @@ func (r *EgressProxyReconciler) evalEgressProxyEgressRulesStale(ep *gmcv2.Egress
 		return egressStale{reason: gmcv2.ReasonRefreshPending,
 			message: "GitHub IP-range refresh has not run yet"}
 	}
-	noBlobHosts := egressStale{stale: true, reason: gmcv2.ReasonRefreshNeverSucceeded,
-		message: "no GitHub storage account names have loaded, so the hostname allowlist carries only the additional ones configured on the GMC, and uploads of job logs, results, caches and artifacts to any other are denied"}
-	last, ok := r.IPCache.LastRefresh()
-	if !ok && !cidrs {
-		return noBlobHosts
-	}
-	if !ok {
-		return egressStale{stale: true, reason: gmcv2.ReasonRefreshNeverSucceeded,
-			message: "no GitHub IP-range refresh has succeeded, so the egress allowlist carries no GitHub ranges and GitHub egress is denied"}
-	}
 	threshold := r.egressStaleThreshold()
-	age := now.Sub(last)
-	if blobHosts && len(r.IPCache.BlobHosts()) == 0 && (age <= threshold || !cidrs) {
-		return noBlobHosts
-	}
-	if age > threshold && !cidrs {
-		return egressStale{
-			stale:  true,
-			reason: gmcv2.ReasonRefreshStalled,
-			message: fmt.Sprintf("GitHub's storage account names last refreshed %s ago, exceeding the %s staleness window; uploads to an account GitHub has added since are denied",
-				age.Round(time.Minute), threshold),
+	var oldest time.Duration
+	if cidrs {
+		last, ok := r.IPCache.LastRefresh()
+		if !ok {
+			return egressStale{stale: true, reason: gmcv2.ReasonRefreshNeverSucceeded,
+				message: "no GitHub IP-range refresh has succeeded, so the egress allowlist carries no GitHub ranges and GitHub egress is denied"}
+		}
+		oldest = now.Sub(last)
+		if oldest > threshold {
+			return egressStale{stale: true, reason: gmcv2.ReasonRefreshStalled,
+				message: refreshStalledMessage(r.IPCache, oldest, threshold)}
 		}
 	}
-	if age > threshold {
-		return egressStale{
-			stale:   true,
-			reason:  gmcv2.ReasonRefreshStalled,
-			message: refreshStalledMessage(r.IPCache, age, threshold),
+	if blobHosts {
+		namedAt, ok := r.IPCache.BlobHostsNamedAt()
+		if !ok {
+			return egressStale{stale: true, reason: gmcv2.ReasonRefreshNeverSucceeded,
+				message: "no GitHub storage account names have loaded, so the hostname allowlist carries only the additional ones configured on the GMC, and uploads of job logs, results, caches and artifacts to any other are denied"}
 		}
+		age := now.Sub(namedAt)
+		if age > threshold {
+			return egressStale{stale: true, reason: gmcv2.ReasonRefreshStalled,
+				message: fmt.Sprintf("GitHub last named its storage accounts %s ago, exceeding the %s staleness window; the last known list stays in force, and uploads to an account GitHub has added since are denied",
+					age.Round(time.Minute), threshold)}
+		}
+		oldest = max(oldest, age)
 	}
 	return egressStale{reason: gmcv2.ReasonRefreshCurrent,
-		message: fmt.Sprintf("GitHub egress allowlist refreshed %s ago", age.Round(time.Minute))}
+		message: fmt.Sprintf("GitHub egress allowlist refreshed %s ago", oldest.Round(time.Minute))}
 }
 
 // egressStaleThreshold returns the configured EgressRulesStale threshold, defaulting
@@ -130,8 +129,13 @@ func (r *EgressProxyReconciler) egressProxyEgressRecheckRequeue(ep *gmcv2.Egress
 	}
 	// Until the first fetch lands, poll briefly so RefreshNeverSucceeded clears with
 	// it even if the refresh pass's NetworkPolicy patch, the usual wake, fails.
-	if egressUsesCIDR(ep.Spec) || blobHosts {
+	if egressUsesCIDR(ep.Spec) {
 		if _, ok := r.IPCache.LastRefresh(); !ok {
+			return time.Minute
+		}
+	}
+	if blobHosts {
+		if _, ok := r.IPCache.BlobHostsNamedAt(); !ok {
 			return time.Minute
 		}
 	}

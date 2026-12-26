@@ -219,6 +219,7 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 			APIReader:                 mgr.GetAPIReader(),
 			Scheme:                    mgr.GetScheme(),
 			IPCache:                   ipCache,
+			IPStore:                   ipStore,
 			ProxyImage:                img.proxyImage,
 			FQDNBackend:               rc.fqdnBackend,
 			GitHubBlobEgress:          rc.githubBlobEgress,

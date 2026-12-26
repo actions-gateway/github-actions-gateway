@@ -48,6 +48,9 @@ type IPRangeCache struct {
 	// blobHosts is the last storage account list a fetch or the persisted copy named.
 	// Guarded by mu.
 	blobHosts []string
+	// blobHostsAt is when GitHub last named blobHosts; zero while it is empty. It falls
+	// behind lastRefresh when a response carries ranges but no accounts. Guarded by mu.
+	blobHostsAt time.Time
 	// blobHostsChanged is closed, and replaced, when blobHosts changes. Nil until
 	// someone waits. Guarded by mu.
 	blobHostsChanged chan struct{}
@@ -65,13 +68,18 @@ func (c *IPRangeCache) BlobHosts() []string {
 	return slices.Clone(c.blobHosts)
 }
 
-// SetBlobHosts replaces the storage account list and reports whether it changed. An
-// empty list is ignored, so a response without the key keeps the last known one.
-func (c *IPRangeCache) SetBlobHosts(hosts []string) bool {
+// SetBlobHosts replaces the storage account list with one GitHub named at namedAt, and
+// reports whether the accounts changed. It ignores an empty list, so a response without
+// the key keeps the last known one, and a list older than the one held.
+func (c *IPRangeCache) SetBlobHosts(hosts []string, namedAt time.Time) bool {
 	hosts = normalizeBlobHosts(hosts)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if len(hosts) == 0 || slices.Equal(hosts, c.blobHosts) {
+	if len(hosts) == 0 || namedAt.Before(c.blobHostsAt) {
+		return false
+	}
+	c.blobHostsAt = namedAt
+	if slices.Equal(hosts, c.blobHosts) {
 		return false
 	}
 	c.blobHosts = hosts
@@ -80,6 +88,14 @@ func (c *IPRangeCache) SetBlobHosts(hosts []string) bool {
 		c.blobHostsChanged = nil
 	}
 	return true
+}
+
+// BlobHostsNamedAt returns when GitHub last named the storage accounts held, and
+// whether any are.
+func (c *IPRangeCache) BlobHostsNamedAt() (time.Time, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.blobHostsAt, len(c.blobHosts) > 0
 }
 
 // BlobHostsChanged returns a channel closed at the next change to BlobHosts.
@@ -117,17 +133,16 @@ func (c *IPRangeCache) Set(cidrs []net.IPNet) {
 	c.seedExpiry = time.Time{}
 }
 
-// Seed fills a cache no fetch has filled yet with a set restored from IPRangeStore,
-// stamping fetchedAt as its last refresh so EgressRulesStale measures the age of
-// the ranges in force rather than of the restart. Snapshot serves the set until
-// expires or until Set replaces it. It reports false, changing nothing, when a
-// refresh has already completed.
+// Seed fills the cache with a set restored from IPRangeStore, stamping fetchedAt as
+// its last refresh so EgressRulesStale measures the age of the ranges in force rather
+// than of the restart. Snapshot serves the set until expires or until Set replaces it.
+// It reports false, changing nothing, when the cache already holds a set as recent.
 func (c *IPRangeCache) Seed(cidrs []net.IPNet, fetchedAt, expires time.Time) bool {
 	out := make([]net.IPNet, len(cidrs))
 	copy(out, cidrs)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !c.lastRefresh.IsZero() {
+	if !fetchedAt.After(c.lastRefresh) {
 		return false
 	}
 	c.cidrs = out
@@ -169,6 +184,8 @@ type GitHubMeta struct {
 	// BlobHosts is the storage account hostnames under domains.actions. Empty means
 	// the response named none, which is not a statement that GitHub uses none.
 	BlobHosts []string
+	// BlobHostsAt is when GitHub named BlobHosts. Zero means with CIDRs.
+	BlobHostsAt time.Time
 }
 
 // GitHubIPRangeFetcher fetches the current GitHub IP ranges and storage accounts.
@@ -504,6 +521,7 @@ func (r *IPRangeReconciler) ReconcileNow(ctx context.Context) {
 // and one bad CR must not block the retry loop from completing.
 func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) error {
 	heartbeat.Stamp(ctx)
+	r.seedWhatIsMissing(ctx, log)
 	meta, err := r.Fetcher.FetchIPRanges(ctx)
 	cidrs := meta.CIDRs
 	if err == nil && len(cidrs) == 0 {
@@ -521,15 +539,15 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 	}
 	fetchedAt := time.Now()
 	if r.Cache != nil {
-		if r.Cache.SetBlobHosts(meta.BlobHosts) {
+		if r.Cache.SetBlobHosts(meta.BlobHosts, fetchedAt) {
 			log.Info("GitHub's published storage accounts changed", "accounts", len(meta.BlobHosts))
 		}
 		// The held list, not the response's: a save replaces the whole persisted copy.
 		meta.BlobHosts = r.Cache.BlobHosts()
-		r.Cache.Set(cidrs)
-		// Stamp the successful fetch so the ActionsGateway reconciler can report
-		// EgressRulesStale if this loop later stalls.
+		meta.BlobHostsAt, _ = r.Cache.BlobHostsNamedAt()
+		// Stamped before Set: until the stamp, a concurrent Seed would replace the ranges.
 		r.Cache.MarkRefreshed(fetchedAt)
+		r.Cache.Set(cidrs)
 	}
 	// A failed write costs only the next restart's head start, so it does not fail
 	// the refresh.
@@ -596,6 +614,25 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 		}
 	}
 	return nil
+}
+
+// seedWhatIsMissing reads the persisted copy while the cache lacks ranges or storage
+// accounts, so a replica whose read on taking the lead failed gets another before each
+// fetch attempt.
+func (r *IPRangeReconciler) seedWhatIsMissing(ctx context.Context, log *slog.Logger) {
+	if r.Store == nil || r.Cache == nil {
+		return
+	}
+	_, ranges := r.Cache.LastRefresh()
+	_, hosts := r.Cache.BlobHostsNamedAt()
+	if ranges && hosts {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, seedReadTimeout)
+	defer cancel()
+	if _, err := r.Store.SeedCache(ctx, r.Cache, time.Now()); err != nil {
+		log.Warn("not seeding GitHub IP ranges from the persisted copy", "error", err)
+	}
 }
 
 // patchDirectEgressNetworkPolicies refreshes a direct-egress v2 ActionsGateway's AGC,

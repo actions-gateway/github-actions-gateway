@@ -198,6 +198,7 @@ See [The Reason Is `PodsNotStarting`: the Image Will Not Pull](troubleshooting.m
 ### ActionsGatewayEgressRulesStale
 
 **Page.** The GitHub IP ranges or storage account names in an `EgressProxy`'s allowlist have not refreshed within the staleness window, so it may drift from what GitHub publishes.
+The two are timed apart, and the condition's message says which is old.
 With reason `RefreshNeverSucceeded` it is worse, because the GMC has loaded none.
 A `CIDR`-mode pool then denies all GitHub egress and jobs stay queued; an FQDN-mode pool runs jobs whose log, cache and artifact uploads fail.
 See [ActionsGateway Reports EgressRulesStale](troubleshooting.md#actionsgateway-reports-egressrulesstale).
