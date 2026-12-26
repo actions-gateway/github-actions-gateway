@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1469/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1498/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Bound release scripts' registry reads against a hung credential helper - GitHub Actions Gateway</title>
+        <title>Bound each curl attempt in sha256-from-checksums.sh - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#bound-release-scripts-registry-reads-against-a-hung-credential-helper" class="md-skip">
+        <a href="#bound-each-curl-attempt-in-sha256-from-checksumssh" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Bound release scripts' registry reads against a hung credential helper
+              Bound each curl attempt in sha256-from-checksums.sh
             
           </span>
         </div>
@@ -2779,14 +2779,13 @@
   
 
 
-<h1 id="bound-release-scripts-registry-reads-against-a-hung-credential-helper">Bound release scripts' registry reads against a hung credential helper<a class="headerlink" href="#bound-release-scripts-registry-reads-against-a-hung-credential-helper" title="Permanent link">&para;</a></h1>
-<p><code>make verify-release</code> bounds each registry read at <code>COSIGN_TIMEOUT</code> (180s) and, on expiry, names a hung Docker credential helper and prints the <code>DOCKER_CONFIG</code> workaround.
-Two other reads the stable release runs have neither, so a hung helper stalls them silently.
-On the <code>v2.1.0</code> tag (2026-12-08), <code>scripts/release/check-release-digests.sh v2.1.0</code> sat for over 300s and <code>gh attestation verify oci://ghcr.io/actions-gateway/gmc:v2.1.0 …</code> (the release skill's provenance step) for over 120s, both stopped by hand; each passed at once under <code>DOCKER_CONFIG=./tmp/docker-config</code>, a clean config whose <code>cli-plugins</code> links to <code>~/.docker/cli-plugins</code>.
-The same helper hang hit <code>verify-release</code> on that tag and on <code>v2.1.0-rc.1</code> the day before, so it recurs on this host rather than once.</p>
-<p>Fix by giving <code>check-release-digests.sh</code> the same per-read bound and hint as <code>verify-release.sh</code>, ideally through a shared helper rather than a second copy, and by putting the bound or the hint beside the <code>gh attestation verify</code> command in <code>.claude/skills/release</code> and <code>release-candidate</code>.
-Whether <code>gh attestation verify</code> reads the Docker credential store at all was not checked; that it hung and passed under a clean <code>DOCKER_CONFIG</code> was.
-<a href="../Q1287/">Q1287</a> is the same unbounded-attempt gap in <code>pull-image-with-retry.sh</code>.</p>
+<h1 id="bound-each-curl-attempt-in-sha256-from-checksumssh">Bound each curl attempt in sha256-from-checksums.sh<a class="headerlink" href="#bound-each-curl-attempt-in-sha256-from-checksumssh" title="Permanent link">&para;</a></h1>
+<p><code>scripts/updatecli/sha256-from-checksums.sh</code>, added by PR #2644, runs <code>curl</code> with retries and no per-attempt time bound, so a transfer that never returns never reaches the retry.
+The other <code>curl --retry</code> sites in <code>scripts/updatecli/</code> pass <code>--max-time</code>, which curl resets on each retry.
+Add the same flag once that PR has merged.
+<code>updatecli.yml</code>'s job timeout bounds the damage meanwhile.
+No curl stall has been observed here.
+Read from the reports of the session that wrote PR #2644 and its reviewer, not from the file.</p>
 
 
 
