@@ -257,7 +257,7 @@ func newWebhookServer(cfg *gmcFlags, tlsOpts []func(*tls.Config)) *lingeringWebh
 		webhookServerOptions.CertName = cfg.webhookCertName
 		webhookServerOptions.KeyName = cfg.webhookCertKey
 	}
-	return &lingeringWebhookServer{Server: webhook.NewServer(webhookServerOptions)}
+	return newLingeringWebhookServer(webhook.NewServer(webhookServerOptions))
 }
 
 // newMetricsServerOptions configures the controller-runtime metrics server. When

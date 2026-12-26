@@ -1611,6 +1611,9 @@ Narrow in this order:
    Re-run step 1 until it prints nothing.
 
 3. **Remove the class from the allowlist** — take it out of the chart's `allowedPriorityClasses` value (which renders both the `--allowed-priority-classes` flag and the `PriorityClassAllowlist` CR) and upgrade the release.
+   An infra class comes out of `allowedInfraPriorityClasses` the same way.
+   A GMC pod started with the old flag admits the class until it exits, which is several seconds after `kubectl rollout status` returns, so the removal is complete once no old GMC pod is left, `Terminating` ones included.
+   A class that only the CR lists stops being admitted on the next watch event, by terminating pods too.
 
 4. **Delete the `PriorityClass` object last**, if you are retiring it entirely.
    Deleting it earlier does not tighten admission (the allowlist gates names, not objects) but does break scheduling for any worker pod still created with the name — the apiserver rejects pods naming a nonexistent class.

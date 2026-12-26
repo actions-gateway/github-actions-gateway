@@ -119,6 +119,10 @@ func main() {
 			os.Exit(1)
 		}
 	}
+	if err := registerPriorityClassAllowlist(mgr, cfg, resolved, webhookServer); err != nil {
+		setupLog.Error(err, "Failed to register the PriorityClass allowlist watch")
+		os.Exit(1)
+	}
 	// +kubebuilder:scaffold:builder
 
 	if err := setupHealthChecks(mgr, enableWebhooks); err != nil {

@@ -23,20 +23,8 @@ import (
 const shutdownTestTimeout = 60 * time.Second
 
 func TestWebhookLinger_ServesWithoutKeepAliveUntilThePeriodEnds(t *testing.T) {
-	certDir := t.TempDir()
-	certPEM, keyPEM, err := certutil.GenerateSelfSignedCertKey("localhost", []net.IP{net.IPv4(127, 0, 0, 1)}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, data := range map[string][]byte{"tls.crt": certPEM, "tls.key": keyPEM} {
-		if err := os.WriteFile(filepath.Join(certDir, name), data, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
 	port := freePort(t)
-	server := &lingeringWebhookServer{
-		Server: webhook.NewServer(webhook.Options{Host: "127.0.0.1", Port: port, CertDir: certDir}),
-	}
+	server := newLingeringWebhookServer(webhook.NewServer(webhook.Options{Host: "127.0.0.1", Port: port, CertDir: writeServingCert(t)}))
 	server.Register("/hook", http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	// No informer is registered, so nothing dials this apiserver address.
 	mgr, err := ctrl.NewManager(&rest.Config{Host: "127.0.0.1:1"}, ctrl.Options{
@@ -183,6 +171,21 @@ func TestShutdownBudget_FitsTheChartGracePeriod(t *testing.T) {
 	if grace := time.Duration(seconds) * time.Second; grace <= gracefulShutdownTimeout {
 		t.Errorf("chart grants %s, want more than the %s shutdown budget", grace, gracefulShutdownTimeout)
 	}
+}
+
+func writeServingCert(t *testing.T) (dir string) {
+	t.Helper()
+	dir = t.TempDir()
+	certPEM, keyPEM, err := certutil.GenerateSelfSignedCertKey("localhost", []net.IP{net.IPv4(127, 0, 0, 1)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string][]byte{"tls.crt": certPEM, "tls.key": keyPEM} {
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
 }
 
 // callWebhook reports whether the server closed the connection after its response.

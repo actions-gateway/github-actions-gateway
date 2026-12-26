@@ -253,23 +253,23 @@ func registerControllers(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, im
 	}); err != nil {
 		return fmt.Errorf("register IP range reconciler: %w", err)
 	}
+	return nil
+}
 
-	// PriorityClass allowlist watch (worker and infra): when enabled,
-	// reconcile the designated cluster-scoped PriorityClassAllowlist into the
-	// dynamic halves of both shared allowlists, keeping them disjoint. The same
-	// object is the priorityclass-allowlist-guard policy's paramKind, so the
-	// webhook and the policy cannot drift. Runs in every replica (the reconciler
-	// disables leader election) because every replica serves the admission webhook.
-	// Disabled by default (empty flag).
-	if cfg.priorityClassAllowlistName != "" {
-		if err := (&controller.PriorityClassAllowlistReconciler{
-			Client:         mgr.GetClient(),
-			Name:           cfg.priorityClassAllowlistName,
-			Allowlist:      rc.priorityClassAllowlist,
-			InfraAllowlist: rc.infraPriorityClassAllowlist,
-		}).SetupWithManager(mgr); err != nil {
-			return fmt.Errorf("create priorityclass-allowlist controller: %w", err)
-		}
+// registerPriorityClassAllowlist keeps the dynamic halves of both PriorityClass
+// allowlists in step with the PriorityClassAllowlist named by the flag, for as long as
+// server serves admission. It registers nothing when the flag is empty.
+func registerPriorityClassAllowlist(mgr ctrl.Manager, cfg *gmcFlags, rc *resolvedConfig, server *lingeringWebhookServer) error {
+	if cfg.priorityClassAllowlistName == "" {
+		return nil
+	}
+	if err := (&controller.PriorityClassAllowlistReconciler{
+		Client:         mgr.GetClient(),
+		Name:           cfg.priorityClassAllowlistName,
+		Allowlist:      rc.priorityClassAllowlist,
+		InfraAllowlist: rc.infraPriorityClassAllowlist,
+	}).SetupWithManager(&servingManager{Manager: mgr, server: server}); err != nil {
+		return fmt.Errorf("create priorityclass-allowlist controller: %w", err)
 	}
 	return nil
 }
