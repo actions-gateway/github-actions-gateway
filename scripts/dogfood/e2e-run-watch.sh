@@ -51,9 +51,9 @@ now() { date +%s; }
 
 # heartbeat_lines — filter a job log on stdin to the heartbeat lines the e2e
 # suite emits, stripping the runner's leading ISO timestamp and any control
-# characters, so log content cannot drive the operator's terminal.
+# control characters: with them gone, an ANSI sequence in a log prints as text.
 heartbeat_lines() {
-	{ grep -o '\[e2e t+.*' || true; } | LC_ALL=C tr -d '\000-\010\013-\037\177'
+	{ LC_ALL=C grep -a -o '\[e2e t+.*' || true; } | LC_ALL=C tr -d '\000-\010\013-\037\177'
 }
 
 # lines_after N — print the lines of stdin beyond the first N. The log endpoint

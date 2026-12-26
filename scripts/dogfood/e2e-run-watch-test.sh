@@ -79,6 +79,8 @@ want_eq 'suite banner is not relayed' '' \
 	"$(printf '%s\n' '2026-08-02T14:20:12Z Running Suite: e2e suite' | heartbeat_lines)"
 want_eq 'a log with no heartbeats yields nothing' '' \
 	"$(printf '%s\n' 'nothing to see' | heartbeat_lines)"
+want_eq 'a NUL in the log still yields the heartbeat itself' '[e2e t+0:14] 1/2 specs' \
+	"$(printf 'a\0b\n[e2e t+0:14] 1/2 specs\n' | heartbeat_lines)"
 
 echo
 echo '== only unseen heartbeats are relayed =='
