@@ -188,7 +188,7 @@ The worker reported kernel `6.18.35`, the Kata guest's rather than the node's.
 - **The server and GitHub answer; the open internet does not.** From the Kata worker, the server's `/health` and `api.github.com` returned 200, and `example.com` returned nothing within 20 seconds.
 - **Azure blob storage answers.** `productionresultssa0` and `productionresultssa19.blob.core.windows.net` both returned HTTP 400 from the worker, in [run 41371432425](https://github.com/actions-gateway/github-actions-gateway/actions/runs/41371432425), which gated on them being blocked.
   Their addresses fall in `20.209.226.0/23` and `20.209.112.0/23`, two of the 8,419 ranges the GMC's workload policy admitted on 443 that evening; the GMC merges the `api`, `actions` and `web` keys of GitHub's `/meta` (`cmd/gmc/internal/controller/ipranges.go`), and both ranges come from `actions`.
-  That is by design: the runner itself uploads to blob storage, and [network-architecture.md](../design/network-architecture.md) lists `*.blob.core.windows.net` among the GitHub hostnames for every egress backend.
+  That is by design: the runner itself uploads to blob storage, and [network-architecture.md](../design/network-architecture.md) lists GitHub's storage accounts among the hostnames for every egress backend.
   So a worker under this profile can reach GitHub's own cache storage, and the premise that it cannot does not hold.
 
 ## The fork pull request run (2026-11-01)

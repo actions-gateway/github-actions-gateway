@@ -121,7 +121,7 @@ func newEgressRulesStaleCollector(reader client.Reader, v2Enabled bool) *egressR
 		v2Enabled: v2Enabled,
 		stale: prometheus.NewDesc(
 			"actions_gateway_egress_rules_stale",
-			"1 when the EgressRulesStale condition is True (the GitHub egress IP-range allowlist has not been refreshed within the staleness window), else 0. The name label is the EgressProxy carrying the condition.",
+			"1 when the EgressRulesStale condition is True (the GitHub IP ranges or storage account names in the egress allowlist have not been refreshed within the staleness window, or none have loaded), else 0. The name label is the EgressProxy carrying the condition.",
 			[]string{"namespace", "name"}, nil,
 		),
 	}

@@ -75,7 +75,11 @@ type EgressProxyReconciler struct {
 	// perform network I/O. A nil cache or empty snapshot is tolerated — the
 	// IPRangeReconciler patches any NetworkPolicy created without CIDRs once its
 	// first fetch lands (the same contract as ActionsGatewayV2Reconciler).
-	IPCache    *IPRangeCache
+	IPCache *IPRangeCache
+	// IPStore, when set, is read into IPCache before this controller's workers start,
+	// so a replica taking the lead does not program pools from a cache as old as its
+	// own process.
+	IPStore    *IPRangeStore
 	ProxyImage string
 	// APIReader is the manager's uncached reader, used for every read of a projected
 	// cross-namespace share ConfigMap (§H.9). It must not be the cached client: the
@@ -105,6 +109,12 @@ type EgressProxyReconciler struct {
 	// is treated as FQDNBackendNone: FQDN intent emits no CNI-native policy (and is
 	// rejected at admission).
 	FQDNBackend FQDNBackend
+	// GitHubBlobEgress selects the storage accounts every hostname allowlist admits
+	// (--github-blob-egress). The zero value is Published.
+	GitHubBlobEgress GitHubBlobEgress
+	// AdditionalGitHubBlobHosts joins GitHub's published storage accounts
+	// (--additional-github-blob-hosts).
+	AdditionalGitHubBlobHosts []string
 	// EgressAllowlist is the platform egress allowlist a referrer's GitHub host must be
 	// on to reach the emitted FQDN policy or the CONNECT allowlist. nil covers
 	// nothing, so only the built-in public GitHub hosts are emitted.
@@ -150,7 +160,10 @@ func (r *EgressProxyReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 		return r.setDegraded(ctx, &ep, &provisioningError{step: "resolve referrer GitHub hosts", err: err})
 	}
 
-	if err := r.reconcileResources(ctx, &ep, githubCIDRs, gitHubHosts.allowed); err != nil {
+	// One list for both hostname layers, the FQDN policy and the CONNECT allowlist, so
+	// they cannot disagree.
+	allowedHosts := append(r.gitHubBlobHosts(), gitHubHosts.allowed...)
+	if err := r.reconcileResources(ctx, &ep, githubCIDRs, allowedHosts); err != nil {
 		return r.setDegraded(ctx, &ep, err)
 	}
 
@@ -777,6 +790,8 @@ func (r *EgressProxyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
 		).
 		WatchesRawSource(source.Func(r.requeueProjectedPools)).
+		WatchesRawSource(source.Func(r.requeueOnBlobHostChange)).
+		WatchesRawSource(r.IPStore.SeedOnStart(r.IPCache)).
 		Named("egressproxy")
 	return b.Complete(r)
 }

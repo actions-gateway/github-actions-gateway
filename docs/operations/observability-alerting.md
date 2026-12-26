@@ -247,7 +247,7 @@ groups:
         annotations:
           runbook_url: "https://actions-gateway.com/operations/runbook/#actionsgatewayegressrulesstale"
           summary: "GitHub egress allowlist stale for {{ $labels.name }} in {{ $labels.namespace }}"
-          description: "The gateway's GitHub egress IP-range allowlist has not refreshed within the staleness window; a stalled refresh loop may let the proxy NetworkPolicy drift from GitHub's published ranges, silently dropping new ranges. Reason RefreshNeverSucceeded means no ranges have loaded at all and GitHub egress is already denied."
+          description: "The GitHub IP ranges or storage account names in this EgressProxy's allowlist have not refreshed within the staleness window; a stalled refresh loop lets it drift from what GitHub publishes, silently dropping new entries. Reason RefreshNeverSucceeded means none have loaded: a CIDR-mode pool already denies GitHub egress, and an FQDN-mode pool already denies uploads to GitHub's storage."
 
       # Page: a direct-egress v2 gateway's GitHub allowlist has gone stale (Q1249)
       - alert: ActionsGatewayDirectEgressRulesStale

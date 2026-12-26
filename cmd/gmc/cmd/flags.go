@@ -47,6 +47,9 @@ type gmcFlags struct {
 	fqdnPolicyBackend string
 	apiServerCIDRs    string
 
+	githubBlobEgress          string
+	additionalGitHubBlobHosts string
+
 	controllerWorkerSeparation string
 	controlPlanePriorityClass  string
 
@@ -171,6 +174,19 @@ func addFlags(fs *flag.FlagSet) *gmcFlags {
 			"Dataplane V2 FQDNNetworkPolicy). The secure default 'none' declares no backend, "+
 			"so an EgressProxy requesting FQDN intent is rejected at admission rather than "+
 			"silently degrading. An unrecognized value fails startup.")
+	fs.StringVar(&f.githubBlobEgress, "github-blob-egress", string(controller.GitHubBlobEgressPublished),
+		"Which Azure storage accounts a hostname allowlist admits for Actions results, logs, "+
+			"caches and artifacts: Published|Wildcard. It applies to an FQDN-mode EgressProxy's "+
+			"policy and to the CONNECT allowlist of any EgressProxy with extra destinations. The "+
+			"secure default 'Published' admits the accounts GitHub names under domains.actions in "+
+			"/meta, plus --additional-github-blob-hosts. 'Wildcard' admits *.blob.core.windows.net, "+
+			"which is every Azure storage account, so a compromised worker can send data to one an "+
+			"attacker owns. An unrecognized value fails startup.")
+	fs.StringVar(&f.additionalGitHubBlobHosts, "additional-github-blob-hosts", "",
+		"Comma-separated Azure storage hostnames to admit on top of GitHub's published list, for "+
+			"an account GitHub uses and has not published yet. Each entry must be an exact "+
+			"<account>.blob.core.windows.net name; a wildcard or any other host fails startup. "+
+			"Ignored under --github-blob-egress=Wildcard. Empty (default) adds none.")
 	fs.StringVar(&f.apiServerCIDRs, "apiserver-cidrs", "",
 		"Comma-separated CIDR allowlist for the AGC NetworkPolicy's Kubernetes API server "+
 			"(443/6443) egress rule. When set, the rule is scoped to these CIDRs (ipBlock) "+

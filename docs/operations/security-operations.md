@@ -859,13 +859,16 @@ The labels above are what make all of these targetable; the secure floor stays G
 ### Expressing GitHub egress by FQDN: the `egressPolicyMode` opt-in
 
 By default the GMC expresses the proxy pool's GitHub allowlist as **IP CIDR ranges**, refreshed from `api.github.com/meta` every 24h (`egressPolicyMode: CIDR`).
-The GMC keeps the last fetched set in the `actions-gateway-gmc-ip-ranges` ConfigMap in its own namespace and seeds itself from it at startup, so a restart keeps GitHub egress.
+The GMC keeps the last fetched set in the `actions-gateway-gmc-ip-ranges` ConfigMap in its own namespace.
+It reads that copy at startup and again when a standby replica takes the lead, so neither a restart nor a failover drops GitHub egress.
 
-Anyone who can write that ConfigMap can set the ranges a restarted GMC serves, up to and including a default route, for every `CIDR`-mode proxy pool until the GMC's first successful fetch replaces them, which a rate-limited `/meta` can delay for up to the 49-hour window.
+Anyone who can write that ConfigMap can set the ranges a GMC serves after a restart or failover, up to and including a default route, for every `CIDR`-mode proxy pool until the GMC's first successful fetch replaces them, which a rate-limited `/meta` can delay for up to the 49-hour window.
 The GMC checks only that each entry parses, not its width, so grant write access to ConfigMaps in the GMC namespace only to whoever you trust to administer the GMC itself.
-A copy as old as the `EgressRulesStale` window, or with any unreadable entry, is refused, never partly used.
+A copy with any unreadable entry is refused, never partly used, and ranges as old as the `EgressRulesStale` window are refused too.
+The ConfigMap also holds GitHub's storage account names, for the [hostname allowlists](#which-azure-storage-accounts-are-admitted); each must be one exact account, so a writer can add accounts there but not the wildcard.
+The names do not expire: the GMC loads them however old they are.
 This works on every NetworkPolicy-enforcing CNI and needs no DNS awareness.
-If your cluster enforces DNS-based egress, you can instead have the GMC express the allowlist by **hostname** — no CIDR feed to keep current.
+If your cluster enforces DNS-based egress, you can instead have the GMC express the allowlist by **hostname** — no CIDR feed to keep current, only [GitHub's storage account names](#which-azure-storage-accounts-are-admitted).
 
 The choice is split across **two roles** (Q245), so the tenant API stays stable as CNI/platform FQDN mechanisms proliferate:
 
@@ -897,12 +900,11 @@ fqdnPolicyBackend: cilium   # none (default) | cilium | calico | gke
 | `calico` | Calico `NetworkPolicy` (`projectcalico.org/v3`) with destination `domains` | Calico with DNS-based policy enabled, and the `projectcalico.org/v3 NetworkPolicy` CRD installed |
 | `gke` | GKE `FQDNNetworkPolicy` (`networking.gke.io/v1alpha1`) | GKE Dataplane V2 with `--enable-fqdn-network-policy` |
 
-The emitted object is named `<proxy>-proxy-fqdn`, owned by the `EgressProxy` (garbage-collected with it), and covers the GitHub Actions runner endpoint families: `api.github.com`, `github.com`, `codeload.github.com`, `objects.githubusercontent.com`, `*.actions.githubusercontent.com`, and `*.blob.core.windows.net` — **plus the `githubURL` host of every gateway that references this proxy**, directly via `defaultProxyRef` or through a `RunnerSet`'s `proxyRef` (Q506), when the [platform egress allowlist](#how-the-allowlist-works) covers that host.
+The emitted object is named `<proxy>-proxy-fqdn`, owned by the `EgressProxy` (garbage-collected with it), and covers the GitHub Actions runner endpoint families: `api.github.com`, `github.com`, `codeload.github.com`, `objects.githubusercontent.com`, `*.actions.githubusercontent.com`, and [the storage accounts GitHub publishes](#which-azure-storage-accounts-are-admitted) — **plus the `githubURL` host of every gateway that references this proxy**, directly via `defaultProxyRef` or through a `RunnerSet`'s `proxyRef` (Q506), when the [platform egress allowlist](#how-the-allowlist-works) covers that host.
 That is what makes an FQDN mode work for GitHub Enterprise Server with nothing set on the `EgressProxy`: the appliance's hostname is on the referring `ActionsGateway`, and a gateway applied after the proxy re-triggers the policy.
 A host the allowlist does not cover is left out, and the pool reports `GitHubEgressIncomplete=True` / `GitHubHostNotAllowlisted` naming it.
-A public-GitHub-only pool emits exactly what it did before.
 
-In an FQDN mode the standard `NetworkPolicy` drops its GitHub-CIDR rule (DNS + ingress are unchanged) and the 24h IP-range reconcile skips this proxy.
+In an FQDN mode the standard `NetworkPolicy` drops its GitHub-CIDR rule (DNS + ingress are unchanged), and the 24h refresh supplies this proxy only GitHub's storage account names.
 The GMC also re-checks the emitted policy on a bounded cadence (a fraction of the egress-staleness window, ~6h at the default; Q326), so an out-of-band edit or delete is repaired within that window even when nothing else touches the `EgressProxy`.
 
 > **The default `none` denies FQDN intent — loudly, at apply time.** A tenant that sets `egressPolicyMode: FQDN` on a cluster with `--fqdn-policy-backend=none` is **rejected by the admission webhook** ("this cluster has no FQDN egress backend configured; ask the platform operator, or use egressPolicyMode: CIDR"), not left with a silently `Degraded` proxy pool.
@@ -925,7 +927,10 @@ Reasoning and the pre-upgrade check: [the removal notice](v1alpha1-deprecation.m
 
 > **The `gke` backend is additive-allow, so the base NetworkPolicy is load-bearing.** Unlike Cilium/Calico policies (which are self-default-denying), a GKE `FQDNNetworkPolicy` only *adds* an allow — it is a union with any NetworkPolicy on the same pod, not a default-deny.
 > GAG's fail-closed guarantee therefore depends on the base standard NetworkPolicy (always emitted, GitHub-CIDR rule dropped in FQDN mode) staying present: the FQDN object widens the union to permit GitHub, and if it is absent or unenforced, GitHub egress stays denied by the base NP.
-> **`gke`-backend enforcement is not yet live-validated on a real GKE cluster** (see the Q245 plan's live-validation follow-up); also note GKE's ~50-IP-per-FQDN resolution ceiling can intermittently drop egress for a wide wildcard like `*.blob.core.windows.net` under load — reserve FQDN egress for what an in-cluster caching mirror can't proxy.
+> **On `gke`, the policy can pass a limit GKE documents, and GKE 1.36.6 did not enforce it.** GKE documents a maximum of 50 IP addresses per `FQDNNetworkPolicy` ([requirements and limitations](https://cloud.google.com/kubernetes-engine/docs/how-to/fqdn-network-policies), read 2026-12-25), and GitHub's 140 storage accounts with its four other fixed hosts resolved to 52.
+> On a live cluster that day, one policy kept 119 addresses open and still refused the unlisted hosts it was tried against ([the measurement](../plan/q245-fqdn-intent-backend-split.md#the-50-address-limit-measured-2026-12-25)).
+> Another GKE version may enforce the limit.
+> If connections to listed GitHub hosts start failing on `gke`, move the pool to `egressPolicyMode: CIDR`.
 
 **Secure-by-default guarantee.** Selecting an FQDN mode can never weaken egress: the standard NetworkPolicy still default-denies GitHub egress, so if the CNI-native policy is absent or unenforced, GitHub egress is denied rather than wide-open.
 Confirm your CNI actually enforces DNS-based egress before relying on it (see the [network isolation validation](../design/network-architecture.md#how-to-validate-network-isolation) procedure).
@@ -933,6 +938,55 @@ Confirm your CNI actually enforces DNS-based egress before relying on it (see th
 
 > FQDN mode is currently a v2 `EgressProxy` feature (the shared-egress surface).
 > Direct-egress (proxy-less) gateways stay on the CIDR path; if you need FQDN egress there, use the `managedNetworkPolicy: false` hand-off above.
+
+#### Which Azure storage accounts are admitted
+
+Actions keeps job logs, results, caches and artifacts in Azure Blob Storage, in accounts GitHub owns.
+A hostname allowlist admits those accounts by name, not `*.blob.core.windows.net`, which would admit every account anyone can create.
+Two chart values control the list, for the whole cluster:
+
+| Chart value (GMC flag) | Default | Effect |
+| --- | --- | --- |
+| `githubBlobEgress` (`--github-blob-egress`) | `Published` | `Published` admits the accounts GitHub names under `domains.actions` in `api.github.com/meta`, refreshed every 24h. `Wildcard` admits every Azure storage account. |
+| `additionalGithubBlobHosts` (`--additional-github-blob-hosts`) | `[]` | Accounts to admit on top of GitHub's list. Exact `<account>.blob.core.windows.net` names only. |
+
+They apply to two places, which always carry the same list:
+
+- the policy of every `EgressProxy` in `egressPolicyMode: FQDN`
+- the proxy's CONNECT allowlist, on every `EgressProxy` that sets `destinationFQDNs` or `destinationCIDRs`, in either mode
+
+A `CIDR`-mode `NetworkPolicy` and a direct-egress gateway filter by address, so neither value affects them.
+
+**The default is narrower than GitHub's own guidance.** GitHub's runner documentation asks you to allow `*.blob.core.windows.net` for job logs, artifacts and caches.
+GAG admits only the accounts GitHub names, because the wildcard also admits an account an attacker creates.
+
+**GitHub Packages storage is not included.** GitHub names four more accounts under `domains.packages`, for its npm, Maven, NuGet and RubyGems registries.
+They are left out because runners do not need them for Actions itself.
+Whether a package download is redirected to them has not been measured.
+If a pool allowlists one of those registries and its downloads fail against one of these, add it to `additionalGithubBlobHosts`:
+
+```yaml
+additionalGithubBlobHosts:
+  - npmregistryv2prod.blob.core.windows.net
+  - mavenregistryv2prod.blob.core.windows.net
+  - nugetregistryv2prod.blob.core.windows.net
+  - rubygemsregistryv2prod.blob.core.windows.net
+```
+
+**If a job cannot upload logs, artifacts or caches,** GitHub may be using an account it added since the last refresh.
+[Find the account and add it](troubleshooting.md#uploads-to-azure-blob-storage-fail-on-an-fqdn-mode-pool).
+Set `Wildcard` only while the list keeps breaking jobs: it lets a compromised job send data to a storage account its attacker owns.
+
+**The list needs one successful `/meta` fetch.** Until then a pool admits only `additionalGithubBlobHosts`, and its `EgressProxy` reports `EgressRulesStale=True` with reason `RefreshNeverSucceeded`.
+After that the GMC keeps the last list it read, across a restart or a failover, even if GitHub stops publishing one.
+Once that list is older than the staleness window, the condition turns `True` with reason `RefreshStalled`, even while the IP ranges are still refreshing.
+
+**A GMC that can never reach `api.github.com`** needs either every account in `additionalGithubBlobHosts` or `Wildcard`.
+With the first, `EgressRulesStale` stays `True` and its critical alert keeps firing, because the GMC cannot tell whether your list is complete.
+Silence `ActionsGatewayEgressRulesStale` for those pools and check your list against GitHub's yourself.
+
+**A changed list restarts some proxies.** The CONNECT allowlist is part of the proxy's pod template, so a pool that has one rolls when GitHub adds or removes an account.
+A pool without one takes the change in its policy alone.
 
 ### What default-deny egress does not stop
 
@@ -950,11 +1004,10 @@ What bounds it is what the job can read:
 - The Kata tight-egress posture lists the same limit ([what it does not cover](kata-dind-workloads.md#what-this-posture-does-not-cover)).
 
 **GitHub's published ranges include Azure addresses anyone can rent.** In the default CIDR mode, the ranges GitHub publishes for Actions cover most of Azure's public address space in 14 regions, so a worker can reach an endpoint an attacker rents there.
-The [FQDN opt-in](#expressing-github-egress-by-fqdn-the-egresspolicymode-opt-in) narrows the allowlist to GitHub's hostnames, but one of them is `*.blob.core.windows.net`, because Actions keeps its results, caches and artifacts in Azure Blob Storage.
-That wildcard matches every storage account, and anyone can create one.
-Neither mode can drop these destinations without breaking the runner.
-Use FQDN mode where your CNI can enforce it, since it admits storage accounts by name rather than every address in GitHub's Azure ranges.
-The measured bound, what is and is not probed, and the planned narrowing to GitHub's own storage accounts ([Q1350](../queue/Q1350.md)) are in [the threat model](../design/05-security.md#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges).
+The [FQDN opt-in](#expressing-github-egress-by-fqdn-the-egresspolicymode-opt-in) narrows the allowlist to GitHub's hostnames, including [only the storage accounts GitHub publishes](#which-azure-storage-accounts-are-admitted).
+Use it where your CNI can enforce it.
+It does not close the gap: the policy admits the addresses those names resolve to, and other Azure customers' accounts share them.
+The measured bound, and what is and is not probed, are in [the threat model](../design/05-security.md#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges).
 
 **A public registry on the allowlist is open in both directions.** A job that pulls from a public registry such as Docker Hub needs a platform admin to [allowlist](#how-the-allowlist-works) it, and that is not recommended.
 Every account on a public registry shares one hostname, and a network rule that cannot see inside TLS cannot tell one account's repository from another's.
@@ -1068,7 +1121,7 @@ The full per-tenant egress-IP reference architecture — cloud-by-cloud primitiv
 ## Worker egress destinations: the egress allowlist
 
 By default a worker can reach **only GitHub** through its per-tenant egress proxy — the proxy pool's NetworkPolicy permits the GitHub endpoints and nothing else.
-That describes which endpoints are named, not everything they admit: the ranges GitHub publishes for Actions are Azure's, and they take in most of Azure's address space in 14 regions, so in direct and CIDR mode a worker can also reach an endpoint anyone rents there, and in FQDN mode any Azure storage account.
+That describes which endpoints are named, not everything they admit: the ranges GitHub publishes for Actions are Azure's, and they take in most of Azure's address space in 14 regions, so in direct and CIDR mode a worker can also reach an endpoint anyone rents there, and in FQDN mode another customer's storage account that shares an address with GitHub's.
 This is read from public data and has not been probed from a cluster ([the residual](../design/05-security.md#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges)).
 Jobs that fetch off-platform build dependencies (Go modules from `proxy.golang.org`, an internal artifact host, a cloud private-API endpoint) therefore fail on egress, not toolchain.
 The egress allowlist (Q242 G.1) lets a **platform admin** open a small, explicit set of non-GitHub destinations while keeping per-tenant egress-IP attribution and the DNS-exfil containment intact.

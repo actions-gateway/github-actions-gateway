@@ -508,11 +508,10 @@ const (
 	// rejected by the namespace ResourceQuota now (observed, from the Deployment's
 	// ReplicaFailure condition).
 	ConditionProxyQuotaExceeded = "ProxyQuotaExceeded"
-	// ConditionEgressRulesStale is True when the shared GitHub IP-range refresh loop's
-	// last success is older than the staleness window, so a CIDR-mode proxy's egress
-	// NetworkPolicy allowlist may have drifted from GitHub's published ranges. False in
-	// the no-evidence cases: an unmanaged NetworkPolicy, a non-CIDR (FQDN) egress mode,
-	// or before the first refresh completes.
+	// ConditionEgressRulesStale is True when the GitHub IP ranges or storage account names
+	// an egress allowlist carries were last read from GitHub longer ago than the staleness
+	// window, or none have loaded, so the allowlist may have drifted from what GitHub
+	// publishes. False where it carries neither.
 	ConditionEgressRulesStale = "EgressRulesStale"
 
 	// ConditionGitHubEgressIncomplete is True when a proxy pool's egress allowlist
@@ -531,12 +530,12 @@ const (
 
 	// ReasonRefreshStalled is the EgressRulesStale=True reason (the last successful
 	// GitHub IP-range refresh is older than the staleness window).
-	// ReasonRefreshNeverSucceeded is the True reason while the GMC holds no ranges at
-	// all, from neither a fetch nor its persisted copy, so a CIDR-mode policy carries
-	// no GitHub rule and GitHub egress is denied. ReasonRefreshCurrent clears
+	// ReasonRefreshNeverSucceeded is the True reason while the GMC holds none of what
+	// the allowlist needs, from neither a fetch nor its persisted copy: no ranges, so a
+	// CIDR-mode policy denies GitHub egress, or no storage account names, so a hostname
+	// allowlist denies uploads. ReasonRefreshCurrent clears
 	// it (EgressRulesStale=False after a fresh refresh); ReasonRefreshPending is the
-	// False reason where the policy is not CIDR-refreshed (unmanaged/FQDN) or no
-	// refresh loop is wired.
+	// False reason where the allowlist carries neither or no refresh loop is wired.
 	ReasonRefreshStalled        = "RefreshStalled"
 	ReasonRefreshNeverSucceeded = "RefreshNeverSucceeded"
 	ReasonRefreshCurrent        = "RefreshCurrent"

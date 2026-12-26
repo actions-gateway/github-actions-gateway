@@ -16,10 +16,10 @@ import (
 
 type blockingFetcher struct{ entered chan struct{} }
 
-func (f *blockingFetcher) FetchIPRanges(ctx context.Context) ([]net.IPNet, error) {
+func (f *blockingFetcher) FetchIPRanges(ctx context.Context) (GitHubMeta, error) {
 	close(f.entered)
 	<-ctx.Done()
-	return nil, ctx.Err()
+	return GitHubMeta{}, ctx.Err()
 }
 
 // startIPRangesWithLiveness starts r on a Monitor clock offset ahead of a fixed start.

@@ -13,7 +13,11 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/util/retry"
+	"k8s.io/client-go/util/workqueue"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
+	"sigs.k8s.io/controller-runtime/pkg/source"
 )
 
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;create;update
@@ -22,21 +26,28 @@ import (
 // successfully fetched GitHub IP-range set.
 const IPRangeStoreName = "actions-gateway-gmc-ip-ranges"
 
-// ConfigMap data keys of the persisted set: newline-separated CIDRs, and the
-// RFC 3339 time of the fetch that returned them.
+// ConfigMap data keys of the persisted set: newline-separated CIDRs and storage
+// account hostnames, each with the RFC 3339 time of the fetch that returned it. The
+// hostnames can be older: a fetch that names none re-saves the last known list.
 const (
-	ipRangeStoreCIDRsKey     = "cidrs"
-	ipRangeStoreFetchedAtKey = "fetchedAt"
+	ipRangeStoreCIDRsKey              = "cidrs"
+	ipRangeStoreFetchedAtKey          = "fetchedAt"
+	ipRangeStoreBlobHostsKey          = "blobHosts"
+	ipRangeStoreBlobHostsFetchedAtKey = "blobHostsFetchedAt"
 )
+
+// seedReadTimeout bounds one read of the persisted copy by a running manager.
+const seedReadTimeout = 10 * time.Second
 
 // IPRangeStore persists the last successful GitHub IP-range fetch to a ConfigMap
 // the GMC owns, so a restart can seed IPRangeCache before its first
 // api.github.com/meta fetch instead of leaving every CIDR-mode pool with no GitHub
 // egress until that fetch lands.
 //
-// Loading fails closed: a copy that is unreadable in any entry, empty, stamped in
-// the future, or MaxAge old or older seeds nothing, so the cache starts empty exactly
-// as it would with no store. The cache stops serving a seed at fetchedAt+MaxAge
+// Loading fails closed: a copy that is unreadable in any entry, empty, or stamped in
+// the future seeds nothing, so the cache starts empty exactly as it would with no store.
+// A copy MaxAge old or older seeds no ranges, only its storage accounts, which a running
+// GMC also keeps however old they are. The cache stops serving a seed at fetchedAt+MaxAge
 // unless a fetch replaces it first. Entries are not bounded in width: the store
 // trusts whoever can write the ConfigMap, who can therefore widen CIDR-mode egress
 // until the first fetch after a restart.
@@ -61,21 +72,53 @@ type IPRangeStore struct {
 // IPRangeStoreData is the ConfigMap data of a persisted set: what Save writes
 // and Load reads. The e2e suite builds the same data to seed a GMC that cannot
 // fetch its own.
-func IPRangeStoreData(cidrs []net.IPNet, fetchedAt time.Time) map[string]string {
-	lines := make([]string, len(cidrs))
-	for i := range cidrs {
-		lines[i] = cidrs[i].String()
+func IPRangeStoreData(meta GitHubMeta, fetchedAt time.Time) map[string]string {
+	lines := make([]string, len(meta.CIDRs))
+	for i := range meta.CIDRs {
+		lines[i] = meta.CIDRs[i].String()
 	}
-	return map[string]string{
+	data := map[string]string{
 		ipRangeStoreCIDRsKey:     strings.Join(lines, "\n"),
 		ipRangeStoreFetchedAtKey: fetchedAt.UTC().Format(time.RFC3339Nano),
 	}
+	if len(meta.BlobHosts) > 0 {
+		namedAt := meta.BlobHostsAt
+		if namedAt.IsZero() {
+			namedAt = fetchedAt
+		}
+		data[ipRangeStoreBlobHostsKey] = strings.Join(meta.BlobHosts, "\n")
+		data[ipRangeStoreBlobHostsFetchedAtKey] = namedAt.UTC().Format(time.RFC3339Nano)
+	}
+	return data
 }
 
-// Save writes cidrs and the time of the fetch that returned them, creating the
-// ConfigMap on first use.
-func (s *IPRangeStore) Save(ctx context.Context, cidrs []net.IPNet, fetchedAt time.Time) error {
-	data := IPRangeStoreData(cidrs, fetchedAt)
+// storedBlobHosts reads the storage accounts out of persisted data, with the time
+// GitHub named them. Data with none is not an error: earlier GMC versions wrote none.
+func storedBlobHosts(data map[string]string, now time.Time) ([]string, time.Time, error) {
+	hosts := strings.Fields(data[ipRangeStoreBlobHostsKey])
+	if len(hosts) == 0 {
+		return nil, time.Time{}, nil
+	}
+	for _, h := range hosts {
+		if !gitHubBlobHostPattern.MatchString(h) {
+			return nil, time.Time{}, fmt.Errorf("read %s: %q is not a storage account hostname", ipRangeStoreBlobHostsKey, h)
+		}
+	}
+	namedAt, err := time.Parse(time.RFC3339Nano, data[ipRangeStoreBlobHostsFetchedAtKey])
+	if err != nil {
+		return nil, time.Time{}, fmt.Errorf("read %s: %w", ipRangeStoreBlobHostsFetchedAtKey, err)
+	}
+	if namedAt.After(now) {
+		return nil, time.Time{}, fmt.Errorf("persisted storage accounts are stamped %s, in the future", namedAt.Format(time.RFC3339))
+	}
+	return hosts, namedAt, nil
+}
+
+// Save writes meta and the time of the fetch that returned it, creating the
+// ConfigMap on first use. It keeps the persisted storage accounts where meta names none
+// or older ones: the caller may never have read them.
+func (s *IPRangeStore) Save(ctx context.Context, meta GitHubMeta, fetchedAt time.Time) error {
+	data := IPRangeStoreData(meta, fetchedAt)
 
 	var cm corev1.ConfigMap
 	err := s.Reader.Get(ctx, types.NamespacedName{Namespace: s.Namespace, Name: s.Name}, &cm)
@@ -93,6 +136,16 @@ func (s *IPRangeStore) Save(ctx context.Context, cidrs []net.IPNet, fetchedAt ti
 	}
 	if err != nil {
 		return err
+	}
+	if hosts, namedAt, err := storedBlobHosts(cm.Data, fetchedAt); err == nil && len(hosts) > 0 {
+		held := meta.BlobHostsAt
+		if held.IsZero() {
+			held = fetchedAt
+		}
+		if len(meta.BlobHosts) == 0 || namedAt.After(held) {
+			meta.BlobHosts, meta.BlobHostsAt = hosts, namedAt
+			data = IPRangeStoreData(meta, fetchedAt)
+		}
 	}
 	cm.Data = data
 	s.ensureOwner(&cm)
@@ -137,48 +190,75 @@ func (s *IPRangeStore) AdoptOwner(ctx context.Context) error {
 }
 
 // Load returns the persisted set and its fetch time. No ConfigMap yields an empty
-// set and no error; any reason to distrust the copy yields an error and no CIDRs.
-func (s *IPRangeStore) Load(ctx context.Context, now time.Time) ([]net.IPNet, time.Time, error) {
+// set and no error; any reason to distrust the copy yields an error and nothing from
+// it. The exception is age: past MaxAge the error comes with the storage accounts, which
+// do not expire, and no ranges.
+func (s *IPRangeStore) Load(ctx context.Context, now time.Time) (GitHubMeta, time.Time, error) {
 	if s.MaxAge <= 0 {
-		return nil, time.Time{}, errors.New("no maximum age configured")
+		return GitHubMeta{}, time.Time{}, errors.New("no maximum age configured")
 	}
 	var cm corev1.ConfigMap
 	if err := s.Reader.Get(ctx, types.NamespacedName{Namespace: s.Namespace, Name: s.Name}, &cm); err != nil {
-		return nil, time.Time{}, client.IgnoreNotFound(err)
+		return GitHubMeta{}, time.Time{}, client.IgnoreNotFound(err)
 	}
 
 	fetchedAt, err := time.Parse(time.RFC3339Nano, cm.Data[ipRangeStoreFetchedAtKey])
 	if err != nil {
-		return nil, time.Time{}, fmt.Errorf("read %s: %w", ipRangeStoreFetchedAtKey, err)
+		return GitHubMeta{}, time.Time{}, fmt.Errorf("read %s: %w", ipRangeStoreFetchedAtKey, err)
 	}
 	if fetchedAt.After(now) {
-		return nil, time.Time{}, fmt.Errorf("persisted ranges are stamped %s, in the future", fetchedAt.Format(time.RFC3339))
+		return GitHubMeta{}, time.Time{}, fmt.Errorf("persisted ranges are stamped %s, in the future", fetchedAt.Format(time.RFC3339))
 	}
-	// At MaxAge the cache would already refuse to serve the seed.
+	var meta GitHubMeta
+	if meta.BlobHosts, meta.BlobHostsAt, err = storedBlobHosts(cm.Data, now); err != nil {
+		return GitHubMeta{}, time.Time{}, err
+	}
+	// At MaxAge the cache would already refuse to serve the ranges.
 	if age := now.Sub(fetchedAt); age >= s.MaxAge {
-		return nil, time.Time{}, fmt.Errorf("persisted ranges are %s old, past the %s limit", age.Round(time.Minute), s.MaxAge)
+		return meta, time.Time{}, fmt.Errorf("persisted ranges are %s old, past the %s limit", age.Round(time.Minute), s.MaxAge)
 	}
 
-	var cidrs []net.IPNet
 	for line := range strings.SplitSeq(strings.TrimSpace(cm.Data[ipRangeStoreCIDRsKey]), "\n") {
 		_, cidr, err := net.ParseCIDR(line)
 		if err != nil {
-			return nil, time.Time{}, fmt.Errorf("read %s: %w", ipRangeStoreCIDRsKey, err)
+			return GitHubMeta{}, time.Time{}, fmt.Errorf("read %s: %w", ipRangeStoreCIDRsKey, err)
 		}
-		cidrs = append(cidrs, *cidr)
+		meta.CIDRs = append(meta.CIDRs, *cidr)
 	}
-	return cidrs, fetchedAt, nil
+	return meta, fetchedAt, nil
 }
 
 // SeedCache loads the persisted set into cache, returning how many CIDRs it seeded.
-// It seeds nothing on error, and nothing into a cache a fetch has already filled.
+// Ranges and storage accounts each replace what cache holds only when they are newer,
+// so it is safe to call again beside a running refresh. An error can still have seeded
+// the storage accounts; see Load.
 func (s *IPRangeStore) SeedCache(ctx context.Context, cache *IPRangeCache, now time.Time) (int, error) {
-	cidrs, fetchedAt, err := s.Load(ctx, now)
-	if err != nil || len(cidrs) == 0 {
+	meta, fetchedAt, err := s.Load(ctx, now)
+	cache.SetBlobHosts(meta.BlobHosts, meta.BlobHostsAt)
+	if err != nil || len(meta.CIDRs) == 0 {
 		return 0, err
 	}
-	if !cache.Seed(cidrs, fetchedAt, fetchedAt.Add(s.MaxAge)) {
+	if !cache.Seed(meta.CIDRs, fetchedAt, fetchedAt.Add(s.MaxAge)) {
 		return 0, nil
 	}
-	return len(cidrs), nil
+	return len(meta.CIDRs), nil
+}
+
+// SeedOnStart returns a controller source that reads the persisted set into cache
+// before the controller's workers start, which on a leader-elected controller is when
+// this replica takes the lead. A standby's cache is otherwise as old as its process, and
+// can predate the first save. A failed read is logged, not returned: that would stop
+// the manager.
+func (s *IPRangeStore) SeedOnStart(cache *IPRangeCache) source.Source {
+	return source.Func(func(ctx context.Context, _ workqueue.TypedRateLimitingInterface[reconcile.Request]) error {
+		if s == nil || cache == nil {
+			return nil
+		}
+		ctx, cancel := context.WithTimeout(ctx, seedReadTimeout)
+		defer cancel()
+		if _, err := s.SeedCache(ctx, cache, time.Now()); err != nil {
+			logf.FromContext(ctx).Error(err, "not seeding GitHub IP ranges from the persisted copy")
+		}
+		return nil
+	})
 }

@@ -159,6 +159,26 @@ allowedEgressCIDRs: []
 # e.g. fqdnPolicyBackend: cilium
 fqdnPolicyBackend: ""
 
+# githubBlobEgress selects the Azure storage accounts a hostname allowlist admits,
+# passed to the GMC as --github-blob-egress. Actions keeps job logs, results, caches
+# and artifacts in GitHub's own accounts there. It applies to every EgressProxy in
+# egressPolicyMode: FQDN, and to the CONNECT allowlist of every EgressProxy that sets
+# destinationFQDNs or destinationCIDRs; a CIDR-mode policy filters by address and is
+# not affected.
+#   Published (default): the accounts GitHub names in api.github.com/meta, refreshed
+#     every 24h, plus additionalGithubBlobHosts. The GMC must have reached /meta once.
+#   Wildcard: *.blob.core.windows.net, which is every Azure storage account, so a
+#     compromised job can send data to one an attacker owns. Use it only while the
+#     published list breaks your jobs.
+# See docs/operations/security-operations.md § Which Azure storage accounts are admitted.
+githubBlobEgress: Published
+
+# additionalGithubBlobHosts admits storage accounts GitHub uses and has not published
+# yet, passed as --additional-github-blob-hosts. Exact <account>.blob.core.windows.net
+# names only: a wildcard fails the render, and the GMC refuses to start on one.
+# e.g. additionalGithubBlobHosts: ["productionresultssa999.blob.core.windows.net"]
+additionalGithubBlobHosts: []
+
 # apiServerCIDRs optionally scopes the AGC NetworkPolicy's Kubernetes API server
 # (443/6443) egress rule to a known apiserver CIDR set, passed to the GMC as
 # --apiserver-cidrs. By default this rule allows egress to ANY destination on

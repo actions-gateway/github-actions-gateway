@@ -56,8 +56,8 @@ func startActionsGatewayV2ReconcilerWithIPRange(t *testing.T, fetcher controller
 		fetcher = &stubIPFetcher{cidrs: []net.IPNet{}}
 	}
 	ipCache := &controller.IPRangeCache{}
-	if cidrs, fetchErr := fetcher.FetchIPRanges(ctx); fetchErr == nil && len(cidrs) > 0 {
-		ipCache.Set(cidrs)
+	if meta, fetchErr := fetcher.FetchIPRanges(ctx); fetchErr == nil && len(meta.CIDRs) > 0 {
+		ipCache.Set(meta.CIDRs)
 		ipCache.MarkRefreshed(time.Now())
 	}
 

@@ -105,6 +105,16 @@ spec:
         # none, which rejects FQDN intent at admission (secure default).
         - --fqdn-policy-backend={{ . }}
         {{- end }}
+        {{- with .Values.githubBlobEgress }}
+        # Which Azure storage accounts a hostname allowlist admits for GitHub's
+        # job logs, results, caches and artifacts (Published | Wildcard). Unset is
+        # Published: GitHub's own accounts, never every account.
+        - --github-blob-egress={{ . }}
+        {{- end }}
+        {{- with .Values.additionalGithubBlobHosts }}
+        # Exact storage hostnames admitted on top of GitHub's published list.
+        - --additional-github-blob-hosts={{ join "," . }}
+        {{- end }}
         {{- with .Values.apiServerCIDRs }}
         # Opt-in tightening: scope the AGC NetworkPolicy apiserver
         # (443/6443) egress to these CIDRs. Empty/unset keeps any-destination —

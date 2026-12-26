@@ -1,11 +1,12 @@
 # Q1253: what GitHub's published ranges let a worker reach on Azure
 
 **Status:** public data and source settled on 2026-11-12; the in-cluster confirmation probe below was written and skipped, so the residual rests on public data and the 2026-11-01 run.
-Q1253 closed on that basis, and the narrowing is [Q1350](../queue/Q1350.md).
+Q1253 closed on that basis.
+Q1350 then narrowed the FQDN backends and the proxy's CONNECT allowlist to GitHub's published accounts, so what this page says about those two admitting `*.blob.core.windows.net` describes 2026-11-12.
 
 Q1253 asked whether a storage account nobody at GitHub owns resolves into the ranges a direct-mode worker may reach on 443.
 It does, and the admitted set is wider than storage: the `actions` key of GitHub's `/meta` covers at least 97% of Azure's public IPv4 space in 14 regions, East US and West Europe among them.
-The residual is recorded in [05-security.md](../design/05-security.md#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges).
+The residual is recorded in [05-security.md](../../design/05-security.md#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges).
 
 ## What public data settles
 
@@ -48,7 +49,7 @@ It does not test an upload, which a NetworkPolicy cannot see either way.
 
 It runs on the dogfood cluster, which is production, so running it is a maintainer step.
 
-1. Bring the e2e tenant up with the Kata overlay, as for [Q215's Kata run](q215-worker-cache.md#the-kata-run-2026-11-01): `scripts/dogfood/e2e-start.sh` with `deploy/dogfood-e2e/overlays/kata`.
+1. Bring the e2e tenant up with the Kata overlay, as for [Q215's Kata run](../q215-worker-cache.md#the-kata-run-2026-11-01): `scripts/dogfood/e2e-start.sh` with `deploy/dogfood-e2e/overlays/kata`.
    This books the e2e pool, which nothing else can use while it is up.
 2. Push a branch `spike/q1253-probe` from `origin/main` carrying `.github/workflows/q1253-probe.yml` below, and nothing else.
    The push starts one job on a `gag-ci-e2e` worker; it takes under a minute.
@@ -103,7 +104,7 @@ Probing it needs a tenant with an `EgressProxy`, which the e2e tenant does not c
 
 **The FQDN backends can, from source.** `/meta` now publishes `domains.actions`, 192 names on 2026-11-12, 140 of them `productionresultssa<N>.blob.core.windows.net`.
 The GMC already fetches `/meta`, so `githubEgressFQDNs` could carry those blob names in place of `*.blob.core.windows.net`, refreshed on the same cadence as the CIDR list.
-The cost is a list that changes when GitHub adds an account, so a job uploading to a new account fails until the next refresh, and 140 names where there was one, against GKE's per-hostname IP quotas ([q245](q245-fqdn-intent-backend-split.md)) whose behaviour at that count is unmeasured.
+The cost is a list that changes when GitHub adds an account, so a job uploading to a new account fails until the next refresh, and 140 names where there was one, against GKE's per-hostname IP quotas ([q245](../q245-fqdn-intent-backend-split.md)) whose behaviour at that count is unmeasured.
 Whether any runner feature writes to a blob account outside that list is also unmeasured; the list is GitHub's published contract, and a gap in it fails a job rather than opening anything.
 
 **Direct mode and the CIDR-mode proxy cannot be narrowed by address alone.** A storage cluster's addresses serve every account on it, and the `actions` ranges also carry GitHub's broker and results endpoints, which resolve into the same Azure regions.

@@ -39,7 +39,7 @@ Alongside them, and not a cache at all:
 
 ### `actions/cache` works today, and the roadmap says otherwise
 
-`*.blob.core.windows.net` is in the GMC's default GitHub egress allowlist (`cmd/gmc/internal/controller/egressproxy_fqdn.go`, the entry commented as the Azure-blob-backed Actions results / cache / artifact store), asserted by both `egressproxy_fqdn_test.go` and `egressproxy_builder_test.go`.
+The Azure storage accounts GitHub publishes for Actions results, caches and artifacts are in the GMC's default GitHub egress allowlist (`cmd/gmc/internal/controller/github_blob_hosts.go`), asserted by `github_blob_hosts_test.go`.
 A tenant's worker reaches the Actions cache data plane through its own proxy pool like any other GitHub endpoint.
 
 ### One backend can serve several classes
@@ -142,9 +142,9 @@ Do not repeat that `actions/cache` has no home.
 
 ## Deliverables
 
-Shipped: per-tenant egress that admits the Actions cache data plane; the registry-mirror contract and the Athens pattern it derives from; the RWX validation and the reference-architecture stance (Q719, [worker-shared-storage.md](../operations/worker-shared-storage.md)); the mirror itself and the tight egress policy that rides it (Q408, validated 2026-08-28); the per-tenant job cache server (Q215, [q215-worker-cache.md](q215-worker-cache.md), validated 2026-11-01).
+Shipped: per-tenant egress that admits the Actions cache data plane, on an FQDN-mode pool by GitHub's published storage accounts alone (Q1350); the registry-mirror contract and the Athens pattern it derives from; the RWX validation and the reference-architecture stance (Q719, [worker-shared-storage.md](../operations/worker-shared-storage.md)); the mirror itself and the tight egress policy that rides it (Q408, validated 2026-08-28); the per-tenant job cache server (Q215, [q215-worker-cache.md](q215-worker-cache.md), validated 2026-11-01).
 
-Open, with rows: [Q1225](../queue/Q1225.md) (sharing that server across tenants), [Q1350](../queue/Q1350.md) (narrowing the blob storage a worker may reach to GitHub's published accounts), [Q1224](../queue/Q1224.md) (retiring the runner patch that design rests on), [Q268](../queue/Q268.md) (warm worker pool, the competing lever for the latency half of the same complaint).
+Open, with rows: [Q1225](../queue/Q1225.md) (sharing that server across tenants), [Q1224](../queue/Q1224.md) (retiring the runner patch that design rests on), [Q268](../queue/Q268.md) (warm worker pool, the competing lever for the latency half of the same complaint).
 
 **Scope note for Q539 and Q540.** Both are currently written as image-only validations.
 Because the candidate backend is a general file distributor, both should also answer whether *one* deployment serves the artifact class as well, and at what cost to the §3.5 contract.
