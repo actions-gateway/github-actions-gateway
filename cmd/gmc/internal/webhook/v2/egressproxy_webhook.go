@@ -41,7 +41,7 @@ func validateFQDNBackend(mode agcv2.EgressPolicyMode, backend controller.FQDNBac
 // EgressProxy is a namespace-scoped, tenant-authorable CR, so opening egress beyond
 // the implicit GitHub set is an admin decision: a tenant may *request* a destination
 // for GitOps ergonomics, but only the platform-owned --allowed-egress-fqdns /
-// --allowed-egress-cidrs allowlist (plus its watched ConfigMap) decides what is
+// --allowed-egress-cidrs allowlist decides what is
 // permitted. Both empty ⇒ deny-all-non-GitHub (secure default).
 //
 // The complementary host-suffix-requires-FQDN-mode coupling is enforced by the CRD's
@@ -50,7 +50,7 @@ func validateEgressDestinations(spec *agcv2.EgressProxySpec, list *allowlist.Egr
 	for _, fqdn := range spec.DestinationFQDNs {
 		if !list.CoversFQDN(fqdn) {
 			return fmt.Errorf(
-				"spec.destinationFQDNs: %q is not permitted by the platform egress allowlist; allowed FQDN suffixes: %v (set by the GMC --allowed-egress-fqdns flag / its watched ConfigMap; empty forbids all non-GitHub destinations)",
+				"spec.destinationFQDNs: %q is not permitted by the platform egress allowlist; allowed FQDN suffixes: %v (set by the GMC --allowed-egress-fqdns flag; empty forbids all non-GitHub destinations)",
 				fqdn, list.FQDNSuffixes())
 		}
 	}
@@ -62,7 +62,7 @@ func validateEgressDestinations(spec *agcv2.EgressProxySpec, list *allowlist.Egr
 		}
 		if !list.CoversCIDR(n) {
 			return fmt.Errorf(
-				"spec.destinationCIDRs: %q is not contained in the platform egress allowlist; allowed CIDRs: %v (set by the GMC --allowed-egress-cidrs flag / its watched ConfigMap; empty forbids all non-GitHub destinations)",
+				"spec.destinationCIDRs: %q is not contained in the platform egress allowlist; allowed CIDRs: %v (set by the GMC --allowed-egress-cidrs flag; empty forbids all non-GitHub destinations)",
 				cidr, list.CIDRStrings())
 		}
 	}
@@ -131,8 +131,8 @@ func (v *EgressProxyCustomValidator) validateNoProxyCIDRs(ctx context.Context, o
 //
 // +kubebuilder:object:generate=false
 type EgressProxyCustomValidator struct {
-	// Allowlist is the shared platform egress allowlist (static flags ∪ ConfigMap
-	// dynamic set). A nil allowlist denies every non-GitHub destination.
+	// Allowlist is the shared platform egress allowlist, built from the flags.
+	// A nil allowlist denies every non-GitHub destination.
 	Allowlist *allowlist.EgressDestinationAllowlist
 	// FQDNBackend is the cluster's operator-selected FQDN egress backend (the GMC
 	// --fqdn-policy-backend flag). The secure default (none) rejects FQDN intent at

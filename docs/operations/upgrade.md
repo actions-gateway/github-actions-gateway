@@ -1186,7 +1186,7 @@ A CIDR-mode pool whose policy the GMC manages is not affected: it reaches the ap
 
 **What changed.** The tenant writes `githubURL`, and the GMC used to add its host to the pool's FQDN policy and to the proxy's CONNECT allowlist without consulting the platform egress allowlist.
 The same host in `spec.destinationFQDNs` was refused at admission, so `githubURL` was a way around that allowlist: a tenant could open TCP/443 from the proxy pool to any hostname.
-The GMC now adds the host only when `--allowed-egress-fqdns` or the watched allowlist ConfigMap covers it.
+The GMC now adds the host only when `--allowed-egress-fqdns` covers it.
 Public GitHub needs no entry, whichever of `github.com`, `www.github.com` and `api.github.com` the gateway spells and in any letter case.
 
 **This takes effect when the GMC is upgraded, with no object edited.** The new GMC's first reconcile of the pool rewrites its policy without a host the allowlist does not cover, and that gateway's AGC and workers can then no longer reach the appliance.

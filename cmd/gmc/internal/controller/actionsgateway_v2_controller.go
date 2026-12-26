@@ -48,8 +48,7 @@
 //
 // spec.githubCABundleRef names a tenant ConfigMap the reconciler reads to validate
 // before mounting it on the AGC. `get` only: the read is uncached, so no ConfigMap
-// informer is started and the name-pinned scoping of the egress-allowlist watch
-// is left intact.
+// informer is started.
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get
 
 package controller
@@ -142,8 +141,8 @@ type ActionsGatewayV2Reconciler struct {
 	// Reader is an uncached apiserver reader (mgr.GetAPIReader()) for the reads the
 	// cache cannot serve: teardown verification, where the cached client would still
 	// return a just-deleted child and make every clean teardown look incomplete, and
-	// the githubCABundleRef ConfigMap, which the name-pinned ConfigMap informer does
-	// not cover. nil (unit tests) falls back to the cached Client.
+	// the githubCABundleRef ConfigMap, since the GMC's cache holds no ConfigMaps.
+	// nil (unit tests) falls back to the cached Client.
 	Reader client.Reader
 	// Now supplies the current time for the teardown worker-drain deadline. nil is
 	// time.Now; tests inject to drive the deadline without sleeping.
@@ -160,8 +159,7 @@ func (r *ActionsGatewayV2Reconciler) nowFunc() func() time.Time {
 // uncachedReader returns the uncached apiserver reader, falling back to the cached
 // client when none is wired (unit tests use an uncached fake). Two callers need it:
 // teardown verification, where the cache would still return a just-deleted child, and
-// the githubCABundleRef resolution, whose tenant ConfigMap the GMC's name-pinned
-// ConfigMap informer does not cover.
+// the githubCABundleRef resolution, since the GMC's cache holds no tenant ConfigMaps.
 func (r *ActionsGatewayV2Reconciler) uncachedReader() client.Reader {
 	if r.Reader != nil {
 		return r.Reader
@@ -317,10 +315,8 @@ func (r *ActionsGatewayV2Reconciler) Reconcile(ctx context.Context, req ctrl.Req
 		if err != nil {
 			return res, err
 		}
-		// Polled rather than watched: the GMC's ConfigMap informer is pinned to one
-		// object in its own namespace (buildCacheOptions), so watching a tenant
-		// ConfigMap would mean a cluster-wide ConfigMap cache and the broad read grant
-		// that scoping exists to avoid.
+		// Polled rather than watched: watching a tenant ConfigMap would mean a
+		// cluster-wide ConfigMap cache and the broad read grant that goes with it.
 		res.RequeueAfter = caBundleReprobeInterval
 		return res, nil
 	}
@@ -526,8 +522,7 @@ func (r *ActionsGatewayV2Reconciler) proxyShareProjected(ctx context.Context, ns
 // when the reference does not resolve, ("", "", nil) when it resolves or is unset, and
 // an error only for an apiserver failure.
 //
-// The read is uncached: the GMC's ConfigMap informer is pinned to a single object in
-// its own namespace, so it cannot serve a tenant ConfigMap.
+// The read is uncached: the GMC's cache holds no ConfigMaps.
 //
 // Parsing here rather than letting the AGC fail at startup is deliberate — a
 // condition naming the ConfigMap is a better operator signal than a CrashLoopBackOff.

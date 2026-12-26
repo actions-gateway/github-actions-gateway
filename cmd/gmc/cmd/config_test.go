@@ -113,8 +113,8 @@ func TestAddFlags(t *testing.T) {
 }
 
 // TestResolveConfig covers the cross-flag validation resolveConfig centralizes:
-// the happy path, allowlist disjointness, malformed CIDR/FQDN inputs, and the
-// POD_NAMESPACE requirement for a ConfigMap watch.
+// the happy path, allowlist disjointness, malformed CIDR/FQDN inputs, and a
+// PriorityClassAllowlist watch that needs no POD_NAMESPACE.
 func TestResolveConfig(t *testing.T) {
 	t.Run("happy path with disjoint allowlists", func(t *testing.T) {
 		cfg := &gmcFlags{

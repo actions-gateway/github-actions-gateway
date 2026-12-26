@@ -84,7 +84,7 @@ func main() {
 	}
 
 	// Resolve the cross-flag configuration (allowlists + disjointness check, egress
-	// CIDR/FQDN parsing, POD_NAMESPACE, ConfigMap informer scoping). Any malformed
+	// CIDR/FQDN parsing, POD_NAMESPACE, informer scoping). Any malformed
 	// value fails closed here, before the manager connects to the API server.
 	resolved, err := resolveConfig(cfg, os.Getenv)
 	if err != nil {

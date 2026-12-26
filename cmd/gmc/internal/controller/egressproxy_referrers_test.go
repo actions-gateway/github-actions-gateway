@@ -320,6 +320,7 @@ func TestEvalGitHubEgressIncomplete(t *testing.T) {
 			assert.Equal(t, tc.wantIncomplete, got.incomplete)
 			assert.Equal(t, tc.wantReason, got.reason)
 			assert.NotEmpty(t, got.message, "an operator reading the condition needs the why")
+			assert.NotContains(t, got.message, "ConfigMap")
 			if tc.wantIncomplete && !tc.wantHostInSkip {
 				assert.Contains(t, got.message, "ghes.example.com", "the message must name the unreachable host")
 				assert.Contains(t, got.message, tc.wantRemedy, "the message must name the remedy")
