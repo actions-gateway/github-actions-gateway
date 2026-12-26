@@ -930,6 +930,13 @@ Reasoning and the pre-upgrade check: [the removal notice](v1alpha1-deprecation.m
 > The wildcard admits the same accounts and more, so it is not known to help.
 > If uploads fail intermittently on `gke`, move the pool to `egressPolicyMode: CIDR`.
 
+**Secure-by-default guarantee.** Selecting an FQDN mode can never weaken egress: the standard NetworkPolicy still default-denies GitHub egress, so if the CNI-native policy is absent or unenforced, GitHub egress is denied rather than wide-open.
+Confirm your CNI actually enforces DNS-based egress before relying on it (see the [network isolation validation](../design/network-architecture.md#how-to-validate-network-isolation) procedure).
+`egressPolicyMode` has no effect when `managedNetworkPolicy: false`.
+
+> FQDN mode is currently a v2 `EgressProxy` feature (the shared-egress surface).
+> Direct-egress (proxy-less) gateways stay on the CIDR path; if you need FQDN egress there, use the `managedNetworkPolicy: false` hand-off above.
+
 #### Which Azure storage accounts are admitted
 
 Actions keeps job logs, results, caches and artifacts in Azure Blob Storage, in accounts GitHub owns.
@@ -958,13 +965,6 @@ A GMC that can never reach `api.github.com` needs either every account in `addit
 
 **A changed list restarts some proxies.** The CONNECT allowlist is part of the proxy's pod template, so a pool that has one rolls when GitHub adds or removes an account.
 A pool without one takes the change in its policy alone.
-
-**Secure-by-default guarantee.** Selecting an FQDN mode can never weaken egress: the standard NetworkPolicy still default-denies GitHub egress, so if the CNI-native policy is absent or unenforced, GitHub egress is denied rather than wide-open.
-Confirm your CNI actually enforces DNS-based egress before relying on it (see the [network isolation validation](../design/network-architecture.md#how-to-validate-network-isolation) procedure).
-`egressPolicyMode` has no effect when `managedNetworkPolicy: false`.
-
-> FQDN mode is currently a v2 `EgressProxy` feature (the shared-egress surface).
-> Direct-egress (proxy-less) gateways stay on the CIDR path; if you need FQDN egress there, use the `managedNetworkPolicy: false` hand-off above.
 
 ### What default-deny egress does not stop
 
