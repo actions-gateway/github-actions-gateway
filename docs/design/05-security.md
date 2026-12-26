@@ -195,7 +195,7 @@ That write access is therefore trusted at the level of administering the GMC, no
 > **The `gke` backend is additive-allow, so the base default-deny NetworkPolicy is a required invariant.** Unlike Cilium/Calico FQDN policies (self-default-denying), a GKE `FQDNNetworkPolicy` composes with a NetworkPolicy on the same pod as a **union** — it only *adds* an allow, it denies nothing on its own.
 > GAG's fail-closed guarantee for `gke` therefore depends on the base standard NetworkPolicy (always emitted; GitHub-CIDR rule dropped, DNS-only allow kept) staying present alongside it: the `FQDNNetworkPolicy` only widens the union to permit GitHub, and if it is absent or unenforced GitHub egress stays denied by the base NP.
 > A future refactor must not drop the base NP for the `gke` backend, or it opens egress.
-> (`gke`-backend enforcement is not yet live-validated; see the [Q245 plan](../plan/q245-fqdn-intent-backend-split.md).)
+> (`gke`-backend enforcement was validated on live GKE clusters; see the [Q245 plan](../plan/q245-fqdn-intent-backend-split.md).)
 > See [network-architecture.md § CNI-native FQDN egress mode](network-architecture.md#cni-native-fqdn-egress-mode-opt-in-q208-q245) and the operator runbook [security-operations.md § Expressing GitHub egress by FQDN](../operations/security-operations.md#expressing-github-egress-by-fqdn-the-egresspolicymode-opt-in).
 
 > **Pod placement is CR-author-settable, so per-tenant egress-IP *attribution* is a property of the cluster's policy layer, not of GAG alone (Q282).** A per-tenant egress IP is realized by pinning a tenant's pods to a node pool whose egress path (cloud NAT gateway, dedicated subnet) owns that IP — so the pod's **node** decides which IP its traffic leaves by.
@@ -511,7 +511,8 @@ The CONNECT allowlist exists on any pool with extra destinations, so a `CIDR`-mo
 On 2026-12-25 the 140 names resolved to 48 distinct IPv4 addresses, so a worker that connects to one of those addresses directly passes the policy whichever account it asks for.
 On a pool with the CONNECT allowlist, the proxy refuses a CONNECT to such an address or to another account's name; it cannot see the account named inside TLS.
 
-Not measured: how often GitHub adds an account, how a GKE `FQDNNetworkPolicy` behaves with this many names (they can exceed its documented 50 addresses, Q1517), and whether any runner feature writes to an account outside the list.
+Not measured: how often GitHub adds an account, and whether any runner feature writes to an account outside the list.
+The list resolves to more addresses than the 50 GKE documents for one `FQDNNetworkPolicy`; GKE 1.36.6 did not enforce that limit ([measured](../plan/q245-fqdn-intent-backend-split.md#the-50-address-limit-measured-2026-12-25)).
 An [in-cluster mirror](network-architecture.md#worker-egress-to-allowlisted-non-github-destinations-opt-in-q242-g1) shrinks the residual further, by covering what jobs fetch.
 
 ### The registry read behind `RunnerVersionTooOld`
