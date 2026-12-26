@@ -125,6 +125,7 @@ var heavyTierRoots = []string{
 // asserting the deletion boundary. Each needs a reason, because "this one does not
 // count" is the judgement a sweep exists to make explicit.
 var nonBoundaryFiles = map[string]string{
+	"testdata/gmc/test/e2e/e2e_suite_test.go":                                                "waits for replaced GMC pods to be gone after a rollout; no worker pods",
 	"testdata/gmc/test/e2e/e2e_test.go":                                                      "a jsonpath readiness template filters out pods that are mid-delete; no assertion about the mark",
 	"../controller/integration/v2_runnerset_capacity_gate_test.go":                           "skips mid-delete worker pods when counting in-flight jobs for the advertised-capacity assertion; no assertion about the mark",
 	"../controller/integration/v2_reissue_loop_test.go":                                      "counts a mid-delete worker pod as reaped, since a bound pod stays Terminating with no kubelet; no assertion about the mark",

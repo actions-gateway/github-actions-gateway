@@ -32,6 +32,7 @@ const (
 	// managerDeployment is the manager Deployment rendered by the Helm chart
 	// (namePrefix "gmc"); the failure dumps read its logs.
 	managerDeployment = "gmc-controller-manager"
+	gmcLeaderLease    = "actions-gateway-gmc-leader"
 
 	fakegithubServiceName = "fakegithub"
 	fakegithubServicePort = "8080"
@@ -268,16 +269,40 @@ func setupGMC() {
 		g.Expect(err).NotTo(HaveOccurred(), "webhook-server-cert not yet available")
 	}, 5*time.Minute, 5*time.Second).Should(Succeed())
 
-	By("waiting for GMC controller to be ready")
+	waitForGMCRollout()
+}
+
+// waitForGMCRollout waits for the current GMC rollout to complete, for every
+// replaced pod to be gone, and for a current pod to hold the leader lease. Every
+// step that rolls the GMC calls it before anything creates a tenant: `rollout
+// status` ignores terminating pods, and a terminating leader keeps reconciling
+// with its old environment (docs/development/testing.md § Rolling the GMC in e2e).
+func waitForGMCRollout() {
+	GinkgoHelper()
+	By("waiting for the GMC rollout to complete and a current pod to lead")
+	_, err := utils.Run(exec.Command("kubectl", "rollout", "status",
+		"deployment/"+managerDeployment, "-n", gmcNamespace, "--timeout=5m"))
+	Expect(err).NotTo(HaveOccurred(), "GMC rollout did not complete")
+
 	Eventually(func(g Gomega) {
-		cmd := exec.Command("kubectl", "rollout", "status",
-			"deployment/gmc-controller-manager",
-			"-n", gmcNamespace,
-			"--timeout=30s",
-		)
-		_, err := utils.Run(cmd)
+		out, err := utils.Run(exec.Command("kubectl", "get", "pods", "-n", gmcNamespace,
+			"-l", "control-plane=controller-manager",
+			"-o", `jsonpath={range .items[*]}{.metadata.name}={.metadata.deletionTimestamp}{"\n"}{end}`))
 		g.Expect(err).NotTo(HaveOccurred())
-	}, 5*time.Minute, 5*time.Second).Should(Succeed())
+		var current []string
+		for _, line := range utils.GetNonEmptyLines(out) {
+			name, deletedAt, _ := strings.Cut(line, "=")
+			g.Expect(deletedAt).To(BeEmpty(), "replaced GMC pod %s is still terminating", name)
+			current = append(current, name)
+		}
+
+		holder, err := utils.Run(exec.Command("kubectl", "get", "lease", gmcLeaderLease, "-n", gmcNamespace,
+			"-o", "jsonpath={.spec.holderIdentity}"))
+		g.Expect(err).NotTo(HaveOccurred())
+		// controller-runtime's identity is <pod name>_<uuid>.
+		leader, _, _ := strings.Cut(strings.TrimSpace(holder), "_")
+		g.Expect(current).To(ContainElement(leader), "the lease holder %q is not a current GMC pod", holder)
+	}, 2*time.Minute, time.Second).Should(Succeed())
 }
 
 // seedGitHubIPRanges seeds the GMC's persisted IP-range ConfigMap from the GitHub
