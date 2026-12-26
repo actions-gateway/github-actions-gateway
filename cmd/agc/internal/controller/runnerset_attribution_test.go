@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/actions-gateway/github-actions-gateway/api/apinames"
+	"github.com/actions-gateway/github-actions-gateway/api/proxyprojection"
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -16,8 +17,8 @@ import (
 
 func attributionProjection(ns, proxyNS, proxyName, port string) *corev1.ConfigMap {
 	return &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{Name: apinames.Join(apinames.MaxLabelValue, "proxy-attribution", proxyNS, proxyName), Namespace: ns},
-		Data:       map[string]string{proxyAttributionPortKey: port, proxyShareProxyNSKey: proxyNS, proxyShareProxyNameKey: proxyName},
+		ObjectMeta: metav1.ObjectMeta{Name: apinames.Projection(apinames.ProxyAttribution, proxyNS, proxyName), Namespace: ns},
+		Data:       map[string]string{proxyAttributionPortKey: port, proxyprojection.NamespaceKey: proxyNS, proxyprojection.NameKey: proxyName},
 	}
 }
 
@@ -27,9 +28,9 @@ func attributionProjection(ns, proxyNS, proxyName, port string) *corev1.ConfigMa
 func TestResolveRunnerSetRefs_UsesTheProjectedAttributionPort(t *testing.T) {
 	const ns, proxyNS = "team-a", "platform-egress"
 	share := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{Name: proxyShareConfigMapName(proxyNS, "shared"), Namespace: ns},
+		ObjectMeta: metav1.ObjectMeta{Name: apinames.Projection(apinames.ProxyShare, proxyNS, "shared"), Namespace: ns},
 		Data: map[string]string{proxyShareHostKey: "shared-proxy." + proxyNS + ".svc.cluster.local", proxySharePortKey: "8080",
-			proxyShareProxyNSKey: proxyNS, proxyShareProxyNameKey: "shared"},
+			proxyprojection.NamespaceKey: proxyNS, proxyprojection.NameKey: "shared"},
 	}
 	local := &v2.EgressProxy{ObjectMeta: metav1.ObjectMeta{Name: "local", Namespace: ns}}
 
@@ -76,39 +77,50 @@ func TestResolveRunnerSetRefs_RejectsABadAttributionPort(t *testing.T) {
 	}
 }
 
-// ("a-b", "c") and ("a", "b-c") derive one projection name, so the AGC accepts a
-// projection only when its identity keys name the pool it is resolving: a set
-// referencing one pool never takes the other's proxy or port.
-func TestResolveRunnerSetRefs_RefusesAProjectionNamingACollidingPool(t *testing.T) {
+// ("a-b", "c") and ("a", "b-c") derive one legacy name. A set referencing one pool
+// never takes the other's proxy or port from it, and takes its own from its current name.
+func TestResolveRunnerSetRefs_CollidingPoolHoldsTheLegacyName(t *testing.T) {
 	const ns = "team-a"
-	require.Equal(t, proxyShareConfigMapName("a-b", "c"), proxyShareConfigMapName("a", "b-c"), "the premise: the two names collide")
-	other := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{Name: proxyShareConfigMapName("a", "b-c"), Namespace: ns},
-		Data: map[string]string{proxyShareHostKey: "c-proxy.a-b.svc.cluster.local", proxySharePortKey: "8080",
-			proxyShareProxyNSKey: "a-b", proxyShareProxyNameKey: "c"},
-	}
-	rs := rsObj("set", ns, func(rs *v2.RunnerSet) { rs.Spec.ProxyRef = &v2.ProxyObjectRef{Name: "b-c", Namespace: "a"} })
-	c := fake.NewClientBuilder().WithScheme(runnerSetTestScheme(t)).WithObjects(
-		gwObj("gw", ns, ""), tmplObj("tmpl", ns), rs, other,
-	).Build()
-
-	_, res := resolveRunnerSetRefs(context.Background(), c, c, rs)
-	require.False(t, res.resolved(), "a projection naming a-b/c must not resolve a reference to a/b-c")
-	assert.Equal(t, v2.ReasonProxyShareNotGranted, res.reason)
-	assert.Contains(t, res.message, "a-b/c")
-
-	t.Run("attribution port", func(t *testing.T) {
-		mine := &corev1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{Name: proxyShareConfigMapName("a", "b-c"), Namespace: ns},
-			Data: map[string]string{proxyShareHostKey: "b-c-proxy.a.svc.cluster.local", proxySharePortKey: "8080",
-				proxyShareProxyNSKey: "a", proxyShareProxyNameKey: "b-c"},
+	share := func(name, proxyNS, proxyName string) *corev1.ConfigMap {
+		return &corev1.ConfigMap{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
+			Data: map[string]string{proxyShareHostKey: proxyName + "-proxy." + proxyNS + ".svc.cluster.local", proxySharePortKey: "8080",
+				proxyprojection.NamespaceKey: proxyNS, proxyprojection.NameKey: proxyName},
 		}
-		otherPort := attributionProjection(ns, "a-b", "c", "8105")
-		c := fake.NewClientBuilder().WithScheme(runnerSetTestScheme(t)).WithObjects(
-			gwObj("gw", ns, ""), tmplObj("tmpl", ns), rs, mine, otherPort,
-		).Build()
-		refs, res := resolveRunnerSetRefs(context.Background(), c, c, rs)
+	}
+	port := func(name, proxyNS, proxyName, port string) *corev1.ConfigMap {
+		cm := attributionProjection(ns, proxyNS, proxyName, port)
+		cm.Name = name
+		return cm
+	}
+	const legacyShare, legacyPort = "proxy-share-a-b-c", "proxy-attribution-a-b-c"
+	mineShare := share("proxy-share.a.b-c", "a", "b-c")
+	rs := rsObj("set", ns, func(rs *v2.RunnerSet) { rs.Spec.ProxyRef = &v2.ProxyObjectRef{Name: "b-c", Namespace: "a"} })
+	resolve := func(t *testing.T, projected ...client.Object) (*resolvedRefs, refResolution) {
+		c := fake.NewClientBuilder().WithScheme(runnerSetTestScheme(t)).
+			WithObjects(append([]client.Object{gwObj("gw", ns, ""), tmplObj("tmpl", ns), rs}, projected...)...).Build()
+		return resolveRunnerSetRefs(context.Background(), c, c, rs)
+	}
+
+	t.Run("no share of its own", func(t *testing.T) {
+		_, res := resolve(t, share(legacyShare, "a-b", "c"))
+		require.False(t, res.resolved(), "a share naming a-b/c must not resolve a reference to a/b-c")
+		assert.Equal(t, v2.ReasonProxyShareNotGranted, res.reason)
+	})
+	t.Run("its own share under its current name", func(t *testing.T) {
+		refs, res := resolve(t, share(legacyShare, "a-b", "c"), mineShare)
+		require.True(t, res.resolved(), "%+v", res)
+		assert.Equal(t, "b-c-proxy.a.svc.cluster.local", refs.proxy.host)
+		assert.Equal(t, mineShare.Name, refs.proxy.caConfigMapName)
+	})
+	t.Run("no port of its own", func(t *testing.T) {
+		refs, res := resolve(t, mineShare, port(legacyPort, "a-b", "c", "8105"))
 		require.True(t, res.resolved(), "%+v", res)
 		assert.Equal(t, 8080, refs.proxy.port, "a-b/c's attributed port must not move a/b-c's workers")
+	})
+	t.Run("its own port under its current name", func(t *testing.T) {
+		refs, res := resolve(t, mineShare, port(legacyPort, "a-b", "c", "8105"), port("proxy-attribution.a.b-c", "a", "b-c", "8106"))
+		require.True(t, res.resolved(), "%+v", res)
+		assert.Equal(t, 8106, refs.proxy.port)
 	})
 }

@@ -735,6 +735,16 @@ Deleting the pool deletes it too, along with any attribution projection, whose c
 A pool deleted while the GMC is down is found from those labels when the GMC next starts, which keeps [§H.8](#h8-ownership-gc-and-deletion)'s no-finalizer rule.
 That is one mechanism doing two jobs rather than a second mechanism invented for the purpose.
 
+**The projection's name separates its parts with `.`, because a namespace cannot contain one** (Q1384).
+`proxy-share.<namespace>.<name>` is therefore different for every pool, where the `-`-joined name it replaces is the same for (`a-b`, `c`) and (`a`, `b-c`).
+A hash suffix would also separate them, but an operator could not derive the name to look it up, and a hashed name of one pool can still equal the `-`-joined name of another while both are written.
+The name is only ever an object name, so the 63-character label limit does not apply.
+
+**The rename spans a release boundary, so both names are written until every supported AGC reads the new one.** [`api/proxyprojection`](../../api/proxyprojection/proxyprojection.go) holds the one lookup the GMC and the AGC share.
+It takes the old name first, because a GMC of `v2.2` refreshes only that one and the other can be stale beside it.
+A projection written under both names says so in its data, and is void once the old one is gone: a rolled-back GMC revokes a grant by deleting the only name it knows, and that must still revoke it for a newer AGC.
+Dropping the old name is [Q1522](../queue/Q1522.md).
+
 The GMC's egress rules toward a remote proxy also skip any reference the provider has not consented to.
 That filter is defense in depth, since the provider's ingress policy is what admits the traffic: an egress rule for an unconsented reference would open nothing, but would misreport intent in a policy an operator reads.
 

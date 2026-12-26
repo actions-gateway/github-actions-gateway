@@ -243,9 +243,10 @@ func TestV2_ProxySharing_RevokedGrantDeletesProjection(t *testing.T) {
 		Name:      "proxy-share-" + providerNS + "-" + sharedProxyName,
 	}
 	var cm corev1.ConfigMap
+	currentKey := types.NamespacedName{Namespace: consumerNS, Name: "proxy-share." + providerNS + "." + sharedProxyName}
 	require.Eventually(t, func() bool {
-		return k8sClient.Get(ctx, cmKey, &cm) == nil
-	}, 30*time.Second, 250*time.Millisecond, "no projection to revoke")
+		return k8sClient.Get(ctx, cmKey, &cm) == nil && k8sClient.Get(ctx, currentKey, &cm) == nil
+	}, 30*time.Second, 250*time.Millisecond, "no projection to revoke under both names")
 
 	// Withdraw consent.
 	require.Eventually(t, func() bool {
@@ -260,7 +261,7 @@ func TestV2_ProxySharing_RevokedGrantDeletesProjection(t *testing.T) {
 	}, 10*time.Second, 250*time.Millisecond)
 
 	require.Eventually(t, func() bool {
-		return apierrors.IsNotFound(k8sClient.Get(ctx, cmKey, &cm))
+		return apierrors.IsNotFound(k8sClient.Get(ctx, cmKey, &cm)) && apierrors.IsNotFound(k8sClient.Get(ctx, currentKey, &cm))
 	}, 30*time.Second, 250*time.Millisecond,
 		"the CA projection outlived the grant that authorized it")
 
@@ -383,4 +384,151 @@ func TestV2_ProxySharing_GatewayDefaultProxyRefWaitsForProjection(t *testing.T) 
 
 func shareConfigMapNameFor(providerNS string) string {
 	return "proxy-share-" + providerNS + "-" + sharedProxyName
+}
+
+// agcProxyCA returns the ConfigMap a gateway's AGC mounts its proxy CA from, or "".
+func agcProxyCA(ns, gateway string) (configMap string, dep *appsv1.Deployment) {
+	dep = &appsv1.Deployment{}
+	if k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: gateway + "-agc"}, dep) != nil {
+		return "", nil
+	}
+	for _, v := range dep.Spec.Template.Spec.Volumes {
+		if v.Name == "proxy-ca" && v.ConfigMap != nil {
+			return v.ConfigMap.Name, dep
+		}
+	}
+	return "", dep
+}
+
+// An upgraded GMC finds the share under the legacy name alone. The gateway must resolve
+// through it before the pool's reconcile writes the current name and stay on it after,
+// and the legacy share must be kept refreshed for an AGC that reads no other.
+func TestV2_ProxySharing_UpgradeFromTheLegacyNameKeepsTheReferenceResolved(t *testing.T) {
+	const providerNS = "v2-share-upgrade-provider"
+	const consumerNS = "v2-share-upgrade-consumer"
+	createNamespace(t, providerNS)
+	createNamespace(t, consumerNS)
+	createGitHubAppSecret(t, consumerNS, "share-creds")
+
+	ep := &v2.EgressProxy{
+		ObjectMeta: metav1.ObjectMeta{Name: sharedProxyName, Namespace: providerNS},
+		Spec:       v2.EgressProxySpec{Sharing: &v2.ProxySharing{AllowedNamespaces: []string{consumerNS}}},
+	}
+	require.NoError(t, k8sClient.Create(ctx, ep))
+	t.Cleanup(func() { _ = k8sClient.Delete(ctx, ep) })
+	legacyKey := types.NamespacedName{Namespace: consumerNS, Name: shareConfigMapNameFor(providerNS)}
+	require.NoError(t, k8sClient.Create(ctx, &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{Namespace: legacyKey.Namespace, Name: legacyKey.Name, Labels: map[string]string{
+			"actions-gateway/proxy-share":     "true",
+			"actions-gateway/proxy-namespace": providerNS,
+			"actions-gateway/proxy-name":      sharedProxyName,
+		}},
+		Data: map[string]string{
+			"ca.crt": "written by the v2.2 GMC", "proxy-host": sharedProxyName + "-proxy." + providerNS + ".svc.cluster.local",
+			"proxy-port": "8080", "proxy-namespace": providerNS, "proxy-name": sharedProxyName,
+		},
+	}))
+
+	startActionsGatewayV2Reconciler(t)
+	ag := newV2GatewayWired("share-gw", consumerNS, "share-creds", "")
+	ag.Spec.DefaultProxyRef = &v2.ProxyObjectRef{Name: sharedProxyName, Namespace: providerNS}
+	require.NoError(t, k8sClient.Create(ctx, ag))
+	t.Cleanup(func() { _ = k8sClient.Delete(ctx, ag) })
+	require.Eventually(t, func() bool {
+		ca, _ := agcProxyCA(consumerNS, "share-gw")
+		return ca == legacyKey.Name
+	}, 30*time.Second, 250*time.Millisecond, "the gateway did not resolve through the legacy share")
+
+	startEgressProxyReconciler(t, nil)
+	var legacy, current corev1.ConfigMap
+	require.Eventually(t, func() bool {
+		return k8sClient.Get(ctx, types.NamespacedName{Namespace: consumerNS, Name: "proxy-share." + providerNS + "." + sharedProxyName}, &current) == nil
+	}, 30*time.Second, 250*time.Millisecond, "the pool was not projected under its current name")
+	require.NoError(t, k8sClient.Get(ctx, legacyKey, &legacy))
+	assert.Equal(t, legacyKey.Name, current.Data["legacy-name"])
+	delete(current.Data, "legacy-name")
+	assert.Equal(t, current.Data, legacy.Data, "both shares carry the same facts, freshly written")
+
+	require.Eventually(t, func() bool {
+		var live v2.ActionsGateway
+		if k8sClient.Get(ctx, types.NamespacedName{Namespace: consumerNS, Name: "share-gw"}, &live) != nil {
+			return false
+		}
+		live.Spec.LogLevel = "debug"
+		return k8sClient.Update(ctx, &live) == nil
+	}, 10*time.Second, 250*time.Millisecond)
+	require.Eventually(t, func() bool {
+		_, dep := agcProxyCA(consumerNS, "share-gw")
+		return dep != nil && envValue(dep, "LOG_LEVEL") == "debug"
+	}, 30*time.Second, 250*time.Millisecond, "the gateway was not reconciled after the pool")
+	ca, _ := agcProxyCA(consumerNS, "share-gw")
+	assert.Equal(t, legacyKey.Name, ca, "moving the mount would roll the AGC a second time")
+	if c := gatewayCondition(t, consumerNS, "share-gw", v2.ConditionDegraded); c != nil {
+		assert.NotEqual(t, metav1.ConditionTrue, c.Status, "%s: %s", c.Reason, c.Message)
+	}
+}
+
+// Two pools whose namespace and name join to one string derive one legacy name. Both
+// gateways referencing them from one namespace must be wired, each to its own pool, and
+// withdrawing one grant must leave the other's share alone.
+func TestV2_ProxySharing_PoolsWithOneLegacyNameBothResolve(t *testing.T) {
+	const consumerNS = "v2-share-collide-consumer"
+	pools := map[string]types.NamespacedName{
+		"gw-one": {Namespace: "v2-share-collide-a-b", Name: "c"},
+		"gw-two": {Namespace: "v2-share-collide-a", Name: "b-c"},
+	}
+	const legacyName = "proxy-share-v2-share-collide-a-b-c"
+	createNamespace(t, consumerNS)
+	createGitHubAppSecret(t, consumerNS, "share-creds")
+	startEgressProxyReconciler(t, nil)
+	startActionsGatewayV2Reconciler(t)
+	for gw, pool := range pools {
+		createNamespace(t, pool.Namespace)
+		ep := &v2.EgressProxy{
+			ObjectMeta: metav1.ObjectMeta{Name: pool.Name, Namespace: pool.Namespace},
+			Spec:       v2.EgressProxySpec{Sharing: &v2.ProxySharing{AllowedNamespaces: []string{consumerNS}}},
+		}
+		require.NoError(t, k8sClient.Create(ctx, ep))
+		t.Cleanup(func() { _ = k8sClient.Delete(ctx, ep) })
+		ag := newV2GatewayWired(gw, consumerNS, "share-creds", "")
+		ag.Spec.DefaultProxyRef = &v2.ProxyObjectRef{Name: pool.Name, Namespace: pool.Namespace}
+		require.NoError(t, k8sClient.Create(ctx, ag))
+		t.Cleanup(func() { _ = k8sClient.Delete(ctx, ag) })
+	}
+
+	for gw, pool := range pools {
+		var ca string
+		var dep *appsv1.Deployment
+		require.Eventually(t, func() bool {
+			ca, dep = agcProxyCA(consumerNS, gw)
+			return ca != ""
+		}, 60*time.Second, 250*time.Millisecond, "%s, on pool %s, was never provisioned", gw, pool)
+		assert.Equal(t, "https://"+pool.Name+"-proxy."+pool.Namespace+".svc.cluster.local:8080", envValue(dep, "HTTPS_PROXY"))
+		var share corev1.ConfigMap
+		require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: consumerNS, Name: ca}, &share))
+		assert.Equal(t, pool.Namespace+"/"+pool.Name, share.Data["proxy-namespace"]+"/"+share.Data["proxy-name"], "%s mounts another pool's CA", gw)
+	}
+
+	var legacy corev1.ConfigMap
+	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: consumerNS, Name: legacyName}, &legacy))
+	holder := types.NamespacedName{Namespace: legacy.Data["proxy-namespace"], Name: legacy.Data["proxy-name"]}
+	for _, pool := range pools {
+		if pool == holder {
+			continue
+		}
+		require.Eventually(t, func() bool {
+			var live v2.EgressProxy
+			if k8sClient.Get(ctx, pool, &live) != nil {
+				return false
+			}
+			live.Spec.Sharing = nil
+			return k8sClient.Update(ctx, &live) == nil
+		}, 10*time.Second, 250*time.Millisecond)
+		require.Eventually(t, func() bool {
+			return apierrors.IsNotFound(k8sClient.Get(ctx, types.NamespacedName{
+				Namespace: consumerNS, Name: "proxy-share." + pool.Namespace + "." + pool.Name}, &corev1.ConfigMap{}))
+		}, 30*time.Second, 250*time.Millisecond, "the revoked pool's share survived")
+	}
+	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: consumerNS, Name: legacyName}, &legacy))
+	assert.Equal(t, holder, types.NamespacedName{Namespace: legacy.Data["proxy-namespace"], Name: legacy.Data["proxy-name"]})
 }

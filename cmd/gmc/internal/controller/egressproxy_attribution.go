@@ -744,7 +744,7 @@ const (
 // proxyAttributionName names the ConfigMap and Secret projected into a consumer
 // namespace, keyed on the pool's namespace and name as the share ConfigMap is.
 func proxyAttributionName(proxyNamespace, proxyName string) string {
-	return apinames.Join(apinames.MaxLabelValue, "proxy-attribution", proxyNamespace, proxyName)
+	return apinames.Projection(apinames.ProxyAttribution, proxyNamespace, proxyName)
 }
 
 func attributionProjectionLabels(ep *gmcv2.EgressProxy) map[string]string {
@@ -825,22 +825,30 @@ func (r *EgressProxyReconciler) reconcileAttributionProjections(ctx context.Cont
 			continue
 		}
 		keep[ns] = true
-		if err := r.applyProxyShare(ctx, buildProxyAttributionConfigMap(ep, ns, port)); err != nil {
-			if !r.reportProjectionCollision(ctx, ep, err) {
-				failed = append(failed, fmt.Errorf("project into %q: %w", ns, err))
-			}
-			continue
+		legacyHeld, err := r.applyProjectedConfigMap(ctx, apinames.ProxyAttribution, buildProxyAttributionConfigMap(ep, ns, port))
+		var secretNames []string
+		if legacyHeld {
+			secretNames = append(secretNames, apinames.LegacyProjection(apinames.ProxyAttribution, ep.Namespace, ep.Name))
 		}
-		if err := r.applyProjectedSecret(ctx, buildProxyAttributionSecret(ep, ns, clients)); err != nil && !r.reportProjectionCollision(ctx, ep, err) {
-			failed = append(failed, fmt.Errorf("project client certificate into %q: %w", ns, err))
+		// An AGC reads the legacy pair first, so its Secret is written even when the
+		// current ConfigMap is refused, as by a full quota.
+		if err != nil {
+			failed = append(failed, fmt.Errorf("project into %q: %w", ns, err))
+		} else {
+			secretNames = append(secretNames, apinames.Projection(apinames.ProxyAttribution, ep.Namespace, ep.Name))
+		}
+		for _, name := range secretNames {
+			s := buildProxyAttributionSecret(ep, ns, clients)
+			s.Name = name
+			if err := r.applyProjectedSecret(ctx, s); err != nil {
+				failed = append(failed, fmt.Errorf("project client certificate into %q as %q: %w", ns, name, err))
+			}
 		}
 	}
 
 	for i := range existing.Items {
 		cm := &existing.Items[i]
-		// The labels are settable by any tenant, so only the name the GMC writes
-		// marks a projection as this pool's.
-		if keep[cm.Namespace] || cm.Name != proxyAttributionName(ep.Namespace, ep.Name) {
+		if keep[cm.Namespace] || !isProjectionName(cm.Name, apinames.ProxyAttribution, ep) {
 			continue
 		}
 		// Blank first: the ConfigMap is what finds this namespace again, so a
@@ -891,7 +899,9 @@ func (r *EgressProxyReconciler) blankProjectedSecret(ctx context.Context, key cl
 }
 
 // applyProjectedSecret creates or updates a Secret in a consumer namespace. Like
-// applyProxyShare it sets no owner reference, which cannot cross namespaces.
+// applyProxyShare it sets no owner reference, which cannot cross namespaces. The caller
+// has written the ConfigMap of the same name, which is what decides the name's owner: a
+// Secret can still carry the labels of a pool that withdrew, since it is only blanked.
 func (r *EgressProxyReconciler) applyProjectedSecret(ctx context.Context, desired *corev1.Secret) error {
 	var existing corev1.Secret
 	err := r.shareReader().Get(ctx, client.ObjectKeyFromObject(desired), &existing)
@@ -899,9 +909,6 @@ func (r *EgressProxyReconciler) applyProjectedSecret(ctx context.Context, desire
 		return r.Create(ctx, desired)
 	}
 	if err != nil {
-		return err
-	}
-	if err := r.checkProjectionOwner(ctx, &existing, desired); err != nil {
 		return err
 	}
 	mergeLabels(&existing, desired.Labels)

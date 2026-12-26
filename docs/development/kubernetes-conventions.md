@@ -133,6 +133,9 @@ Building `<prefix>-<owner>-<id>` and then cutting the result at 63 satisfies the
 **A name that already fits is never changed.** `Join` returns the plain concatenation whenever it is within budget.
 That is what makes the helper adoptable: bounding a derivation renames only the tenants that were already broken, never a healthy one.
 
+**Where the parts must stay recoverable, separate them with a character they cannot contain.** `Join`'s `-` can appear inside a namespace and a name, so (`a-b`, `c`) and (`a`, `b-c`) join to one string.
+`apinames.Projection` uses `.` instead, which no namespace contains, and that suits a name that is only ever an object name: `.` is not legal in a Service name.
+
 **Test at the boundary, not just under it.** `assert len(name) <= 63` passes happily on `…-`.
 Sweep the name lengths that put the cut on each separator, one either side, and the maximum-length case; assert against `k8s.io/apimachinery/pkg/util/validation` (`IsDNS1123Label`, `IsValidLabelValue`) rather than a length; and let a real API server judge in an envtest, since it is the authority that rejected these in the first place.
 [`api/apinames/names_test.go`](../../api/apinames/names_test.go) is the worked example, with a fuzz target for the inputs a table misses.

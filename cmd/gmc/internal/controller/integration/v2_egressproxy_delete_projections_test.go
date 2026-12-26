@@ -129,13 +129,16 @@ func (p *projectedPool) projections(t require.TestingT) (configMaps, keyed []str
 	return configMaps, keyed
 }
 
-// requireProjected is the control for requireWithdrawn: the same selector finds
-// both ConfigMaps and the keyed Secret before the delete.
+// requireProjected is the control for requireWithdrawn: the same selector finds the
+// ConfigMaps and keyed Secrets, each under both its names, before the delete.
 func (p *projectedPool) requireProjected(t *testing.T) {
 	t.Helper()
-	configMaps, keyed := p.projections(t)
-	require.Len(t, configMaps, 2, "the selector must find the share and attribution ConfigMaps")
-	require.Equal(t, []string{p.attrKey.Name}, keyed, "the selector must find the attribution Secret")
+	currentAttr := "proxy-attribution." + p.pool.Namespace + "." + p.pool.Name
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		configMaps, keyed := p.projections(c)
+		assert.Len(c, configMaps, 4, "the selector must find the share and attribution ConfigMaps")
+		assert.ElementsMatch(c, []string{p.attrKey.Name, currentAttr}, keyed, "the selector must find the attribution Secrets")
+	}, 30*time.Second, 250*time.Millisecond)
 }
 
 func (p *projectedPool) requireWithdrawn(t *testing.T) {

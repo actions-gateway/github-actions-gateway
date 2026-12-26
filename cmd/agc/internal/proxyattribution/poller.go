@@ -20,6 +20,7 @@ import (
 
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/provisioner"
 	"github.com/actions-gateway/github-actions-gateway/api/apinames"
+	"github.com/actions-gateway/github-actions-gateway/api/proxyprojection"
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -30,18 +31,15 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// The projection the GMC writes into an attributed namespace. Its name, keys and
-// the gateway's opt-in value are a convention shared with
+// The keys of the projection the GMC writes into an attributed namespace, and the
+// gateway's opt-in value, are a convention shared with
 // cmd/gmc/internal/controller/egressproxy_attribution.go, which is the authority.
 const (
-	projectionNamePrefix = "proxy-attribution"
-	readHostKey          = "read-host"
-	readPortKey          = "read-port"
-	serverNameKey        = "server-name"
-	proxyNamespaceKey    = "proxy-namespace"
-	proxyNameKey         = "proxy-name"
-	caCertKey            = "ca.crt"
-	optInPerJob          = "PerJob"
+	readHostKey   = "read-host"
+	readPortKey   = "read-port"
+	serverNameKey = "server-name"
+	caCertKey     = "ca.crt"
+	optInPerJob   = "PerJob"
 )
 
 const (
@@ -284,20 +282,20 @@ func (p *Poller) pools(ctx context.Context, gw *v2.ActionsGateway) ([]pool, erro
 // readPool reads every replica of pl through its projection. A pool with no
 // projection here is not attributing this namespace.
 func (p *Poller) readPool(ctx context.Context, pl pool) error {
-	key := types.NamespacedName{Namespace: p.Namespace, Name: apinames.Join(apinames.MaxLabelValue, projectionNamePrefix, pl.namespace, pl.name)}
-	var cm corev1.ConfigMap
-	if err := p.APIReader.Get(ctx, key, &cm); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil
+	projection, err := proxyprojection.Find(func(name string) (map[string]string, bool, error) {
+		var cm corev1.ConfigMap
+		if err := p.APIReader.Get(ctx, types.NamespacedName{Namespace: p.Namespace, Name: name}, &cm); err != nil {
+			return nil, false, client.IgnoreNotFound(err)
 		}
+		return cm.Data, true, nil
+	}, apinames.ProxyAttribution, pl.namespace, pl.name)
+	if err != nil {
 		return fmt.Errorf("read projection: %w", err)
 	}
-	// Two pools can derive one projection name, so one naming another pool
-	// is not this pool's.
-	if cm.Data[proxyNamespaceKey] != pl.namespace || cm.Data[proxyNameKey] != pl.name {
-		return fmt.Errorf("projection %q names EgressProxy %s/%s, not %s/%s", key.Name,
-			cm.Data[proxyNamespaceKey], cm.Data[proxyNameKey], pl.namespace, pl.name)
+	if projection == nil {
+		return nil
 	}
+	key := types.NamespacedName{Namespace: p.Namespace, Name: projection.Name}
 	var sec corev1.Secret
 	if err := p.APIReader.Get(ctx, key, &sec); err != nil {
 		return fmt.Errorf("read client certificate: %w", err)
@@ -310,7 +308,7 @@ func (p *Poller) readPool(ctx context.Context, pl pool) error {
 	if !roots.AppendCertsFromPEM(sec.Data[caCertKey]) {
 		return fmt.Errorf("projected Secret %q holds no CA", key.Name)
 	}
-	port := cm.Data[readPortKey]
+	port := projection.Data[readPortKey]
 	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
 		return fmt.Errorf("projection %q carries an invalid %s %q", key.Name, readPortKey, port)
 	}
@@ -319,7 +317,7 @@ func (p *Poller) readPool(ctx context.Context, pl pool) error {
 	if resolve == nil {
 		resolve = net.DefaultResolver.LookupHost
 	}
-	addrs, err := resolve(ctx, cm.Data[readHostKey])
+	addrs, err := resolve(ctx, projection.Data[readHostKey])
 	if err != nil {
 		p.countRead(false)
 		return fmt.Errorf("resolve replicas: %w", err)
@@ -330,7 +328,7 @@ func (p *Poller) readPool(ctx context.Context, pl pool) error {
 			MinVersion:   tls.VersionTLS12,
 			Certificates: []tls.Certificate{cert},
 			RootCAs:      roots,
-			ServerName:   cm.Data[serverNameKey],
+			ServerName:   projection.Data[serverNameKey],
 		},
 		DialContext: p.dial,
 	}

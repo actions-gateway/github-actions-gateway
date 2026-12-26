@@ -11,6 +11,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/provisioner"
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/runnercore"
 	"github.com/actions-gateway/github-actions-gateway/api/apinames"
+	"github.com/actions-gateway/github-actions-gateway/api/proxyprojection"
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -35,30 +36,22 @@ const (
 	// proxyPort is the EgressProxy CONNECT/data port (matches the GMC's proxyPort).
 	proxyPort = 8080
 
-	// Keys the GMC writes into a projected cross-namespace proxy share (§H.9), and
-	// the prefix its name is built from. Same convention-not-API reasoning as the
-	// suffixes above: the authority is
+	// Keys the GMC writes into a projected cross-namespace proxy share (§H.9). Same
+	// convention-not-API reasoning as the suffixes above: the authority is
 	// cmd/gmc/internal/controller/egressproxy_sharing.go, and the two modules must
 	// agree because the ConfigMap is the entire interface between them.
-	proxyShareNamePrefix = "proxy-share"
 	proxyShareHostKey    = "proxy-host"
 	proxySharePortKey    = "proxy-port"
 	proxyShareNoProxyKey = "no-proxy"
-	// proxyShareProxyNSKey and proxyShareProxyNameKey name the pool a projection
-	// is for, in the share and the attribution ConfigMap alike.
-	proxyShareProxyNSKey   = "proxy-namespace"
-	proxyShareProxyNameKey = "proxy-name"
 	// proxyShareAuditLoggingKey carries the provider's spec.auditLogging, the
 	// source half of the egress-audit join. Absent on a projection an older
 	// GMC wrote, which reads as Off.
 	proxyShareAuditLoggingKey = "audit-logging"
 
-	// proxyAttributionNamePrefix and proxyAttributionPortKey name the ConfigMap the
-	// GMC projects into a namespace an EgressProxy attributes failures for,
-	// and its port key. Same convention-not-API reasoning; the authority is
-	// cmd/gmc/internal/controller/egressproxy_attribution.go.
-	proxyAttributionNamePrefix = "proxy-attribution"
-	proxyAttributionPortKey    = "proxy-port"
+	// proxyAttributionPortKey is the port key of the ConfigMap the GMC projects into a
+	// namespace an EgressProxy attributes failures for. Same convention-not-API
+	// reasoning; the authority is cmd/gmc/internal/controller/egressproxy_attribution.go.
+	proxyAttributionPortKey = "proxy-port"
 
 	// proxyAttributionPortFirst and proxyAttributionPortLast bound the attributed
 	// CONNECT ports, the range the workload NetworkPolicy admits.
@@ -80,14 +73,6 @@ const (
 // Service and TLS-Secret names. See egressProxyResourceSuffix.
 func egressProxyServiceName(name string) string   { return name + egressProxyResourceSuffix }
 func egressProxyTLSSecretName(name string) string { return name + egressProxyTLSSuffix }
-
-// proxyShareConfigMapName derives the name of the ConfigMap the GMC projects into
-// this namespace for a granted cross-namespace proxy. It keys on the provider's
-// namespace AND name so grants from same-named proxies in two provider namespaces
-// cannot collide. Must match the GMC's derivation exactly.
-func proxyShareConfigMapName(proxyNamespace, proxyName string) string {
-	return apinames.Join(apinames.MaxLabelValue, proxyShareNamePrefix, proxyNamespace, proxyName)
-}
 
 // runnerSetTarget adapts a v2.RunnerSet to the provisioner Target seam. It
 // owns worker pods via an OwnerReference to the real RunnerSet (a synthesized
@@ -670,23 +655,19 @@ func (t *runnerSetTarget) EgressProxyReadiness(ctx context.Context) *provisioner
 // replica listens on that port, and withdraws it to send new workers back to the
 // unattributed port. An absent projection leaves the port unchanged.
 func applyAttributedPort(ctx context.Context, reader client.Reader, consumerNS, proxyNS string, proxy *resolvedProxy) refResolution {
-	name := apinames.Join(apinames.MaxLabelValue, proxyAttributionNamePrefix, proxyNS, proxy.name)
-	var cm corev1.ConfigMap
-	if err := reader.Get(ctx, types.NamespacedName{Namespace: consumerNS, Name: name}, &cm); err != nil {
-		if apierrors.IsNotFound(err) {
-			return refResolution{}
-		}
+	projection, err := proxyprojection.Find(projectionGetter(ctx, reader, consumerNS), apinames.ProxyAttribution, proxyNS, proxy.name)
+	if err != nil {
 		return refResolution{err: fmt.Errorf("read projected proxy attribution: %w", err)}
 	}
-	if !projectionIsFor(&cm, proxyNS, proxy.name) {
+	if projection == nil {
 		return refResolution{}
 	}
-	port, err := strconv.Atoi(cm.Data[proxyAttributionPortKey])
+	port, err := strconv.Atoi(projection.Data[proxyAttributionPortKey])
 	if err != nil {
-		return refResolution{err: fmt.Errorf("projected proxy attribution %q carries an unparseable %s: %w", name, proxyAttributionPortKey, err)}
+		return refResolution{err: fmt.Errorf("projected proxy attribution %q carries an unparseable %s: %w", projection.Name, proxyAttributionPortKey, err)}
 	}
 	if port < proxyAttributionPortFirst || port > proxyAttributionPortLast {
-		return refResolution{err: fmt.Errorf("projected proxy attribution %q carries %s %d, outside %d-%d", name, proxyAttributionPortKey, port, proxyAttributionPortFirst, proxyAttributionPortLast)}
+		return refResolution{err: fmt.Errorf("projected proxy attribution %q carries %s %d, outside %d-%d", projection.Name, proxyAttributionPortKey, port, proxyAttributionPortFirst, proxyAttributionPortLast)}
 	}
 	proxy.port = port
 	return refResolution{}
@@ -711,11 +692,15 @@ type resolvedProxy struct {
 	auditLogging string
 }
 
-// projectionIsFor reports whether a projected ConfigMap names the pool its name was
-// derived from. The name joins namespace and name with '-', which both may contain,
-// so ("a-b", "c") and ("a", "b-c") derive one name.
-func projectionIsFor(cm *corev1.ConfigMap, proxyNS, proxyName string) bool {
-	return cm.Data[proxyShareProxyNSKey] == proxyNS && cm.Data[proxyShareProxyNameKey] == proxyName
+// projectionGetter reads the ConfigMaps the GMC projected into consumerNS.
+func projectionGetter(ctx context.Context, reader client.Reader, consumerNS string) proxyprojection.Get {
+	return func(name string) (map[string]string, bool, error) {
+		var cm corev1.ConfigMap
+		if err := reader.Get(ctx, types.NamespacedName{Namespace: consumerNS, Name: name}, &cm); err != nil {
+			return nil, false, client.IgnoreNotFound(err)
+		}
+		return cm.Data, true, nil
+	}
 }
 
 // resolveSharedProxy resolves a cross-namespace proxyRef through the projection the
@@ -726,30 +711,25 @@ func projectionIsFor(cm *corev1.ConfigMap, proxyNS, proxyName string) bool {
 // that is the point: consent is decided by the GMC, which watches both sides, and
 // revoking a grant deletes this ConfigMap so the reference fails closed here.
 func resolveSharedProxy(ctx context.Context, reader client.Reader, consumerNS, proxyNS, proxyName string) (*resolvedProxy, refResolution) {
-	name := proxyShareConfigMapName(proxyNS, proxyName)
-	var cm corev1.ConfigMap
-	if err := reader.Get(ctx, types.NamespacedName{Namespace: consumerNS, Name: name}, &cm); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, refResolution{reason: v2.ReasonProxyShareNotGranted,
-				// The GMC's sharedProxyNotGrantedMessage: a projection is absent alike
-				// for a proxy that does not exist and one that has not granted.
-				message: fmt.Sprintf("EgressProxy %q in namespace %q is not shared with namespace %q: it does not exist there, "+
-					"or its spec.sharing.allowedNamespaces does not list this namespace", proxyName, proxyNS, consumerNS)}
-		}
+	share, err := proxyprojection.Find(projectionGetter(ctx, reader, consumerNS), apinames.ProxyShare, proxyNS, proxyName)
+	if err != nil {
 		return nil, refResolution{err: fmt.Errorf("read projected proxy share: %w", err)}
 	}
-	if !projectionIsFor(&cm, proxyNS, proxyName) {
+	if share == nil {
 		return nil, refResolution{reason: v2.ReasonProxyShareNotGranted,
-			message: fmt.Sprintf("projected proxy share %q names EgressProxy %s/%s, not %s/%s: the two pools' projection names collide",
-				name, cm.Data[proxyShareProxyNSKey], cm.Data[proxyShareProxyNameKey], proxyNS, proxyName)}
+			// The GMC's sharedProxyNotGrantedMessage: a projection is absent alike
+			// for a proxy that does not exist and one that has not granted.
+			message: fmt.Sprintf("EgressProxy %q in namespace %q is not shared with namespace %q: it does not exist there, "+
+				"or its spec.sharing.allowedNamespaces does not list this namespace", proxyName, proxyNS, consumerNS)}
 	}
+	name, data := share.Name, share.Data
 
-	host := cm.Data[proxyShareHostKey]
+	host := data[proxyShareHostKey]
 	if host == "" {
 		return nil, refResolution{err: fmt.Errorf("projected proxy share %q carries no %s", name, proxyShareHostKey)}
 	}
 	port := proxyPort
-	if raw := cm.Data[proxySharePortKey]; raw != "" {
+	if raw := data[proxySharePortKey]; raw != "" {
 		parsed, err := strconv.Atoi(raw)
 		if err != nil {
 			return nil, refResolution{err: fmt.Errorf("projected proxy share %q carries an unparseable %s: %w", name, proxySharePortKey, err)}
@@ -757,7 +737,7 @@ func resolveSharedProxy(ctx context.Context, reader client.Reader, consumerNS, p
 		port = parsed
 	}
 	var noProxy []string
-	if raw := cm.Data[proxyShareNoProxyKey]; raw != "" {
+	if raw := data[proxyShareNoProxyKey]; raw != "" {
 		noProxy = strings.Split(raw, ",")
 	}
 	return &resolvedProxy{
@@ -766,7 +746,7 @@ func resolveSharedProxy(ctx context.Context, reader client.Reader, consumerNS, p
 		noProxyCIDRs:    noProxy,
 		caConfigMapName: name,
 		name:            proxyName,
-		auditLogging:    cm.Data[proxyShareAuditLoggingKey],
+		auditLogging:    data[proxyShareAuditLoggingKey],
 	}, refResolution{}
 }
 

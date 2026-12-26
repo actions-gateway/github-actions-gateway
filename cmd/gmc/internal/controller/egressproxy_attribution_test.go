@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"net"
 	"testing"
@@ -626,12 +627,100 @@ func TestEgressProxyReconcile_ProjectsTheConsumerAfterTheRollout(t *testing.T) {
 	assert.Equal(t, "team-a", cert.Subject.CommonName, "the projected certificate names its own namespace")
 	assert.NotEmpty(t, sec.Data[corev1.TLSPrivateKeyKey])
 
+	legacyKey := types.NamespacedName{Namespace: "team-a", Name: "proxy-attribution-provider-shared"}
+	var legacyCM corev1.ConfigMap
+	var legacySec corev1.Secret
+	require.NoError(t, c.Get(ctx, legacyKey, &legacyCM), "an AGC of the release before reads this name alone")
+	require.NoError(t, c.Get(ctx, legacyKey, &legacySec))
+	assert.Equal(t, "8100", legacyCM.Data[attributionProxyPortKey])
+	assert.Equal(t, sec.Data, legacySec.Data)
+
 	teamA.Spec.ProxyFailureAttribution = ""
 	require.NoError(t, c.Update(ctx, teamA))
 	reconcilePool(t, c)
-	assert.True(t, apierrors.IsNotFound(c.Get(ctx, key, &corev1.ConfigMap{})), "a namespace that leaves is moved off at once")
-	require.NoError(t, c.Get(ctx, key, &sec))
-	assert.Empty(t, sec.Data[corev1.TLSPrivateKeyKey], "its client key is blanked, since the GMC cannot delete Secrets")
+	for _, key := range []types.NamespacedName{key, legacyKey} {
+		assert.True(t, apierrors.IsNotFound(c.Get(ctx, key, &corev1.ConfigMap{})), "%s: a namespace that leaves is moved off at once", key.Name)
+		require.NoError(t, c.Get(ctx, key, &sec))
+		assert.Empty(t, sec.Data[corev1.TLSPrivateKeyKey], "%s: its client key is blanked, since the GMC cannot delete Secrets", key.Name)
+	}
+}
+
+// ("prov-ider", "shared") derives the legacy name of ("prov", "ider-shared"). A pool that
+// withdrew leaves its blanked Secret there, still labelled its own, and the pool that
+// takes the name's ConfigMap must take the Secret with it: its AGC reads the pair.
+func TestEgressProxyReconcile_LegacySecretFollowsItsConfigMap(t *testing.T) {
+	const legacyName = "proxy-attribution-prov-ider-shared"
+	departed := attributingPool("team-a")
+	departed.Namespace = "prov-ider"
+	pool := attributingPool("team-a")
+	pool.Namespace, pool.Name = "prov", "ider-shared"
+	gw := gatewayUsing("team-a", true)
+	gw.Spec.DefaultProxyRef = &gmcv2.ProxyObjectRef{Namespace: "prov", Name: "ider-shared"}
+	leftover := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "team-a", Name: legacyName, Labels: attributionProjectionLabels(departed)},
+		Data:       map[string][]byte{corev1.TLSCertKey: {}, corev1.TLSPrivateKeyKey: {}},
+	}
+	c := withGMCSecretVerbs(fake.NewClientBuilder().WithScheme(egressProxyTestScheme(t)).
+		WithObjects(departed, pool, gw, leftover).WithStatusSubresource(pool, &appsv1.Deployment{}).Build())
+	ctx := context.Background()
+	r := &EgressProxyReconciler{Client: c, Scheme: c.Scheme(), IPCache: &IPRangeCache{}, ProxyImage: "proxy:test"}
+	req := ctrl.Request{NamespacedName: client.ObjectKeyFromObject(pool)}
+
+	_, err := r.Reconcile(ctx, req)
+	require.NoError(t, err)
+	var dep appsv1.Deployment
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "prov", Name: "ider-shared-proxy"}, &dep))
+	n := *dep.Spec.Replicas
+	dep.Status = appsv1.DeploymentStatus{ObservedGeneration: dep.Generation, Replicas: n, UpdatedReplicas: n, AvailableReplicas: n, ReadyReplicas: n}
+	require.NoError(t, c.Status().Update(ctx, &dep))
+	_, err = r.Reconcile(ctx, req)
+	require.NoError(t, err)
+
+	var cm corev1.ConfigMap
+	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "team-a", Name: legacyName}, &cm))
+	require.Equal(t, "prov", cm.Data[shareProxyNSKey])
+	var sec corev1.Secret
+	require.NoError(t, c.Get(ctx, client.ObjectKeyFromObject(leftover), &sec))
+	assert.NotEmpty(t, sec.Data[corev1.TLSPrivateKeyKey], "the pool holds the ConfigMap, so its AGC reads its certificate here")
+	assert.Equal(t, "prov", sec.Labels[labelShareProxyNS])
+}
+
+// An AGC reads the legacy pair first, so a quota that refuses the current ConfigMap must
+// not leave it holding a port without a certificate.
+func TestEgressProxyReconcile_RefusedCurrentConfigMapStillWritesTheLegacyPair(t *testing.T) {
+	ep := attributingPool("team-a")
+	current := types.NamespacedName{Namespace: "team-a", Name: proxyAttributionName("provider", "shared")}
+	base := withGMCSecretVerbs(fake.NewClientBuilder().WithScheme(egressProxyTestScheme(t)).
+		WithObjects(ep, gatewayUsing("team-a", true)).WithStatusSubresource(ep, &appsv1.Deployment{}).Build())
+	c := interceptor.NewClient(base, interceptor.Funcs{
+		Create: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
+			if _, ok := obj.(*corev1.ConfigMap); ok && client.ObjectKeyFromObject(obj) == current {
+				return apierrors.NewForbidden(corev1.Resource("configmaps"), obj.GetName(), errors.New("exceeded quota"))
+			}
+			return c.Create(ctx, obj, opts...)
+		},
+	})
+	ctx := context.Background()
+
+	reconcilePool(t, c)
+	markRolledOut(t, c)
+	r := &EgressProxyReconciler{Client: c, Scheme: c.Scheme(), IPCache: &IPRangeCache{}, ProxyImage: "proxy:test"}
+	_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(ep)})
+	require.ErrorContains(t, err, "exceeded quota")
+
+	legacy := types.NamespacedName{Namespace: "team-a", Name: "proxy-attribution-provider-shared"}
+	require.NoError(t, c.Get(ctx, legacy, &corev1.ConfigMap{}))
+	var sec corev1.Secret
+	require.NoError(t, c.Get(ctx, legacy, &sec))
+	assert.NotEmpty(t, sec.Data[corev1.TLSPrivateKeyKey])
+	assert.True(t, apierrors.IsNotFound(c.Get(ctx, current, &corev1.Secret{})), "no ConfigMap points at the current Secret")
+
+	var got gmcv2.EgressProxy
+	require.NoError(t, c.Get(ctx, client.ObjectKeyFromObject(ep), &got))
+	degraded := meta.FindStatusCondition(got.Status.Conditions, gmcv2.ConditionDegraded)
+	require.NotNil(t, degraded)
+	assert.Equal(t, metav1.ConditionTrue, degraded.Status)
+	assert.Contains(t, degraded.Message, "team-a")
 }
 
 // A pool whose Deployment is recreated without attribution has no port map left
