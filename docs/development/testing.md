@@ -4795,3 +4795,4 @@ That makes it an `extended`-tier tool (`scripts/ci/check-tools.sh promtool`; `br
 Run it whenever you change a rule's expression.
 These tests are promtool rather than Go beside `promqlcheck` because Prometheus's rule-test harness (`promql/promqltest`) needs the whole query engine and TSDB: vendoring it grew `devtools/vendor` from 16 MB to 40 MB and pulled in the AWS, Azure and GCP SDKs, measured against Prometheus v0.313.2.
 The first cases pin the counter-creation trap: the controllers create a counter's label set on its first increment, so a rule built on a bare `increase()` never sees that series' first count (promtool 3.17.0 showed six rules missing it).
+The rest pin the same count after a container restarts in place: the old samples end before the rule's window, and the counter comes back lower.
