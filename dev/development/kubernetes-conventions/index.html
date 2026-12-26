@@ -3192,7 +3192,10 @@ Two properties come from that:</p>
 <li><strong>Cleanup survives a dead controller.</strong> The finalizer path is the primary cleanup; the owner reference is the backstop when the AGC crashed or the namespace went away first.</li>
 </ul>
 <p>Refresh the reference on <strong>every reconcile</strong>, not once when the cached pool or helper is built: an owner deleted and recreated under the same name has a new UID, and an object written with a UID that no longer exists is garbage-collected the instant it lands.
-Leave <code>BlockOwnerDeletion</code> unset — setting it would require <code>update</code> on the owner's finalizers under the <code>OwnerReferencesPermissionEnforcement</code> admission plugin.</p>
+Never set <code>BlockOwnerDeletion</code> to true: the <code>OwnerReferencesPermissionEnforcement</code> admission plugin then requires <code>update</code> on the owner's finalizers.
+<code>controllerutil.SetControllerReference</code> sets it by default, so GMC code calls <code>setControllerOwner</code> (<code>cmd/gmc/internal/controller/apply_helpers.go</code>) instead.
+That helper keeps the field on a child that already carries it, because the same plugin requires <code>delete</code> on a child whose owner references change, and the GMC holds no <code>delete</code> on Secrets.
+The GMC envtest suite runs its API server with the plugin on.</p>
 <p>One further v2 label is set by the <strong>migration tool</strong>, not by a controller:</p>
 <ul>
 <li><code>actions-gateway.com/migrated-from-namespace: &lt;ns&gt;</code> — stamped by <code>gag-migrate</code> on the <code>ClusterRunnerTemplate</code> it emits for a privileged (DinD/sysbox) v1 worker shape.
