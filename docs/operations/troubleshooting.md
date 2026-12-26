@@ -5282,8 +5282,12 @@ A GitOps tool may not show the warning, so check the condition too.
 A later release, no earlier than `v2.4.0`, will reject the value instead, so correct it before then.
 
 **Cause.** `spec.targetCPUUtilizationPercentage` is `0` or negative, and the API server refuses a HorizontalPodAutoscaler (HPA) with that target.
-A new pool gets no HPA and no PodDisruptionBudget.
-A pool that already had an HPA keeps it at the last valid target.
+The GMC stops at that step, so the objects it applies afterwards are missing or stale too:
+
+- **A new pool** gets no HPA and no PodDisruptionBudget.
+  With `egressPolicyMode: FQDN` it also gets no policy admitting GitHub, so its runners cannot reach GitHub.
+- **A pool that already had an HPA** keeps it at the last valid target.
+- **In both cases,** changes to the FQDN egress policy, the ServiceMonitor and cross-namespace sharing objects are not applied until the target is fixed.
 
 **Resolution.** Set a target of 1 or higher, or remove the field to get the default of 60:
 
