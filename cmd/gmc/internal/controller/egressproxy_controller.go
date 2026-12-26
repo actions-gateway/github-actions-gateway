@@ -265,7 +265,7 @@ func (r *EgressProxyReconciler) reconcileFQDNPolicy(ctx context.Context, ep *gmc
 	}
 	for _, p := range policies {
 		if p.want {
-			if err := r.applyCNIPolicy(ctx, ep, p.build(ep, gitHubHosts)); err != nil {
+			if err := r.applyFQDNPolicy(ctx, ep, p.build(ep, gitHubHosts)); err != nil {
 				return err
 			}
 			continue
@@ -280,10 +280,11 @@ func (r *EgressProxyReconciler) reconcileFQDNPolicy(ctx context.Context, ep *gmc
 // applyCNIPolicy creates or patches an unstructured CNI-native egress policy, writing
 // only the controller-managed labels + spec and stamping a controller owner reference
 // on the EgressProxy so the apiserver garbage-collects it on EgressProxy delete (§H.8).
+// The write is strict; call it through applyFQDNPolicy.
 func (r *EgressProxyReconciler) applyCNIPolicy(ctx context.Context, ep *gmcv2.EgressProxy, desired *unstructured.Unstructured) error {
 	obj := &unstructured.Unstructured{}
 	obj.SetGroupVersionKind(desired.GroupVersionKind())
-	return applyManagedChild(ctx, r.Client, r.Scheme, ep, obj, desired, func() error {
+	return applyManagedChild(ctx, client.WithFieldValidation(r.Client, strictFieldValidation), r.Scheme, ep, obj, desired, func() error {
 		spec, found, err := unstructured.NestedFieldCopy(desired.Object, "spec")
 		if err != nil || !found {
 			return fmt.Errorf("desired CNI policy missing spec: %w", err)
@@ -700,16 +701,21 @@ func (r *EgressProxyReconciler) updateStatus(ctx context.Context, ep *gmcv2.Egre
 // setDegraded records a Degraded=True condition naming the failing provisioning
 // step and returns the underlying error so the work item is retried with backoff.
 func (r *EgressProxyReconciler) setDegraded(ctx context.Context, ep *gmcv2.EgressProxy, cause error) (ctrl.Result, error) {
+	reason := gmcv2.ReasonProvisioningFailed
+	var unenforceable *fqdnUnenforceableError
+	if errors.As(cause, &unenforceable) {
+		reason = gmcv2.ReasonFQDNPolicyUnenforceable
+	}
 	// Warn once per transition into Degraded, naming the failing provisioning step.
 	if !meta.IsStatusConditionTrue(ep.Status.Conditions, gmcv2.ConditionDegraded) {
-		r.recordEvent(ep, corev1.EventTypeWarning, gmcv2.ReasonProvisioningFailed, "Reconcile", "%s", cause.Error())
+		r.recordEvent(ep, corev1.EventTypeWarning, reason, "Reconcile", "%s", cause.Error())
 	}
 	now := metav1.Now()
 	gen := ep.Generation
 	meta.SetStatusCondition(&ep.Status.Conditions, metav1.Condition{
 		Type:               gmcv2.ConditionDegraded,
 		Status:             metav1.ConditionTrue,
-		Reason:             gmcv2.ReasonProvisioningFailed,
+		Reason:             reason,
 		Message:            cause.Error(),
 		LastTransitionTime: now,
 		ObservedGeneration: gen,
@@ -717,7 +723,7 @@ func (r *EgressProxyReconciler) setDegraded(ctx context.Context, ep *gmcv2.Egres
 	meta.SetStatusCondition(&ep.Status.Conditions, metav1.Condition{
 		Type:               gmcv2.ConditionReady,
 		Status:             metav1.ConditionFalse,
-		Reason:             gmcv2.ReasonProvisioningFailed,
+		Reason:             reason,
 		Message:            cause.Error(),
 		LastTransitionTime: now,
 		ObservedGeneration: gen,
