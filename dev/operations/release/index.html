@@ -4011,8 +4011,12 @@ Prove exactly that, and say which commit you are relying on:</p>
 <p><code>--lane</code> counts only the changes that lane's own path filter matches, because the lane could not have run for any other change.
 Without it, an unrelated change fails the proof: <code>v1.8.0-rc.1</code> failed it on a <code>cmd/agc</code> comment, a path the Calico lane never runs for.</p>
 <p>A <code>NOT GREEN</code> line is the different answer: a lane failed, or none reported at all.
-That one blocks the tag.
-Run <code>make check</code> locally as a final gate, from a branch cut from <code>origin/main</code> so the tree matches the target.</p>
+That one blocks the tag.</p>
+<p>An <code>UNMEASURED</code> line is neither: <code>gh</code> could not read that gate's runs or jobs, so nothing is known about it.
+On the <code>gates:</code> line it means the branch ruleset gave no list of required checks, so no gate was checked at all.
+Re-run the check once <code>gh</code> can, and do not tag on it.
+When nothing is red or skipped, the script exits 2 for it rather than 1.</p>
+<p>Run <code>make check</code> locally as a final gate, from a branch cut from <code>origin/main</code> so the tree matches the target.</p>
 </li>
 <li>
 <p><strong>No fixable HIGH or CRITICAL vulnerability ships</strong>: <a href="#the-vulnerability-policy">the vulnerability policy</a>, checked against the commit you are about to tag.</p>
@@ -5259,6 +5263,7 @@ On 2026-11-17 that file held two entries: one for buildx v0.39.0, the newest bui
 <div class="highlight"><pre><span></span><code><a id="__codelineno-63-1" name="__codelineno-63-1" href="#__codelineno-63-1"></a>scripts/release/check-vuln-policy.sh<span class="w"> </span>origin/main
 </code></pre></div>
 <p>It fails on an open <code>security-scan</code> issue, on a commit with no successful, complete <code>security-scan.yml</code> run in the last 24 hours, on a runner base older than the newest stable release, and on an excused entry with no statement or an expiry more than 60 days out.
+A check it could not read, such as a scan whose job list <code>gh</code> failed to fetch, prints <code>UNMEASURED</code>, and exits 2 when nothing else failed: re-run it rather than starting another scan.
 <strong>The 24 hours is the point.</strong> <code>check-gates-green.sh</code> accepts the scan that ran when the commit merged, and an advisory published since then ships unless something asks again.
 When the scan is stale, re-ask it on <code>main</code>'s head and re-run the check once it completes:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-64-1" name="__codelineno-64-1" href="#__codelineno-64-1"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>security-scan.yml<span class="w"> </span>--ref<span class="w"> </span>main
