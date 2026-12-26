@@ -901,7 +901,7 @@ Post-release estimates are guesses that move (churn without signal), position al
 The right pattern is the one `1.0-gate` followed: scope the release in a plan doc first, then add the label.
 
 **What that release may contain is a SemVer question, not a priority one.** A patch is bugfix-only, so labelling a `feature` row for one is wrong however badly the release wants it, and the way out is a backport branch rather than a relabel: [release.md § Patch releases and backports](../operations/release.md#patch-releases-and-backports) is the rule and the mechanism both.
-Check it before adding a label, because the label is a public promise as much as an internal one (below).
+Check it before adding a label, because the label is published as well as read here (below).
 
 **The corollary: once a release *is* scoped, only what blocks the tag gets a label.** An item that is planned for the release but does not gate it belongs in that release's scope ledger (below), never in a second, softer label class.
 A soft `1.4-plan` label would be a guess nothing enforces — it goes stale silently, needs relabeling on every slip, and blurs the `-gate` label's one crisp meaning, *the tag waits for this*.
@@ -971,10 +971,11 @@ The gate can ask only that the reading was recorded; whether a sentence is still
 
 Both are reversible and both are cheap, which is the point: the expensive failure is a release whose scope quietly drifts because nothing recorded what it was.
 
-**A `-gate` label is also a public promise.** [`docs/roadmap.md`](../roadmap.md) is where an adopter reads it, so adding or removing one is an edit to both files and a punt that skips the second leaves the promise standing.
+**Release plans and gate labels are published intent.** An ordinary pull request that says why may change either.
+**A `-gate` label also shows on the public roadmap.** [`docs/roadmap.md`](../roadmap.md) is where an adopter reads it, so adding or removing one is an edit to both files, and a punt that skips the second leaves the page naming a release the row has left.
 `make roadmap-check` reconciles them in both directions: every `X.Y-gate` row that also carries `feature` or `security` must be named by a roadmap bullet's `<!-- q:QN -->` annotation, and a bullet that writes a version into its prose must name a row carrying that gate.
 Only the second reads the prose, and only it goes quiet once the version is a derived chip rather than a sentence; the coverage half reads the annotation and the label alone, so it holds whatever the bullet looks like.
-Naming a version without claiming to gate it stays free, which is how Q273's bullet names `v2.0.0` without the page promising that tag.
+Naming a version without claiming to gate it stays free, which is how Q273's bullet names `v2.0.0` without the page tying that bullet to the tag.
 That is separate from the row's own `2.0-gate` label, which obliges no bullet because Q273 is a `docs` row.
 
 **A near-term roadmap bullet means "not waiting on an outside signal".** An item that waits on demand, on an unbuilt prerequisite, or on hardware belongs in Deferred with a revive trigger, which puts its bullet under *Exploring / longer-term*.
@@ -982,9 +983,9 @@ The [release ladder](../plan/release-ladder.md) is where that rule and the curre
 The failure mode it exists to catch is the comfortable one: leaving an item in the Queue because parking it feels like giving up.
 That is how the section came to advertise nine things as *actively being built* while they waited on demand, a prerequisite, or hardware nobody has.
 
-**A release commitment is the narrower claim, and the `X.Y-gate` label alone carries it.** The rule above read *"committed to a named release"* until 2026-08-18, which held only while every ungated item was also parked.
+**Naming a release is the narrower claim, and the `X.Y-gate` label alone carries it.** The rule above read *"committed to a named release"* until 2026-08-18, which held only while every ungated item was also parked.
 Reviving Q408 and Q564 broke that: both revive triggers had fired, so rule 4 moved their bullets into near-term, and neither had a release to name.
-Both ways of restoring the stronger wording are worse than dropping it: invent a gate label, which publishes a promise nobody decided, or re-park a row whose trigger has fired, which misstates why it is parked (Q843).
+Both ways of restoring the stronger wording are worse than dropping it: invent a gate label, which publishes a target nobody chose, or re-park a row whose trigger has fired, which misstates why it is parked (Q843).
 So near-term holds some items with a pill and some without, and the pill is the only place a release is claimed.
 
 ## Archiving completed plan docs
