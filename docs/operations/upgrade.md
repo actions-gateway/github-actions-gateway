@@ -345,7 +345,7 @@ Check too that the GMC can reach `api.github.com`; if it never can, list GitHub'
 - `EgressRulesStale`, its gauge and its alert now cover FQDN-mode pools.
   They used to read `False` always.
 - On the `gke` backend, the policy can now resolve to more addresses than GKE documents as its limit.
-  GKE 1.36.6 did not enforce it; on another version, watch those pools for refused connections to GitHub, and read [the limit](security-operations.md#expressing-github-egress-by-fqdn-the-egresspolicymode-opt-in) first.
+  The one GKE version measured did not enforce it; on any other, watch those pools for refused connections to GitHub, and read [the limit](security-operations.md#expressing-github-egress-by-fqdn-the-egresspolicymode-opt-in) first.
 
 **If uploads fail afterwards,** [find the refused account](troubleshooting.md#uploads-to-azure-blob-storage-fail-on-an-fqdn-mode-pool) and add it to `additionalGithubBlobHosts`.
 To restore the old behaviour for the whole cluster, set `githubBlobEgress: Wildcard`, which reopens the route to every storage account.
