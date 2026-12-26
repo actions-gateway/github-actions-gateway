@@ -814,8 +814,7 @@ Eleven workflows carry no `pull_request` trigger at all, measured by parsing eac
 A grep answers ten, because `release-freeze-watch.yml` names `pull_request` only in a comment explaining why it has none.
 That count is not itself the scope: a workflow with a `pull_request` trigger can still gate its acting job off that event, which `pages.yml` does.
 
-Seven workflows run an acting command.
-Five are driven:
+Of the workflows that run an acting command, these are driven:
 
 | Workflow | Step | Acts by | Why a PR never runs it |
 |---|---|---|---|
@@ -823,6 +822,7 @@ Five are driven:
 | `pages.yml` | `mike` | `git push origin gh-pages` | the `publish` job is `if: github.event_name != 'pull_request'` |
 | `security-scan.yml` | `scan-report` | `gh issue create` / `comment` / `close` | the `report` job runs only on `schedule` and `workflow_dispatch` |
 | `updatecli.yml` | `updatecli-report` | `gh issue create` / `comment` / `close` | no `pull_request` trigger |
+| `daily-run-report.yml` | `daily-report` | `gh issue create` / `comment` / `close`, and the assignment | runs only after a daily run on `main` completes |
 | `publish.yml` | six release-lane steps | `helm push` / `cosign sign` / `gh release create`, `upload`, `edit` | no `pull_request` trigger; it runs on a `v*` tag push |
 
 `publish.yml` is driven by a suite of its own, [`workflow-publish-steps-test.sh`](../../scripts/ci/workflow-publish-steps-test.sh) (Q1056), described [below](#publishyml-has-its-own-suite).
@@ -1287,7 +1287,7 @@ Its classification rules are asserted by the package's own tests against a fixtu
 It exists because a filter that omits a directory makes its gate report green **by skipping** — the worst kind of false negative, since nothing is red and `main` ends up green on evidence it never gathered.
 That is not hypothetical: `api/` and `scaleset/` were absent from the integration, e2e, and security filters, so changes confined to either module merged without ever meeting envtest, e2e, `govulncheck`, or trivy (Q400, fixed by hand; this gate is the recurrence guard — Q429).
 
-Nine assertions, cheapest first:
+Ten assertions, cheapest first:
 
 1. **Registry completeness.** Every filter in every `filters:` block is listed in the script as either `WORKSPACE_FILTERS` (must cover the whole workspace) or `NARROW_FILTERS` (scoped to one gate's inputs, with the reason inline).
    A new workflow, or a new filter in an existing one, fails until someone classifies it — so the hole cannot reopen in a new shape.
@@ -1311,6 +1311,8 @@ Nine assertions, cheapest first:
 8. **Runs on main.** Every workflow with a push leg to `main` is in `CACHE_WRITERS` or `MAIN_PUSH`, the second with what only that leg does, so a new one cannot quietly re-run what the merge queue just tested.
 9. **Cache-key coverage.** Each `CACHE_WRITERS` push list names every file its `hashFiles` calls read, plus the workflow itself, or a new key would never get an entry on `main`.
    It reads `hashFiles` only: a key built from a version in `env:` is covered by the workflow file, and one built from `scripts/ci/pins.env` needs that file listed by hand.
+10. **Daily run.** Every workflow with a merge-queue leg also has a schedule, skips its `paths-filter` step on it, gives no job a condition that names `merge_group` and not `schedule`, and is listed by `name:` in `daily-run-report.yml`.
+    `DAILY_SELF_REPORTED` holds the one that files its own issue, `security-scan`.
 
 **So adding a workspace module now fails the gate instead of slipping through** — but the gate only knows about *whole-workspace* coverage.
 Judgement is still yours for the narrow filters: when you add a module, ask what each gate actually compiles, scans, or bakes, and remember the same applies to a gate that names files individually (`manifest-validate.sh`'s `standalone_manifests` — adding a path there means adding its directory to the filter).
@@ -4140,18 +4142,30 @@ A push to `main` still starts these:
 | `dockerfile-lint` | Has no merge-queue leg |
 
 [Assertions 8 and 9 of the path-filter gate](#the-path-filter-gate) hold that list: a new push leg fails until it is registered.
-`security-scan` also runs daily on a schedule, which is how an advisory published between merges is caught.
+
+**Once a day, every merge-queue workflow runs in full on `main`.** The scheduled run skips the path filters, so it runs the jobs a filter would have skipped, including both end-to-end lanes.
+It is what notices a path filter that misses an input: the queue skips that job as well, and without the daily run nothing would run it until some later change did.
+It costs about 95 runner-minutes, the sum of each workflow's median push run on `main` (up to eight runs each, read 2026-12-25).
+The crons say 05:03 to 05:41 UTC; GitHub started `security-scan`'s 05:31 run between 10:55 and 13:25 UTC on the eight days to 2026-12-25, hours in which the merge queue was idle.
+
+When a daily run fails, [`daily-run-report.yml`](../../.github/workflows/daily-run-report.yml) opens one issue per workflow, labelled `daily-run` and assigned to the maintainer named in that file.
+The assignment is the notification: nobody watches this repository, and the account GitHub credits with a scheduled run here is the merge queue's bot.
+The issue closes on the next passing run.
+To triage one, look the job up in the merge-queue run of the commits since the last green day.
+**Skipped there means a filter is missing an input**; fix the filter with the failure.
+Run there and passed means a flake or an outside dependency.
+
+`security-scan` was already daily, to catch an advisory published between merges, and files its own issue.
 
 Three habits change with it:
 
 - **Look for a commit's verdict by SHA, not on the `main` branch.** The queue's checks stay attached to the commit after it lands; [`check-gates-green.sh`](../../scripts/release/check-gates-green.sh) reads them that way.
 - **Look for flakes in the queue's runs**, with [the soak count](maintaining-backlog.md#retiring-a-flake-watch-row) taken there too.
-- **An evicted cache is refilled by a dispatch**: `gh workflow run <workflow>.yml --ref main`.
-  `manifest-validate` takes no dispatch, so its schema cache comes back when that workflow file next changes, and until then each ref downloads its own.
+- **An evicted cache is refilled by the next daily run**, or sooner by a dispatch: `gh workflow run <workflow>.yml --ref main`.
+  `manifest-validate` takes no dispatch, so its schema cache waits for the daily run.
 
-**A path filter that misses an input has no backstop on `main` any more.** The push runs ignored the filters, so a wrongly skipped test used to surface there after the merge.
-In the three months to 2026-12-24 that found one hole, `claude-usage-test`, which has run unfiltered since.
-[Assertion 7](#the-path-filter-gate) covers inputs behind a symlink, and [Q948](../queue/Q948.md) tracks the rest.
+**A path filter that misses an input can go a day unnoticed**, and the daily run then points at a day of merges rather than at one.
+[Assertion 7](#the-path-filter-gate) covers inputs behind a symlink before the merge, and [Q948](../queue/Q948.md) tracks the rest.
 
 ### Pinned tool installs: always via `download-verified.sh`
 

@@ -9,6 +9,7 @@
 #   release-freeze-watch.yml  `check` + `report`  — opens/comments/closes an issue
 #   security-scan.yml         `scan-report`       — opens/comments/closes an issue
 #   updatecli.yml             `updatecli-report`  — opens/comments/closes an issue
+#   daily-run-report.yml      `daily-report`      — opens/comments/closes an issue
 #   pages.yml                 `mike`              — pushes the gh-pages version tree
 #   pages.yml                 `handoff`           — dispatches a tag's site deploy
 #
@@ -31,6 +32,7 @@ FREEZE_WORKFLOW=".github/workflows/release-freeze-watch.yml"
 PAGES_WORKFLOW=".github/workflows/pages.yml"
 SCAN_WORKFLOW=".github/workflows/security-scan.yml"
 UPDATECLI_WORKFLOW=".github/workflows/updatecli.yml"
+DAILY_WORKFLOW=".github/workflows/daily-run-report.yml"
 
 WORK="$REPO_ROOT/tmp/workflow-acting-steps.$$"
 mkdir -p "$WORK"
@@ -49,7 +51,7 @@ REPORTS="$WORK/reports"
 fails=0
 
 # Every case plus registry-complete. Bump it with the case you add.
-EXPECTED_REPORTS=36
+EXPECTED_REPORTS=43
 
 fail() {
 	printf 'FAIL %-34s %s\n' "$1" "$2" >&2
@@ -82,7 +84,7 @@ refuse() {
 # docs/development/testing.md § "The shell a body is driven under".
 ACTIONS_SHELL=(bash --noprofile --norc -e)
 
-for wf in "$FREEZE_WORKFLOW" "$PAGES_WORKFLOW" "$SCAN_WORKFLOW" "$UPDATECLI_WORKFLOW"; do
+for wf in "$FREEZE_WORKFLOW" "$PAGES_WORKFLOW" "$SCAN_WORKFLOW" "$UPDATECLI_WORKFLOW" "$DAILY_WORKFLOW"; do
 	[[ -f "$wf" ]] || refuse "$wf does not exist, so there are no bodies to drive"
 	if grep -nE '^[[:space:]]*(shell|defaults):' "$wf" >/dev/null; then
 		refuse "$wf now sets shell: or defaults:, so \`${ACTIONS_SHELL[*]}\` may no longer be the shell its steps get — re-derive it from GitHub's defaults before trusting this suite"
@@ -105,6 +107,7 @@ MIKE_BODY="$(extract "$PAGES_WORKFLOW" mike pages-mike)"
 HANDOFF_BODY="$(extract "$PAGES_WORKFLOW" handoff pages-handoff)"
 SCAN_BODY="$(extract "$SCAN_WORKFLOW" scan-report scan-report)"
 UPDATECLI_BODY="$(extract "$UPDATECLI_WORKFLOW" updatecli-report updatecli-report)"
+DAILY_BODY="$(extract "$DAILY_WORKFLOW" daily-report daily-report)"
 
 # Each subject must still contain the act the cases assert on. Without this a
 # body rewritten to do nothing would satisfy every negative case in the suite.
@@ -114,6 +117,8 @@ grep -q 'gh issue create' "$SCAN_BODY" ||
 	refuse "the scan-report step no longer runs \`gh issue create\`, so its cases assert about a step that has stopped acting"
 grep -q 'gh issue create' "$UPDATECLI_BODY" ||
 	refuse "the updatecli-report step no longer runs \`gh issue create\`, so its cases assert about a step that has stopped acting"
+grep -q 'gh issue create' "$DAILY_BODY" ||
+	refuse "the daily-report step no longer runs \`gh issue create\`, so its cases assert about a step that has stopped acting"
 grep -q 'git push origin gh-pages' "$MIKE_BODY" ||
 	refuse "the mike step no longer runs \`git push origin gh-pages\`, so its cases assert about a step that has stopped acting"
 grep -q 'gh workflow run' "$HANDOFF_BODY" ||
@@ -143,6 +148,7 @@ printf 'gh %s\n' "$*" >>"${STUB_CALLS}"
 case "$1 ${2:-}" in
 "issue list") printf '%s' "${GH_STUB_EXISTING:-}"; [[ -n "${GH_STUB_EXISTING:-}" ]] && echo ;;
 "issue view") printf '%s\n' "${GH_STUB_TITLE:-}" ;;
+"issue create") printf 'https://github.com/o/r/issues/9\n' ;;
 "api "*) printf '%s\n' "${GH_STUB_TAGS:-}" ;;
 esac
 exit 0
@@ -756,6 +762,85 @@ if [[ -n "$dir" ]]; then
 fi
 
 # ============================================================================
+# daily-run-report.yml `daily-report` — one issue per failing daily run
+# ============================================================================
+#
+# The same decision as scan-report, over a run's conclusion, plus the assignment
+# that makes GitHub notify a person.
+
+# run_daily CASE RESULT EXISTING ASSIGNED — echoes the sandbox. ASSIGNED is what
+# the assignees call answers with.
+run_daily() {
+	local case="$1" result="$2" existing="$3" assigned="$4"
+	local dir got
+	dir="$(new_sandbox "$case")"
+	write_gh_stub "$dir"
+	got="$(drive "$dir" "$DAILY_BODY" \
+		"GH_TOKEN=stub" "GH_REPO=o/r" "TITLE=Daily run of x on main is failing" \
+		"RESULT=$result" "RUN_URL=https://run/1" "SHA=deadbeef" "ASSIGNEE=someone" \
+		"GH_STUB_EXISTING=$existing" "GH_STUB_TAGS=$assigned")"
+	expect_rc "$case" 0 "$got" "$dir" || return 0
+	printf '%s\n' "$dir"
+}
+
+dir="$(run_daily daily-clean-no-issue success '' '')"
+if [[ -n "$dir" ]]; then
+	expect_no_call daily-clean-no-issue "$dir" 'gh issue create' &&
+		expect_no_call daily-clean-no-issue "$dir" 'gh issue comment' &&
+		expect_call daily-clean-no-issue "$dir" 'gh label create daily-run --force' &&
+		pass daily-clean-no-issue 'a passing run opens nothing'
+fi
+
+dir="$(run_daily daily-resolves success 7 '')"
+if [[ -n "$dir" ]]; then
+	expect_call daily-resolves "$dir" 'gh issue comment 7 --body Resolved: passed at deadbeef' &&
+		expect_call daily-resolves "$dir" 'gh issue close 7' &&
+		expect_no_call daily-resolves "$dir" 'gh issue create' &&
+		pass daily-resolves 'a passing run closes the open issue'
+fi
+
+# THE POSITIVE CONTROL: a failed run with nothing open opens an issue and assigns it.
+dir="$(run_daily daily-opens-issue failure '' someone)"
+if [[ -n "$dir" ]]; then
+	expect_call daily-opens-issue "$dir" 'gh issue create --label daily-run --title Daily run of x on main is failing' &&
+		expect_call daily-opens-issue "$dir" 'repos/o/r/issues/9/assignees -f assignees[]=someone' &&
+		if grep -qF '::warning::' "$dir/stepout"; then
+			fail daily-opens-issue 'warned about an assignment that worked'
+		else
+			pass daily-opens-issue 'a failed run opens an issue and assigns it'
+		fi
+fi
+
+# GitHub answers 201 and drops a login it cannot assign, so the response decides.
+dir="$(run_daily daily-unassignable failure '' '')"
+if [[ -n "$dir" ]]; then
+	expect_call daily-unassignable "$dir" 'gh issue create --label daily-run' &&
+		expect_stdout daily-unassignable "$dir" '::warning::could not assign https://github.com/o/r/issues/9 to someone' &&
+		pass daily-unassignable 'an assignment that did not take is reported'
+fi
+
+dir="$(run_daily daily-startup-failure startup_failure '' someone)"
+if [[ -n "$dir" ]]; then
+	expect_call daily-startup-failure "$dir" 'gh issue create --label daily-run' &&
+		pass daily-startup-failure 'a workflow that could not start opens an issue'
+fi
+
+dir="$(run_daily daily-still-failing failure 7 '')"
+if [[ -n "$dir" ]]; then
+	expect_call daily-still-failing "$dir" 'gh issue comment 7 --body Still failing at deadbeef' &&
+		expect_no_call daily-still-failing "$dir" 'gh issue create' &&
+		expect_no_call daily-still-failing "$dir" 'gh issue close' &&
+		pass daily-still-failing 'a repeat failure comments on the open issue'
+fi
+
+dir="$(run_daily daily-cancelled cancelled '' '')"
+if [[ -n "$dir" ]]; then
+	expect_no_call daily-cancelled "$dir" 'gh issue create' &&
+		expect_no_call daily-cancelled "$dir" 'gh issue comment' &&
+		pass daily-cancelled 'a cancelled run reports nothing'
+fi
+
+# ============================================================================
 # Completeness: every workflow that acts is classified
 # ============================================================================
 #
@@ -777,6 +862,7 @@ security-scan.yml|driven|its scan-report step is the subject above
 dependabot-go-sync.yml|pre-merge|pull_request is its only trigger, so every Dependabot PR executes this body before it merges
 e2e-reusable.yml|pre-merge|called by the e2e lanes on merge_group, so the queue runs it on the candidate merge; and its docker push targets the registry the same job stands up
 dependabot-rebase-stale.yml|delegated|the body picks one --dry-run flag and calls scripts/ci/dependabot-rebase-stale.sh, whose decisions are covered by ci/dependabot-rebase-stale-test
+daily-run-report.yml|driven|its daily-report step is the subject above
 updatecli.yml|driven|its updatecli-report step is the subject above; the apply step only picks apply vs diff for the updatecli binary
 publish.yml|driven-elsewhere|its release lane needs helm, cosign, yq, docker and gh stubs, which do not fit beside this suite's recorders, so its acting steps are driven by ci/workflow-publish-steps-test with a step-level registry of their own
 EOF

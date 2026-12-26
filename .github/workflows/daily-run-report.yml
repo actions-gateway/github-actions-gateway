@@ -1,0 +1,79 @@
+name: daily-run-report
+
+# Files an issue when a workflow's daily run on main fails, and closes it when
+# the next one passes. security-scan.yml reports its own. Assertion 10 of
+# scripts/ci/check-path-filters.sh keeps the list below complete. See
+# docs/development/testing.md#what-runs-on-main.
+on:
+  workflow_run:
+    # Matched against each workflow's `name:`, not its file name.
+    workflows:
+      - conflict-markers
+      - doc-links
+      - e2e (calico)
+      - e2e-test
+      - endpoint-parity
+      - event-runbook
+      - integration-test
+      - license-notices
+      - manifest-validate
+      - metric-reference
+      - plan-hygiene
+      - rung-order
+      - status-lint
+      - unit-test
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  report:
+    if: github.event.workflow_run.event == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      issues: write
+    steps:
+      - name: open or close the workflow's issue
+        id: daily-report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: Daily run of ${{ github.event.workflow_run.name }} on main is failing
+          RESULT: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          # Nobody watches this repository, so an unassigned issue notifies no one.
+          ASSIGNEE: karlkfi
+        run: |
+          set -euo pipefail
+          gh label create daily-run --force --color D93F0B \
+            --description "A daily run on main is failing"
+          existing="$(gh issue list --label daily-run --state open --limit 100 \
+            --json number,title --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')"
+          case "${RESULT}" in
+            success)
+              if [[ -n "${existing}" ]]; then
+                gh issue comment "${existing}" --body "Resolved: passed at ${SHA} (${RUN_URL})."
+                gh issue close "${existing}"
+              fi
+              exit 0
+              ;;
+            failure | timed_out | startup_failure) ;;
+            # A cancelled run says nothing about main, so it reports nothing.
+            *) exit 0 ;;
+          esac
+          if [[ -n "${existing}" ]]; then
+            gh issue comment "${existing}" --body "Still failing at ${SHA}: ${RUN_URL}"
+            exit 0
+          fi
+          url="$(gh issue create --label daily-run --title "${TITLE}" \
+            --body "The scheduled run failed on main at ${SHA} (${RESULT}): ${RUN_URL}
+
+          The daily run ignores the path filters. If the merge queue skipped the job that failed here, a filter is missing one of that job's inputs: fix the filter along with the failure. Otherwise suspect a flake or an outside dependency. See \`docs/development/testing.md\` § What runs on main.")"
+          # Separate from the create, so a login that cannot be assigned still leaves the issue.
+          assigned="$(gh api --method POST "repos/${GH_REPO}/issues/${url##*/}/assignees" \
+            -f "assignees[]=${ASSIGNEE}" --jq '.assignees[].login' || true)"
+          grep -qxF -- "${ASSIGNEE}" <<<"${assigned}" ||
+            echo "::warning::could not assign ${url} to ${ASSIGNEE}, so nobody was notified of it"

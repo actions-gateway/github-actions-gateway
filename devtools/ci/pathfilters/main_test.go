@@ -365,3 +365,59 @@ func TestPushBranches(t *testing.T) {
 		})
 	}
 }
+
+func TestWriteEvents(t *testing.T) {
+	src := `
+name: suite (one)
+on:
+  merge_group:
+  schedule:
+    - cron: '1 5 * * *'
+  workflow_run:
+    workflows: [a, b (c)]
+jobs:
+  changes:
+    steps:
+      - uses: actions/checkout@v7
+        if: always()
+      - uses: dorny/paths-filter@v4
+        if: github.event_name != 'schedule'
+        with:
+          filters: |
+            code: ['a/**']
+      - uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            docs: ['b/**']
+  heavy:
+    if: >-
+      needs.changes.outputs.code == 'true' &&
+      github.event_name == 'merge_group'
+`
+	want := "name\tsuite (one)\n" +
+		"event\tmerge_group\nevent\tschedule\nevent\tworkflow_run\n" +
+		"watches\ta\nwatches\tb (c)\n" +
+		"filter-if\tgithub.event_name != 'schedule'\nfilter-if\t\n" +
+		"job-if\tneeds.changes.outputs.code == 'true' && github.event_name == 'merge_group'\n"
+	if got := events(t, src); got != want {
+		t.Errorf("events:\n got %q\nwant %q", got, want)
+	}
+	for _, short := range []string{"on: merge_group", "on: [merge_group]"} {
+		if got := events(t, short); got != "event\tmerge_group\n" {
+			t.Errorf("%s: got %q", short, got)
+		}
+	}
+}
+
+func events(t *testing.T, src string) string {
+	t.Helper()
+	var sb strings.Builder
+	w := bufio.NewWriter(&sb)
+	if err := writeEvents(w, rootOf(t, src)); err != nil {
+		t.Fatalf("writeEvents: %v", err)
+	}
+	if err := w.Flush(); err != nil {
+		t.Fatalf("flush: %v", err)
+	}
+	return sb.String()
+}

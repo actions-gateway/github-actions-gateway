@@ -13,7 +13,7 @@ A second principle: **the local verdict must match the CI verdict**, so a green 
 |---|---|---|---|---|
 | **Pre-commit hook** | `gofmt` on staged `.go` files; the em-dash ceiling when Markdown is staged | every `git commit` | ~0.5s | [`.githooks/pre-commit`](../../.githooks/pre-commit) |
 | **`make check`** | `gofmt` + `golangci-lint` + backlog store lint + plan-index/no-plan-refs drift + single-Go-version + v2 API package sync + `shellcheck` + chart CRD/RBAC/webhook drift + `scripts-test` + the [`claude-usage/` Python suite](testing.md#the-claude-usage-snapshot-gate) + doc link/anchor check + unit tests (with the coverage ratchet), all modules | manual, before requesting review | minutes cold / seconds warm | [`Makefile`](../../Makefile) `check` target |
-| **CI** | the above **plus** integration (envtest), end-to-end (e2e, `kind`), `govulncheck`, and `trivy` image scans | on every pull request and merge-queue entry (e2e in the queue only) | full | [`.github/workflows/`](../../.github/workflows/) |
+| **CI** | the above **plus** integration (envtest), end-to-end (e2e, `kind`), `govulncheck`, and `trivy` image scans | on every pull request and merge-queue entry (e2e in the queue only), and daily on `main` | full | [`.github/workflows/`](../../.github/workflows/) |
 
 Installation: `make hooks` (or [`scripts/dev/setup.sh`](../../scripts/dev/setup.sh), which runs it for you) points `core.hooksPath` at the in-repo `.githooks/` directory.
 The path is relative, so it resolves correctly in the main checkout and every linked worktree.

@@ -601,7 +601,53 @@ TWICE_WRITTEN=()
 cp "$FIXTURE_ROOT/reg-pair/push.yml" "$WORKFLOW_DIR/writer.yml"
 expect_assertion cache-writer-needs-no-twice-written-entry 0 '' assert_twice_written_registered
 
-# --- 10. the tracked workflows pass -------------------------------------------
+# --- 10. the daily run --------------------------------------------------------
+
+mkdir -p "$FIXTURE_ROOT/daily"
+WORKFLOW_DIR="$FIXTURE_ROOT/daily"
+DAILY_REPORTER='report.yml' DAILY_SELF_REPORTED=('self.yml')
+
+# write_daily FILE NAME FILTER_IF JOB_IF [EVENT] — a merge-queue workflow; an
+# empty NAME, FILTER_IF or EVENT omits that key.
+write_daily() {
+	local file="$1" name="$2" filter_if="$3" job_if="$4" event="${5-schedule}"
+	{
+		[[ -z "$name" ]] || printf 'name: %s\n' "$name"
+		printf 'on:\n  merge_group:\n'
+		[[ -z "$event" ]] || printf "  %s:\n    - cron: '1 5 * * *'\n" "$event"
+		printf 'jobs:\n  changes:\n    steps:\n      - uses: dorny/paths-filter@v4\n'
+		[[ -z "$filter_if" ]] || printf '        if: %s\n' "$filter_if"
+		printf "        with:\n          filters: |\n            code:\n              - 'a/**'\n"
+		printf '  heavy:\n    if: %s\n' "$job_if"
+	} >"$WORKFLOW_DIR/$file"
+}
+write_reporter() {
+	printf 'on:\n  workflow_run:\n    workflows: [%s]\njobs: {}\n' "$1" >"$WORKFLOW_DIR/report.yml"
+}
+SKIP="github.event_name != 'schedule'"
+QUEUED="needs.changes.outputs.code == 'true' && github.event_name == 'merge_group'"
+# A workflow with no merge-queue leg needs no daily run.
+printf 'on:\n  push:\n' >"$WORKFLOW_DIR/pushed.yml"
+write_daily self.yml '' "$SKIP" "needs.changes.outputs.code == 'true'"
+write_reporter 'suite (one)'
+
+write_daily suite.yml 'suite (one)' "$SKIP" "($QUEUED) || github.event_name == 'schedule'"
+expect_assertion daily-passes-when-complete 0 '' assert_daily_run
+write_daily suite.yml 'suite (one)' "$SKIP" "needs.changes.outputs.code == 'true'" ''
+expect_assertion daily-fails-without-a-schedule 2 'suite.yml runs in the merge queue and has no daily run' assert_daily_run
+write_daily suite.yml 'suite (one)' '' "needs.changes.outputs.code == 'true'"
+expect_assertion daily-fails-when-the-filter-still-runs 1 "suite.yml classifies its daily run's diff" assert_daily_run
+write_daily suite.yml 'suite (one)' "$SKIP" "$QUEUED"
+expect_assertion daily-fails-on-a-queue-only-job 1 'suite.yml has a job its daily run skips' assert_daily_run
+write_daily suite.yml '' "$SKIP" "needs.changes.outputs.code == 'true'"
+expect_assertion daily-fails-on-an-unnamed-workflow 2 'suite.yml has no name:' assert_daily_run
+write_daily suite.yml 'renamed' "$SKIP" "needs.changes.outputs.code == 'true'"
+expect_assertion daily-fails-on-an-unreported-workflow 2 "does not list 'renamed'" assert_daily_run
+expect_assertion daily-fails-on-a-stale-reporter-entry 2 "lists 'suite (one)', which is no" assert_daily_run
+printf 'on:\n  push:\n' >"$WORKFLOW_DIR/report.yml"
+expect_assertion daily-fails-when-nothing-reports 1 'could not read on.workflow_run.workflows' assert_daily_run
+
+# --- 11. the tracked workflows pass -------------------------------------------
 
 # End-to-end against the real tree, in a subshell so the fixture globals above
 # cannot leak into it. This is the same verdict `make path-filters-check` gives;

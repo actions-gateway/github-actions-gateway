@@ -15,6 +15,7 @@
 //	pathfilters push-branches <workflow.yml> # one branch pattern per line, `**` for every branch
 //	pathfilters jobs <workflow.yml>        # one "<job id>\t<needs entry>" per line
 //	pathfilters match <workflow.yml>       # the stdin paths any `filters:` pattern matches
+//	pathfilters events <workflow.yml>      # "<kind>\t<value>" rows; see writeEvents
 //
 // Output is in document order, which is what the caller's `sort` and its
 // set comparisons expect.
@@ -25,13 +26,14 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
 
 func main() {
 	if len(os.Args) != 3 {
-		fmt.Fprintf(os.Stderr, "usage: %s filters|push-paths|pr-paths|push-branches|jobs|match <workflow.yml>\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "usage: %s filters|push-paths|pr-paths|push-branches|jobs|match|events <workflow.yml>\n", os.Args[0])
 		os.Exit(2)
 	}
 	mode, path := os.Args[1], os.Args[2]
@@ -56,6 +58,8 @@ func main() {
 		err = writeJobs(out, root)
 	case "match":
 		err = writeMatches(out, os.Stdin, root)
+	case "events":
+		err = writeEvents(out, root)
 	default:
 		fmt.Fprintf(os.Stderr, "pathfilters: unknown mode %q\n", mode)
 		os.Exit(2)
@@ -228,6 +232,56 @@ func writePushBranches(out *bufio.Writer, root *yaml.Node) error {
 	}
 	_, err := fmt.Fprintln(out, "**")
 	return err
+}
+
+// writeEvents prints what decides which events run which jobs, as
+// "<kind>\t<value>" rows:
+//
+//	name       the workflow's `name:`
+//	event      an event in `on:`
+//	watches    an `on.workflow_run.workflows` entry
+//	filter-if  the `if:` of a step holding a `filters:` block, empty when it has none
+//	job-if     a job's `if:`
+func writeEvents(out *bufio.Writer, root *yaml.Node) error {
+	var rows [][2]string
+	add := func(kind string, values ...string) {
+		for _, v := range values {
+			// A folded condition spans lines, and a row is one line.
+			rows = append(rows, [2]string{kind, strings.Join(strings.Fields(v), " ")})
+		}
+	}
+	add("name", scalars(mapValue(root, "name"))...)
+	on := mapValue(root, "on")
+	if on != nil && on.Kind == yaml.MappingNode {
+		for i := 0; i+1 < len(on.Content); i += 2 {
+			add("event", on.Content[i].Value)
+		}
+	} else {
+		add("event", scalars(on)...)
+	}
+	add("watches", scalars(mapValue(mapValue(on, "workflow_run"), "workflows"))...)
+	if jobs := mapValue(root, "jobs"); jobs != nil && jobs.Kind == yaml.MappingNode {
+		for i := 0; i+1 < len(jobs.Content); i += 2 {
+			job := jobs.Content[i+1]
+			add("job-if", scalars(mapValue(job, "if"))...)
+			steps := mapValue(job, "steps")
+			if steps == nil {
+				continue
+			}
+			for _, step := range steps.Content {
+				if mapValue(mapValue(step, "with"), "filters") == nil {
+					continue
+				}
+				add("filter-if", strings.Join(scalars(mapValue(step, "if")), ""))
+			}
+		}
+	}
+	for _, r := range rows {
+		if _, err := fmt.Fprintf(out, "%s\t%s\n", r[0], r[1]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // writeTrigger prints the `on.<event>.<key>` entries, one per line.

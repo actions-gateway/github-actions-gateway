@@ -766,6 +766,7 @@ done | wc -l
 
 Count the job and not the run, because a run whose heavy job was path-skipped still concludes `success`: on 2026-12-24 eight green `unit-test.yml` queue runs held three in which `unit-test` ran.
 The queue is where to look because [a merge does not re-run the suite on `main`](testing.md#what-runs-on-main).
+The daily run on `main` runs every job, so for a spec the queue rarely reaches, add `--event schedule` runs to the count.
 
 A run that failed on an *unrelated* flake is excluded, so this undercounts slightly — conservative, which is what we want.
 One thing run-count can't see: a flake suspected to be **time-correlated** (nightly-load or API-rate-limit windows) should also sit through a few day/night cycles before graduating — judgment, not a fixed number.
