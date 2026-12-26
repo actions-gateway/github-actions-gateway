@@ -1,0 +1,23 @@
+# promtool unit tests for the rules in ../prometheusrule.yaml with a 7d window.
+# promtool evaluates every rule at each evaluation_interval up to the asserted
+# time, so these cases use a coarse one; prometheusrule-test.yaml has the rest.
+rule_files:
+  - rules.yaml
+
+evaluation_interval: 10m
+
+tests:
+  - name: failed re-runs counted from a reset meet the floor
+    interval: 10m
+    input_series:
+      - series: 'actions_gateway_eviction_rerun_outcomes_total{namespace="tenant-a",runner_group="g",cause="oom",event="push",result="failed"}'
+        values: '9x3 _x1004 5x12'
+    alert_rule_test:
+      - eval_time: 7d1h20m
+        alertname: ActionsGatewayRetryCauseMisclassified
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: tenant-a, runner_group: g, cause: oom}
+            exp_annotations:
+              runbook_url: "https://actions-gateway.com/operations/runbook/#actionsgatewayretrycausemisclassified"
+              summary: "Most oom re-runs fail for g in tenant-a"
+              description: "More than half of GAG's oom re-runs on this set failed again over 7 days, so re-running is not fixing what that cause names. Investigate the jobs before trusting its automatic retries."

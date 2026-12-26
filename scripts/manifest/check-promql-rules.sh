@@ -4,18 +4,21 @@
 # PrometheusRule.
 #
 # promtool reads a bare rule file with top-level `groups:`, so this extracts the
-# CR's spec into one beside a copy of the test file, which names it rules.yaml.
+# CR's spec into one beside copies of the test files, which name it rules.yaml.
 # Why this is promtool rather than devtools/monitoring/promqlcheck:
 # docs/development/testing.md § The PromQL gate.
 #
 # Usage:
-#   check-promql-rules.sh [RULE_FILE TEST_FILE]
+#   check-promql-rules.sh [RULE_FILE TEST_FILE...]
 
 set -euo pipefail
 shopt -s inherit_errexit
 
 RULE_FILE="${1:-deploy/monitoring/prometheusrule.yaml}"
-TEST_FILE="${2:-deploy/monitoring/tests/prometheusrule-test.yaml}"
+TEST_FILES=("${@:2}")
+if ((${#TEST_FILES[@]} == 0)); then
+    TEST_FILES=(deploy/monitoring/tests/*-test.yaml)
+fi
 
 if ! command -v promtool >/dev/null 2>&1; then
     printf 'check-promql-rules: promtool is not on PATH; run scripts/ci/check-tools.sh promtool\n' >&2
@@ -34,7 +37,7 @@ awk '
     printf 'check-promql-rules: no top-level spec: in %s\n' "$RULE_FILE" >&2
     exit 2
 }
-cp "$TEST_FILE" "$WORKDIR/test.yaml"
+cp "${TEST_FILES[@]}" "$WORKDIR/"
 
 promtool --version | sed -n 1p
-(cd "$WORKDIR" && promtool test rules test.yaml)
+(cd "$WORKDIR" && promtool test rules "${TEST_FILES[@]##*/}")

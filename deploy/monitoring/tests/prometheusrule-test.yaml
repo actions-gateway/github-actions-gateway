@@ -5,6 +5,8 @@
 # The AGC creates a counter's label set on its first increment, so its first
 # scraped sample is already 1. Each "new" series below starts that way, and
 # the alert must still see that first count.
+#
+# A case spanning days belongs in prometheusrule-7d-test.yaml.
 rule_files:
   - rules.yaml
 
@@ -122,3 +124,126 @@ tests:
         exp_samples:
           - labels: 'actions_gateway:token_refresh_errors:rate1h{namespace="tenant-a"}'
             value: 1
+
+  # A container restarted in place keeps its series' labels and resets the
+  # counter. Each gap below puts the last pre-restart sample outside the rule's
+  # window and inside the hour of lookback before it.
+  - name: the first exhaustion after a counter reset pages, and only once
+    interval: 1m
+    input_series:
+      - series: 'actions_gateway_eviction_retries_exhausted_total{namespace="tenant-a",runner_group="reset",cause="eviction"}'
+        values: '3x30 _x20 1x90'
+      - series: 'actions_gateway_eviction_retries_exhausted_total{namespace="tenant-a",runner_group="zero",cause="eviction"}'
+        values: '0x30 _x20 0x90'
+      - series: 'actions_gateway_eviction_retries_exhausted_total{namespace="tenant-a",runner_group="reset-to-zero",cause="eviction"}'
+        values: '3x30 _x20 0x90'
+      - series: 'actions_gateway_quota_retries_exhausted_total{namespace="tenant-a",runner_group="reset"}'
+        values: '3x30 _x20 1x90'
+      - series: 'actions_gateway_quota_retries_exhausted_total{namespace="tenant-a",runner_group="zero"}'
+        values: '0x30 _x20 0x90'
+    alert_rule_test:
+      - eval_time: 53m
+        alertname: ActionsGatewayEvictionRetriesExhausted
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: tenant-a, runner_group: reset, cause: eviction}
+            exp_annotations:
+              runbook_url: "https://actions-gateway.com/operations/runbook/#actionsgatewayevictionretriesexhausted"
+              summary: "Eviction retry budget exhausted for reset in tenant-a"
+              description: "A job's eviction retry budget has been exhausted. Manual re-run required."
+      - eval_time: 58m
+        alertname: ActionsGatewayEvictionRetriesExhausted
+        exp_alerts: []
+      - eval_time: 53m
+        alertname: ActionsGatewayQuotaRetriesExhausted
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: tenant-a, runner_group: reset}
+            exp_annotations:
+              runbook_url: "https://actions-gateway.com/operations/runbook/#actionsgatewayquotaretriesexhausted"
+              summary: "Quota retry budget exhausted for reset in tenant-a"
+              description: "A job was abandoned after its namespace ResourceQuota retry budget was exhausted. Raise the quota or lower maxWorkers, then re-run."
+      - eval_time: 58m
+        alertname: ActionsGatewayQuotaRetriesExhausted
+        exp_alerts: []
+
+  - name: the first assignment after a counter reset counts as demand
+    interval: 1m
+    input_series:
+      - series: 'actions_gateway_scaleset_capacity_withheld{namespace="tenant-a",runner_set="s",reason="capacity"}'
+        values: '1x150'
+      - series: 'actions_gateway_scaleset_jobs_assigned_total{namespace="tenant-a",runner_set="s"}'
+        values: '5x30 _x70 1x50'
+    alert_rule_test:
+      - eval_time: 134m
+        alertname: ActionsGatewayScaleSetCapacityWithheld
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: tenant-a, runner_set: s, reason: capacity}
+            exp_annotations:
+              runbook_url: "https://actions-gateway.com/operations/runbook/#actionsgatewayscalesetcapacitywithheld"
+              summary: "Capacity gate withholding advertised capacity for s in tenant-a"
+              description: "The opt-in capacity gate has held slots back from the set's advertised ceiling for 30+ minutes while GitHub was still assigning it work, so runs are waiting on capacity the set is declining to advertise. Read the reason label on actions_gateway_runnerset_worker_capacity_declined for the evidence, and actions_gateway_scaleset_advertised_capacity for what is left."
+
+  - name: after a counter reset, only a set that provisions nothing is stalled
+    interval: 1m
+    input_series:
+      - series: 'actions_gateway_scaleset_jobs_assigned_total{namespace="tenant-a",runner_set="wedged"}'
+        values: '5x30 _x25 1x60'
+      - series: 'actions_gateway_scaleset_jobs_provisioned_total{namespace="tenant-a",runner_set="wedged"}'
+        values: '5x30'
+      - series: 'actions_gateway_scaleset_jobs_assigned_total{namespace="tenant-a",runner_set="working"}'
+        values: '5x30 _x25 1x60'
+      # Back at its old value, so the reset itself is invisible in this series.
+      - series: 'actions_gateway_scaleset_jobs_provisioned_total{namespace="tenant-a",runner_set="working"}'
+        values: '1x30 _x25 1x60'
+      # The same, with the reset inside the 15m window.
+      - series: 'actions_gateway_scaleset_jobs_assigned_total{namespace="tenant-a",runner_set="working-short"}'
+        values: '5x54 _x1 1x60'
+      - series: 'actions_gateway_scaleset_jobs_provisioned_total{namespace="tenant-a",runner_set="working-short"}'
+        values: '1x54 _x1 1x60'
+    alert_rule_test:
+      - eval_time: 68m
+        alertname: ActionsGatewayScaleSetProvisioningStalled
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: tenant-a, runner_set: wedged}
+            exp_annotations:
+              runbook_url: "https://actions-gateway.com/operations/runbook/#actionsgatewayscalesetprovisioningstalled"
+              summary: "Scale-set provisioning stalled for wedged in tenant-a"
+              description: "The scale-set acquisition tier is receiving JobAssigned messages but has provisioned no worker pods for 10+ minutes — the tier is wedged. Acquired jobs will not start. Check actions_gateway_scaleset_provision_errors_total, the worker-pod ResourceQuota, and the listener session health."
+
+  # A scrape gap resets nothing, so the page must outlast it.
+  - name: a wedged set stays paged after a scrape gap
+    interval: 1m
+    input_series:
+      - series: 'actions_gateway_scaleset_jobs_assigned_total{namespace="tenant-a",runner_set="wedged"}'
+        values: '0+1x59 _x10 70+1x60'
+      - series: 'actions_gateway_scaleset_jobs_provisioned_total{namespace="tenant-a",runner_set="wedged"}'
+        values: '5x59 _x10 5x60'
+    alert_rule_test:
+      - eval_time: 85m
+        alertname: ActionsGatewayScaleSetProvisioningStalled
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: tenant-a, runner_set: wedged}
+            exp_annotations:
+              runbook_url: "https://actions-gateway.com/operations/runbook/#actionsgatewayscalesetprovisioningstalled"
+              summary: "Scale-set provisioning stalled for wedged in tenant-a"
+              description: "The scale-set acquisition tier is receiving JobAssigned messages but has provisioned no worker pods for 10+ minutes — the tier is wedged. Acquired jobs will not start. Check actions_gateway_scaleset_provision_errors_total, the worker-pod ResourceQuota, and the listener session health."
+
+  - name: token refresh errors around a counter reset are all recorded
+    interval: 1m
+    input_series:
+      - series: 'actions_gateway_token_refresh_errors_total{namespace="gap"}'
+        values: '3x30 _x70 1x20'
+      # A reset inside the window: six errors before it and two after, which
+      # increase() extrapolates to 8.14. The series' whole value is only 2.
+      - series: 'actions_gateway_token_refresh_errors_total{namespace="within"}'
+        values: '3x60 4 5 9 1 2x60'
+    promql_expr_test:
+      - expr: actions_gateway:token_refresh_errors:rate1h{namespace="gap"}
+        eval_time: 105m
+        exp_samples:
+          - labels: 'actions_gateway:token_refresh_errors:rate1h{namespace="gap"}'
+            value: 1
+      - expr: round(actions_gateway:token_refresh_errors:rate1h{namespace="within"}, 0.01)
+        eval_time: 95m
+        exp_samples:
+          - labels: '{namespace="within"}'
+            value: 8.14

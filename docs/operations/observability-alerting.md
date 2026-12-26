@@ -43,10 +43,17 @@ For SLO targets, see [Appendix A — Capacity Targets & SLOs](../design/appendix
 The following Prometheus alerting rules map to the SLO targets in [Appendix A](../design/appendix-a-capacity-slos.md).
 Adjust thresholds to match your environment.
 
-Several rules read a counter through `(X unless last_over_time(X[1h] offset W)) or increase(X[W])` rather than a bare `increase(X[W])`.
+Several rules read a counter through the longer form below rather than a bare `increase(X[W])`:
+
+```promql
+(X unless (last_over_time(X[1h] offset W) <= X or resets(X[W]) > 0)) or increase(X[W])
+```
+
 The controllers create a counter's label set on its first increment, so Prometheus first scrapes that series at 1 and `increase()` sees no rise: without the longer form, a set's first exhausted retry budget would not page.
+A container restarted in place does the same to a series that already existed, because its next count arrives as 1, below the old value.
 Keep the longer form if you copy a rule, and keep its `[1h]`: it stops a series that missed scrapes for a few minutes from reading as new and paging again.
 A gap longer than that hour, such as a Prometheus outage, makes every such series read as new once, so expect one fire per non-zero series when scraping resumes.
+One restart stays invisible: a counter first scraped again at or above its old value looks the same as a missed scrape, so a budget exhausted once before the restart and once after it pages only the first time.
 `ActionsGatewayRetryCauseMisclassified` looks back `7d` plus that hour, so it needs at least 7d1h of retention; with less, a series older than the retention reads as new and its whole count, including re-runs older than seven days, is weighed.
 
 ```yaml
@@ -100,7 +107,10 @@ groups:
           (
             (
               actions_gateway_eviction_retries_exhausted_total
-                unless last_over_time(actions_gateway_eviction_retries_exhausted_total[1h] offset 5m)
+                unless (
+                  last_over_time(actions_gateway_eviction_retries_exhausted_total[1h] offset 5m) <= actions_gateway_eviction_retries_exhausted_total
+                    or resets(actions_gateway_eviction_retries_exhausted_total[5m]) > 0
+                )
             )
             or increase(actions_gateway_eviction_retries_exhausted_total[5m])
           ) > 0
@@ -118,7 +128,10 @@ groups:
             sum by (namespace, runner_group, cause) (
               (
                 actions_gateway_eviction_rerun_outcomes_total{result="failed"}
-                  unless last_over_time(actions_gateway_eviction_rerun_outcomes_total{result="failed"}[1h] offset 7d)
+                  unless (
+                    last_over_time(actions_gateway_eviction_rerun_outcomes_total{result="failed"}[1h] offset 7d) <= actions_gateway_eviction_rerun_outcomes_total{result="failed"}
+                      or resets(actions_gateway_eviction_rerun_outcomes_total{result="failed"}[7d]) > 0
+                  )
               )
               or increase(actions_gateway_eviction_rerun_outcomes_total{result="failed"}[7d])
             )
@@ -126,7 +139,10 @@ groups:
             sum by (namespace, runner_group, cause) (
               (
                 actions_gateway_eviction_rerun_outcomes_total
-                  unless last_over_time(actions_gateway_eviction_rerun_outcomes_total[1h] offset 7d)
+                  unless (
+                    last_over_time(actions_gateway_eviction_rerun_outcomes_total[1h] offset 7d) <= actions_gateway_eviction_rerun_outcomes_total
+                      or resets(actions_gateway_eviction_rerun_outcomes_total[7d]) > 0
+                  )
               )
               or increase(actions_gateway_eviction_rerun_outcomes_total[7d])
             )
@@ -135,7 +151,10 @@ groups:
           sum by (namespace, runner_group, cause) (
             (
               actions_gateway_eviction_rerun_outcomes_total
-                unless last_over_time(actions_gateway_eviction_rerun_outcomes_total[1h] offset 7d)
+                unless (
+                  last_over_time(actions_gateway_eviction_rerun_outcomes_total[1h] offset 7d) <= actions_gateway_eviction_rerun_outcomes_total
+                    or resets(actions_gateway_eviction_rerun_outcomes_total[7d]) > 0
+                )
             )
             or increase(actions_gateway_eviction_rerun_outcomes_total[7d])
           ) >= 5
@@ -153,7 +172,10 @@ groups:
           (
             (
               actions_gateway_quota_retries_exhausted_total
-                unless last_over_time(actions_gateway_quota_retries_exhausted_total[1h] offset 5m)
+                unless (
+                  last_over_time(actions_gateway_quota_retries_exhausted_total[1h] offset 5m) <= actions_gateway_quota_retries_exhausted_total
+                    or resets(actions_gateway_quota_retries_exhausted_total[5m]) > 0
+                )
             )
             or increase(actions_gateway_quota_retries_exhausted_total[5m])
           ) > 0
@@ -304,13 +326,18 @@ groups:
       # A listener whose poll keeps failing is assigned nothing, which this
       # cannot see; ActionsGatewayMessagePollFailing covers that case, and
       # ActionsGatewayScaleSetNoSession covers a session that never opens.
+      # The supply arm also trusts the assigned counter for a restart, because a
+      # provisioned count back at its old value hides its own reset.
       - alert: ActionsGatewayScaleSetProvisioningStalled
         expr: |
           (
             sum by (namespace, runner_set) (
               (
                 actions_gateway_scaleset_jobs_assigned_total
-                  unless last_over_time(actions_gateway_scaleset_jobs_assigned_total[1h] offset 15m)
+                  unless (
+                    last_over_time(actions_gateway_scaleset_jobs_assigned_total[1h] offset 15m) <= actions_gateway_scaleset_jobs_assigned_total
+                      or resets(actions_gateway_scaleset_jobs_assigned_total[15m]) > 0
+                  )
               )
               or increase(actions_gateway_scaleset_jobs_assigned_total[15m])
             ) > 0
@@ -320,7 +347,10 @@ groups:
             sum by (namespace, runner_set) (
               (
                 actions_gateway_scaleset_jobs_provisioned_total
-                  unless last_over_time(actions_gateway_scaleset_jobs_provisioned_total[1h] offset 15m)
+                  unless (
+                    last_over_time(actions_gateway_scaleset_jobs_provisioned_total[1h] offset 15m) <= actions_gateway_scaleset_jobs_provisioned_total
+                      unless actions_gateway_scaleset_jobs_assigned_total < last_over_time(actions_gateway_scaleset_jobs_assigned_total[1h] offset 15m)
+                  )
               )
               or increase(actions_gateway_scaleset_jobs_provisioned_total[15m])
             ) > 0
@@ -420,7 +450,10 @@ groups:
             (
               (
                 actions_gateway_scaleset_jobs_assigned_total
-                  unless last_over_time(actions_gateway_scaleset_jobs_assigned_total[1h] offset 1h)
+                  unless (
+                    last_over_time(actions_gateway_scaleset_jobs_assigned_total[1h] offset 1h) <= actions_gateway_scaleset_jobs_assigned_total
+                      or resets(actions_gateway_scaleset_jobs_assigned_total[1h]) > 0
+                  )
               )
               or increase(actions_gateway_scaleset_jobs_assigned_total[1h])
             ) > 0
@@ -493,7 +526,10 @@ groups:
           sum by (namespace) (
             (
               actions_gateway_token_refresh_errors_total
-                unless last_over_time(actions_gateway_token_refresh_errors_total[1h] offset 1h)
+                unless (
+                  last_over_time(actions_gateway_token_refresh_errors_total[1h] offset 1h) <= actions_gateway_token_refresh_errors_total
+                    or resets(actions_gateway_token_refresh_errors_total[1h]) > 0
+                )
             )
             or increase(actions_gateway_token_refresh_errors_total[1h])
           )

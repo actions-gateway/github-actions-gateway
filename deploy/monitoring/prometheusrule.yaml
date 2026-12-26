@@ -19,8 +19,11 @@
 #
 # The controllers create a counter's label set on its first increment, so
 # that series is first scraped at 1 and increase() alone never sees the count.
-# Where one count decides a rule, `(X unless last_over_time(X[1h] offset W))
-# or increase(X[W])` reads a series new within the window as its whole value.
+# Where one count decides a rule, `X unless (last_over_time(X[1h] offset W) <= X
+# or resets(X[W]) > 0) or increase(X[W])` reads a series that is new within the
+# window, or lower than before it, as its whole value. A reset inside the
+# window is left to increase(), which counts both sides of it. Details:
+# docs/operations/observability-alerting.md, "Recommended Alert Rules".
 # deploy/monitoring/tests/ holds the promtool cases (`make promql-rules-test`).
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -81,7 +84,10 @@ spec:
             (
               (
                 actions_gateway_eviction_retries_exhausted_total
-                  unless last_over_time(actions_gateway_eviction_retries_exhausted_total[1h] offset 5m)
+                  unless (
+                    last_over_time(actions_gateway_eviction_retries_exhausted_total[1h] offset 5m) <= actions_gateway_eviction_retries_exhausted_total
+                      or resets(actions_gateway_eviction_retries_exhausted_total[5m]) > 0
+                  )
               )
               or increase(actions_gateway_eviction_retries_exhausted_total[5m])
             ) > 0
@@ -99,7 +105,10 @@ spec:
               sum by (namespace, runner_group, cause) (
                 (
                   actions_gateway_eviction_rerun_outcomes_total{result="failed"}
-                    unless last_over_time(actions_gateway_eviction_rerun_outcomes_total{result="failed"}[1h] offset 7d)
+                    unless (
+                      last_over_time(actions_gateway_eviction_rerun_outcomes_total{result="failed"}[1h] offset 7d) <= actions_gateway_eviction_rerun_outcomes_total{result="failed"}
+                        or resets(actions_gateway_eviction_rerun_outcomes_total{result="failed"}[7d]) > 0
+                    )
                 )
                 or increase(actions_gateway_eviction_rerun_outcomes_total{result="failed"}[7d])
               )
@@ -107,7 +116,10 @@ spec:
               sum by (namespace, runner_group, cause) (
                 (
                   actions_gateway_eviction_rerun_outcomes_total
-                    unless last_over_time(actions_gateway_eviction_rerun_outcomes_total[1h] offset 7d)
+                    unless (
+                      last_over_time(actions_gateway_eviction_rerun_outcomes_total[1h] offset 7d) <= actions_gateway_eviction_rerun_outcomes_total
+                        or resets(actions_gateway_eviction_rerun_outcomes_total[7d]) > 0
+                    )
                 )
                 or increase(actions_gateway_eviction_rerun_outcomes_total[7d])
               )
@@ -116,7 +128,10 @@ spec:
             sum by (namespace, runner_group, cause) (
               (
                 actions_gateway_eviction_rerun_outcomes_total
-                  unless last_over_time(actions_gateway_eviction_rerun_outcomes_total[1h] offset 7d)
+                  unless (
+                    last_over_time(actions_gateway_eviction_rerun_outcomes_total[1h] offset 7d) <= actions_gateway_eviction_rerun_outcomes_total
+                      or resets(actions_gateway_eviction_rerun_outcomes_total[7d]) > 0
+                  )
               )
               or increase(actions_gateway_eviction_rerun_outcomes_total[7d])
             ) >= 5
@@ -134,7 +149,10 @@ spec:
             (
               (
                 actions_gateway_quota_retries_exhausted_total
-                  unless last_over_time(actions_gateway_quota_retries_exhausted_total[1h] offset 5m)
+                  unless (
+                    last_over_time(actions_gateway_quota_retries_exhausted_total[1h] offset 5m) <= actions_gateway_quota_retries_exhausted_total
+                      or resets(actions_gateway_quota_retries_exhausted_total[5m]) > 0
+                  )
               )
               or increase(actions_gateway_quota_retries_exhausted_total[5m])
             ) > 0
@@ -275,13 +293,20 @@ spec:
         # (assigned) flowing while supply (provisioned) is flat. A listener whose poll keeps failing is assigned nothing, which this
         # cannot see; ActionsGatewayMessagePollFailing covers that case, and
         # ActionsGatewayScaleSetNoSession covers a session that never opens.
+        #
+        # The supply arm also trusts the assigned counter for a restart: a
+        # provisioned count back at its old value hides its own reset, and a
+        # set that is provisioning would page.
         - alert: ActionsGatewayScaleSetProvisioningStalled
           expr: |
             (
               sum by (namespace, runner_set) (
                 (
                   actions_gateway_scaleset_jobs_assigned_total
-                    unless last_over_time(actions_gateway_scaleset_jobs_assigned_total[1h] offset 15m)
+                    unless (
+                      last_over_time(actions_gateway_scaleset_jobs_assigned_total[1h] offset 15m) <= actions_gateway_scaleset_jobs_assigned_total
+                        or resets(actions_gateway_scaleset_jobs_assigned_total[15m]) > 0
+                    )
                 )
                 or increase(actions_gateway_scaleset_jobs_assigned_total[15m])
               ) > 0
@@ -291,7 +316,10 @@ spec:
               sum by (namespace, runner_set) (
                 (
                   actions_gateway_scaleset_jobs_provisioned_total
-                    unless last_over_time(actions_gateway_scaleset_jobs_provisioned_total[1h] offset 15m)
+                    unless (
+                      last_over_time(actions_gateway_scaleset_jobs_provisioned_total[1h] offset 15m) <= actions_gateway_scaleset_jobs_provisioned_total
+                        unless actions_gateway_scaleset_jobs_assigned_total < last_over_time(actions_gateway_scaleset_jobs_assigned_total[1h] offset 15m)
+                    )
                 )
                 or increase(actions_gateway_scaleset_jobs_provisioned_total[15m])
               ) > 0
@@ -404,7 +432,10 @@ spec:
               (
                 (
                   actions_gateway_scaleset_jobs_assigned_total
-                    unless last_over_time(actions_gateway_scaleset_jobs_assigned_total[1h] offset 1h)
+                    unless (
+                      last_over_time(actions_gateway_scaleset_jobs_assigned_total[1h] offset 1h) <= actions_gateway_scaleset_jobs_assigned_total
+                        or resets(actions_gateway_scaleset_jobs_assigned_total[1h]) > 0
+                    )
                 )
                 or increase(actions_gateway_scaleset_jobs_assigned_total[1h])
               ) > 0
@@ -460,7 +491,10 @@ spec:
             sum by (namespace) (
               (
                 actions_gateway_token_refresh_errors_total
-                  unless last_over_time(actions_gateway_token_refresh_errors_total[1h] offset 1h)
+                  unless (
+                    last_over_time(actions_gateway_token_refresh_errors_total[1h] offset 1h) <= actions_gateway_token_refresh_errors_total
+                      or resets(actions_gateway_token_refresh_errors_total[1h]) > 0
+                  )
               )
               or increase(actions_gateway_token_refresh_errors_total[1h])
             )
