@@ -26,7 +26,7 @@ python3 scripts/docs/queue.py render --group release
 ```
 
 `--capacity W` slices the ungated remainder into consecutive releases of at most `W` session-equivalents, in rank order.
-Gate-labelled rows are commitments, so they ride above the line and do not consume it.
+Gate-labelled rows are already planned for a release, so they ride above the line and do not consume it.
 
 ```bash
 python3 scripts/docs/queue.py render --group release --capacity 80
