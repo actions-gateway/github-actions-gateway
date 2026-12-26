@@ -318,7 +318,7 @@ Full setup + evidence: [the campaign plan](q243-q245-q230-live-validation-campai
 
 ## The 50-address limit, measured (2026-12-25)
 
-**GKE did not enforce its documented limit of 50 addresses per policy.** A single policy kept 119 addresses open, and still refused every host it did not list.
+**GKE did not enforce its documented limit of 50 addresses per policy.** A single policy kept 119 addresses open, and still refused the unlisted hosts it was tried against.
 
 The cluster was a throwaway: GKE `1.36.6-gke.1146000`, regular channel, one `e2-standard-2` node, created with `--enable-dataplane-v2 --enable-fqdn-network-policy --enable-ip-alias`.
 There was no GMC.

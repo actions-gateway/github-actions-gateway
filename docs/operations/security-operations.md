@@ -926,7 +926,7 @@ Reasoning and the pre-upgrade check: [the removal notice](v1alpha1-deprecation.m
 > **The `gke` backend is additive-allow, so the base NetworkPolicy is load-bearing.** Unlike Cilium/Calico policies (which are self-default-denying), a GKE `FQDNNetworkPolicy` only *adds* an allow — it is a union with any NetworkPolicy on the same pod, not a default-deny.
 > GAG's fail-closed guarantee therefore depends on the base standard NetworkPolicy (always emitted, GitHub-CIDR rule dropped in FQDN mode) staying present: the FQDN object widens the union to permit GitHub, and if it is absent or unenforced, GitHub egress stays denied by the base NP.
 > **On `gke`, the policy can pass a limit GKE documents, and GKE 1.36.6 did not enforce it.** GKE documents a maximum of 50 IP addresses per `FQDNNetworkPolicy` ([requirements and limitations](https://cloud.google.com/kubernetes-engine/docs/how-to/fqdn-network-policies), read 2026-12-25), and GitHub's 140 storage accounts with its four other fixed hosts resolved to 52.
-> On a live cluster that day, one policy kept 119 addresses open and still refused every host it did not list ([the measurement](../plan/q245-fqdn-intent-backend-split.md#the-50-address-limit-measured-2026-12-25)).
+> On a live cluster that day, one policy kept 119 addresses open and still refused the unlisted hosts it was tried against ([the measurement](../plan/q245-fqdn-intent-backend-split.md#the-50-address-limit-measured-2026-12-25)).
 > Another GKE version may enforce the limit.
 > If connections to listed GitHub hosts start failing on `gke`, move the pool to `egressPolicyMode: CIDR`.
 
