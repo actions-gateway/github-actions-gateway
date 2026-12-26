@@ -226,7 +226,7 @@ No Q242 code changes; the split only renames the intent the CEL rule keys on (`F
 ### `gke` caveats (to document in operator docs)
 
 - **50-IP resolution ceiling per `FQDNNetworkPolicy`, 100-IP quota per hostname** ([GKE's limits](https://cloud.google.com/kubernetes-engine/docs/how-to/fqdn-network-policies), re-read 2026-12-25; this plan first read the 50 as per FQDN).
-  The policy names GitHub's published storage accounts, which resolved to 48 addresses that day, so with the other GitHub hosts it can reach the ceiling; if enforcement caps there, some blob egress may be dropped intermittently.
+  The policy names GitHub's published storage accounts, which with the four other fixed hosts resolved to 52 addresses that day, so it can exceed the ceiling; if enforcement caps there, some GitHub egress may be dropped intermittently ([Q1517](../queue/Q1517.md)).
   This is the same "DNS-based allowlisting is inherently leaky" fragility Q242 documented — reinforce the **in-cluster caching mirror** as the robust path and reserve FQDN egress for what a mirror can't proxy.
   **(to be validated on a real GKE cluster.)**
 - **`v1alpha1`, managed, GKE-version-gated** (1.26.4-gke.500+ / 1.27.1-gke.400+, Dataplane V2, `--enable-fqdn-network-policy`, kube-dns or Cloud DNS).

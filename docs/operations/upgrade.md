@@ -344,6 +344,8 @@ Check too that the GMC can reach `api.github.com`; if it never can, list GitHub'
 - A pool that sets `destinationFQDNs` or `destinationCIDRs` rolls its proxy pods at the upgrade, once or twice, and again whenever GitHub's list changes.
 - `EgressRulesStale`, its gauge and its alert now cover FQDN-mode pools.
   They used to read `False` always.
+- On the `gke` backend, the policy can now name more addresses than GKE documents as its limit, and the effect is not measured.
+  Watch those pools for refused connections to GitHub, and read [the limit](security-operations.md#expressing-github-egress-by-fqdn-the-egresspolicymode-opt-in) first.
 
 **If uploads fail afterwards,** [find the refused account](troubleshooting.md#uploads-to-azure-blob-storage-fail-on-an-fqdn-mode-pool) and add it to `additionalGithubBlobHosts`.
 To restore the old behaviour for the whole cluster, set `githubBlobEgress: Wildcard`, which reopens the route to every storage account.

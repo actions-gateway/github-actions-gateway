@@ -926,9 +926,9 @@ Reasoning and the pre-upgrade check: [the removal notice](v1alpha1-deprecation.m
 > **The `gke` backend is additive-allow, so the base NetworkPolicy is load-bearing.** Unlike Cilium/Calico policies (which are self-default-denying), a GKE `FQDNNetworkPolicy` only *adds* an allow — it is a union with any NetworkPolicy on the same pod, not a default-deny.
 > GAG's fail-closed guarantee therefore depends on the base standard NetworkPolicy (always emitted, GitHub-CIDR rule dropped in FQDN mode) staying present: the FQDN object widens the union to permit GitHub, and if it is absent or unenforced, GitHub egress stays denied by the base NP.
 > **`gke`-backend enforcement is not yet live-validated on a real GKE cluster** (see the Q245 plan's live-validation follow-up); also note that GKE documents a maximum of 50 IP addresses that one `FQDNNetworkPolicy` can resolve to, and 100 per hostname ([requirements and limitations](https://cloud.google.com/kubernetes-engine/docs/how-to/fqdn-network-policies), read 2026-12-25).
-> GitHub's 140 storage accounts alone resolved to 48 addresses that day, before `github.com` and the rest, so a busy pool can meet the limit, and what GKE does there is not measured.
-> The wildcard admits the same accounts and more, so it is not known to help.
-> If uploads fail intermittently on `gke`, move the pool to `egressPolicyMode: CIDR`.
+> The policy names GitHub's 140 storage accounts, which with its four other fixed hosts resolved to 52 addresses that day, so it can exceed the limit.
+> GKE does not document what happens then, or whether a name counts before a pod looks it up, and neither is measured here.
+> If connections to GitHub fail intermittently on `gke`, move the pool to `egressPolicyMode: CIDR`, or set [`githubBlobEgress: Wildcard`](#which-azure-storage-accounts-are-admitted), which names one pattern in place of the 140 accounts.
 
 **Secure-by-default guarantee.** Selecting an FQDN mode can never weaken egress: the standard NetworkPolicy still default-denies GitHub egress, so if the CNI-native policy is absent or unenforced, GitHub egress is denied rather than wide-open.
 Confirm your CNI actually enforces DNS-based egress before relying on it (see the [network isolation validation](../design/network-architecture.md#how-to-validate-network-isolation) procedure).

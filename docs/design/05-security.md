@@ -511,7 +511,7 @@ The CONNECT allowlist exists on any pool with extra destinations, so a `CIDR`-mo
 On 2026-12-25 the 140 names resolved to 48 distinct IPv4 addresses, so a worker that connects to one of those addresses directly passes the policy whichever account it asks for.
 On a pool with the CONNECT allowlist, the proxy refuses a CONNECT to such an address or to another account's name; it cannot see the account named inside TLS.
 
-Not measured: how often GitHub adds an account, how a GKE `FQDNNetworkPolicy` behaves with this many names, and whether any runner feature writes to an account outside the list.
+Not measured: how often GitHub adds an account, how a GKE `FQDNNetworkPolicy` behaves with this many names (they can exceed its documented 50 addresses, Q1517), and whether any runner feature writes to an account outside the list.
 An [in-cluster mirror](network-architecture.md#worker-egress-to-allowlisted-non-github-destinations-opt-in-q242-g1) shrinks the residual further, by covering what jobs fetch.
 
 ### The registry read behind `RunnerVersionTooOld`
