@@ -484,7 +484,7 @@ GitHub serves Actions from Azure, and the ranges it publishes for Actions are Az
 Direct mode and the CIDR-mode proxy admit them, so there a compromised worker (malicious dependency, job RCE) can send data on 443 to an endpoint its attacker rents on Azure, and the GitHub-only description of the default posture holds for hostnames, not for addresses.
 The FQDN backends admit GitHub's own storage accounts by name, which narrows the residual to other customers' accounts on the same storage clusters.
 
-The bound, read from GitHub's `/meta` and Microsoft's published service tags on 2026-11-12 ([Q1253 plan](../plan/q1253-azure-egress-residual.md#what-public-data-settles)), IPv4 only:
+The bound, read from GitHub's `/meta` and Microsoft's published service tags on 2026-11-12 ([Q1253 plan](../plan/archive/q1253-azure-egress-residual.md#what-public-data-settles)), IPv4 only:
 
 - The `actions` key holds 28.6 million IPv4 addresses, 99.95% of them inside Azure's `AzureCloud` tag, and about 44% of that tag.
 - In 14 regions, East US, East US 2, Central US, West US 2 and West Europe among them, at least 97% of the region's public address space is admitted in direct and CIDR mode, so anything rented there is reachable.
