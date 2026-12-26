@@ -1,6 +1,8 @@
 package controller
 
 import (
+	"math/bits"
+
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 
@@ -75,6 +77,8 @@ func applySizingProfile(template corev1.PodTemplateSpec, sizing *v2.WorkerSizing
 			setResource(&c.Resources, corev1.ResourceCPU, cpu, cpu)
 			setResource(&c.Resources, corev1.ResourceMemory, mem, mem)
 		}
+		// Requests only: a memory limit cut below the observed peak kills the job.
+		holdAllRequests(&out.Spec)
 	case v2.SizingProfileThroughput:
 		headroom := int64(defaultThroughputHeadroomPercent)
 		if sizing.LimitHeadroomPercent != nil {
@@ -83,12 +87,11 @@ func applySizingProfile(template corev1.PodTemplateSpec, sizing *v2.WorkerSizing
 		for i := range out.Spec.Containers {
 			c := &out.Spec.Containers[i]
 			rec := recommendationFor(recs, c.Name)
-			// Requests from the history; no CPU limit so jobs burst; memory
-			// limit = observed peak × headroom, clamped like a request and at the
-			// pod's limit, and never below the request. The peak is the job's own, so an unclamped limit could
-			// climb by the headroom factor each generation.
+			// No CPU limit, so jobs burst. The memory limit is clamped like a request
+			// because the peak is the job's own: unclamped, it could climb by the
+			// headroom factor each generation.
 			cpuReq := clampQuantity(rec.Requests[corev1.ResourceCPU], sizing, corev1.ResourceCPU)
-			memReq := clampQuantity(rec.Requests[corev1.ResourceMemory], sizing, corev1.ResourceMemory)
+			memReq := capAtPodLimit(clampQuantity(rec.Requests[corev1.ResourceMemory], sizing, corev1.ResourceMemory), &out.Spec, corev1.ResourceMemory)
 			memPeak := rec.ObservedPeak[corev1.ResourceMemory]
 			memLimit := capAtPodLimit(clampQuantity(scaleQuantity(corev1.ResourceMemory, memPeak, headroom), sizing, corev1.ResourceMemory),
 				&out.Spec, corev1.ResourceMemory)
@@ -99,6 +102,7 @@ func applySizingProfile(template corev1.PodTemplateSpec, sizing *v2.WorkerSizing
 			delete(c.Resources.Limits, corev1.ResourceCPU)
 			setResource(&c.Resources, corev1.ResourceMemory, memReq, memLimit)
 		}
+		holdAllRequests(&out.Spec)
 	}
 	return *out
 }
@@ -150,6 +154,8 @@ func applyNodeShare(spec *corev1.PodSpec, sizing *v2.WorkerSizing) {
 				c.Resources.Requests = corev1.ResourceList{}
 			}
 			c.Resources.Requests[res] = q
+			holdRequestsToPodLevel(spec, res, func(name string) bool { return name == provisioner.WorkerContainerName })
+			q = c.Resources.Requests[res]
 			// A template limit below the derived request would be rejected at
 			// admission; lift it to the request rather than provision a pod
 			// the apiserver refuses.
@@ -209,6 +215,60 @@ func capAtPodLimit(q resource.Quantity, spec *corev1.PodSpec, name corev1.Resour
 		return lim
 	}
 	return q
+}
+
+// holdAllRequests is holdRequestsToPodLevel for a profile that derives the CPU and memory
+// request of every container.
+func holdAllRequests(spec *corev1.PodSpec) {
+	for _, res := range []corev1.ResourceName{corev1.ResourceCPU, corev1.ResourceMemory} {
+		holdRequestsToPodLevel(spec, res, func(string) bool { return true })
+	}
+}
+
+// holdRequestsToPodLevel lowers the requests for name of the containers derived names,
+// each by the same factor, until together they fit what spec's pod-level resources leave
+// them. It overrides minRequests: the API server refuses a pod past that room.
+func holdRequestsToPodLevel(spec *corev1.PodSpec, name corev1.ResourceName, derived func(container string) bool) {
+	room, ok := provisioner.PodLevelRequestRoom(spec, name, derived)
+	if !ok {
+		return
+	}
+	var sum resource.Quantity
+	for i := range spec.Containers {
+		if derived(spec.Containers[i].Name) {
+			sum.Add(spec.Containers[i].Resources.Requests[name])
+		}
+	}
+	if sum.Cmp(room) <= 0 {
+		return
+	}
+	if room.Sign() < 0 {
+		room = resource.Quantity{Format: room.Format}
+	}
+	for i := range spec.Containers {
+		if c := &spec.Containers[i]; derived(c.Name) {
+			c.Resources.Requests[name] = shareOf(name, c.Resources.Requests[name], room, sum)
+		}
+	}
+}
+
+// shareOf returns room × q ÷ sum, for q <= sum. It rounds down so that the shares never
+// add up past room: CPU to the millicore, memory to 1Mi where the share is that large.
+func shareOf(name corev1.ResourceName, q, room, sum resource.Quantity) resource.Quantity {
+	// 128-bit, because the product of two memory sizes overflows an int64.
+	mulDiv := func(a, b, c int64) int64 {
+		hi, lo := bits.Mul64(uint64(a), uint64(b))
+		quo, _ := bits.Div64(hi, lo, uint64(c))
+		return int64(quo)
+	}
+	if name == corev1.ResourceCPU {
+		return *resource.NewMilliQuantity(mulDiv(q.MilliValue(), room.MilliValue(), sum.MilliValue()), resource.DecimalSI)
+	}
+	share := mulDiv(q.Value(), room.Value(), sum.Value())
+	if share >= 1<<20 {
+		share = roundDownMi(share)
+	}
+	return *resource.NewQuantity(share, resource.BinarySI)
 }
 
 // scaleQuantity returns q × percent/100. CPU scales in millicores; memory in

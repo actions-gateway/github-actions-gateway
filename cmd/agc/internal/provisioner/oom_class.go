@@ -131,12 +131,7 @@ func nextMemoryLimit(killed resource.Quantity, policy MemoryRetryPolicy) resourc
 
 // podLevelMemoryRoom is the most memory limit the template's pod-level resources admit
 // for container: the pod's limit, since each container's must be at or below it, and,
-// where the request follows the limit, the pod's request less every other running
-// container's, since their requests together must be at or below it (Kubernetes
-// v1.35.5, validatePodResourceConsistency). A template with a pod limit and no pod
-// request gets one defaulted to the containers' sum, which must be at or below that
-// limit, so the limit stands in for it. It reads the template, not a pod the API
-// server returned, whose pod request is that default. ok is false where neither
+// where the request follows the limit, PodLevelRequestRoom. ok is false where neither
 // bounds it.
 func podLevelMemoryRoom(spec *corev1.PodSpec, container string, requestsFollow bool) (room resource.Quantity, ok bool) {
 	if spec.Resources == nil {
@@ -146,23 +141,44 @@ func podLevelMemoryRoom(spec *corev1.PodSpec, container string, requestsFollow b
 	if !requestsFollow {
 		return room, ok
 	}
-	podRequest, set := spec.Resources.Requests[corev1.ResourceMemory]
-	if !set {
-		podRequest, set = room, ok
-	}
+	left, set := PodLevelRequestRoom(spec, corev1.ResourceMemory, func(name string) bool { return name == container })
 	if !set {
 		return room, ok
 	}
-	left := podRequest.DeepCopy()
+	if !ok || left.Cmp(room) < 0 {
+		return left, true
+	}
+	return room, true
+}
+
+// PodLevelRequestRoom is what the template's pod-level resources leave for the requests
+// of the containers sized names, together: the pod's request less every other running
+// container's, since the API server refuses a pod whose containers request more
+// (Kubernetes v1.35.5, validatePodResourceConsistency). A pod limit stands in for an
+// unset pod request, which defaults to the containers' sum and must be at or below that
+// limit. Pass the template, not a pod the API server returned, whose pod request is that
+// default. It can be negative; ok is false where the template sets neither.
+func PodLevelRequestRoom(spec *corev1.PodSpec, res corev1.ResourceName, sized func(container string) bool) (room resource.Quantity, ok bool) {
+	if spec.Resources == nil {
+		return resource.Quantity{}, false
+	}
+	pod, ok := spec.Resources.Requests[res]
+	if !ok {
+		pod, ok = spec.Resources.Limits[res]
+	}
+	if !ok {
+		return resource.Quantity{}, false
+	}
+	room = pod.DeepCopy()
 	subtract := func(r corev1.ResourceRequirements) {
-		if q, has := r.Requests[corev1.ResourceMemory]; has {
-			left.Sub(q)
-		} else if q, has := r.Limits[corev1.ResourceMemory]; has {
-			left.Sub(q)
+		if q, has := r.Requests[res]; has {
+			room.Sub(q)
+		} else if q, has := r.Limits[res]; has {
+			room.Sub(q)
 		}
 	}
 	for i := range spec.Containers {
-		if spec.Containers[i].Name != container {
+		if !sized(spec.Containers[i].Name) {
 			subtract(gapFilledResources(&spec.Containers[i]))
 		}
 	}
@@ -170,9 +186,6 @@ func podLevelMemoryRoom(spec *corev1.PodSpec, container string, requestsFollow b
 		if IsNativeSidecar(&spec.InitContainers[i]) {
 			subtract(spec.InitContainers[i].Resources)
 		}
-	}
-	if !ok || left.Cmp(room) < 0 {
-		return left, true
 	}
 	return room, true
 }

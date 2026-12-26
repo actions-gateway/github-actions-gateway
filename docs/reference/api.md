@@ -1119,7 +1119,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `profile` _string_ | Profile selects the sizing behavior; see the SizingProfile* constants. | Static | Enum: [Static Binpack Throughput NodeShare]<br />Optional: \{\} |
+| `profile` _string_ | Profile selects the sizing behavior; see the SizingProfile* constants. Where the template sets pod-level resources, every profile's derived values are held to them, below minRequests if need be: the containers' requests together must fit within the pod's. | Static | Enum: [Static Binpack Throughput NodeShare]<br />Optional: \{\} |
 | `limitHeadroomPercent` _integer_ | LimitHeadroomPercent (Throughput only) scales the observed per-job memory peak into the derived memory limit: limit = peak × percent / 100. Defaults to 150 (the dogfood-validated OOM-headroom band, rounded up for the burst-friendly profile). Memory only — no CPU limit is ever derived. |  | Maximum: 1000<br />Minimum: 100<br />Optional: \{\} |
 | `nodeShare` _[NodeShareSizing](#nodesharesizing)_ | NodeShare declares the per-node envelope the NodeShare profile divides. Required when (and only meaningful when) profile is NodeShare. |  | Optional: \{\} |
 | `minRequests` _[ResourceList](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#resourcelist-v1-core)_ | MinRequests / MaxRequests clamp every derived cpu/memory request (and the limits that track them) within an operator-set floor/ceiling, bounding how far a skewed usage history can push the derived values. Keys other than cpu and memory are ignored. |  | Optional: \{\} |
