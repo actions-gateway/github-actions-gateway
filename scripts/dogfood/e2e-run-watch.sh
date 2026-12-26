@@ -50,11 +50,10 @@ E2E_RUN_WATCH_TIMEOUT_RC=124
 now() { date +%s; }
 
 # heartbeat_lines — filter a job log on stdin to the heartbeat lines the e2e
-# suite emits, stripping the runner's leading ISO timestamp. Matching the
-# literal marker rather than parsing the log's structure keeps this indifferent
-# to everything else in it.
+# suite emits, stripping the runner's leading ISO timestamp and any control
+# characters, so log content cannot drive the operator's terminal.
 heartbeat_lines() {
-	grep -o '\[e2e t+.*' || true
+	{ grep -o '\[e2e t+.*' || true; } | LC_ALL=C tr -d '\000-\010\013-\037\177'
 }
 
 # lines_after N — print the lines of stdin beyond the first N. The log endpoint
@@ -94,19 +93,26 @@ e2e_job_ids() {
 		--jq ".jobs[] | select(.name | contains(\"${E2E_JOB_FILTER}\")) | .id" 2>/dev/null || true
 }
 
-# collect_heartbeats JOB_IDS — every heartbeat line currently in those jobs'
-# logs, in order. A fetch failure yields nothing rather than aborting: a
-# transient API error must not kill an hour-long gate.
+# fetch_job_log JOB_ID — the job's log on stdout. It always succeeds, so a
+# failed fetch cannot kill the gate, and warns on stderr unless the failure is
+# the 404 of a log GitHub is not serving yet.
 #
-# The `|| true` is what makes that true. The logs endpoint 404s for a job that
-# is queued — the normal state for the minutes between the job appearing and a
-# runner picking it up — and under `pipefail` that status propagates out of the
-# pipe, out of the `all="$(…)"` assignment, and into `set -e`. Redirecting
-# stderr hides the message, not the status.
+# --allow-escape-sequences: without it gh writes nothing for a log holding
+# escapes and exits 1 (gh 2.103.3).
+fetch_job_log() {
+	local err
+	# stderr into err, stdout through fd 3 to the caller.
+	if ! { err="$(gh api --allow-escape-sequences "repos/${REPO}/actions/jobs/$1/logs" 2>&1 1>&3)"; } 3>&1; then
+		[[ "${err}" == *"HTTP 404"* ]] || echo "warning: could not read the log of job $1: ${err}" >&2
+	fi
+}
+
+# collect_heartbeats JOB_IDS — every heartbeat line currently in those jobs'
+# logs, in order.
 collect_heartbeats() {
 	local job_id
 	for job_id in $1; do
-		{ gh api "repos/${REPO}/actions/jobs/${job_id}/logs" 2>/dev/null || true; } | heartbeat_lines
+		fetch_job_log "${job_id}" | heartbeat_lines
 	done
 }
 

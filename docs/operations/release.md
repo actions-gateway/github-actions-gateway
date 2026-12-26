@@ -640,6 +640,7 @@ When that happens the gate relays job-level progress off the run record instead,
 ```
 
 A `[e2e run]` line means the log is unreadable, not that anything is wrong; it is replaced by the spec heartbeat the moment one arrives.
+A `warning: could not read the log of job …` line names a fetch that failed for another reason than the log not being served yet; the gate carries on.
 The run URL is printed before the watch begins if you would rather follow it in a browser.
 When the e2e leg finishes — pass **or fail** — the run's JUnit report is rendered into your terminal: counts, every failing spec with its message, and the ten slowest specs.
 A red gate names the specs that failed without you having to open the run.

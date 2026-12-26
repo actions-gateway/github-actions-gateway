@@ -147,6 +147,43 @@ want_eq 'one job 404ing keeps the other job'\''s heartbeats' 3 \
 	"$(printf '%s\n' "$got" | grep -c .)"
 want_eq 'a partial failure exits clean' 0 "$rc"
 
+echo
+echo '== a log holding terminal escapes is read, and its escapes are not relayed =='
+# gh refuses such a log unless told to allow it, writing nothing.
+gh() {
+	if [[ "$*" != *--allow-escape-sequences* ]]; then
+		echo 'the response contains terminal escape sequences' >&2
+		return 1
+	fi
+	printf '2026-08-02T14:20:14Z \033[38;5;10m*\033[0m[e2e t+0:14] 1/2 specs \033]0;title\007\r\n'
+}
+got="$(collect_heartbeats '1' 2>"${WORK}/fetch.err")"
+want_eq 'the heartbeat arrives without control characters' \
+	'[e2e t+0:14] 1/2 specs ]0;title' "$got"
+want_eq 'a successful fetch says nothing on stderr' '' "$(<"${WORK}/fetch.err")"
+
+echo
+echo '== a failed fetch is reported, except for a log not served yet =='
+gh() {
+	echo '<Error><Code>BlobNotFound</Code></Error>'
+	echo 'gh: HTTP 404' >&2
+	return 1
+}
+got="$(collect_heartbeats '1' 2>"${WORK}/fetch.err")"
+want_eq 'a 404 relays nothing' '' "$got"
+want_eq 'a 404 is silent' '' "$(<"${WORK}/fetch.err")"
+
+gh() {
+	echo 'unknown flag: --allow-escape-sequences' >&2
+	return 1
+}
+rc=0
+got="$(collect_heartbeats '7' 2>"${WORK}/fetch.err")" || rc=$?
+want_eq 'another failure does not fail the watcher' 0 "$rc"
+want_eq 'another failure is named on stderr' \
+	'warning: could not read the log of job 7: unknown flag: --allow-escape-sequences' \
+	"$(<"${WORK}/fetch.err")"
+
 unset -f gh
 
 echo
