@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1439/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1546/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Deprecate the four condition reasons nothing sets - GitHub Actions Gateway</title>
+        <title>Delete the four deprecated condition reasons at v3.0.0 - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#deprecate-the-four-condition-reasons-nothing-sets" class="md-skip">
+        <a href="#delete-the-four-deprecated-condition-reasons-at-v300" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Deprecate the four condition reasons nothing sets
+              Delete the four deprecated condition reasons at v3.0.0
             
           </span>
         </div>
@@ -2779,21 +2779,17 @@
   
 
 
-<h1 id="deprecate-the-four-condition-reasons-nothing-sets">Deprecate the four condition reasons nothing sets<a class="headerlink" href="#deprecate-the-four-condition-reasons-nothing-sets" title="Permanent link">&para;</a></h1>
-<p><code>ReasonAgentProvisioningFailed</code>, <code>ReasonListenerStartFailed</code>, <code>ReasonVersionAccepted</code> and <code>ReasonVersionTooOld</code> are exported from <code>api/apiconditions</code> and re-exported from <code>api/v2</code>, and no non-test Go code sets any of them.
-Measured 2026-11-29 at <code>06e3e18da</code> by searching <code>api/</code>, <code>cmd/</code> and <code>devtools/</code> for each identifier: the first two appear only at their declaration and alias, and the other two additionally in tests alone.
-A search by string value was run separately by the session that reviewed the <code>api/</code> comment sweep and found the same.</p>
-<p>Their doc comments describe the classic listener and the agent pool, which the scale-set tier replaced; the comment sweep corrected those sentences only in blocks it was already editing, so some still read as current.
-<a href="../Q1272/">Q1272</a> already records the false comments on the two version reasons, and removes the classic code those four described.
-It does not say what happens to the constants, so do this before that removal reaches <code>api/apiconditions</code>, or inside it.</p>
-<p><strong>Decided 2026-12-26: deprecate the four now, and delete them at <code>v3.0.0</code>.</strong> They are exported API in a module other code can import, so removing one is a breaking Go change even though no CRD schema moves (<a href="../../development/api-review/">api-review.md</a>).</p>
-<ul>
-<li><strong>Now:</strong> a <code>Deprecated:</code> line on each declaration and <code>api/v2</code> alias naming <code>v3.0.0</code> as the removal, and their comments rewritten to say nothing sets them.</li>
-<li><strong>At <code>v3.0.0</code>:</strong> the declarations, the aliases, and the tests that use <code>ReasonVersionTooOld</code> and <code>ReasonVersionAccepted</code> as fixtures.
-  Nothing under <code>docs/operations/</code> or <code>docs/reference/</code> names the four; a search on 2026-11-29 finds only the unrelated <code>ScaleSetListenerStartFailed</code> event and the <code>RunnerVersionTooOld</code> condition type.
-  Check first whether a persisted condition on a live cluster can still carry one of these reasons; a controller that no longer knows the reason must still clear it.</li>
-</ul>
-<p><strong>Done when</strong> the four are marked deprecated and a deferred row holds the <code>v3.0.0</code> deletion.</p>
+<h1 id="delete-the-four-deprecated-condition-reasons-at-v300">Delete the four deprecated condition reasons at v3.0.0<a class="headerlink" href="#delete-the-four-deprecated-condition-reasons-at-v300" title="Permanent link">&para;</a></h1>
+<p><strong>Decision:</strong> a <code>docs/plan/</code> doc scopes <code>v3.0.0</code>.</p>
+<p><code>ReasonAgentProvisioningFailed</code>, <code>ReasonListenerStartFailed</code>, <code>ReasonVersionTooOld</code> and <code>ReasonVersionAccepted</code> carry <code>Deprecated:</code> lines naming <code>v3.0.0</code>; nothing sets them.
+Removing an exported name from the <code>api</code> module is a breaking Go change, so it waits for the major version (<a href="../../development/api-review/">api-review.md</a>).</p>
+<p>Delete the declarations in <code>api/apiconditions</code>, the <code>api/v2</code> aliases, and the <code>//nolint:staticcheck</code> uses in the AGC and GMC controller tests.
+The <code>devtools/docs/eventreasons</code> test spells two of the names inside a source fixture it parses, so it compiles without them.</p>
+<p>A live cluster can still hold one of these strings in a condition the classic tier wrote, and no controller needs the constant to clear it.
+Read from the code on 2026-12-27, not from a cluster: conditions are keyed by type, every write replaces the reason, and nothing compares a condition's reason against any of the four.
+<code>Ready</code> is rewritten by the next RunnerSet reconcile that reaches a status write.
+<code>RunnerVersionTooOld</code> is rewritten only once the set's references resolve, so a set whose template or proxy never resolves keeps a classic-era reason and status.</p>
+<p>Q1439 deprecated the four and is complete; this row holds only the deletion.</p>
 
 
 
