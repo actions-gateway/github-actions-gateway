@@ -2224,6 +2224,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#action-required-if-the-cache-or-mirrors-from-deploy-share-nodes-with-workers-they-now-keep-off-worker-nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Action required if the cache or mirrors from deploy/ share nodes with workers: they now keep off worker nodes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-if-a-runnersets-prioritytiers-do-not-ascend-the-list-is-now-rejected" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5002,6 +5013,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#action-required-if-the-cache-or-mirrors-from-deploy-share-nodes-with-workers-they-now-keep-off-worker-nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Action required if the cache or mirrors from deploy/ share nodes with workers: they now keep off worker nodes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-if-a-runnersets-prioritytiers-do-not-ascend-the-list-is-now-rejected" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6273,6 +6295,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#action-required-if-you-alert-on-or-chart-the-classic-acquisition-series-they-are-no-longer-exported">Action required if you alert on or chart the classic acquisition series: they are no longer exported</a></li>
 <li><a href="#action-required-if-a-runnerset-runs-fork-pull-request-jobs-they-are-now-refused">Action required if a RunnerSet runs fork pull request jobs: they are now refused</a></li>
 <li><a href="#action-required-if-controllers-and-workers-share-nodes-the-controllers-now-keep-off-worker-nodes">Action required if controllers and workers share nodes: the controllers now keep off worker nodes</a></li>
+<li><a href="#action-required-if-the-cache-or-mirrors-from-deploy-share-nodes-with-workers-they-now-keep-off-worker-nodes">Action required if the cache or mirrors from deploy/ share nodes with workers: they now keep off worker nodes</a></li>
 <li><a href="#action-required-if-a-runnersets-prioritytiers-do-not-ascend-the-list-is-now-rejected">Action required if a RunnerSet's priorityTiers do not ascend: the list is now rejected</a></li>
 <li><a href="#action-required-if-a-query-reads-tier-on-a-disruption-series-the-label-is-gone">Action required if a query reads tier on a disruption series: the label is gone</a></li>
 <li><a href="#action-required-if-spectracingendpoint-does-not-parse-as-a-url-the-value-is-now-rejected">Action required if spec.tracing.endpoint does not parse as a URL: the value is now rejected</a></li>
@@ -7110,6 +7133,15 @@ Use it on a single-node cluster, or until a separate worker pool exists.</p>
 </ul>
 <p><code>ActionsGateway.spec.scheduling</code> and <code>EgressProxy.spec.scheduling</code> cannot remove the term: it is appended after them.
 The chart's <code>affinity</code> value cannot remove it either, for the same reason.</p>
+<h3 id="action-required-if-the-cache-or-mirrors-from-deploy-share-nodes-with-workers-they-now-keep-off-worker-nodes">Action required if the cache or mirrors from <code>deploy/</code> share nodes with workers: they now keep off worker nodes<a class="headerlink" href="#action-required-if-the-cache-or-mirrors-from-deploy-share-nodes-with-workers-they-now-keep-off-worker-nodes" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> anyone who applies the <code>actions/cache</code> server, the registry mirrors, Athens or the Dragonfly scheduler and seed peer from <code>deploy/</code>, on a cluster where those pods can share a node with workers.
+A <code>helm upgrade</code> does not touch them; the change arrives when you next apply the manifests from this release.</p>
+<p><strong>What changed.</strong> Each of those Deployments now carries a required pod anti-affinity against worker pods in every namespace.
+A new pod that finds no node free of workers stays <code>Pending</code>, and each placed pod closes its node to new workers.
+The <code>actions/cache</code> server uses the <code>Recreate</code> strategy, so its old pod is already gone while the new one waits.
+The persistent mirror and Athens overlays keep the default rolling update on a <code>ReadWriteOnce</code> volume, so a replacement moved to another node may not attach it until you delete the old pod (inferred from the manifests, not tested).</p>
+<p><strong>Before you apply,</strong> run workers on their own pool (<a href="../security-operations/#recommended-separate-pools-for-the-control-plane-egress-and-workers">procedure</a>), or, on a cluster with one schedulable node, remove the term with the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/registry-mirror/README.md#keeping-off-worker-nodes">kustomize patch</a>.
+<code>controllerWorkerSeparation=none</code> does not remove it.</p>
 <h3 id="action-required-if-a-runnersets-prioritytiers-do-not-ascend-the-list-is-now-rejected">Action required if a <code>RunnerSet</code>'s <code>priorityTiers</code> do not ascend: the list is now rejected<a class="headerlink" href="#action-required-if-a-runnersets-prioritytiers-do-not-ascend-the-list-is-now-rejected" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> operators with a <code>RunnerSet</code> whose <code>spec.priorityTiers</code> thresholds are not strictly ascending, such as a tier at <code>threshold: 10</code> followed by one at <code>threshold: 5</code>, or two tiers at the same threshold.</p>
 <p><strong>What changed.</strong> The AGC gives each new worker the first tier whose threshold the active-pod count is still below, so a tier at or below an earlier one never received a pod.

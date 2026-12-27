@@ -7120,6 +7120,7 @@ It is fixed, and worth recognising if you are running an older release, where th
 <hr />
 <h2 id="gmc-agc-or-proxy-pod-stuck-pending-beside-workers">GMC, AGC or Proxy Pod Stuck Pending Beside Workers<a class="headerlink" href="#gmc-agc-or-proxy-pod-stuck-pending-beside-workers" title="Permanent link">&para;</a></h2>
 <p><strong>Symptoms.</strong> A GMC, AGC or egress proxy pod stays <code>Pending</code>, often straight after an upgrade, while the pod it replaces keeps running.
+So does a cache or registry mirror pod you applied from <code>deploy/</code>, though the <code>actions/cache</code> server's old pod is already gone.
 <code>kubectl describe pod</code> shows a <code>FailedScheduling</code> event with <code>node(s) didn't match pod anti-affinity rules</code>.</p>
 <p><strong>Cause.</strong> These pods carry a required pod anti-affinity against worker pods in every namespace, so they cannot be placed on a node that runs a worker.
 Every node that fits the pod is running at least one worker.
@@ -7134,6 +7135,8 @@ The rule exists because a worker escape reaches the credentials of every pod on 
 <li>Give workers a pool of their own, tainted, with workers pinned to it (<a href="../security-operations/#keep-gags-control-plane-off-worker-nodes">procedure</a>), so other nodes stay free for the controllers.</li>
 <li>On a cluster with one schedulable node, set the chart value <code>controllerWorkerSeparation: none</code>.
   This gives up the separation; <a href="../upgrade/#action-required-if-controllers-and-workers-share-nodes-the-controllers-now-keep-off-worker-nodes">upgrade notes</a> say what it costs.</li>
+<li>That chart value does not reach the cache or mirror pods.
+  On a cluster with one schedulable node, remove their term with the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/registry-mirror/README.md#keeping-off-worker-nodes">kustomize patch</a>.</li>
 </ul>
 <hr />
 <h2 id="worker-pods-stuck-pending">Worker Pods Stuck Pending<a class="headerlink" href="#worker-pods-stuck-pending" title="Permanent link">&para;</a></h2>
@@ -7144,7 +7147,7 @@ The rule exists because a worker escape reaches the credentials of every pod on 
 <li>Namespace <code>ResourceQuota</code> is exhausted — no pod slot, CPU request, or memory request available.</li>
 <li>No node has enough capacity for the pod's requested resources (GPU nodes may be at capacity).</li>
 <li><code>PriorityClass</code> referenced in <code>priorityTiers</code> does not exist.</li>
-<li>Every node that fits the pod runs a GMC, AGC or egress proxy pod, which keep workers off their nodes (the event says <code>node(s) didn't satisfy existing pods anti-affinity rules</code>).
+<li>Every node that fits the pod runs a GMC, AGC, egress proxy, cache or registry mirror pod, which keep workers off their nodes (the event says <code>node(s) didn't satisfy existing pods anti-affinity rules</code>).
   Pin workers to their own pool, or see <a href="#gmc-agc-or-proxy-pod-stuck-pending-beside-workers">the controller-side runbook</a>.</li>
 <li>Image pull is slow due to a large image on a cold node (expected; see SLO targets in <a href="../../design/appendix-a-capacity-slos/">Appendix A</a>).</li>
 </ul>

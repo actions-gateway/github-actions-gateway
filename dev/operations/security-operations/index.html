@@ -5049,7 +5049,7 @@ Workers that tolerate the pool's taint and set no selector still land on the sys
 That node choice is what makes the IP controllable, and <a href="#pinning-a-tenants-proxy-pool-to-its-egress-ip-specscheduling">Pinning a tenant's proxy pool to its egress IP</a> covers it, including the replica spread a small egress pool has to allow for.
 In direct-egress mode, with no proxy, the worker's own node picks the IP instead, so pin those workers to a per-tenant worker pool.</p>
 <p>Do not add the worker toleration to <code>ActionsGateway.spec.scheduling</code>, <code>EgressProxy.spec.scheduling</code>, the chart's <code>tolerations</code> value, or any cache or mirror, except a node-layer image client (<a href="#the-exception-node-layer-image-clients">below</a>).
-The cache and registry mirrors you install from <code>deploy/</code> have no anti-affinity term of their own, so on separate pools the taint and the worker pin are what keep them apart from workers.</p>
+The cache and registry mirrors you install from <code>deploy/</code> also carry their own anti-affinity term against workers (<a href="#fallback-for-a-shared-pool-anti-affinity-and-priority">below</a>).</p>
 <p>A tenant can set <code>spec.scheduling</code> on its own <code>ActionsGateway</code> and <code>EgressProxy</code> (<a href="#pinning-a-tenants-proxy-pool-to-its-egress-ip-specscheduling">why it is tenant-settable</a>), so a tenant can move its own AGC onto the worker pool or off the system pool.
 If tenants author those objects, enforce the placement at admission rather than trusting it.
 The <a href="../admission-policies/#governing-where-gag-pods-schedule">placement policy samples</a> pin <em>every</em> pod in a tenant namespace to one pool, which puts the tenant's AGC and proxy on the same nodes as its workers.
@@ -5079,6 +5079,8 @@ Both mechanisms below stay on with separate pools too, where they are a second l
 The scheduler enforces it from both sides: a controller is not placed on a node running a worker, and a new worker is not placed on a node running a controller.
 <code>ActionsGateway.spec.scheduling</code>, <code>EgressProxy.spec.scheduling</code> and the chart's <code>affinity</code> value cannot remove it, because the term is appended after them.
 The chart value <code>controllerWorkerSeparation: none</code> turns it off, for a cluster with one schedulable node; it then gives up this protection (<a href="../upgrade/#action-required-if-controllers-and-workers-share-nodes-the-controllers-now-keep-off-worker-nodes">upgrade notes</a>).</p>
+<p><strong>So do the cache and registry mirrors.</strong> The Deployments under <code>deploy/</code> for the <code>actions/cache</code> server, the registry mirrors, Athens and the Dragonfly scheduler and seed peer carry the same term in their manifests.
+The GMC flag does not reach them: on a cluster with one schedulable node, remove the term with a <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/registry-mirror/README.md#keeping-off-worker-nodes">kustomize patch</a>.</p>
 <p>A worker template that sets <code>nodeName</code>, or a <code>schedulerName</code> other than <code>default-scheduler</code>, would skip the scheduler that enforces the term.
 A namespaced <code>RunnerTemplate</code> may set neither: admission refuses both, and the AGC clears both from a worker built from a template stored earlier.
 A <code>ClusterRunnerTemplate</code> keeps both, so a platform that sets one there places those workers itself.</p>
@@ -5086,8 +5088,7 @@ A <code>ClusterRunnerTemplate</code> keeps both, so a platform that sets one the
 GAG keeps every AGC and egress proxy above every class a worker can reach, and refuses to start when the classes say otherwise (<a href="#the-controllers-outrank-every-worker-class">the controllers outrank every worker class</a>).</p>
 <p>A shared pool still leaves two gaps that separate pools close:</p>
 <ul>
-<li><strong>The cache and registry mirrors carry no anti-affinity term.</strong> You install them from <code>deploy/</code>, not through the GMC, so a worker can land on their nodes.</li>
-<li><strong>Controllers and workers compete for whole nodes.</strong> A node running any worker is closed to every controller, and the reverse, so a busy pool can leave a controller rollout <code>Pending</code>.</li>
+<li><strong>Controllers, caches and workers compete for whole nodes.</strong> A node running any worker is closed to every controller, cache and mirror, and the reverse, so a busy pool can leave a rollout or a job <code>Pending</code>.</li>
 </ul>
 <h3 id="check-the-separation-on-a-live-cluster">Check the separation on a live cluster<a class="headerlink" href="#check-the-separation-on-a-live-cluster" title="Permanent link">&para;</a></h3>
 <p>This lists every node that runs a GAG worker and a GAG control-plane pod at the same time; empty output means none did when it ran.
