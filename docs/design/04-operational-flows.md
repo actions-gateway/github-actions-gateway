@@ -986,12 +986,12 @@ At the default `maxEvictionRetries` of 2 the abandoned job takes one slot and th
 
 **A job is GAG's only where the ledger can show it.** The jobs list spells a cancel by GAG, a person, a concurrency group and a failed matrix alike, and undoing anybody else's would be worse than leaving a job for a person to re-run.
 So the AGC notes the names already listed `cancelled` before its force-cancel, stores them once GitHub accepts that call (`cancelledBefore`), and a job is GAG's where the attempt is GAG's `selfCancelledAttempt`, its name is not one of those, and its annotations name no [cancel of its own](#a-cancel-of-its-own-q1399).
-The stored names need no `Checks: Read`; the annotations cover a concurrency group's cancel that landed between the list and the force-cancel.
+The stored names need no `Checks: Read`; the annotations cover a concurrency group's cancel of one job that landed between the list and the force-cancel, and miss most jobs of a run it cancels whole.
 A force-cancel GitHub refuses stores no names and takes back `selfCancelledAttempt`, so whoever cancels the run next is not read as GAG.
 Two gaps are left.
-A cancel that lands between the list and the force-cancel reads as GAG's where it was a person's, or where the App lacks `Checks: Read`.
+A cancel that lands between the list and the force-cancel reads as GAG's where it was a person's, where no annotation explains it, or where the App lacks `Checks: Read` ([Q1532](../queue/Q1532.md)).
 And an AGC that stops between recording the attempt and hearing the answer, or cannot write the refusal, leaves `selfCancelledAttempt` behind with no names.
-Its force-cancelled jobs then stay cancelled, but a killed job already parked on that attempt is still re-run though somebody else cancelled the run, as it was before Q1478.
+Its force-cancelled jobs then stay cancelled, but a killed job already parked on that attempt is still re-run though somebody else cancelled the run, as it was before Q1478 ([Q1531](../queue/Q1531.md)).
 
 The parked entry keeps the jobs still to re-run as `forceCancelled`, and drops them where somebody else re-ran the run in between.
 
