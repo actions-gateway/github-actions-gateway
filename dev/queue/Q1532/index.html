@@ -2781,7 +2781,8 @@
 
 <h1 id="tell-a-persons-cancel-from-gags-own-force-cancel-by-its-annotation">Tell a person's cancel from GAG's own force-cancel by its annotation<a class="headerlink" href="#tell-a-persons-cancel-from-gags-own-force-cancel-by-its-annotation" title="Permanent link">&para;</a></h1>
 <p>A person's cancel that lands between the AGC's read of a run and its force-cancel reads as GAG's, so the AGC re-runs jobs the person had cancelled.
-Reproduced in review of Q1478 against a fake GitHub: the abandoned job is re-run, and since Q1478 so are the other jobs the cancel ended.
+Reproduced in review of Q1478 against a fake GitHub: where no other job of the run failed, every job the cancel ended is re-run in one call.
+Where one did, the abandoned job is re-run, and since Q1478 the others follow one at a time, as far as <code>maxEvictionRetries</code> allows.
 The gap is normally one ledger write wide; its width is not measured.</p>
 <p>GitHub does say who cancelled, in an annotation on each cancelled job's check run.
 Read 2026-12-27 from this repository's own runs:</p>

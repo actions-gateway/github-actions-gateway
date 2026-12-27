@@ -3348,14 +3348,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>The only switch on automatic re-runs is <code>maxEvictionRetries</code> on the <code>RunnerSet</code>, so a job that must not be repeated cannot say so.</td>
 </tr>
 <tr>
-<td><a href="Q1488/">Q1488</a></td>
-<td><a href="../operations/troubleshooting/#worker-pod-reaped-while-pending-workerpodstuckpending">Re-read a run_unread run so its never-started job is not left queued</a></td>
-<td><code>bug</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>When the AGC cannot read a never-started worker's run or its jobs, it withholds the force-cancel as …</td>
-</tr>
-<tr>
 <td><a href="Q1529/">Q1529</a></td>
 <td><a href="../design/04-operational-flows/#the-jobs-a-killed-job-took-with-it-q1401">A refused ledger write after a re-run drops the cancelled jobs beside it</a></td>
 <td><code>bug</code></td>

@@ -2114,6 +2114,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-never-started-workers-run-is-read-again-where-github-does-not-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a never-started worker's run is read again where GitHub does not answer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-a-recovery-the-agc-stopped-in-the-middle-of-is-finished-by-the-next-agc" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4947,6 +4958,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-a-never-started-workers-run-is-read-again-where-github-does-not-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: a never-started worker's run is read again where GitHub does not answer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-a-recovery-the-agc-stopped-in-the-middle-of-is-finished-by-the-next-agc" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6373,6 +6395,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy">Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy</a></li>
 <li><a href="#non-breaking-what-a-deleted-egressproxy-left-in-consumer-namespaces-is-removed">Non-breaking: what a deleted EgressProxy left in consumer namespaces is removed</a></li>
 <li><a href="#non-breaking-the-jobs-an-abandoned-runs-force-cancel-ended-are-re-run-beside-a-failed-job">Non-breaking: the jobs an abandoned run's force-cancel ended are re-run beside a failed job</a></li>
+<li><a href="#non-breaking-a-never-started-workers-run-is-read-again-where-github-does-not-answer">Non-breaking: a never-started worker's run is read again where GitHub does not answer</a></li>
 <li><a href="#non-breaking-a-recovery-the-agc-stopped-in-the-middle-of-is-finished-by-the-next-agc">Non-breaking: a recovery the AGC stopped in the middle of is finished by the next AGC</a></li>
 <li><a href="#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart">Non-breaking: an abandoned run's capacity wait survives an AGC restart</a></li>
 <li><a href="#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run">Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run</a></li>
@@ -6948,6 +6971,15 @@ Also, where GitHub refused that force-cancel and somebody then cancelled the run
 </ul>
 <p>A job that was already <code>cancelled</code> before the AGC's force-cancel is left alone; the <a href="../troubleshooting/#worker-pod-reaped-while-pending-workerpodstuckpending">troubleshooting runbook</a> lists the others that stay <code>cancelled</code>.</p>
 <p><strong>Rolling back</strong> to the 2.2 release leaves these jobs <code>cancelled</code> again; that version ignores what this one recorded about them.</p>
+<h3 id="non-breaking-a-never-started-workers-run-is-read-again-where-github-does-not-answer">Non-breaking: a never-started worker's run is read again where GitHub does not answer<a class="headerlink" href="#non-breaking-a-never-started-workers-run-is-read-again-where-github-does-not-answer" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> scale-set <code>RunnerSet</code>s whose workers are lost before they start, while GitHub's API is failing the AGC's reads.
+Nothing to do.</p>
+<p><strong>What changed.</strong> The AGC reads such a worker's run before force-cancelling it.
+One failed read used to leave the job queued at GitHub for a person to cancel and re-run.
+The AGC now reads again every 30 seconds for two minutes, and force-cancels and re-runs the job once GitHub answers, if nothing else has taken it (Q1488).</p>
+<p><strong>What you will see.</strong> <code>actions_gateway_eviction_rerun_withheld_total{cause="abandoned", reason="run_unread"}</code> and its <code>EvictionRerunWithheld</code> Event come up to two minutes later, and only where every read failed or the answer left it unclear.
+<code>actions_gateway_abandoned_run_force_cancels_total</code> and <code>actions_gateway_eviction_retries_total{cause="abandoned"}</code> rise for the runs a later read recovered, and each such re-run takes a slot of <code>maxEvictionRetries</code>.</p>
+<p><strong>Rolling back</strong> returns to one read.</p>
 <h3 id="non-breaking-a-recovery-the-agc-stopped-in-the-middle-of-is-finished-by-the-next-agc">Non-breaking: a recovery the AGC stopped in the middle of is finished by the next AGC<a class="headerlink" href="#non-breaking-a-recovery-the-agc-stopped-in-the-middle-of-is-finished-by-the-next-agc" title="Permanent link">&para;</a></h3>
 <p>An AGC that stops between claiming a disrupted worker and parking its re-run no longer costs the job its automatic re-run.
 The claim in <code>scaleset-recovery-claims-&lt;set&gt;</code> keeps a <code>worker</code> entry, the run and job it was recovering, until the recovery ends, and the next AGC finishes any it finds left behind.
