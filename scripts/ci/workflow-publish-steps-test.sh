@@ -612,6 +612,8 @@ dir="$(run_publish publish-highest-claims-latest v1.10.0 false 'v1.9.0 v1.8.1 v1
 if [[ -n "$dir" ]]; then
 	expect_call publish-highest-claims-latest "$dir" \
 		"gh release edit v1.10.0 $EDIT_REPO --latest=true" &&
+		expect_call publish-highest-claims-latest "$dir" \
+			'gh release list --repo actions-gateway/github-actions-gateway --exclude-drafts --exclude-pre-releases --limit 1000' &&
 		pass publish-highest-claims-latest 'the highest stable tag is published and claims latest'
 fi
 

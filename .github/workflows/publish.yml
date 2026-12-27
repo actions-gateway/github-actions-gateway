@@ -742,7 +742,8 @@ jobs:
           extra=()
           if [[ "${PRERELEASE}" != "true" ]]; then
             latest=false
-            if released="$(scripts/fetch/retry.sh gh release list --repo "${REPO}" \
+            # Five attempts at the default 600s would outlast the job's own timeout.
+            if released="$(RETRY_ATTEMPT_TIMEOUT=60 scripts/fetch/retry.sh gh release list --repo "${REPO}" \
               --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName')"; then
               highest="$(printf '%s\n' "${released}" "${TAG}" \
                 | grep -E '^v[1-9][0-9]*\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)"

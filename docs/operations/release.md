@@ -1004,7 +1004,7 @@ It asserts each digest matches the registry **and** is a multi-arch index, becau
 
 **`publish.yml` creates the GitHub Release itself** (Q293) — no manual step.
 The `chart-publish` job's "Compose and create the GitHub Release" step writes the body with the eight `name@sha256:…` **index digests**, the `make verify-release VERSION=vX.Y.Z` command, and a generated changelog (previous-tag compare link), and sets `--prerelease` from the tag (0.x or a `-rc`/`-alpha`/`-beta` suffix ⇒ prerelease).
-The job's last step publishes that Release and marks it `latest` only when the tag is the highest stable version, so a [backport](#patch-releases-and-backports) leaves `latest` on the newer minor.
+The job's last step publishes that Release and marks it `latest` only when the tag is the highest stable version, so a backport leaves `latest` on the newer minor, unless its branch [predates this rule](#an-older-lines-backport-takes-latest).
 If the step cannot list the existing releases it publishes without claiming `latest` and warns with the command to run by hand.
 So the default flow for this step is: **nothing — verify the auto-created Release looks right.**
 
@@ -1583,8 +1583,22 @@ If `main` is clean and ready to ship, that's the next **minor** (`vX.(Y+1).0`), 
 
 The **docs site follows automatically**: `mike` builds each version from its own tag, so a patch tagged off the release line publishes docs with only that line's content — no unreleased features.
 And the site's `stable` alias + default root redirect move **only to the highest released version**, so a backport patch released *after* a newer minor updates its own version's docs without demoting the site (see [website.md § Versioned deploy](../development/website.md#versioned-deploy-mike)).
-GitHub's `latest` release follows the same rule.
+GitHub's `latest` release follows the same rule on a line cut from `v2.3.0` or later; [an older line's backport takes it](#an-older-lines-backport-takes-latest).
 No docs-specific branch is ever required beyond what the release itself needs.
+
+### An older line's backport takes `latest`
+
+**After tagging a backport from a line older than 2.3, put `latest` back by hand.** A tag push runs the `publish.yml` on its own commit, and on those branches (`release-2.2` among them) it marks every stable release `latest`.
+Once a newer minor exists, that demotes it.
+When the backport's `publish.yml` run is green, name the highest stable version:
+
+```bash
+gh release edit v<highest> --repo actions-gateway/github-actions-gateway --latest
+gh api repos/actions-gateway/github-actions-gateway/releases/latest --jq .tag_name
+```
+
+The second command must print that version.
+This works on a published release: immutability [locks the assets and the tag](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases), not which release is latest.
 
 ### Ship a security fix developed in private
 
