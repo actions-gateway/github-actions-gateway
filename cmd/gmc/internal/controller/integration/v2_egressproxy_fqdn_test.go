@@ -181,6 +181,9 @@ func TestV2_EgressProxy_FQDNExtraDestinations(t *testing.T) {
 	assert.True(t, sawExtra, "toFQDNs must include the operator destinationFQDNs entry")
 	assert.True(t, sawGitHub, "toFQDNs must still include the implicit GitHub hostnames")
 
+	// The FQDN policy is applied before the Deployment, so seeing it is not enough.
+	waitForProxyPass(t, ns, proxyChildName(egressProxyName))
+
 	// Deployment env: opted in, GitHub + extra FQDN in host suffixes, CIDR set.
 	var dep appsv1.Deployment
 	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: proxyChildName(egressProxyName)}, &dep))
