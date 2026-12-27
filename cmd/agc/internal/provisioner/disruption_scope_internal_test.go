@@ -244,7 +244,7 @@ func TestDisruptionArms_AnAbandonedRunReRunsItsOwnJob(t *testing.T) {
 		runJob{name: "build", runner: "", conclusion: "cancelled"})
 	api.refuseFor = "none"
 	api.conclude()
-	require.NoError(t, p.recordSelfCancel(ctx, target, "4242", 1, nil))
+	require.NoError(t, p.recordSelfCancel(ctx, target, "4242", 1))
 	p.registerAbandonedRerun(ctx, target, "myorg", "myrepo", "4242", evictionTierScaleSet,
 		rerunDisruption{key: "runner-gpu-build", job: "build", failedAttempt: 1}, discardLog)
 	bound := scaleSetWorkerPod("runner-gpu-next", identityAnnotations())
@@ -273,7 +273,7 @@ func TestDisruptionArms_AnAbandonedJobThatRanElsewhere(t *testing.T) {
 		runJob{name: "test", runner: "r-test", conclusion: "cancelled"})
 	api.refuseFor = "none"
 	api.conclude()
-	require.NoError(t, p.recordSelfCancel(ctx, target, "4242", 1, nil))
+	require.NoError(t, p.recordSelfCancel(ctx, target, "4242", 1))
 	p.registerAbandonedRerun(ctx, target, "myorg", "myrepo", "4242", evictionTierScaleSet,
 		rerunDisruption{key: "runner-gpu-build", job: "build", failedAttempt: 1}, discardLog)
 	bound := scaleSetWorkerPod("runner-gpu-next", identityAnnotations())

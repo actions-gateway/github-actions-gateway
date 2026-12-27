@@ -1838,7 +1838,7 @@ The other jobs the AGC's force-cancel ended are then re-run one at a time, each 
 Each takes a slot of `maxEvictionRetries`, so the default of 2 covers the abandoned job and one more; the rest get an `EvictionRetriesExhausted` Event, and you re-run them by hand or raise the budget.
 
 A job somebody else had cancelled, such as a concurrency group or a `fail-fast` matrix, stays `cancelled`.
-So does one whose name another job of the run shares, and every one of them where the abandoned job is abandoned a second time: re-run those by hand.
+So does one whose name another job of the run shares, and every one of them where the abandoned job's own re-run is abandoned or killed: re-run those by hand.
 
 Two bounds apply, and both are visible:
 

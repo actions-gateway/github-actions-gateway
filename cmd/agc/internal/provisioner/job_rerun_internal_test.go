@@ -75,6 +75,10 @@ type jobsAPI struct {
 	stale int
 	// busy refuses every re-run as if the run were in progress, whatever its status says.
 	busy bool
+	// refuseForceCancels is how many force-cancels are answered 502.
+	refuseForceCancels int
+	// personCancelled concludes attempt 1 cancelled, as a person's cancel of the run does.
+	personCancelled bool
 	// hold, where set, keeps every re-run call waiting until it is closed.
 	hold chan struct{}
 	// calls is every accepted re-run: "failed-jobs", or a job's runner, its name where no
@@ -98,6 +102,8 @@ func (a *jobsAPI) conclusion(attempt int, jobs []runJob) string {
 		return "success"
 	case !slices.ContainsFunc(jobs, runJob.failed):
 		return "success"
+	case attempt == 1 && a.personCancelled:
+		return "cancelled"
 	case attempt > 1 && slices.ContainsFunc(jobs, func(j runJob) bool { return j.conclusion == "cancelled" }):
 		return "cancelled"
 	}
@@ -145,6 +151,24 @@ func (a *jobsAPI) rerun(call string, indexes ...int) {
 			a.jobs[i].conclusion, a.jobs[i].runner = "", ""
 		}
 	}
+}
+
+// cancelQueued ends the attempt with every job no runner took cancelled.
+func (a *jobsAPI) cancelQueued() {
+	for i := range a.jobs {
+		if a.jobs[i].conclusion == "" {
+			a.jobs[i].conclusion = "cancelled"
+		}
+	}
+	a.running = false
+}
+
+// personCancels cancels the run, as somebody's click does.
+func (a *jobsAPI) personCancels() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.cancelQueued()
+	a.personCancelled = true
 }
 
 // humanReruns re-runs the job at i, as somebody's click does, and ends the attempt.
@@ -200,12 +224,12 @@ func (a *jobsAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.NewEncoder(w).Encode(rows)
 	case path == "runs/4242/force-cancel" && r.Method == http.MethodPost:
-		for i := range a.jobs {
-			if a.jobs[i].conclusion == "" {
-				a.jobs[i].conclusion = "cancelled"
-			}
+		if a.refuseForceCancels > 0 {
+			a.refuseForceCancels--
+			w.WriteHeader(http.StatusBadGateway)
+			return
 		}
-		a.running = false
+		a.cancelQueued()
 		w.WriteHeader(http.StatusAccepted)
 	case path == "runs/4242/rerun-failed-jobs" && r.Method == http.MethodPost:
 		if a.running || a.busy {
@@ -1129,7 +1153,7 @@ func TestCancelledByOther(t *testing.T) {
 			p := ledgerProvisioner(fake.NewClientBuilder().WithScheme(clientgoscheme.Scheme).Build(), srv)
 			target := &stubTarget{key: client.ObjectKey{Namespace: "team-a", Name: "gpu"}, spec: &ResolvedSpec{}}
 			if tc.self > 0 {
-				require.NoError(t, p.recordSelfCancel(context.Background(), target, "4242", tc.self, nil))
+				require.NoError(t, p.recordSelfCancel(context.Background(), target, "4242", tc.self))
 			}
 			n := len(tc.attempts)
 			got, err := p.cancelledByOther(context.Background(), target, "myorg", "myrepo", "4242", runState{

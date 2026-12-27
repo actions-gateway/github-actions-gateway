@@ -985,8 +985,14 @@ Each gets a single-job call and a budget slot of its own, under the siblings' ke
 At the default `maxEvictionRetries` of 2 the abandoned job takes one slot and the first of the others the second; where more are left, the run ends as `EvictionRetriesExhausted`.
 
 **A job is GAG's only where the ledger can show it.** The jobs list spells a cancel by GAG, a person, a concurrency group and a failed matrix alike, and undoing anybody else's would be worse than leaving a job for a person to re-run.
-So the AGC stores the names already listed `cancelled` before its force-cancel (`cancelledBefore`), and a job is GAG's where the attempt is GAG's `selfCancelledAttempt`, its name is not one of those, and its annotations name no [cancel of its own](#a-cancel-of-its-own-q1399).
-The stored names need no `Checks: Read`; the annotations cover a cancel that landed between the list and the force-cancel.
+So the AGC notes the names already listed `cancelled` before its force-cancel, stores them once GitHub accepts that call (`cancelledBefore`), and a job is GAG's where the attempt is GAG's `selfCancelledAttempt`, its name is not one of those, and its annotations name no [cancel of its own](#a-cancel-of-its-own-q1399).
+The stored names need no `Checks: Read`; the annotations cover a concurrency group's cancel that landed between the list and the force-cancel.
+A force-cancel GitHub refuses stores no names and takes back `selfCancelledAttempt`, so whoever cancels the run next is not read as GAG.
+Two gaps are left.
+A cancel that lands between the list and the force-cancel reads as GAG's where it was a person's, or where the App lacks `Checks: Read`.
+And an AGC that stops between recording the attempt and hearing the answer, or cannot write the refusal, leaves `selfCancelledAttempt` behind with no names.
+Its force-cancelled jobs then stay cancelled, but a killed job already parked on that attempt is still re-run though somebody else cancelled the run, as it was before Q1478.
+
 The parked entry keeps the jobs still to re-run as `forceCancelled`, and drops them where somebody else re-ran the run in between.
 
 The jobs go in the order of their IDs.
@@ -995,8 +1001,9 @@ A job waiting on `needs:` is listed only once the cancel ends it ([observed 2026
 They stay cancelled, as every such job did before Q1478, where the AGC cannot tell or would act twice:
 
 - Two jobs of the run share the job's name.
-- The attempt held more than 16 jobs cancelled before the force-cancel, its jobs could not be read, or an older AGC recorded the cancel.
+- The attempt held more than 16 jobs cancelled before the force-cancel, its jobs could not be read, an older AGC recorded the cancel, or this one did not record that GitHub accepted it.
 - The abandoned job is abandoned again in its own re-run: the others were already cancelled in that attempt, so only the abandoned job is recovered from it.
+- The abandoned job's own re-run is killed: that job is re-run again, and the entry that replaces the parked one does not carry the others.
 
 ##### A cancel of its own (Q1399)
 

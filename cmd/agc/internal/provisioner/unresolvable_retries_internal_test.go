@@ -63,7 +63,7 @@ func TestUnresolvableSet_AnAbandonedRunsReRunReadsTheLiveBudget(t *testing.T) {
 			p, api, stub, _, _ := jobsFixture(t, runJob{name: "build", conclusion: "cancelled"})
 			target := unresolvableTarget{stub}
 			api.conclude()
-			require.NoError(t, p.recordSelfCancel(ctx, target, "4242", 1, nil))
+			require.NoError(t, p.recordSelfCancel(ctx, target, "4242", 1))
 			p.registerAbandonedRerun(ctx, target, "myorg", "myrepo", "4242", evictionTierScaleSet,
 				rerunDisruption{key: "runner-gpu-build", job: "build", failedAttempt: 1}, discardLog)
 			bound := scaleSetWorkerPod("runner-gpu-next", identityAnnotations())

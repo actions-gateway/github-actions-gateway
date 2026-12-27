@@ -247,9 +247,62 @@ func TestForceCancelled_RootsComeBeforeTheirDependents(t *testing.T) {
 	assert.Len(t, forceCancelled(r, run, many, nil), maxMergedPerAttempt, "the ledger entry stays bounded")
 }
 
-// TestRecordSelfCancel_CancelledBefore: only the list read before the attempt's first
-// force-cancel says what somebody else had cancelled.
-func TestRecordSelfCancel_CancelledBefore(t *testing.T) {
+// TestForceCancelled_ARefusedCancelIsNotGAGs: where GitHub refuses GAG's force-cancel, what
+// somebody else cancels after it is not re-run as GAG's.
+func TestForceCancelled_ARefusedCancelIsNotGAGs(t *testing.T) {
+	ctx := context.Background()
+	lint := runJob{name: "lint", runner: "r-lint", conclusion: "failure"}
+	abandon := func(p *Provisioner, target *stubTarget, job string) {
+		p.forceCancelAbandonedRun(ctx, target, "myorg", "myrepo", "4242", evictionTierScaleSet, discardLog,
+			rerunDisruption{key: "pod-" + job, job: job})
+	}
+
+	t.Run("a person then cancels the run", func(t *testing.T) {
+		p, api, target, clock, _ := jobsFixture(t, lint, runJob{name: "gpu", runner: "r-gpu", conclusion: "failure"}, queued("build"), queued("test"))
+		target.spec.MaxEvictionRetries = 5
+		parkKill(p, target, "pod-gpu", "gpu", "r-gpu")
+		api.refuseForceCancels = 1
+		abandon(p, target, "build")
+		api.personCancels()
+		drain(t, p, api, target, clock)
+		assert.Empty(t, api.accepted())
+	})
+
+	t.Run("a concurrency group cancels a job before GAG's next force-cancel", func(t *testing.T) {
+		p, api, target, clock, _ := jobsFixture(t, lint, queued("publish"), queued("build"), queued("test"))
+		target.spec.MaxEvictionRetries = 5
+		api.denyAnnotations = true
+		api.refuseForceCancels = 1
+		abandon(p, target, "test")
+		api.mu.Lock()
+		api.jobs[1].conclusion = "cancelled"
+		api.mu.Unlock()
+		abandonBeside(t, p, target)
+		drain(t, p, api, target, clock)
+		assert.Equal(t, []string{"build", "test"}, api.accepted())
+	})
+}
+
+// TestForceCancelled_AnUnansweredCancelNamesNoJobs: an AGC that stops between recording its
+// force-cancel and hearing GitHub accept it leaves no job to re-run as one GAG ended.
+func TestForceCancelled_AnUnansweredCancelNamesNoJobs(t *testing.T) {
+	ctx := context.Background()
+	p, api, target, clock, _ := jobsFixture(t, runJob{name: "lint", runner: "r-lint", conclusion: "failure"},
+		runJob{name: "gpu", runner: "r-gpu", conclusion: "failure"}, queued("build"), queued("test"))
+	target.spec.MaxEvictionRetries = 5
+	parkKill(p, target, "pod-gpu", "gpu", "r-gpu")
+	a, err := p.recordAbandonedAttempt(ctx, target, "myorg", "myrepo", "4242", discardLog)
+	require.NoError(t, err)
+	require.Equal(t, 1, a.attempt)
+	api.personCancels()
+	drain(t, p, api, target, clock)
+	assert.NotContains(t, api.accepted(), "build")
+	assert.NotContains(t, api.accepted(), "test")
+}
+
+// TestSettleSelfCancel: only the list read before the attempt's first accepted force-cancel
+// says what somebody else had cancelled, and a refused one leaves the record as it was.
+func TestSettleSelfCancel(t *testing.T) {
 	ctx := context.Background()
 	p, _, target, _, _ := jobsFixture(t)
 	cancelled := func(n int) (jobs []workflowJobSummary) {
@@ -258,27 +311,43 @@ func TestRecordSelfCancel_CancelledBefore(t *testing.T) {
 		}
 		return append(jobs, workflowJobSummary{ID: 99, Name: "build", Status: "queued"})
 	}
-	record := func(attempt int, jobs []workflowJobSummary) *rerunRecord {
-		require.NoError(t, p.recordSelfCancel(ctx, target, "4242", attempt, jobs))
+	settle := func(attempt int, jobs []workflowJobSummary, accepted bool) *rerunRecord {
+		a := abandonedAttempt{attempt: attempt, jobs: jobs, earlier: p.selfCancelledAttempt(ctx, target, "4242")}
+		require.NoError(t, p.recordSelfCancel(ctx, target, "4242", attempt))
+		require.NoError(t, p.settleSelfCancel(ctx, target, "4242", a, accepted))
 		return readLedger(t, p, target).Reruns["4242"]
 	}
 
-	r := record(1, cancelled(1))
+	r := settle(1, cancelled(1), false)
+	assert.Zero(t, r.SelfCancelledAttempt, "a refused force-cancel is not GAG's cancel")
+	assert.Zero(t, r.CancelledBeforeAttempt)
+
+	r = settle(1, cancelled(1), true)
+	assert.Equal(t, 1, r.SelfCancelledAttempt)
 	assert.Equal(t, []string{"leg-0"}, r.CancelledBefore)
 	assert.Equal(t, 1, r.CancelledBeforeAttempt)
 
-	r = record(1, cancelled(3))
+	r = settle(1, cancelled(3), true)
 	assert.Equal(t, []string{"leg-0"}, r.CancelledBefore, "a second cancel of the attempt keeps the first's list")
-	r = record(1, nil)
+	r = settle(1, cancelled(3), false)
+	assert.Equal(t, 1, r.SelfCancelledAttempt, "refusing the second does not undo the first")
 	assert.Equal(t, 1, r.CancelledBeforeAttempt)
 
-	r = record(2, cancelled(0))
+	require.NoError(t, p.settleSelfCancel(ctx, target, "4242", abandonedAttempt{attempt: 1}, false))
+	assert.Equal(t, 1, readLedger(t, p, target).Reruns["4242"].SelfCancelledAttempt,
+		"nor does refusing one that began before the first was recorded")
+
+	r = settle(2, cancelled(0), false)
+	assert.Equal(t, 1, r.SelfCancelledAttempt, "a refusal puts back the attempt before it")
+	assert.Equal(t, []string{"leg-0"}, r.CancelledBefore)
+
+	r = settle(2, cancelled(0), true)
 	assert.Empty(t, r.CancelledBefore)
 	assert.Equal(t, 2, r.CancelledBeforeAttempt, "a list with no cancelled job is known")
 
-	r = record(3, nil)
-	assert.Zero(t, r.CancelledBeforeAttempt, "an attempt whose jobs were not read is not")
-	r = record(4, cancelled(maxMergedPerAttempt+1))
-	assert.Empty(t, r.CancelledBefore)
-	assert.Zero(t, r.CancelledBeforeAttempt, "nor is one with more than the record holds")
+	r = settle(3, nil, true)
+	assert.Equal(t, 3, r.SelfCancelledAttempt)
+	assert.NotEqual(t, 3, r.CancelledBeforeAttempt, "an attempt whose jobs were not read is not")
+	r = settle(4, cancelled(maxMergedPerAttempt+1), true)
+	assert.NotEqual(t, 4, r.CancelledBeforeAttempt, "nor is one with more than the record holds")
 }

@@ -754,7 +754,7 @@ They are now re-run after it, one attempt at a time, and the job that failed is 
 - **At 1:** only the abandoned job is re-run, and the same Event reports that the others were not.
 - **At 0:** nothing changes, since the run is not force-cancelled.
 
-A job somebody else cancelled is never re-run beside a failure; the [troubleshooting runbook](troubleshooting.md#worker-pod-reaped-while-pending-workerpodstuckpending) lists the others that stay `cancelled`.
+A job that was already `cancelled` before the AGC's force-cancel is left alone; the [troubleshooting runbook](troubleshooting.md#worker-pod-reaped-while-pending-workerpodstuckpending) lists the others that stay `cancelled`.
 
 **Rolling back** to the 2.2 release leaves these jobs `cancelled` again; that version ignores what this one recorded about them.
 

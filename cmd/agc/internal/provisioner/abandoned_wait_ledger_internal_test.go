@@ -304,7 +304,7 @@ func TestAbandonedWait_AnUnwritableLedgerKeepsTheWaitInProcess(t *testing.T) {
 	ctx := context.Background()
 	f := newAbandonedWaitFixture(t)
 	p := f.newP()
-	require.NoError(t, p.recordSelfCancel(ctx, f.target, "1", 1, nil))
+	require.NoError(t, p.recordSelfCancel(ctx, f.target, "1", 1))
 	freezeLedger(t, f.c, f.target)
 
 	f.abandon(p)
