@@ -335,12 +335,12 @@ On failure it first dumps a cluster snapshot (nodes, pods, unhealthy-pod detail,
 Once it is fixed, [re-run only the leg that failed](#re-run-only-the-leg-that-failed).
 The [legs it runs](#the-legs-the-gate-runs) are documented at the end of this section, and are the recovery path if one needs re-running by hand.
 
-**If you just merged something, the gate waits before it spends anything.** The gate's dispatched run enters the e2e workflow's per-ref concurrency group, whose single pending slot the next push to main that starts that workflow would cancel it out of.
-A merge starts one only when it changes a dependency or the image build, and [the daily run](../development/testing.md#what-runs-on-main) starts one each day.
-The gate settles the lane up front — before the node scale-up, the deploy, and the e2e AGC — so a collision costs a wait, not a cluster cycle.
-It polls for up to `E2E_WAIT_TIMEOUT` seconds (default 1800), then fails with the run id; `E2E_WAIT_TIMEOUT=0` fails immediately instead of waiting.
+**A merge to `main` during the gate does not disturb its e2e runs.** Each run the gate dispatches gets a concurrency group of its own, because `e2e-test.yml` and `e2e-calico.yml` append the run id to the group for a `workflow_dispatch`.
+In a group shared with the ref's push and daily runs, a dispatched run waits as pending behind whichever is in flight, and GitHub [cancels a pending run](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) when a newer one arrives (docs read 2026-12-27).
+That failed the DinD leg of the `v2.2.1-rc.1` gate on 2026-12-27: run 52147585338 was cancelled one second after a merge started push run 52150468547, with no job started and the cluster already scaled up.
+The per-run group is in the workflow file on `main`, so it holds only for a dispatch on a ref that carries it; `E2E_DISPATCH_REF` defaults to `main`.
 
-**The e2e leg's watch is bounded, so a run that never starts cannot hold the cluster.** The dispatched run is watched for up to `E2E_RUN_WATCH_TIMEOUT` seconds (default 5400 — 90 minutes: the 60-minute job ceiling plus the same 30 minutes of queue the settle wait allows).
+**The e2e leg's watch is bounded, so a run that never starts cannot hold the cluster.** The dispatched run is watched for up to `E2E_RUN_WATCH_TIMEOUT` seconds (default 5400 — 90 minutes: the 60-minute job ceiling plus 30 minutes for the run to queue for a runner).
 Past that the gate fails with exit 124, names the run, and tears the cluster back down to 0 nodes as it would for any other e2e failure.
 **The run itself keeps going on GitHub** — the deadline releases the nodes the *gate* is holding, not the ones the run is queued for, so cancel the run by hand if it is genuinely wedged.
 A healthy leg finishes in 25–33 minutes; raise the variable rather than removing the bound if yours is legitimately slower.
@@ -606,7 +606,7 @@ This is what the sentinel reads, and it answers the same question directly for a
 jq . tmp/release-validation-status.json
 ```
 
-`gate` is `preflight` (settling the e2e lane, nothing spent yet), `running`, `passed`, or `failed`; `phase`, `elapsed`, `phaseElapsed` and `idle` say where and for how long; `runRepo`/`runId` name the dispatched e2e run, which is what makes a quiet leg checkable against GitHub rather than only against the stream; `heartbeat` carries the newest relayed spec line — absent for a whole leg when GitHub will not serve the job log, which is a fetch problem and not a stalled run; `failure` names the phase that broke — the one that broke first, not the teardown that followed it.
+`gate` is `preflight` (reclaim and quota checks, nothing spent yet), `running`, `passed`, or `failed`; `phase`, `elapsed`, `phaseElapsed` and `idle` say where and for how long; `runRepo`/`runId` name the dispatched e2e run, which is what makes a quiet leg checkable against GitHub rather than only against the stream; `heartbeat` carries the newest relayed spec line — absent for a whole leg when GitHub will not serve the job log, which is a fetch problem and not a stalled run; `failure` names the phase that broke — the one that broke first, not the teardown that followed it.
 `scripts/dogfood/release-status.sh [stream-file]` renders the same object from any stream, including one whose gate process is gone.
 `RELEASE_STATUS_FILE=` disables the file.
 
@@ -615,7 +615,7 @@ Point `RELEASE_PROGRESS_FILE` elsewhere to move both files, since the status obj
 The gate's own output is unaffected either way.
 
 **A `preflight` reading is the gate's own, never the last run's.** The gate empties the stream before its preflight and writes its first event after it, so the whole window renders `preflight` and a previous run's verdict is gone before anything can read it.
-It has to be cleared that early because preflight is not brief — a settle wait alone runs to `E2E_WAIT_TIMEOUT` — and a spent stream still holds its terminal event.
+It has to be cleared that early because preflight is not brief (reclaiming a killed gate tears its cluster down first) and a spent stream still holds its terminal event.
 Reading one is how the sentinel once reported `passed`, with the earlier RC's tag and a 101-hour elapsed time in its own output, for a run that had not started.
 The one stream it leaves alone belongs to a gate whose lease is still `held`, which is the concurrent-gate case the lease refuses moments later anyway.
 
