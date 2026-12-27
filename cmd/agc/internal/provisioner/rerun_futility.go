@@ -181,6 +181,9 @@ type workflowJobSummary struct {
 // jobStatusInProgress is the status of a listed job a runner is running.
 const jobStatusInProgress = "in_progress"
 
+// jobStatusQueued is the status of a listed job no runner has taken.
+const jobStatusQueued = "queued"
+
 // carried reports a job that run's attempt did not run: GitHub lists every job of the run
 // under each attempt, and one the attempt did not re-run keeps the runner_name and
 // completed_at of the attempt it ran in (measured on this repository's run 45325262167,

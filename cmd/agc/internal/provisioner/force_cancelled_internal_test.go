@@ -295,9 +295,7 @@ func TestForceCancelled_AnUnansweredCancelNamesNoJobs(t *testing.T) {
 		runJob{name: "gpu", runner: "r-gpu", conclusion: "failure"}, queued("build"), queued("test"))
 	target.spec.MaxEvictionRetries = 5
 	parkKill(p, target, "pod-gpu", "gpu", "r-gpu")
-	a, err := p.recordAbandonedAttempt(ctx, target, "myorg", "myrepo", "4242", discardLog)
-	require.NoError(t, err)
-	require.Equal(t, 1, a.attempt)
+	require.NoError(t, p.recordSelfCancel(ctx, target, "4242", 1))
 	api.personCancels()
 	drain(t, p, api, target, clock)
 	assert.NotContains(t, api.accepted(), "build")
@@ -316,7 +314,7 @@ func TestSettleSelfCancel(t *testing.T) {
 		return append(jobs, workflowJobSummary{ID: 99, Name: "build", Status: "queued"})
 	}
 	settle := func(attempt int, jobs []workflowJobSummary, accepted bool) *rerunRecord {
-		a := abandonedAttempt{attempt: attempt, jobs: jobs, earlier: p.selfCancelledAttempt(ctx, target, "4242")}
+		a := abandonedAttempt{run: runState{attempt: attempt}, jobs: jobs, earlier: p.selfCancelledAttempt(ctx, target, "4242")}
 		require.NoError(t, p.recordSelfCancel(ctx, target, "4242", attempt))
 		require.NoError(t, p.settleSelfCancel(ctx, target, "4242", a, accepted))
 		return readLedger(t, p, target).Reruns["4242"]
@@ -337,7 +335,7 @@ func TestSettleSelfCancel(t *testing.T) {
 	assert.Equal(t, 1, r.SelfCancelledAttempt, "refusing the second does not undo the first")
 	assert.Equal(t, 1, r.CancelledBeforeAttempt)
 
-	require.NoError(t, p.settleSelfCancel(ctx, target, "4242", abandonedAttempt{attempt: 1}, false))
+	require.NoError(t, p.settleSelfCancel(ctx, target, "4242", abandonedAttempt{run: runState{attempt: 1}}, false))
 	assert.Equal(t, 1, readLedger(t, p, target).Reruns["4242"].SelfCancelledAttempt,
 		"nor does refusing one that began before the first was recorded")
 
