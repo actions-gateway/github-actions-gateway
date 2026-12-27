@@ -4172,14 +4172,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><code>promql-check</code> mirrors each alert in <code>prometheusrule.yaml</code> against the copy <code>observability-alerting.md</code> reproduces, and compares a typed …</td>
 </tr>
 <tr>
-<td><a href="Q1071/">Q1071</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/manifest/check-promql.sh">promql-check never reads the security doc's shipped alert group</a></td>
-<td><code>debt</code> <code>tests</code> <code>security</code></td>
-<td>🔲</td>
-<td>S</td>
-<td><code>check-promql.sh</code> passes the checker four kinds of input: <code>deploy/monitoring/prometheusrule.yaml</code> …</td>
-</tr>
-<tr>
 <td><a href="Q1074/">Q1074</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/monitoring/preview/render.sh">render.sh reports success on an all-empty dashboard render</a></td>
 <td><code>debt</code> <code>tests</code></td>
@@ -4970,14 +4962,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>S</td>
 <td><code>docs/operations/</code> cites backlog IDs inline, and almost none of them resolve: a done row is deleted, so the ID an operator reads names …</td>
-</tr>
-<tr>
-<td><a href="Q1494/">Q1494</a></td>
-<td><a href="../design/04-operational-flows/#on-the-scale-set-tier-q766">An abandoned wait left after its re-run parked reports expiry falsely</a></td>
-<td><code>bug</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>An abandoned run whose capacity wait outlives its re-run is reported as expired when a restarted AGC adopts the wait more than 30 minutes …</td>
 </tr>
 <tr>
 <td><a href="Q1496/">Q1496</a></td>
