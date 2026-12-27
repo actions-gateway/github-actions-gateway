@@ -3508,14 +3508,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>Measured: of 38 local shell-kill targets only 2 carried a worktree anchor; the rest match every session (Q690 killed the <code>make check</code> …</td>
 </tr>
 <tr>
-<td><a href="Q1134/">Q1134</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/publish.yml">A backport tag claims <code>--latest</code>, demoting the newer minor</a></td>
-<td><code>ci</code></td>
-<td>🔲</td>
-<td>S</td>
-<td><code>publish.yml</code>'s last release step runs <code>gh release edit "${TAG}" --repo "${REPO}" --draft=false "${extra[@]}"</code>, and <code>extra</code> picks up …</td>
-</tr>
-<tr>
 <td><a href="Q1125/">Q1125</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/e2e-reusable.yml">e2e setup fetches cert-manager's manifest live and unretried</a></td>
 <td><code>ci</code> <code>flake</code></td>

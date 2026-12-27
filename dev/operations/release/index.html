@@ -3067,6 +3067,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#an-older-lines-backport-takes-latest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        An older line's backport takes latest
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#ship-a-security-fix-developed-in-private" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3761,6 +3772,17 @@
   
     <nav class="md-nav" aria-label="Patch releases and backports">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#an-older-lines-backport-takes-latest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        An older line's backport takes latest
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#ship-a-security-fix-developed-in-private" class="md-nav__link">
@@ -4749,7 +4771,9 @@ You can also resolve a digest directly:</p>
 <p>It asserts each digest matches the registry <strong>and</strong> is a multi-arch index, because a digest can be wrong in two ways: provenance binds to the index while SBOM attestations bind per-arch, so a per-arch digest pasted here pins operators to one architecture and still verifies cleanly against its own attestation.</p>
 <h3 id="5-cut-the-github-release">5. Cut the GitHub Release<a class="headerlink" href="#5-cut-the-github-release" title="Permanent link">&para;</a></h3>
 <p><strong><code>publish.yml</code> creates the GitHub Release itself</strong> (Q293) — no manual step.
-The <code>chart-publish</code> job's "Compose and create the GitHub Release" step writes the body with the eight <code>name@sha256:…</code> <strong>index digests</strong>, the <code>make verify-release VERSION=vX.Y.Z</code> command, and a generated changelog (previous-tag compare link), and sets <code>--prerelease</code> from the tag (0.x or a <code>-rc</code>/<code>-alpha</code>/<code>-beta</code> suffix ⇒ prerelease; a stable <code>≥1.0.0</code> tag ⇒ latest).
+The <code>chart-publish</code> job's "Compose and create the GitHub Release" step writes the body with the eight <code>name@sha256:…</code> <strong>index digests</strong>, the <code>make verify-release VERSION=vX.Y.Z</code> command, and a generated changelog (previous-tag compare link), and sets <code>--prerelease</code> from the tag (0.x or a <code>-rc</code>/<code>-alpha</code>/<code>-beta</code> suffix ⇒ prerelease).
+The job's last step publishes that Release and marks it <code>latest</code> only when the tag is the highest stable version, so a backport leaves <code>latest</code> on the newer minor, unless its branch <a href="#an-older-lines-backport-takes-latest">predates this rule</a>.
+If the step cannot list the existing releases it publishes without claiming <code>latest</code> and warns with the command to run by hand.
 So the default flow for this step is: <strong>nothing — verify the auto-created Release looks right.</strong></p>
 <p>The step only creates a Release when the tag has <strong>none yet</strong>, so it never clobbers curated notes.
 If you want richer notes (highlights, upgrade caveats), <strong>create the Release before pushing the tag</strong> — e.g. <code>gh release create vX.Y.Z --draft --notes-file …</code> — and the pipeline will leave your body untouched while still attaching the signed v2 CRD manifest asset.</p>
@@ -5283,7 +5307,17 @@ The tenant manifests the gate applies are harness, so they are <code>main</code>
 </blockquote>
 <p>The <strong>docs site follows automatically</strong>: <code>mike</code> builds each version from its own tag, so a patch tagged off the release line publishes docs with only that line's content — no unreleased features.
 And the site's <code>stable</code> alias + default root redirect move <strong>only to the highest released version</strong>, so a backport patch released <em>after</em> a newer minor updates its own version's docs without demoting the site (see <a href="../../development/website/#versioned-deploy-mike">website.md § Versioned deploy</a>).
+GitHub's <code>latest</code> release follows the same rule on a line cut from <code>v2.3.0</code> or later; <a href="#an-older-lines-backport-takes-latest">an older line's backport takes it</a>.
 No docs-specific branch is ever required beyond what the release itself needs.</p>
+<h3 id="an-older-lines-backport-takes-latest">An older line's backport takes <code>latest</code><a class="headerlink" href="#an-older-lines-backport-takes-latest" title="Permanent link">&para;</a></h3>
+<p><strong>After tagging a backport from a line older than 2.3, put <code>latest</code> back by hand.</strong> A tag push runs the <code>publish.yml</code> on its own commit, and on those branches (<code>release-2.2</code> among them) it marks every stable release <code>latest</code>.
+Once a newer minor exists, that demotes it.
+When the backport's <code>publish.yml</code> run is green, name the highest stable version:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-63-1" name="__codelineno-63-1" href="#__codelineno-63-1"></a>gh<span class="w"> </span>release<span class="w"> </span>edit<span class="w"> </span>v&lt;highest&gt;<span class="w"> </span>--repo<span class="w"> </span>actions-gateway/github-actions-gateway<span class="w"> </span>--latest
+<a id="__codelineno-63-2" name="__codelineno-63-2" href="#__codelineno-63-2"></a>gh<span class="w"> </span>api<span class="w"> </span>repos/actions-gateway/github-actions-gateway/releases/latest<span class="w"> </span>--jq<span class="w"> </span>.tag_name
+</code></pre></div>
+<p>The second command must print that version.
+This works on a published release: immutability <a href="https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases">locks the assets and the tag</a>, not which release is latest.</p>
 <h3 id="ship-a-security-fix-developed-in-private">Ship a security fix developed in private<a class="headerlink" href="#ship-a-security-fix-developed-in-private" title="Permanent link">&para;</a></h3>
 <p>Use this when a vulnerability can't be discussed in public until a fix is out.
 A draft GitHub security advisory comes with a temporary private fork, a separate repository where the fix is written and reviewed.</p>
@@ -5300,8 +5334,8 @@ A draft GitHub security advisory comes with a temporary private fork, a separate
 <li>
 <p><strong>Keep it out of public view.</strong> Until the merge in step 4, that means no backlog row, public pull request, pushed branch or commit message that mentions the problem.
    Work in a separate clone whose public remote can't be pushed to:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-63-1" name="__codelineno-63-1" href="#__codelineno-63-1"></a>git<span class="w"> </span>remote<span class="w"> </span>set-url<span class="w"> </span>--push<span class="w"> </span>origin<span class="w"> </span>DISABLED
-<a id="__codelineno-63-2" name="__codelineno-63-2" href="#__codelineno-63-2"></a>git<span class="w"> </span>remote<span class="w"> </span>add<span class="w"> </span>advisory<span class="w"> </span>git@github.com:actions-gateway/&lt;fork-name&gt;.git
+<div class="highlight"><pre><span></span><code><a id="__codelineno-64-1" name="__codelineno-64-1" href="#__codelineno-64-1"></a>git<span class="w"> </span>remote<span class="w"> </span>set-url<span class="w"> </span>--push<span class="w"> </span>origin<span class="w"> </span>DISABLED
+<a id="__codelineno-64-2" name="__codelineno-64-2" href="#__codelineno-64-2"></a>git<span class="w"> </span>remote<span class="w"> </span>add<span class="w"> </span>advisory<span class="w"> </span>git@github.com:actions-gateway/&lt;fork-name&gt;.git
 </code></pre></div>
 </li>
 <li>
@@ -5313,9 +5347,9 @@ A draft GitHub security advisory comes with a temporary private fork, a separate
    The merge is a push, which starts no CI on a release branch.</li>
 <li>
 <p><strong>Dispatch the gates that can be dispatched</strong>, and read their results before tagging:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-64-1" name="__codelineno-64-1" href="#__codelineno-64-1"></a><span class="k">for</span><span class="w"> </span>wf<span class="w"> </span><span class="k">in</span><span class="w"> </span>security-scan<span class="w"> </span>unit-test<span class="w"> </span>integration-test<span class="w"> </span>e2e-test<span class="w"> </span>e2e-calico<span class="p">;</span><span class="w"> </span><span class="k">do</span>
-<a id="__codelineno-64-2" name="__codelineno-64-2" href="#__codelineno-64-2"></a><span class="w">  </span>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span><span class="s2">"</span><span class="nv">$wf</span><span class="s2">.yml"</span><span class="w"> </span>--ref<span class="w"> </span>release-X.Y
-<a id="__codelineno-64-3" name="__codelineno-64-3" href="#__codelineno-64-3"></a><span class="k">done</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-65-1" name="__codelineno-65-1" href="#__codelineno-65-1"></a><span class="k">for</span><span class="w"> </span>wf<span class="w"> </span><span class="k">in</span><span class="w"> </span>security-scan<span class="w"> </span>unit-test<span class="w"> </span>integration-test<span class="w"> </span>e2e-test<span class="w"> </span>e2e-calico<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<a id="__codelineno-65-2" name="__codelineno-65-2" href="#__codelineno-65-2"></a><span class="w">  </span>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span><span class="s2">"</span><span class="nv">$wf</span><span class="s2">.yml"</span><span class="w"> </span>--ref<span class="w"> </span>release-X.Y
+<a id="__codelineno-65-3" name="__codelineno-65-3" href="#__codelineno-65-3"></a><span class="k">done</span>
 </code></pre></div>
 <p>The other required workflows have no dispatch trigger, so their local run in step 3 is the only one (<a href="../../queue/Q1533/">Q1533</a>).</p>
 </li>
@@ -5343,13 +5377,13 @@ Some of their findings have a fix only in a dependency that no Docker release sh
 Each of those is excused CVE by CVE in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/security/trivyignore-docker-tools.yaml"><code>trivyignore-docker-tools.yaml</code></a>, with the release it waits on and an expiry date at most 60 days out, after which the leg goes red again.
 On 2026-11-17 that file held two entries: one for buildx v0.39.0, the newest buildx release, and one for compose v5.7.1.</p>
 <p><code>scripts/release/check-vuln-policy.sh</code> enforces the rest at every tag, release candidates included, because a candidate is what a stable tag promotes:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-65-1" name="__codelineno-65-1" href="#__codelineno-65-1"></a>scripts/release/check-vuln-policy.sh<span class="w"> </span>origin/main
+<div class="highlight"><pre><span></span><code><a id="__codelineno-66-1" name="__codelineno-66-1" href="#__codelineno-66-1"></a>scripts/release/check-vuln-policy.sh<span class="w"> </span>origin/main
 </code></pre></div>
 <p>It fails on an open <code>security-scan</code> issue, on a commit with no successful, complete <code>security-scan.yml</code> run in the last 24 hours, on a runner base older than the newest stable release, and on an excused entry with no statement or an expiry more than 60 days out.
 A check it could not read, such as a scan whose job list <code>gh</code> failed to fetch, prints <code>UNMEASURED</code>, and exits 2 when nothing else failed: re-run it rather than starting another scan.
 <strong>The 24 hours is the point.</strong> <code>check-gates-green.sh</code> accepts the scan that ran when the commit merged, and an advisory published since then ships unless something asks again.
 When the scan is stale, re-ask it on <code>main</code>'s head and re-run the check once it completes:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-66-1" name="__codelineno-66-1" href="#__codelineno-66-1"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>security-scan.yml<span class="w"> </span>--ref<span class="w"> </span>main
+<div class="highlight"><pre><span></span><code><a id="__codelineno-67-1" name="__codelineno-67-1" href="#__codelineno-67-1"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>security-scan.yml<span class="w"> </span>--ref<span class="w"> </span>main
 </code></pre></div>
 <p>The check also prints the excused CVEs and each report-only leg's inherited total from the run it used, for the notes' <a href="#the-section-skeleton">Security section</a>.</p>
 <h2 id="the-worker-images-wrapper-worker-build-runner-and-cache-runner">The worker images: <code>wrapper</code>, <code>worker</code>, <code>build-runner</code> and <code>cache-runner</code><a class="headerlink" href="#the-worker-images-wrapper-worker-build-runner-and-cache-runner" title="Permanent link">&para;</a></h2>
@@ -5425,8 +5459,8 @@ That download used to go through <code>anchore/sbom-action/download-syft</code>,
 The helper retries and refuses to write bytes that miss the pinned digest, so absorbing the flake tightened the pin rather than loosening it: the release now names the exact syft bytes instead of trusting an installer to resolve them.</p>
 <p><strong>Bumping a pinned action.</strong> Dependabot's <code>github-actions</code> ecosystem (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/dependabot.yml"><code>.github/dependabot.yml</code></a>) opens weekly PRs that bump both the SHA <em>and</em> the <code># vX.Y.Z</code> comment, so the pins don't rot — review and merge those like any dependency PR.
 To pin or bump by hand, resolve the tag to its commit SHA and keep the comment in sync:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-67-1" name="__codelineno-67-1" href="#__codelineno-67-1"></a>gh<span class="w"> </span>api<span class="w"> </span>repos/&lt;owner&gt;/&lt;action&gt;/commits/&lt;tag&gt;<span class="w"> </span>--jq<span class="w"> </span><span class="s1">'.sha'</span>
-<a id="__codelineno-67-2" name="__codelineno-67-2" href="#__codelineno-67-2"></a><span class="c1"># -&gt; uses: &lt;owner&gt;/&lt;action&gt;@&lt;sha&gt; # &lt;tag&gt;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-68-1" name="__codelineno-68-1" href="#__codelineno-68-1"></a>gh<span class="w"> </span>api<span class="w"> </span>repos/&lt;owner&gt;/&lt;action&gt;/commits/&lt;tag&gt;<span class="w"> </span>--jq<span class="w"> </span><span class="s1">'.sha'</span>
+<a id="__codelineno-68-2" name="__codelineno-68-2" href="#__codelineno-68-2"></a><span class="c1"># -&gt; uses: &lt;owner&gt;/&lt;action&gt;@&lt;sha&gt; # &lt;tag&gt;</span>
 </code></pre></div>
 <p><code>SYFT_VERSION</code>/<code>SYFT_SHA256</code> are <strong>not</strong> Dependabot-managed (a tool download, not an action ref).
 <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/syft.yaml"><code>updatecli.d/syft.yaml</code></a> bumps the pair weekly in <code>scripts/ci/pins.env</code>, which <code>publish.yml</code> and <code>security-scan.yml</code> both read, so the released images and the PR-time scan are described by the same syft.</p>
