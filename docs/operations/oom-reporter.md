@@ -9,7 +9,7 @@ It is a chart of its own, `oom-reporter`, and needs nothing of the gateway's; [i
 
 It names the limit, and not whose memory filled it.
 A job and its neighbours can each fill the limit the node's pods share, so `PodsLimit` on a runner says where to look, and not that the job is to blame.
-Which of them dies is the kernel's pick, process by process: on a GKE node, a pod over its request that held its memory in one process was killed itself when it filled that limit, and the same pod with the same memory in twelve processes killed a runner under its request instead, three times each ([Q1475's run](../plan/q1475-node-fill-split.md#the-run)).
+Which of them dies is the kernel's pick, process by process: on a GKE node, a pod over its request that held its memory in one process was killed itself when it filled that limit, and the same pod with the same memory in twelve processes killed a runner under its request instead, three times each ([the run](../plan/q1475-node-fill-split.md#the-run)).
 
 ## What a pod gets
 
@@ -124,7 +124,7 @@ The agent restarts, and a kill made while it was down is one the counters cannot
 Under `oomRetryPolicy: UseReportedLimit`, none of those ends the AGC's 30-second wait.
 The AGC then does what it does with no reporter: it raises the runner's memory limit and re-runs the job, for a kill that the runner's limit had nothing to do with, which is the action `UseReportedLimit` withholds wherever the reporter answers `PodsLimit`.
 On kind, on 2026-12-13, a fill of 4 MiB processes from a pod requesting 256Mi restarted both containers and its own kill read `LogPodsLimit`; with the class set, neither restarted and it read `PodsLimit`.
-On GKE the same day, three fills of twelve processes each killed both before the job's runner, whose kill read `LogPodsLimit`, and the AGC raised its limit and scheduled a re-run each time ([Q1475's run](../plan/q1475-node-fill-split.md#what-else-died-and-what-the-reporter-lost)); in one of them the kubelet also evicted the agent's pod for the node's memory, which the class prevents too.
+On GKE the same day, three fills of twelve processes each killed both before the job's runner, whose kill read `LogPodsLimit`, and the AGC raised its limit and scheduled a re-run each time ([the run](../plan/q1475-node-fill-split.md#what-else-died-and-what-the-reporter-lost)); in one of them the kubelet also evicted the agent's pod for the node's memory, which the class prevents too.
 On GKE, on 2026-12-25, the agent started and sampled at the class; no fill has been run against it there.
 
 Whether the agent's containers have been killed on a node:

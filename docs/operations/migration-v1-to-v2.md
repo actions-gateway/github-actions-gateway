@@ -61,7 +61,7 @@ The fan-out preserves v1 behavior and weakens no security property:
 - **Egress stays proxied.** The tool always emits an `EgressProxy` and always sets `defaultProxyRef`, so a migrated tenant never silently falls through to direct egress (which would lose its per-tenant egress-IP attribution).
 - **Concurrency ceiling preserved.** v1 defaulted `maxListeners` to 1; `v2alpha1` defaulted it to 10.
   The tool pins each `RunnerSet.maxListeners` to the v1 *effective* value, so the ceiling does not silently jump.
-- **No secret is read.** Only the GitHub App Secret **name** is carried across — from v1's `spec.githubAppRef.name` into v2's `spec.credentials.githubApp.name` (Q196) — and the tool never reads, prints, or copies the credential Secret's contents.
+- **No secret is read.** Only the GitHub App Secret **name** is carried across — from v1's `spec.githubAppRef.name` into v2's `spec.credentials.githubApp.name` — and the tool never reads, prints, or copies the credential Secret's contents.
 - **The eligibility grant is never invented.** A tenant migrating to `securityProfile: privileged` keeps the *existing* platform grant (domain-migrated); if the namespace holds no grant, the tool warns rather than self-granting one.
   The grant is recognized on **either label domain** — `actions-gateway.github.com/` or `actions-gateway.com/`, both valued `allowed` — matching what the v1 admission webhook accepts during coexistence, so a namespace already relabelled onto the v2 domain is never reported as ungranted.
 

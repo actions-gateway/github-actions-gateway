@@ -90,7 +90,7 @@ For **abuse and compromise** detection (eviction-retry loops, proxy slowloris, c
 | `actions_gateway_pod_creation_latency_seconds` p95 | > 15s | Ticket | SLO target from Appendix A |
 | `actions_gateway_pod_creation_latency_seconds` p99 | > 60s | Page | Indicates scheduling stall or quota exhaustion |
 | `actions_gateway_eviction_retries_exhausted_total` | rate > 0 | Ticket | Each increment requires a manual re-run |
-| `actions_gateway_eviction_rerun_outcomes_total` `result="failed"` share per cause | > 50% over 7d, at least 5 re-runs | Ticket | Re-running is not clearing that cause: it is misclassified (Q1245) |
+| `actions_gateway_eviction_rerun_outcomes_total` `result="failed"` share per cause | > 50% over 7d, at least 5 re-runs | Ticket | Re-running is not clearing that cause: it is misclassified |
 | `actions_gateway_scaleset_session_open` | = 0 for a RunnerSet, for 10m | Page | Scale-set listener holds no session; jobs queue indefinitely |
 | `actions_gateway_message_poll_errors_total` | more than 10 in 15m per namespace, for 10m | Ticket | Most of a listener's polls failing while its session is open |
 | `controller_runtime_reconcile_errors_total` | rate > 1/5min | Ticket | Persistent reconcile failure; resources may be stale |
@@ -145,7 +145,7 @@ See [Evicted Worker Pods Exhausting Retry Budget](troubleshooting.md#evicted-wor
 
 ### ActionsGatewayRetryCauseMisclassified
 
-**Ticket.** More than half of GAG's re-runs for one cause on a set failed again over 7 days, counting at least 5, so re-running is not clearing what the cause names (Q1245).
+**Ticket.** More than half of GAG's re-runs for one cause on a set failed again over 7 days, counting at least 5, so re-running is not clearing what the cause names.
 For `cause="oom"` the raised memory limit is not enough, something above the runner ran out again ([how to tell](worker-rightsizing.md#which-limit-ran-out)), or the jobs fail for something else after their limit was raised: read the jobs behind the `MemoryLimitRaisedForRetry` Events, and see [When a job runs out of memory](worker-rightsizing.md#when-a-job-runs-out-of-memory).
 For a disruption cause, the re-runs are being disrupted again or the jobs fail on their own; see [Which Disruptions Auto-Re-Run a Job](troubleshooting.md#which-disruptions-auto-re-run-a-job-and-which-never-do).
 The per-job `same_class_again` withhold already stops one job being retried twice for memory; this alert is the same reading across jobs.
@@ -303,7 +303,7 @@ Under a real withhold the per-window probe job is still assigned, so a set with 
 3. Work the reason with [RunnerSet Reports WorkerCapacityDeclined](troubleshooting.md#runnerset-reports-workercapacitydeclined-the-gateway-stopped-claiming-jobs), which maps each one to the node, taint, quota, or image fix that clears it.
    `PodsNotStarting` is the odd one out and the quickest: the cluster placed the pod, so read the pod's own backoff message for the image it cannot pull rather than looking at nodes at all.
 4. The one-line rollback, if the gate is wrong about the cluster, is `spec.capacityGate.mode: "Off"`; the same section covers when that is the right call.
-   **Quote the `Off`.** YAML reads a bare one as the boolean false, so an unquoted rollback is rejected naming a value you never typed, during an incident, which is the worst time to debug a manifest (Q985).
+   **Quote the `Off`.** YAML reads a bare one as the boolean false, so an unquoted rollback is rejected naming a value you never typed, during an incident, which is the worst time to debug a manifest.
 
 ---
 
@@ -332,8 +332,8 @@ A wedge shows up as `scaleset_jobs_assigned_total` climbing while `scaleset_jobs
     ```
 
 3. Check the worker-pod `ResourceQuota` (see [Adjusting Tenant Quota](#adjusting-tenant-quota)) and the `WorkerQuotaExceeded` / `WorkersUnschedulable` conditions — a full quota or an unschedulable pod stalls provisioning with no provision *error*.
-4. If provision errors are zero and quota is healthy, check the listener session itself: the RunnerSet's `Ready`/`RateLimited`/`Degraded` conditions (`kubectl get runnerset -n <namespace> -o yaml`) surface a rate-limited or unauthorized scale-set session (Q325).
-   The conditions are a *state* signal that only trips once an episode persists (`RateLimited` after ten minutes), so pair them with the *rate* signal `rate(actions_gateway_message_poll_errors_total[5m])` for the same namespace — a stream of brief 429 or transport episodes throttles polling without ever setting a condition (Q446).
+4. If provision errors are zero and quota is healthy, check the listener session itself: the RunnerSet's `Ready`/`RateLimited`/`Degraded` conditions (`kubectl get runnerset -n <namespace> -o yaml`) surface a rate-limited or unauthorized scale-set session.
+   The conditions are a *state* signal that only trips once an episode persists (`RateLimited` after ten minutes), so pair them with the *rate* signal `rate(actions_gateway_message_poll_errors_total[5m])` for the same namespace — a stream of brief 429 or transport episodes throttles polling without ever setting a condition.
 5. If the queue is genuinely empty, `scaleset_jobs_assigned_total` will also be flat — the alert only fires when assignment is *active*, so a flat-both state is benign.
 
 ---

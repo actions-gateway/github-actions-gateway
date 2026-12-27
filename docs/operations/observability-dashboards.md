@@ -39,7 +39,7 @@ Uses the [SLO recording rules](observability-alerting.md#slo-recording-rules) as
 
 | Panel | Query | Visualization |
 |-------|-------|---------------|
-| Listener session open | `actions_gateway_scaleset_session_open` | Stat (0 = red): `0` means the set's listener holds no message session, so GitHub delivers it nothing (Q1275) |
+| Listener session open | `actions_gateway_scaleset_session_open` | Stat (0 = red): `0` means the set's listener holds no message session, so GitHub delivers it nothing |
 | Token refresh errors | `rate(actions_gateway_token_refresh_errors_total[5m])` | Stat (threshold: >0 = red) |
 
 **Row 2 — Pod Creation Latency SLO**
@@ -72,7 +72,7 @@ Labelled by `runner_set` (not `runner_group`), so the `$runner_group` variable d
 | Provision success rate | `actions_gateway:scaleset_provision_success_rate:rate5m` | Gauge (green >0.99, yellow <0.99, red <0.9) |
 | Provision errors/s | `sum by (namespace, runner_set) (rate(actions_gateway_scaleset_provision_errors_total[5m]))` | Stat (threshold: >0 = yellow) |
 | Jobs completed by result (1h) | `sum by (result) (increase(actions_gateway_scaleset_jobs_completed_total[1h]))` | Bar chart by result |
-| Worker pods reaped/s (by reason) | `sum by (namespace, runner_set, reason) (rate(actions_gateway_worker_pods_reaped_total{runner_set!=""}[5m]))` | Time series — the reaper counter's per-`RunnerSet` series (Q514), joinable with the capacity gauges above on `(namespace, runner_set)`. |
+| Worker pods reaped/s (by reason) | `sum by (namespace, runner_set, reason) (rate(actions_gateway_worker_pods_reaped_total{runner_set!=""}[5m]))` | Time series — the reaper counter's per-`RunnerSet` series, joinable with the capacity gauges above on `(namespace, runner_set)`. |
 | Queued at GitHub vs advertised capacity | `sum by (namespace, runner_set) (actions_gateway_scaleset_jobs_available)` and `…_advertised_capacity` | Time series: queued jobs holding beside advertised capacity while the assigned rate is flat means the listener is not taking work. The queued gauge holds its last reading across an empty poll, so read it as a level |
 
 **Row 5 — Tenant Health Conditions**
@@ -89,7 +89,7 @@ Panel titles here drop the `Worker`/`Workers` prefix the row header already supp
 
 > To break a panel out per set, replace `max(...)` with `max by (namespace, runner_set) (...)`.
 
-> **`No data` on `Capacity declined` is a normal reading** (Q643, Q658).
+> **`No data` on `Capacity declined` is a normal reading**.
 > The [gauge](observability-metrics.md) is emitted only for a `RunnerSet` that set `spec.capacityGate.mode`, so an empty panel means no set opted in, not that the query is broken.
 > It groups by `reason` rather than reducing to a bare `0`/`1` because the value alone cannot separate a live decline from the latched `AwaitingProbe` state, and those call for different actions; exactly one series exists per gated set, so `max by (reason)` cannot double-count.
 > The `1` is orange rather than red on purpose: a latched gate is [throttling intake, not failing](troubleshooting.md#runnerset-reports-workercapacitydeclined-the-gateway-stopped-claiming-jobs), and it can sit `True` indefinitely on an idle set whose shape stays unplaceable.
@@ -217,7 +217,7 @@ Every panel here uses `$__range`, so the time picker *is* the billing window: sw
 
 **Row 3 — Spend by Runner Shape**
 
-Split by `runner_group`, which carries the **`RunnerSet`** name: the pod-side reading takes the owner label the pod carries (Q713).
+Split by `runner_group`, which carries the **`RunnerSet`** name: the pod-side reading takes the owner label the pod carries.
 
 | Panel | Query | Visualization |
 |-------|-------|---------------|
@@ -264,9 +264,9 @@ It reads three scrapes, and each row says which: egress and the abuse counters c
 On a pool no other namespace references that is the tenant; on a pool shared via `spec.sharing.allowedNamespaces` it is the pool, and no metric says which consumer opened a tunnel.
 Attributing a connection to a tenant and a job is the [audit-record join](observability-logging.md#attributing-a-record-to-a-tenant-and-a-job) of two log streams, and no panel here reads them, so the dashboard never presents a pool's traffic as a consumer's.
 
-Whether that join is missing is a gauge per `RunnerSet`, `actions_gateway_runnerset_egress_audit_unattributed`, `1` while either half of the pair is off for that set's workers (Q1069), and that is the series a consumer-keyed panel would have to gate on.
+Whether that join is missing is a gauge per `RunnerSet`, `actions_gateway_runnerset_egress_audit_unattributed`, `1` while either half of the pair is off for that set's workers, and that is the series a consumer-keyed panel would have to gate on.
 It is read off the pool the set's workers actually use, its own `spec.proxyRef` before the gateway's `defaultProxyRef`, and its `reason` label names the missing half.
-The gateway-level `actions_gateway_egress_audit_unattributed` (Q1062) reads only `defaultProxyRef`, the AGC's own pool, so it is not the one to gate worker traffic on.
+The gateway-level `actions_gateway_egress_audit_unattributed` reads only `defaultProxyRef`, the AGC's own pool, so it is not the one to gate worker traffic on.
 The egress-posture timeline below plots the per-set gauge; no panel reads the gateway-level one.
 
 **Row 1: Egress Attribution (per pool)**

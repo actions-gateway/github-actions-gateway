@@ -419,6 +419,22 @@ The sibling defect is the same failure from the layout side, and it is worth rep
 Six dashboard panels at `w=4` is exactly 24 columns, so the arithmetic stays right while four previously-full titles come back ellipsed, which the source cannot answer and only the render can.
 Two instances already ship on the tenant dashboard (`Denied CONNECTs/s (SSRF signal)` at 31 chars, `Tunnel duration p95` at 19), which is what makes it a class rather than one mistake.
 
+## Operator pages name releases, not backlog IDs
+
+A page under `docs/operations/` does not cite a backlog item that has closed.
+A done item's file is deleted, so the ID names nothing the operator can open.
+
+- **A cite is deleted.** A parenthetical like `(Q683, Q766)` after a sentence is provenance for a maintainer, who can recover it with `git log -S` on the sentence.
+  Keep any words that shared the parentheses.
+- **A version marker becomes a release.** "Since Q606" or "before Q1029" tells the operator when behaviour changed, so it names the release that shipped the change.
+- **An open item may be cited**, since its file in [`docs/queue/`](../queue/README.md) still resolves.
+- **A heading that already carries an ID keeps it** while its anchor is linked, because renaming the heading breaks the link.
+  Do not put an ID in a new heading.
+
+The existing pages do not all meet this yet.
+The first pass, deleting parenthetical cites, has left some pages for later, and the second, replacing version markers and other prose uses of an ID, is pending on every page ([Q1493](../queue/Q1493.md)).
+Nothing checks the rule.
+
 ## Conventions
 
 | Convention | Rule |

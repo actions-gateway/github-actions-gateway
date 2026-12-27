@@ -195,7 +195,7 @@ On a 15s GKE Spot budget that leaves roughly 5s for the tunnel drain.
 
 The upstream design intent is exactly what the proxy does.
 A SIG Node maintainer on 116965: *"the Kubernetes-portable behavior is to use the readiness endpoint to control being in rotation during graceful shutdown."* Failing `/readyz` is correct and stays.
-It simply does not work yet: as measured above (Q388), the probe's failures never reach the `Ready` condition on the delete path — and on eviction, 124648 halts the probe worker outright.
+It simply does not work yet: as measured above, the probe's failures never reach the `Ready` condition on the delete path — and on eviction, 124648 halts the probe worker outright.
 
 !!! note "Reproducing this yourself: kind needs dbus first"
 

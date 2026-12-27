@@ -54,7 +54,7 @@ Legend: ✅ already complies · ⚠️ complies by default but a tenant override
 ### Row notes (the *why*, grounded in the pod specs)
 
 **`runAsNonRoot: true`** — On `baseline`/`restricted` the AGC gap-fills pod-level `runAsNonRoot: true` *and* a numeric `runAsUser: 1001` ([`provisioner.go`](../../cmd/agc/internal/provisioner/provisioner.go) `applySecurityDefaults`).
-The numeric UID matters: kubelet cannot verify `runAsNonRoot` against the runner image's non-numeric `USER runner`, so without it the pod is rejected with `CreateContainerConfigError` (Q115).
+The numeric UID matters: kubelet cannot verify `runAsNonRoot` against the runner image's non-numeric `USER runner`, so without it the pod is rejected with `CreateContainerConfigError`.
 The `privileged` profile stamps **no** securityContext defaults — that is its whole purpose (DinD, root-requiring builds) — so a `runAsNonRoot` policy will reject it; that is correct, and those tenants need an explicit exception.
 Proxy, AGC, and GMC containers set `runAsNonRoot: true` directly.
 
