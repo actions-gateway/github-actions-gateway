@@ -1155,7 +1155,7 @@ kubectl patch actionsgateway -n <tenant-namespace> <gateway> \
 
 **What changes.** The pool gives the tenant's namespace a CONNECT port of its own, from 8100 up, and admits that namespace's workers on that port only.
 The pool rolls once to listen on it.
-When every replica has rolled, the GMC writes a `proxy-attribution-<pool-namespace>-<pool>` ConfigMap and a Secret of the same name into the tenant's namespace, and each new job's workers use that port in their `HTTPS_PROXY`; nothing in the tenant's namespace restarts.
+When every replica has rolled, the GMC writes a `proxy-attribution.<pool-namespace>.<pool>` ConfigMap and a Secret of the same name into the tenant's namespace, with a [hyphenated copy](security-operations.md#what-you-must-not-assume) of each for older AGCs, and each new job's workers use that port in their `HTTPS_PROXY`; nothing in the tenant's namespace restarts.
 The gateway's own traffic stays on the shared port.
 The Secret holds the namespace's client certificate for reading its records back; the same key is also held in the pool's namespace.
 One gateway opting in moves every gateway in that namespace that uses the pool.
@@ -1181,7 +1181,7 @@ A job outliving its `maxWorkerLifetime` (one whose template sets a longer `activ
 A held port counts against the pool's 33 ports, so a namespace opting in while every port is taken waits for a hold to end.
 The per-port isolation is a NetworkPolicy, so it holds only on a CNI that enforces one; kindnet does not.
 
-**Checking it took effect.** `kubectl get configmap -n <tenant-namespace> proxy-attribution-<pool-namespace>-<pool> -o jsonpath='{.data.proxy-port}'` prints the namespace's port once its workers are moved.
+**Checking it took effect.** `kubectl get configmap -n <tenant-namespace> proxy-attribution.<pool-namespace>.<pool> -o jsonpath='{.data.proxy-port}'` prints the namespace's port once its workers are moved.
 A worker pod's `HTTPS_PROXY` ends in that port.
 If the pool reports `Degraded` at step `project failure attribution` naming a namespace, the GMC could not write that namespace's projection, usually because a Secret already at that name is immutable or holds a different type.
 The pool also reports `Ready=False` with the same message, and its other status conditions and `readyReplicas` stop refreshing, though its proxy pods keep serving.

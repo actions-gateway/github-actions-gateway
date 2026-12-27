@@ -23,6 +23,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: a one-replica egress proxy no longer blocks a node drain](#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain)
   - [Non-breaking: the AGC can no longer list or update Secrets](#non-breaking-the-agc-can-no-longer-list-or-update-secrets)
   - [Non-breaking: the kubelet restarts an AGC or GMC whose loop has stopped](#non-breaking-the-kubelet-restarts-an-agc-or-gmc-whose-loop-has-stopped)
+  - [Non-breaking: a shared proxy is written into each consumer namespace under a second name](#non-breaking-a-shared-proxy-is-written-into-each-consumer-namespace-under-a-second-name)
   - [Action required if an action or script needs Node 20: the default worker image no longer bundles it](#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it)
   - [Action required if a stored gateway sets `insecure: true` with an `https://` tracing endpoint: it now exports over TLS](#action-required-if-a-stored-gateway-sets-insecure-true-with-an-https-tracing-endpoint-it-now-exports-over-tls)
   - [Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started](#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started)
@@ -437,6 +438,32 @@ The probe settings and `/readyz` are unchanged.
 A restart from this check names the stuck loop in the previous container's log; see [AGC or GMC Restarted by Its Liveness Probe](troubleshooting.md#agc-or-gmc-restarted-by-its-liveness-probe).
 
 **If it restarts a controller that was working,** set the chart value `loopLivenessCheck: false`, which [turns the check off](troubleshooting.md#turn-the-liveness-check-off) in the GMC and every AGC without a downgrade.
+
+### Non-breaking: a shared proxy is written into each consumer namespace under a second name
+
+**Who is affected:** installs where an `EgressProxy` lists other namespaces in `spec.sharing.allowedNamespaces`, or sets `failureAttribution: PerConsumerPort`.
+
+**What changed.** The ConfigMap that hands a consumer namespace a proxy's certificate was named `proxy-share-<namespace>-<proxy>`, which two proxies could both derive (Q1384).
+The second one's consumers then stayed at `ProxyShareNotGranted`.
+The GMC now writes `proxy-share.<namespace>.<proxy>`, which no two proxies share, and keeps the old name beside it.
+The attribution ConfigMap and Secret gain `proxy-attribution.<namespace>.<proxy>` the same way.
+
+**What you will see.** References resolve throughout the upgrade, whichever of the GMC and an AGC is upgraded first, and no AGC restarts beyond the upgrade's own rollout.
+A gateway or `RunnerSet` that a name collision held at `ProxyShareNotGranted` becomes ready once its AGC is upgraded too, and the GMC no longer emits the `ProjectionNameCollision` Event.
+
+**Before you upgrade, check any ResourceQuota that counts objects.** Each consumer namespace needs room for one more ConfigMap per shared proxy, and one more ConfigMap and Secret per attributing proxy.
+Without it the consumer keeps working through the old name, and the provider's `EgressProxy` reports `Degraded` naming the namespace.
+
+**On rollback** to `v2.2`, the older GMC works from the old names and leaves the new ones behind.
+Nothing at `v2.2` reads them, and upgrading again brings them back in step.
+An AGC you keep on the newer version does read them: after you revoke a grant, it can go on reporting the reference as resolved where another proxy holds the old name, though the proxy refuses its traffic.
+If you mean to stay on `v2.2`, list the leftovers and delete them, since an attribution Secret holds a client key:
+
+```sh
+kubectl get configmap,secret -A -l actions-gateway/proxy-namespace \
+  -o custom-columns=KIND:.kind,NAMESPACE:.metadata.namespace,NAME:.metadata.name \
+  | grep -E ' proxy-(share|attribution)\.'
+```
 
 ### Action required if an action or script needs Node 20: the default worker image no longer bundles it
 

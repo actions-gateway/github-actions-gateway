@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/provisioner"
+	"github.com/actions-gateway/github-actions-gateway/api/apinames"
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
 	"github.com/actions-gateway/github-actions-gateway/scaleset"
 	"github.com/actions-gateway/github-actions-gateway/scaleset/scalesettest"
@@ -50,7 +51,7 @@ func TestRunnerSetReconcile_ShareResolvedSetKeepsRecheckingTheGrant(t *testing.T
 	// What the GMC projects into a granted consumer namespace; its presence is the grant.
 	share := &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      proxyShareConfigMapName(proxyNS, proxyName),
+			Name:      apinames.Projection(apinames.ProxyShare, proxyNS, proxyName),
 			Namespace: ns,
 			Labels:    map[string]string{"actions-gateway/proxy-share": "true"},
 		},

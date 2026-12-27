@@ -723,7 +723,7 @@ func TestBuildAGCDeploymentV2_TracingAndNoProxyWiring(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "shared", Namespace: "team-a"},
 		Spec:       gmcv2.EgressProxySpec{NoProxyCIDRs: []string{"10.20.0.0/16"}},
 	}
-	dep := buildAGCDeploymentV2(ag, "agc:test", proxy, gmcv2.SecurityProfileBaseline, nil)
+	dep := buildAGCDeploymentV2(ag, "agc:test", &agcProxy{pool: proxy}, gmcv2.SecurityProfileBaseline, nil)
 	env := agcEnv(dep)
 	assert.Equal(t, "otel:4317", env["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"])
 	assert.Equal(t, "always_on", env["OTEL_TRACES_SAMPLER"])
@@ -743,7 +743,7 @@ func TestBuildAGCDeploymentV2_TracingAndNoProxyWiring(t *testing.T) {
 func TestBuildAGCDeploymentV2_CrossNamespaceProxy(t *testing.T) {
 	ag := v2Gateway("gw", "team-a", "github-app", "pool")
 	proxy := &gmcv2.EgressProxy{ObjectMeta: metav1.ObjectMeta{Name: "pool", Namespace: "platform"}}
-	dep := buildAGCDeploymentV2(ag, "agc:test", proxy, gmcv2.SecurityProfileBaseline, nil)
+	dep := buildAGCDeploymentV2(ag, "agc:test", &agcProxy{pool: proxy, shareConfigMap: "share"}, gmcv2.SecurityProfileBaseline, nil)
 	env := agcEnv(dep)
 	assert.Equal(t, "https://pool-proxy.platform.svc.cluster.local:8080", env["HTTPS_PROXY"])
 	assert.NotContains(t, env, "PROXY_TLS_SECRET_NAME")
@@ -757,7 +757,7 @@ func TestBuildAGCDeploymentV2_CrossNamespaceProxy(t *testing.T) {
 	require.NotNil(t, ca)
 	assert.Nil(t, ca.Secret)
 	require.NotNil(t, ca.ConfigMap)
-	assert.Equal(t, proxyShareConfigMapName("platform", "pool"), ca.ConfigMap.Name)
+	assert.Equal(t, "share", ca.ConfigMap.Name)
 	assert.Equal(t, []corev1.KeyToPath{{Key: shareCACertKey, Path: corev1.TLSCertKey}}, ca.ConfigMap.Items)
 }
 
@@ -1184,7 +1184,7 @@ func TestBuildAGCDeploymentV2_RenderIsDeterministic(t *testing.T) {
 	}
 
 	render := func() string {
-		b, err := json.Marshal(buildAGCDeploymentV2(ag.DeepCopy(), "agc:test", proxy.DeepCopy(),
+		b, err := json.Marshal(buildAGCDeploymentV2(ag.DeepCopy(), "agc:test", &agcProxy{pool: proxy.DeepCopy()},
 			gmcv2.SecurityProfileBaseline, extraEnv))
 		require.NoError(t, err)
 		return string(b)

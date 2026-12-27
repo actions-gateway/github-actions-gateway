@@ -1265,18 +1265,24 @@ Omitting it means the referrer's own namespace, which is what every pre-existing
 Share a proxy between tenants you are willing to treat as one for attribution purposes; give mutually-distrusting tenants their own pools.
 The same limit reaches the [per-connection egress audit](#per-connection-egress-audit) record, which carries the pool's namespace rather than the consumer's: a CONNECT names no namespace, so on a shared pool the record says which destination was reached but not by whom.
 
-**Only the public certificate crosses the boundary.** The GMC copies the proxy's certificate into each granted namespace as a ConfigMap named `proxy-share-<provider-namespace>-<proxy-name>`.
+**Only the public certificate crosses the boundary.** The GMC copies the proxy's certificate into each granted namespace as a ConfigMap named `proxy-share.<provider-namespace>.<proxy-name>`.
 The private key stays in the provider namespace.
 That ConfigMap is GMC-owned: do not edit or delete it, and do not create one by hand expecting it to grant access, since the GMC reconciles it back.
 Deleting the `EgressProxy` deletes it from every consumer namespace, as withdrawing the grant does; if the GMC was down at the time, it does this on its next start.
 
-**Two pools can derive one name.** The name joins the namespace and the proxy name with `-`, so `team-a-b`/`c` and `team-a`/`b-c` both project `proxy-share-team-a-b-c`, and a consumer granted by both can hold only one of them.
-The pool that wrote it first keeps it; the other skips that consumer and records a `ProjectionNameCollision` Warning Event on its `EgressProxy`, and the consumer's reference to it fails closed with `ProxyShareNotGranted`: a `RunnerSet`'s message names the pool that holds the name, and a gateway's `defaultProxyRef` keeps reporting that the certificate "has not yet been projected here".
+**Each share is written twice for now.** The same facts are also written as `proxy-share-<provider-namespace>-<proxy-name>`, the only name an AGC or GMC of `v2.2` and earlier reads.
+Failure attribution's ConfigMap and Secret get a second, hyphenated copy the same way.
+The GMC keeps both current and withdraws both together, so treat them as one grant.
+An AGC follows the hyphenated copy while it is the referenced pool's, and the dotted one otherwise.
+Deleting the hyphenated copy fails the reference closed until the GMC writes it back.
+
+**Two pools can share a hyphenated name, never a dotted one.** Pools `c` in `team-a-b` and `b-c` in `team-a` both derive `proxy-share-team-a-b-c`.
+The pool that wrote it first keeps it, and the other is written under its dotted name alone, `proxy-share.team-a.b-c`.
+A consumer granted by both resolves both.
+The exception is an AGC still on `v2.2` or earlier beside a newer GMC, as when you pin its image: its reference to the second pool stays `ProxyShareNotGranted` until it is upgraded.
 
 Each controller that reads a projection checks the `proxy-namespace` and `proxy-name` keys inside it, so neither consumer is ever wired to the wrong pool.
-The GMC defers only to a pool that could have written the projection, one that derives the same name and grants this namespace; it restores a projection whose labels a tenant changed to name any other pool, so the labels neither stop the restore nor reveal which pools exist elsewhere.
-
-Rename one of the two proxies to clear it.
+The GMC leaves a hyphenated name only to a pool that could have written it, one that derives the same name and grants this namespace; it restores a projection whose labels a tenant changed to name any other pool, so the labels neither stop the restore nor reveal which pools exist elsewhere.
 
 ### Verifying a grant took effect
 
@@ -1284,7 +1290,7 @@ Rename one of the two proxies to clear it.
 kubectl get configmap -n team-a -l actions-gateway/proxy-share=true
 ```
 
-One entry per proxy `team-a` is entitled to.
+Two entries per proxy `team-a` is entitled to, one dotted and one hyphenated, or only the dotted one where another pool holds the hyphenated name.
 If it is missing, the grant has not been accepted; check the consumer's condition:
 
 ```bash
@@ -1314,7 +1320,7 @@ If you ever see that shape, treat it as a defect and report it.
 ### Revoking
 
 Remove the namespace from `allowedNamespaces`.
-The GMC deletes the projected ConfigMap and drops the ingress peer, and the consumer's references go `ProxyShareNotGranted`.
+The GMC deletes the projected ConfigMap under both its names and drops the ingress peer, and the consumer's references go `ProxyShareNotGranted`.
 
 **Enforcement is immediate; one of the three status signals is bounded rather than instant.** The GMC watches the `EgressProxy`, so the projection and the provider's ingress peer both go on the reconcile that follows your edit.
 From that moment no new connection from the consumer's workers is admitted, whatever their CRs still say.

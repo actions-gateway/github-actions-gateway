@@ -7,7 +7,7 @@ The first audit (2026-05) is [security.md](security.md) and the second (2026-06)
 > The fork pull request lead is closed by Q1330's default refusal once the dogfood cluster runs it.
 > Nothing reached high or critical.
 > Two rows gated `v2.0.0`, Q1321 and Q1322, and both have landed.
-> Of the rows filed from it, [Q1379](../queue/Q1379.md), [Q1384](../queue/Q1384.md) and the follow-up [Q1344](../queue/Q1344.md) are open, Q1341 having stopped the Dependabot jobs running bumped tools, Q1343 and Q1373 having closed its two token routes and Q1378 the direct-egress policy; the Azure range lead closed with Q1253 as a [recorded residual](../design/05-security.md#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges), and Q1350 narrowed it for FQDN mode.
+> Of the rows filed from it, [Q1379](../queue/Q1379.md) and the follow-up [Q1344](../queue/Q1344.md) are open, Q1384 having made the projection names injective, Q1341 having stopped the Dependabot jobs running bumped tools, Q1343 and Q1373 having closed its two token routes and Q1378 the direct-egress policy; the Azure range lead closed with Q1253 as a [recorded residual](../design/05-security.md#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges), and Q1350 narrowed it for FQDN mode.
 
 ## Method and limits
 
@@ -49,7 +49,7 @@ The recurring theme matches the second audit's: a documented isolation property 
 | [www.github.com and api.github.com spellings of githubURL yield a different scope key for the same org, so the cross-tenant scale-set name guard does not compare them](#stricter-admission-rules) | needs validation | Q1322 (`2.0-gate`), guard fixed, see the finding's Resolution; the GitHub-side question stays open |
 | [Tenant RunnerTemplate volume sources are unfiltered, so a node-mounted network volume (nfs, iscsi) may give workers a data path outside the worker NetworkPolicy and egress proxy](#stricter-admission-rules) | rule gap confirmed in envtest; node mount not observed | Q1322 (`2.0-gate`), fixed |
 | [Template projected serviceAccountToken volume survives buildPod despite the documented 'no Kubernetes API credentials in the worker pod' floor invariant](#stricter-admission-rules) | rule gap confirmed in envtest; token minting not observed | Q1322 (`2.0-gate`), fixed |
-| [Share and attribution projection names collide for (ns 'a-b', proxy 'c') and (ns 'a', proxy 'b-c')](#confirmed-low-findings) | confirmed, low | Q1323, fixed to fail closed; the injective name is [Q1384](../queue/Q1384.md) |
+| [Share and attribution projection names collide for (ns 'a-b', proxy 'c') and (ns 'a', proxy 'b-c')](#confirmed-low-findings) | confirmed, low | Q1323, fixed to fail closed; Q1384, fixed with an injective name |
 | [ActionsGateway defaultProxyRef status tells a tenant whether a named EgressProxy exists in another namespace](#confirmed-low-findings) | confirmed, low | Q1323, fixed |
 | [An attributed namespace named 'ca' overwrites the attribution CA in the clients Secret and forces a bundle regeneration on every reconcile](#confirmed-low-findings) | confirmed, low | Q1323, fixed |
 | [A direct-egress gateway's workload NetworkPolicy permits direct GitHub egress for proxied workers in the same namespace, while their status reports Proxied and attributed](#confirmed-low-findings) | confirmed, low, fixed | Q1378 |

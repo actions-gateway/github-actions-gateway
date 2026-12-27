@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/provisioner"
+	"github.com/actions-gateway/github-actions-gateway/api/apinames"
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
 	"github.com/actions-gateway/github-actions-gateway/scaleset"
 	"github.com/actions-gateway/github-actions-gateway/scaleset/scalesettest"
@@ -183,7 +184,7 @@ func TestRunnerSetEgressAudit_SharedPoolReadsTheProjection(t *testing.T) {
 			base[k] = v
 		}
 		return &corev1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{Name: proxyShareConfigMapName(proxyNS, proxyName), Namespace: ns},
+			ObjectMeta: metav1.ObjectMeta{Name: apinames.Projection(apinames.ProxyShare, proxyNS, proxyName), Namespace: ns},
 			Data:       base,
 		}
 	}

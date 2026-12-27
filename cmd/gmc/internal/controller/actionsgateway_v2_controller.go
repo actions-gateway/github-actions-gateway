@@ -62,6 +62,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/actions-gateway/github-actions-gateway/api/apinames"
+	"github.com/actions-gateway/github-actions-gateway/api/proxyprojection"
 	gmcv2 "github.com/actions-gateway/github-actions-gateway/api/v2"
 	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
@@ -258,6 +260,7 @@ func (r *ActionsGatewayV2Reconciler) Reconcile(ctx context.Context, req ctrl.Req
 	// spec.sharing.allowedNamespaces. Absent or empty sharing denies, so an operator
 	// cannot reach a proxy by naming it.
 	var proxy *gmcv2.EgressProxy
+	var proxyShare string
 	if ag.Spec.DefaultProxyRef != nil {
 		proxyNS := ag.Spec.DefaultProxyRef.Namespace
 		if proxyNS == "" {
@@ -286,11 +289,11 @@ func (r *ActionsGatewayV2Reconciler) Reconcile(ctx context.Context, req ctrl.Req
 			// The AGC mounts the pool's CA from the share projection (§H.9), which the
 			// EgressProxy reconciler writes only once this gateway exists to name the
 			// pool. Provisioning before it lands would wedge the pod at ContainerCreating.
-			projected, err := r.proxyShareProjected(ctx, ag.Namespace, &p)
-			if err != nil {
+			var err error
+			if proxyShare, err = r.projectedShareName(ctx, ag.Namespace, &p); err != nil {
 				return ctrl.Result{}, err
 			}
-			if !projected {
+			if proxyShare == "" {
 				res, err := r.setNotReady(ctx, &ag, gmcv2.ConditionDegraded, gmcv2.ReasonProxyShareNotGranted,
 					fmt.Sprintf("EgressProxy %q in namespace %q grants namespace %q, but its CA has not yet been projected here as ConfigMap %q",
 						p.Name, proxyNS, ag.Namespace, proxyShareConfigMapName(proxyNS, p.Name)))
@@ -328,7 +331,7 @@ func (r *ActionsGatewayV2Reconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return ctrl.Result{}, err
 	}
 
-	if err := r.reconcileResources(ctx, &ag, proxy, securityProfile); err != nil {
+	if err := r.reconcileResources(ctx, &ag, proxy, proxyShare, securityProfile); err != nil {
 		return r.setDegraded(ctx, &ag, err)
 	}
 
@@ -373,8 +376,9 @@ func (r *ActionsGatewayV2Reconciler) Reconcile(ctx context.Context, req ctrl.Req
 // reconcileResources creates or patches every AGC control-plane child, each
 // owner-referenced to the ActionsGateway. Failures are wrapped with the failing
 // step so setDegraded can name it.
-// proxy is nil for direct egress (§H.10).
-func (r *ActionsGatewayV2Reconciler) reconcileResources(ctx context.Context, ag *gmcv2.ActionsGateway, proxy *gmcv2.EgressProxy, securityProfile string) (retErr error) {
+// proxy is nil for direct egress (§H.10). proxyShare names the projection holding its
+// CA, empty for a proxy in ag's own namespace.
+func (r *ActionsGatewayV2Reconciler) reconcileResources(ctx context.Context, ag *gmcv2.ActionsGateway, proxy *gmcv2.EgressProxy, proxyShare, securityProfile string) (retErr error) {
 	log := logf.FromContext(ctx)
 	var current string
 	step := func(name string) { current = name; log.V(1).Info("reconcileResources step", "step", name) }
@@ -469,7 +473,11 @@ func (r *ActionsGatewayV2Reconciler) reconcileResources(ctx context.Context, ag 
 	ag.Status.OOMRetryPolicy = oomPolicy
 
 	step("AGC Deployment")
-	dep := buildAGCDeploymentV2(ag, r.AGCImage, proxy, securityProfile, r.AGCExtraEnv)
+	var agcEgress *agcProxy
+	if proxy != nil {
+		agcEgress = &agcProxy{pool: proxy, shareConfigMap: proxyShare}
+	}
+	dep := buildAGCDeploymentV2(ag, r.AGCImage, agcEgress, securityProfile, r.AGCExtraEnv)
 	applyWorkerSeparation(&dep.Spec.Template.Spec, r.WorkerSeparation)
 	applyControlPlanePriorityClass(&dep.Spec.Template.Spec, r.ControlPlanePriorityClass)
 	applyLoopLivenessCheck(&dep.Spec.Template.Spec, r.DisableLoopLivenessCheck)
@@ -503,19 +511,23 @@ const caBundleReprobeInterval = time.Minute
 // shorter: a new gateway's first reconcile almost always precedes it.
 const proxyShareReprobeInterval = 10 * time.Second
 
-// proxyShareProjected reports whether ep's share ConfigMap is in ns carrying a CA,
-// read uncached for the same reason as checkCABundle. A ConfigMap under that name
-// naming another pool is not ep's: two pools can derive one name.
-func (r *ActionsGatewayV2Reconciler) proxyShareProjected(ctx context.Context, ns string, ep *gmcv2.EgressProxy) (bool, error) {
-	var cm corev1.ConfigMap
-	err := r.uncachedReader().Get(ctx, types.NamespacedName{Namespace: ns, Name: proxyShareConfigMapName(ep.Namespace, ep.Name)}, &cm)
-	if apierrors.IsNotFound(err) {
-		return false, nil
+// projectedShareName returns the name of ep's share ConfigMap in ns, or "" while there
+// is none carrying a CA. It is read uncached for the same reason as checkCABundle.
+//
+// A gateway provisioned under the legacy name keeps it, so an upgrade neither waits for
+// the current one nor rolls the AGC a second time to mount it.
+func (r *ActionsGatewayV2Reconciler) projectedShareName(ctx context.Context, ns string, ep *gmcv2.EgressProxy) (string, error) {
+	share, err := proxyprojection.Find(func(name string) (map[string]string, bool, error) {
+		var cm corev1.ConfigMap
+		if err := r.uncachedReader().Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, &cm); err != nil {
+			return nil, false, client.IgnoreNotFound(err)
+		}
+		return cm.Data, true, nil
+	}, apinames.ProxyShare, ep.Namespace, ep.Name)
+	if err != nil || share == nil || share.Data[shareCACertKey] == "" {
+		return "", err
 	}
-	if err != nil {
-		return false, err
-	}
-	return cm.Data[shareCACertKey] != "" && cm.Data[shareProxyNSKey] == ep.Namespace && cm.Data[shareProxyNamKey] == ep.Name, nil
+	return share.Name, nil
 }
 
 // checkCABundle resolves one CA bundle ref. It returns a condition reason and message

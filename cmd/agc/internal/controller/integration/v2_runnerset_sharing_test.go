@@ -11,7 +11,9 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 )
 
 // The consumer half of cross-namespace EgressProxy sharing (M4, §H.9).
@@ -35,8 +37,8 @@ func withShareRecheck(r *controller.RunnerSetReconciler) {
 	r.ProxyShareRecheckInterval = shareRecheck
 }
 
-// projectedShareName mirrors the name both modules derive independently. Spelled out
-// here rather than imported so a one-sided change to either derivation fails.
+// projectedShareName is the legacy name, the only one a v2.2 GMC writes. Spelled out
+// here rather than imported so a change to the derivation fails.
 func projectedShareName(proxyNS, proxyName string) string {
 	return "proxy-share-" + proxyNS + "-" + proxyName
 }
@@ -136,5 +138,88 @@ func TestV2_RunnerSet_CrossNamespaceProxy_GrantArrivingLaterResolves(t *testing.
 
 	// The GMC projects the share once the provider consents.
 	require.NoError(t, k8sClient.Create(ctx, newProjectedShare(ns, sharedProxyNS, "shared")))
+	waitForSetReadyReason(t, ns, "set", metav1.ConditionTrue, v2.ReasonListenerActive)
+}
+
+// newCurrentShare is newProjectedShare under the current name. legacyName is set on one
+// the GMC also wrote under its legacy name.
+func newCurrentShare(consumerNS, proxyNS, proxyName, legacyName string) *corev1.ConfigMap {
+	cm := newProjectedShare(consumerNS, proxyNS, proxyName)
+	cm.Name = "proxy-share." + proxyNS + "." + proxyName
+	if legacyName != "" {
+		cm.Data["legacy-name"] = legacyName
+	}
+	return cm
+}
+
+// startSharedSet starts the reconciler and a RunnerSet whose workers egress through
+// proxyName in proxyNS, over the given projections.
+func startSharedSet(t *testing.T, ns, proxyNS, proxyName string, shares ...*corev1.ConfigMap) {
+	t.Helper()
+	createNSForAGC(t, ns)
+	startRunnerSetReconciler(t, withShareRecheck)
+	require.NoError(t, k8sClient.Create(ctx, newGatewayForSet("gw", ns, "")))
+	require.NoError(t, k8sClient.Create(ctx, newRunnerTemplate("tmpl", ns)))
+	for _, share := range shares {
+		require.NoError(t, k8sClient.Create(ctx, share))
+	}
+	rs := newRunnerSet("set", ns, "gw")
+	rs.Spec.ProxyRef = &v2.ProxyObjectRef{Name: proxyName, Namespace: proxyNS}
+	require.NoError(t, k8sClient.Create(ctx, rs))
+	t.Cleanup(func() { _ = k8sClient.Delete(context.Background(), rs) })
+}
+
+// The reference stays resolved while the GMC beside this AGC goes from writing the
+// legacy name alone, to both, to the current name alone.
+func TestV2_RunnerSet_SharedProxy_StaysResolvedAcrossTheProjectionRename(t *testing.T) {
+	const ns = "v2-rs-share-rename"
+	legacy := newProjectedShare(ns, sharedProxyNS, "shared")
+	startSharedSet(t, ns, sharedProxyNS, "shared", legacy)
+	waitForSetReadyReason(t, ns, "set", metav1.ConditionTrue, v2.ReasonListenerActive)
+
+	staysReady := func(step string) {
+		t.Helper()
+		require.Never(t, func() bool {
+			var rs v2.RunnerSet
+			if k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "set"}, &rs) != nil {
+				return false
+			}
+			return !meta.IsStatusConditionTrue(rs.Status.Conditions, v2.ConditionReady)
+		}, 10*shareRecheck, shareRecheck/4, "the set lost its proxy once the GMC wrote %s", step)
+	}
+	current := newCurrentShare(ns, sharedProxyNS, "shared", legacy.Name)
+	require.NoError(t, k8sClient.Create(ctx, current))
+	staysReady("both names")
+	delete(current.Data, "legacy-name")
+	require.NoError(t, k8sClient.Update(ctx, current))
+	require.NoError(t, k8sClient.Delete(ctx, legacy))
+	staysReady("the current name alone")
+
+	// The control: the re-check that kept the set Ready still sees a revocation.
+	require.NoError(t, k8sClient.Delete(ctx, current))
+	waitForSetReadyReason(t, ns, "set", metav1.ConditionFalse, v2.ReasonProxyShareNotGranted)
+}
+
+// A GMC rolled back to v2.2 withdraws a grant by deleting the legacy share, the only one
+// it knows, so the share left under the current name must not keep the grant alive.
+func TestV2_RunnerSet_SharedProxy_LegacyWithdrawalRevokesTheCurrentShareToo(t *testing.T) {
+	const ns = "v2-rs-share-rollback"
+	legacy := newProjectedShare(ns, sharedProxyNS, "shared")
+	startSharedSet(t, ns, sharedProxyNS, "shared", legacy, newCurrentShare(ns, sharedProxyNS, "shared", legacy.Name))
+	waitForSetReadyReason(t, ns, "set", metav1.ConditionTrue, v2.ReasonListenerActive)
+
+	require.NoError(t, k8sClient.Delete(ctx, legacy))
+	waitForSetReadyReason(t, ns, "set", metav1.ConditionFalse, v2.ReasonProxyShareNotGranted)
+}
+
+// Another pool holding the legacy name both derive does not stop a set resolving its own.
+func TestV2_RunnerSet_SharedProxy_ResolvesBesideACollidingLegacyShare(t *testing.T) {
+	const ns = "v2-rs-share-collide"
+	other := newProjectedShare(ns, "a-b", "c")
+	require.Equal(t, other.Name, projectedShareName("a", "b-c"), "the premise: the two legacy names collide")
+	startSharedSet(t, ns, "a", "b-c", other)
+	waitForSetReadyReason(t, ns, "set", metav1.ConditionFalse, v2.ReasonProxyShareNotGranted)
+
+	require.NoError(t, k8sClient.Create(ctx, newCurrentShare(ns, "a", "b-c", "")))
 	waitForSetReadyReason(t, ns, "set", metav1.ConditionTrue, v2.ReasonListenerActive)
 }

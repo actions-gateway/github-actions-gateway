@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/actions-gateway/github-actions-gateway/api/apinames"
+	"github.com/actions-gateway/github-actions-gateway/api/proxyprojection"
 	gmcv2 "github.com/actions-gateway/github-actions-gateway/api/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -85,28 +87,28 @@ func TestProxyShareGranted_MatchesWholeNamespaceOnly(t *testing.T) {
 	}
 }
 
-// The projection name has to distinguish providers, or a consumer holding grants
-// from same-named proxies in two namespaces gets one CA silently overwriting the
-// other — and then trusts the wrong proxy.
-func TestProxyShareConfigMapName_DistinguishesProviderNamespace(t *testing.T) {
-	a := proxyShareConfigMapName("platform-a", "shared")
-	b := proxyShareConfigMapName("platform-b", "shared")
-	if a == b {
-		t.Fatalf("same name %q derived for two provider namespaces", a)
-	}
-	if len(a) > 63 {
-		t.Errorf("derived name %q exceeds the 63-char label budget (%d)", a, len(a))
+func TestProjectionNames_DistinguishPools(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		a, b types.NamespacedName
+	}{
+		{"same-named pools in two namespaces", types.NamespacedName{Namespace: "platform-a", Name: "shared"}, types.NamespacedName{Namespace: "platform-b", Name: "shared"}},
+		{"pools whose namespace and name join to one string", types.NamespacedName{Namespace: "a-b", Name: "c"}, types.NamespacedName{Namespace: "a", Name: "b-c"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.NotEqual(t, proxyShareConfigMapName(tc.a.Namespace, tc.a.Name), proxyShareConfigMapName(tc.b.Namespace, tc.b.Name))
+			assert.NotEqual(t, proxyAttributionName(tc.a.Namespace, tc.a.Name), proxyAttributionName(tc.b.Namespace, tc.b.Name))
+		})
 	}
 }
 
-// The GMC and AGC derive this name independently in two modules; if they disagree,
-// the consumer looks for a ConfigMap that is never written and every cross-namespace
-// reference fails closed with no explanation. Pinning the exact string is what makes
-// a one-sided edit fail here rather than in a cluster.
-func TestProxyShareConfigMapName_IsStable(t *testing.T) {
-	if got, want := proxyShareConfigMapName("platform", "shared"), "proxy-share-platform-shared"; got != want {
-		t.Errorf("proxyShareConfigMapName = %q, want %q", got, want)
-	}
+// Both names are read by controllers of another release, so changing either renames a
+// live object.
+func TestProjectionNames_AreStable(t *testing.T) {
+	assert.Equal(t, "proxy-share.platform.shared", proxyShareConfigMapName("platform", "shared"))
+	assert.Equal(t, "proxy-attribution.platform.shared", proxyAttributionName("platform", "shared"))
+	assert.Equal(t, "proxy-share-platform-shared", apinames.LegacyProjection(apinames.ProxyShare, "platform", "shared"))
+	assert.Equal(t, "proxy-attribution-platform-shared", apinames.LegacyProjection(apinames.ProxyAttribution, "platform", "shared"))
 }
 
 // Two selectors in ONE peer AND; two peers OR. Getting this wrong admits every pod
@@ -481,32 +483,45 @@ func TestReconcileProxyShares_RefusedCertStillPrunesARevokedGrant(t *testing.T) 
 		"the revoked share survived because the Secret was refused")
 }
 
-// ("a-b", "c") and ("a", "b-c") derive one projection name. The pool that wrote it
-// first keeps it: the other's apply is refused and reported for that consumer, and
-// the first pool's facts are left in place.
-func TestApplyProxyShare_RefusesAProjectionAnotherPoolHolds(t *testing.T) {
-	require.Equal(t, proxyShareConfigMapName("a-b", "c"), proxyShareConfigMapName("a", "b-c"), "the premise: the two names collide")
+// legacyShare is the share a v2.2 GMC writes for ep: the legacy name alone.
+func legacyShare(ep *gmcv2.EgressProxy, consumerNS, ca string) *corev1.ConfigMap {
+	cm := buildProxyShareConfigMap(ep, consumerNS, []byte(ca))
+	cm.Name = apinames.LegacyProjection(apinames.ProxyShare, ep.Namespace, ep.Name)
+	return cm
+}
+
+// ("a-b", "c") and ("a", "b-c") derive one legacy name. The pool that wrote it first
+// keeps it, and the other is projected under its current name alone.
+func TestApplyProjectedConfigMap_LeavesALegacyNameAnotherPoolHolds(t *testing.T) {
 	ctx := context.Background()
 	grant := func(ep *gmcv2.EgressProxy) {
 		ep.Spec.Sharing = &gmcv2.ProxySharing{AllowedNamespaces: []string{"consumer"}}
 	}
 	holder := newEP("c", "a-b", grant)
 	mine := newEP("b-c", "a", grant)
-	c := fake.NewClientBuilder().WithScheme(egressProxyTestScheme(t)).WithObjects(
-		holder, mine, buildProxyShareConfigMap(holder, "consumer", []byte("holder-ca")),
-	).Build()
+	legacy := legacyShare(holder, "consumer", "holder-ca")
+	require.Equal(t, legacy.Name, legacyShare(mine, "consumer", "").Name, "the premise: the two legacy names collide")
+	c := fake.NewClientBuilder().WithScheme(egressProxyTestScheme(t)).WithObjects(holder, mine, legacy).Build()
 	r := &EgressProxyReconciler{Client: c, Scheme: c.Scheme()}
+	apply := func(t *testing.T) (legacyHeld bool) {
+		t.Helper()
+		legacyHeld, err := r.applyProjectedConfigMap(ctx, apinames.ProxyShare, buildProxyShareConfigMap(mine, "consumer", []byte("my-ca")))
+		require.NoError(t, err)
+		return legacyHeld
+	}
 
-	err := r.applyProxyShare(ctx, buildProxyShareConfigMap(mine, "consumer", []byte("my-ca")))
-	require.ErrorIs(t, err, errProjectionNameCollision)
-	assert.True(t, r.reportProjectionCollision(ctx, mine, err), "a collision is reported, not returned as a pool failure")
-
+	assert.False(t, apply(t))
 	var got corev1.ConfigMap
-	require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: "consumer", Name: proxyShareConfigMapName("a", "b-c")}, &got))
+	require.NoError(t, c.Get(ctx, client.ObjectKeyFromObject(legacy), &got))
 	assert.Equal(t, "a-b", got.Data[shareProxyNSKey])
 	assert.Equal(t, "c", got.Data[shareProxyNamKey])
 	assert.Equal(t, "a-b", got.Labels[labelShareProxyNS])
 	assert.Equal(t, "holder-ca", got.Data[shareCACertKey])
+	var current corev1.ConfigMap
+	currentKey := types.NamespacedName{Namespace: "consumer", Name: proxyShareConfigMapName("a", "b-c")}
+	require.NoError(t, c.Get(ctx, currentKey, &current))
+	assert.Equal(t, "my-ca", current.Data[shareCACertKey])
+	assert.NotContains(t, current.Data, proxyprojection.LegacyNameKey, "no legacy twin of this pool's was written")
 
 	// Labels are tenant-writable, so a label that no pool could have written is
 	// healed; deferring on it would let the tenant stop the heal, and deferring on
@@ -520,11 +535,13 @@ func TestApplyProxyShare_RefusesAProjectionAnotherPoolHolds(t *testing.T) {
 	}
 	healed := func(t *testing.T) {
 		t.Helper()
-		require.NoError(t, r.applyProxyShare(ctx, buildProxyShareConfigMap(mine, "consumer", []byte("my-ca"))))
+		assert.True(t, apply(t))
 		require.NoError(t, c.Get(ctx, client.ObjectKeyFromObject(&got), &got))
 		assert.Equal(t, "a", got.Data[shareProxyNSKey])
 		assert.Equal(t, "b-c", got.Data[shareProxyNamKey])
 		assert.Equal(t, "a", got.Labels[labelShareProxyNS])
+		require.NoError(t, c.Get(ctx, currentKey, &current))
+		assert.Equal(t, legacy.Name, current.Data[proxyprojection.LegacyNameKey])
 	}
 
 	t.Run("a live pool in another namespace is healed whether or not it exists", func(t *testing.T) {
@@ -554,21 +571,29 @@ func TestApplyProxyShare_RefusesAProjectionAnotherPoolHolds(t *testing.T) {
 	})
 }
 
-// A gateway waiting on a/b-c's projection is not provisioned off a-b/c's, which
-// sits under the same name.
-func TestProxyShareProjected_IgnoresACollidingPoolsProjection(t *testing.T) {
+func TestProjectedShareName(t *testing.T) {
 	ctx := context.Background()
 	holder := newEP("c", "a-b", nil)
 	mine := newEP("b-c", "a", nil)
-	c := fake.NewClientBuilder().WithScheme(egressProxyTestScheme(t)).WithObjects(
-		buildProxyShareConfigMap(holder, "consumer", []byte("holder-ca")),
-	).Build()
-	r := &ActionsGatewayV2Reconciler{Client: c}
+	noCA := buildProxyShareConfigMap(mine, "consumer", nil)
 
-	ok, err := r.proxyShareProjected(ctx, "consumer", mine)
-	require.NoError(t, err)
-	assert.False(t, ok, "a-b/c's projection must not read as a/b-c's")
-	ok, err = r.proxyShareProjected(ctx, "consumer", holder)
-	require.NoError(t, err)
-	assert.True(t, ok)
+	for _, tc := range []struct {
+		name string
+		live []client.Object
+		ep   *gmcv2.EgressProxy
+		want string
+	}{
+		{"another pool's legacy share is not this one's", []client.Object{legacyShare(holder, "consumer", "holder-ca")}, mine, ""},
+		{"a legacy share resolves its own pool", []client.Object{legacyShare(holder, "consumer", "holder-ca")}, holder, "proxy-share-a-b-c"},
+		{"the current name resolves beside another pool's legacy share",
+			[]client.Object{legacyShare(holder, "consumer", "holder-ca"), buildProxyShareConfigMap(mine, "consumer", []byte("my-ca"))}, mine, "proxy-share.a.b-c"},
+		{"a share without a CA is not mounted", []client.Object{noCA}, mine, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := fake.NewClientBuilder().WithScheme(egressProxyTestScheme(t)).WithObjects(tc.live...).Build()
+			got, err := (&ActionsGatewayV2Reconciler{Client: c}).projectedShareName(ctx, "consumer", tc.ep)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }

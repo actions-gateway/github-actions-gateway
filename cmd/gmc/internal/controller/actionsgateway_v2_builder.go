@@ -525,11 +525,18 @@ func agcResources(override *corev1.ResourceRequirements) corev1.ResourceRequirem
 	return res
 }
 
+// agcProxy is the pool an AGC egresses through. shareConfigMap names the projection in
+// the AGC's namespace holding the CA of a pool in another one.
+type agcProxy struct {
+	pool           *gmcv2.EgressProxy
+	shareConfigMap string
+}
+
 // buildAGCDeploymentV2 builds the AGC Deployment for a v2 ActionsGateway.
-// securityProfile is the namespace's effective profile. proxy is the resolved
+// securityProfile is the namespace's effective profile. egress is the resolved
 // EgressProxy, or nil for direct egress (§H.10): with nil the AGC gets no
 // HTTP(S)_PROXY/PROXY_TLS_SECRET_NAME env and no proxy-CA volume.
-func buildAGCDeploymentV2(ag *gmcv2.ActionsGateway, agcImage string, proxy *gmcv2.EgressProxy, securityProfile string, extraEnv []corev1.EnvVar) *appsv1.Deployment {
+func buildAGCDeploymentV2(ag *gmcv2.ActionsGateway, agcImage string, egress *agcProxy, securityProfile string, extraEnv []corev1.EnvVar) *appsv1.Deployment {
 	var proxyCA proxyCASource
 
 	env := []corev1.EnvVar{
@@ -550,16 +557,15 @@ func buildAGCDeploymentV2(ag *gmcv2.ActionsGateway, agcImage string, proxy *gmcv
 		{Name: "SECURITY_PROFILE", Value: securityProfile},
 		{Name: "LOG_LEVEL", Value: logLevelOrDefault(ag.Spec.LogLevel)},
 	}
-	// Proxied: wire the AGC's own egress through the resolved EgressProxy. Direct
-	// (proxy == nil): omit the proxy env entirely so the AGC's HTTP clients go direct.
 	// A pool in another namespace (§H.9) is dialled there, and its CA comes from the
-	// share projection in this one; PROXY_TLS_SECRET_NAME is omitted because the
-	// Secret it would name exists only in the provider's namespace.
-	if proxy != nil {
+	// share projection in this one: PROXY_TLS_SECRET_NAME would name a Secret that
+	// exists only in the provider's namespace.
+	if egress != nil {
+		proxy := egress.pool
 		proxyAddr := v2ProxyServiceAddr(ag.Namespace, proxy.Name)
 		if proxy.Namespace != "" && proxy.Namespace != ag.Namespace {
 			proxyAddr = v2ProxyServiceAddr(proxy.Namespace, proxy.Name)
-			proxyCA.configMap = proxyShareConfigMapName(proxy.Namespace, proxy.Name)
+			proxyCA.configMap = egress.shareConfigMap
 		} else {
 			proxyCA.secret = v2ProxyTLSSecretName(proxy.Name)
 		}

@@ -142,7 +142,7 @@ func TestBuildNoProxy_DefaultsAreMinimal(t *testing.T) {
 // named "shared", the shape that mounts the proxy CA from the pool's TLS Secret.
 func proxiedAGCDeploymentV2(ag *gmcv2.ActionsGateway, extraEnv []corev1.EnvVar) *appsv1.Deployment {
 	proxy := &gmcv2.EgressProxy{ObjectMeta: metav1.ObjectMeta{Name: "shared", Namespace: ag.Namespace}}
-	return buildAGCDeploymentV2(ag, "agc:test", proxy, gmcv2.SecurityProfileBaseline, extraEnv)
+	return buildAGCDeploymentV2(ag, "agc:test", &agcProxy{pool: proxy}, gmcv2.SecurityProfileBaseline, extraEnv)
 }
 
 // lastEnvValue returns the value of the last env entry named name — the one

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/actions-gateway/github-actions-gateway/api/apinames"
+	"github.com/actions-gateway/github-actions-gateway/api/proxyprojection"
 	gmcv2 "github.com/actions-gateway/github-actions-gateway/api/v2"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -39,8 +40,8 @@ const (
 	shareHostKey     = "proxy-host"
 	sharePortKey     = "proxy-port"
 	shareNoProxyKey  = "no-proxy"
-	shareProxyNSKey  = "proxy-namespace"
-	shareProxyNamKey = "proxy-name"
+	shareProxyNSKey  = proxyprojection.NamespaceKey
+	shareProxyNamKey = proxyprojection.NameKey
 	// shareAuditLoggingKey carries the provider's spec.auditLogging, the source half
 	// of the egress-audit join, which the consumer's AGC cannot otherwise read.
 	// It is a fact about the pool's records, not a grant of anything.
@@ -82,13 +83,10 @@ func sharedProxyNotGrantedMessage(proxyName, proxyNS, consumerNS string) string 
 		"or its spec.sharing.allowedNamespaces does not list this namespace", proxyName, proxyNS, consumerNS)
 }
 
-// proxyShareConfigMapName derives the name a projected share ConfigMap takes in a
-// consumer namespace. It keys on the provider's namespace AND name: one consumer may
-// hold grants from same-named proxies in two provider namespaces, and a name derived
-// from the proxy name alone would collide and let one provider's CA silently
-// overwrite another's.
+// proxyShareConfigMapName is the name a projected share ConfigMap takes in a consumer
+// namespace. applyProjectedConfigMap writes its legacy name beside it.
 func proxyShareConfigMapName(proxyNamespace, proxyName string) string {
-	return apinames.Join(apinames.MaxLabelValue, "proxy-share", proxyNamespace, proxyName)
+	return apinames.Projection(apinames.ProxyShare, proxyNamespace, proxyName)
 }
 
 // proxyShareServiceHost is the in-cluster DNS name a consumer dials to reach the
@@ -273,7 +271,7 @@ func (r *EgressProxyReconciler) reconcileProxyShares(ctx context.Context, ep *gm
 		} else {
 			caPEM := encodeCertPEM(cert.Raw)
 			for _, ns := range wanted {
-				if err := r.applyProxyShare(ctx, buildProxyShareConfigMap(ep, ns, caPEM)); err != nil && !r.reportProjectionCollision(ctx, ep, err) {
+				if _, err := r.applyProjectedConfigMap(ctx, apinames.ProxyShare, buildProxyShareConfigMap(ep, ns, caPEM)); err != nil {
 					projectErrs = append(projectErrs, fmt.Errorf("project proxy share into %q: %w", ns, err))
 				}
 			}
@@ -310,11 +308,38 @@ func (r *EgressProxyReconciler) applyProxyShare(ctx context.Context, desired *co
 	return r.Update(ctx, &existing)
 }
 
-// errProjectionNameCollision marks a projection another pool already holds. A
-// projection's name joins the pool's namespace and name with '-', which both may
-// contain, so ("a-b", "c") and ("a", "b-c") derive one name; overwriting would hand
-// one pool's consumer the other pool's facts. The pool that wrote first
-// keeps it; the other skips that consumer and reports it without failing.
+// applyProjectedConfigMap writes desired under its own name and its legacy one, which
+// is the only one an AGC of v2.2 or earlier reads. legacyHeld reports whether the
+// legacy name is this pool's: another pool that derives it may already hold it, and
+// then only an AGC that reads the current name resolves this pool.
+//
+// TODO(Q1522): write only the current name, and delete the legacy one after it.
+func (r *EgressProxyReconciler) applyProjectedConfigMap(ctx context.Context, kind string, desired *corev1.ConfigMap) (legacyHeld bool, err error) {
+	legacy := desired.DeepCopy()
+	legacy.Name = apinames.LegacyProjection(kind, desired.Data[shareProxyNSKey], desired.Data[shareProxyNamKey])
+	switch err := r.applyProxyShare(ctx, legacy); {
+	case err == nil:
+		legacyHeld = true
+		desired.Data[proxyprojection.LegacyNameKey] = legacy.Name
+	case errors.Is(err, errProjectionNameCollision):
+		logf.FromContext(ctx).Info("another EgressProxy holds this pool's legacy projection name; only an AGC older than v2.3 needs it", "error", err.Error())
+	default:
+		return false, err
+	}
+	return legacyHeld, r.applyProxyShare(ctx, desired)
+}
+
+// isProjectionName reports whether name is one the GMC writes a projection of kind
+// under for ep. The projections' labels are settable by any tenant, so the name is what
+// marks a labelled object as this pool's.
+func isProjectionName(name, kind string, ep *gmcv2.EgressProxy) bool {
+	return name == apinames.Projection(kind, ep.Namespace, ep.Name) ||
+		name == apinames.LegacyProjection(kind, ep.Namespace, ep.Name)
+}
+
+// errProjectionNameCollision marks a legacy projection name another pool already
+// holds; overwriting it would hand one pool's consumer the other pool's facts. The
+// pool that wrote first keeps it. No two pools share a current name.
 var errProjectionNameCollision = errors.New("projection name collides with another EgressProxy's")
 
 // checkProjectionOwner refuses to overwrite existing when its labels name another
@@ -329,7 +354,8 @@ func (r *EgressProxyReconciler) checkProjectionOwner(ctx context.Context, existi
 	if (ns == "" && name == "") || (ns == want[labelShareProxyNS] && name == want[labelShareProxyNam]) {
 		return nil
 	}
-	if existing.GetName() != proxyShareConfigMapName(ns, name) && existing.GetName() != proxyAttributionName(ns, name) {
+	if existing.GetName() != apinames.LegacyProjection(apinames.ProxyShare, ns, name) &&
+		existing.GetName() != apinames.LegacyProjection(apinames.ProxyAttribution, ns, name) {
 		return nil
 	}
 	var other gmcv2.EgressProxy
@@ -347,18 +373,6 @@ func (r *EgressProxyReconciler) checkProjectionOwner(ctx context.Context, existi
 		ns, name, want[labelShareProxyNS], want[labelShareProxyNam])
 }
 
-// reportProjectionCollision records a collision on ep and reports whether err was
-// one, so a caller skips that consumer rather than failing the pool on a name a
-// consumer's other pool already holds.
-func (r *EgressProxyReconciler) reportProjectionCollision(ctx context.Context, ep *gmcv2.EgressProxy, err error) bool {
-	if !errors.Is(err, errProjectionNameCollision) {
-		return false
-	}
-	logf.FromContext(ctx).Info("skipping a projection another EgressProxy holds", "error", err.Error())
-	r.recordEvent(ep, corev1.EventTypeWarning, "ProjectionNameCollision", "ProjectIntoConsumer", "%s", err.Error())
-	return true
-}
-
 // pruneProxyShares deletes this proxy's projections from every namespace not in
 // keep. It lists by the proxy-identifying labels rather than iterating the previous
 // grant list, so a projection is reclaimed even if the grant that created it was
@@ -374,9 +388,7 @@ func (r *EgressProxyReconciler) pruneProxyShares(ctx context.Context, ep *gmcv2.
 	}
 	for i := range existing.Items {
 		cm := &existing.Items[i]
-		// The labels are settable by any tenant, so only the name the GMC writes
-		// marks a projection as this pool's.
-		if slices.Contains(keep, cm.Namespace) || cm.Name != proxyShareConfigMapName(ep.Namespace, ep.Name) {
+		if slices.Contains(keep, cm.Namespace) || !isProjectionName(cm.Name, apinames.ProxyShare, ep) {
 			continue
 		}
 		if err := r.Delete(ctx, cm); err != nil && !apierrors.IsNotFound(err) {
