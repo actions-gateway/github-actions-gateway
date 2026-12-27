@@ -1,18 +1,13 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/dogfood/validate-release.sh: the pre-billable steps —
-# settle_e2e_lane (the lane must be idle before the gate dispatches into its
-# concurrency group) and preflight_cosign (the local-tool check for the CRD
-# smoke) — plus dispatch_e2e_run (the run-scoped e2e dispatch) and the
-# teardown-time failure diagnostics.
+# Unit tests for scripts/dogfood/validate-release.sh: the pre-billable
+# preflight_cosign (the local-tool check for the CRD smoke), dispatch_e2e_run
+# (the run-scoped e2e dispatch) and the teardown-time failure diagnostics.
 #
-# The pre-billable steps are tested because a failure in either is costly LATE:
-# a run dispatched into a busy concurrency group parks in its single pending
-# slot, where the next push to main cancels it, after the node scale-up, RC
-# deploy and e2e AGC; and a missing .build/cosign aborts the CRD-smoke leg
-# after a full cluster cycle. Both checks therefore run before any billable
-# work, and the paths that regress (in-flight wait, timeout, missing or
-# overridden cosign) are asserted. dispatch_e2e_run carries the run-scoped routing
+# preflight_cosign is tested because its failure is costly LATE: a missing
+# .build/cosign aborts the CRD-smoke leg after a full cluster cycle. It
+# therefore runs before any billable work, and the paths that regress (missing
+# or overridden cosign) are asserted. dispatch_e2e_run carries the run-scoped routing
 # (the `runner` input): a dispatch that dropped it would re-run the matrix on
 # GitHub-hosted runners and validate nothing.
 #
@@ -26,8 +21,8 @@
 # to survive a reclaim that could not finish. lease-test.sh covers the lease
 # states themselves; this covers what the gate does with each of them.
 #
-# Sourced with VALIDATE_RELEASE_LIB_ONLY=1 so main() does not run; `gh` and
-# `run_status` are stubbed, so no network and no cluster.
+# Sourced with VALIDATE_RELEASE_LIB_ONLY=1 so main() does not run; `gh` is
+# stubbed, so no network and no cluster.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -64,30 +59,13 @@ WORKDIR="$(mktemp -d)"
 # reads out of the shadowed variable.
 SCRATCH="$(mktemp -d)"
 trap 'rm -rf "${WORKDIR}" "${SCRATCH}" "${RELEASE_LEASE_DIR}"' EXIT
-CURSOR="${WORKDIR}/cursor"
 
 fails=0
 
-# STATUSES is a queue of statuses returned by successive run_status calls, so a
-# test can model "in flight, in flight, then completed". run_status is called
-# inside a command substitution (a subshell), so the cursor lives in a file.
-STATUSES=()
-reset_statuses() {
-	STATUSES=("$@")
-	echo 0 >"${CURSOR}"
-}
-
-# Stubs replacing the `gh` touchpoints. run_status consumes the STATUSES queue;
-# gh logs its argv (so a test can assert what was dispatched) and consumes the
-# GH_OUTPUTS queue, repeating the last entry once exhausted — so a test scripts
-# only the outputs that differ. `EMPTY` prints nothing (a workflow with no runs).
-run_status() {
-	local i
-	i="$(cat "${CURSOR}")"
-	echo $((i + 1)) >"${CURSOR}"
-	echo "${STATUSES[i]:-completed}"
-}
-
+# Stub replacing the `gh` touchpoints: it logs its argv (so a test can assert
+# what was dispatched) and consumes the GH_OUTPUTS queue, repeating the last
+# entry once exhausted — so a test scripts only the outputs that differ. `EMPTY`
+# prints nothing.
 GH_LOG="${WORKDIR}/gh.log"
 GH_OUTPUTS_FILE="${WORKDIR}/gh-outputs"
 reset_gh() {
@@ -143,61 +121,12 @@ sleep() { :; }
 
 echo "scripts/dogfood/validate-release-test.sh"
 
-# --- settle_e2e_lane: the lane must be idle before the gate dispatches into it ---
-
-# An in-flight latest run is waited out, not dispatched into.
-reset_gh 555
-reset_statuses in_progress queued completed
-E2E_WAIT_TIMEOUT=60
-if settle_e2e_lane >"${WORKDIR}/out"; then
-	echo "ok   an in-flight run is waited out, then the lane settles"
-else
-	echo "FAIL an in-flight run that completes must settle the lane" >&2
-	fails=$((fails + 1))
-fi
-check_contains "the wait is announced" "waiting for it to complete" "$(cat "${WORKDIR}/out")"
-
-# Still in flight at the deadline: fail, before the caller does anything billable.
-reset_gh 556
-reset_statuses in_progress
-E2E_WAIT_TIMEOUT=0
-if err="$(settle_e2e_lane 2>&1)"; then
-	echo "FAIL a run still in flight at the deadline must fail the settle" >&2
-	fails=$((fails + 1))
-else
-	echo "ok   a run still in flight at the deadline fails the settle"
-	check_contains "the timeout error names E2E_WAIT_TIMEOUT" "E2E_WAIT_TIMEOUT" "${err}"
-	check_contains "the timeout error explains the pending-slot hazard" "pending slot" "${err}"
-fi
-
-# A workflow with no runs at all is a FREE lane, not a failure — there is
-# nothing to collide with (the rerun-era resolver had to fail here; the
-# dispatcher does not need a prior run to exist).
-reset_gh EMPTY
-reset_statuses completed
-E2E_WAIT_TIMEOUT=60
-if out="$(settle_e2e_lane 2>&1)"; then
-	echo "ok   a workflow with no runs settles as a free lane"
-else
-	echo "FAIL a workflow with no runs must settle as a free lane" >&2
-	fails=$((fails + 1))
-fi
-check_contains "the free lane is announced" "lane is free" "${out}"
-
-# E2E_WORKFLOW is respected (e.g. the e2e-calico.yml lane).
-reset_gh 777
-reset_statuses completed
-E2E_WORKFLOW=e2e-calico.yml E2E_WAIT_TIMEOUT=60
-settle_e2e_lane >"${WORKDIR}/out"
-check_contains "E2E_WORKFLOW selects the lane" "e2e-calico.yml" "$(cat "${WORKDIR}/out")"
-unset E2E_WORKFLOW
-
 # --- a transient gh read is retried; the dispatch is not --------------------
 #
 # The gate polls `gh` for the whole of an hour-long billable window, so a single
 # denial anywhere in it must not be terminal. The dispatch is the one call that
-# is not a read: repeating it would queue a second e2e run into the concurrency
-# group, which the last case here asserts.
+# is not a read: repeating it would start a second e2e run beside the first,
+# which the last case here asserts.
 
 GH_ATTEMPTS="${WORKDIR}/gh-attempts"
 GH_FAILS="${WORKDIR}/gh-fails"
@@ -226,6 +155,7 @@ arm_flaky() {
 	echo 0 >"${GH_ATTEMPTS}"
 	echo "$2" >"${GH_FAILS}"
 	GH_FLAKY_OUTPUT="$3"
+	# shellcheck disable=SC2329  # reached through retry_backoff in gh_retry
 	gh() { flaky_gh "$@"; }
 }
 
@@ -273,19 +203,6 @@ hung_err="$(
 check "a hung gh call is cut off with 124" "124" "${hung_rc}"
 check "a hung gh call reaches the retry" "2" "$(grep -c 'timed out after 1s' <<<"${hung_err}" || true)"
 
-# Through the real caller, which is what the 401 actually killed. The assertion
-# is on the answer, not on the exit status: a denied read leaves run_id empty,
-# and an empty run_id reads as a lane with no prior run — settling clean while
-# having learned nothing. So the resolved run id is what has to survive.
-arm_flaky "run list" 2 "555"
-reset_statuses completed
-E2E_WAIT_TIMEOUT=60
-settle_rc=0
-settle_out="$(settle_e2e_lane 2>&1)" || settle_rc=$?
-check "a denied lane read no longer kills the settle" 0 "${settle_rc}"
-check_contains "  ...and the lane read still resolves its run" \
-	"lane settled — latest e2e-test.yml run 555" "${settle_out}"
-
 # The dispatch is NOT a read: denied, it must be attempted exactly once.
 arm_flaky "workflow run" 99 "100"
 dispatch_rc=0
@@ -323,6 +240,11 @@ if grep -q 'run list' "${GH_LOG}"; then
 else
 	echo "ok   the dispatch never consults the run list"
 fi
+
+# E2E_WORKFLOW selects the dispatched workflow (e.g. the e2e-calico.yml lane).
+reset_gh "https://github.com/o/r/actions/runs/201"
+E2E_WORKFLOW=e2e-calico.yml dispatch_e2e_run >/dev/null
+check_contains "E2E_WORKFLOW selects the dispatched workflow" "workflow run e2e-calico.yml" "$(cat "${GH_LOG}")"
 
 # A dispatch that prints no run URL must fail rather than guess a run.
 reset_gh EMPTY

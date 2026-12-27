@@ -97,7 +97,7 @@ RELEASE_SENTINEL_STALL=1200
 want_true 'a quiet running gate stalls' \
 	stalled_p '{"gate":"running","phase":"deploy","state":"start","idle":1300}'
 want_false 'a busy gate does not stall' stalled_p "$running_deploy"
-# A gate still settling the e2e lane has no stream to be quiet on, and a
+# A gate still in preflight has no stream to be quiet on, and a
 # finished one is expected to be silent; neither is a wedge.
 want_false 'preflight does not stall' stalled_p "$preflight"
 want_false 'a finished gate does not stall' \

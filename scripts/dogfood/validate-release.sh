@@ -33,9 +33,6 @@
 #                    input on E2E_DISPATCH_REF.
 #   E2E_DISPATCH_REF Ref to dispatch the workflow on (default main, patch
 #                    lines included).
-#   E2E_WAIT_TIMEOUT Seconds to wait for an in-flight run of E2E_WORKFLOW to
-#                    finish before dispatching (default 1800; 0 = fail
-#                    immediately instead of waiting).
 #   COSIGN           Path to the cosign binary (default .build/cosign; `make cosign`).
 #   ASSUME_YES=1     Skip the wrapper's one interactive confirmation (automation).
 #   GH_RETRIES       Retries after the first attempt on every `gh` READ the gate
@@ -122,8 +119,7 @@ MIN_SAMPLES_FOR_DRIFT="20"
 GAG_E2E_RUNNER_INPUT='"gag-ci-e2e"'
 
 # E2E_RESOLVED_RUN_ID is the run id of the dispatched e2e run. dispatch_e2e_run
-# sets it; e2e_leg then watches it. The pre-billable guarantee lives in
-# settle_e2e_lane instead — the dispatch itself needs the e2e AGC up first.
+# sets it; e2e_leg then watches it.
 E2E_RESOLVED_RUN_ID=""
 
 # COSIGN_BIN is the cosign binary the CRD smoke verifies with. preflight_cosign
@@ -174,7 +170,7 @@ CAPACITY_DRIVEN=""
 # the poll interval and not by anything the gate controls.
 CAPACITY_POLL_TIMEOUT="${CAPACITY_POLL_TIMEOUT:-300}"
 
-# Poll interval for the in-flight waits (run settle + rerun transition).
+# Poll interval for the in-flight waits.
 E2E_POLL_INTERVAL=15
 
 # The mirror back end e2e-start.sh applies. Pinned rather than inherited: the
@@ -229,8 +225,8 @@ USAGE
 #
 # Every call routed through here is a READ, so a retry can only ask the same
 # question twice. `gh workflow run` deliberately is not one of them: a dispatch
-# that failed after GitHub accepted it would queue a second e2e run into the
-# concurrency group, which is the collision settle_e2e_lane exists to avoid.
+# that failed after GitHub accepted it would start a second e2e run on the
+# tenant's runners beside the one the gate watches.
 gh_retry() {
 	local rc=0
 	retry_backoff "$((GH_RETRIES + 1))" "${GH_RETRY_DELAY}" "${GH_RETRY_MAX_DELAY}" "gh $*" -- run_bounded "${GH_ATTEMPT_TIMEOUT}" gh "$@" || rc=$?
@@ -425,48 +421,6 @@ deploy_leg() {
 	bash "${SCRIPT_DIR}/start.sh"
 }
 
-# run_status <run-id> — print a run's status field (queued|in_progress|completed…).
-run_status() {
-	gh_retry run view "$1" --repo "${REPO}" --json status --jq '.status'
-}
-
-# settle_e2e_lane — wait until the latest run of E2E_WORKFLOW is completed.
-# Called BEFORE any billable work (no nodes, no deploy, no e2e AGC), because a
-# collision is cheap to hit and expensive to discover late: the workflow
-# serializes per-ref through a concurrency group with ONE pending slot, so a
-# run dispatched into a busy group parks there — where the next push to main
-# cancels it, aborting the gate after the scale-up + deploy + e2e AGC.
-settle_e2e_lane() {
-	local workflow="${E2E_WORKFLOW:-e2e-test.yml}"
-	local timeout="${E2E_WAIT_TIMEOUT:-1800}"
-
-	echo "Checking the ${workflow} lane is settled before dispatching into it..."
-	local run_id
-	run_id="$(gh_retry run list --workflow="${workflow}" --repo "${REPO}" \
-		-L1 --json databaseId --jq '.[0].databaseId')"
-	if [[ -z "${run_id}" ]]; then
-		echo "  no prior ${workflow} run — the lane is free."
-		return 0
-	fi
-
-	local status waited=0
-	while :; do
-		status="$(run_status "${run_id}")"
-		[[ "${status}" == "completed" ]] && break
-		if ((waited >= timeout)); then
-			echo "error: ${workflow} run ${run_id} is still '${status}' after ${waited}s" >&2
-			echo "  Dispatching now would park the gate's run in the concurrency group's" >&2
-			echo "  single pending slot, where the next push to main cancels it. Let the" >&2
-			echo "  run finish, or raise E2E_WAIT_TIMEOUT (currently ${timeout}s)." >&2
-			return 1
-		fi
-		echo "  run ${run_id} is '${status}' — waiting for it to complete (${waited}s/${timeout}s)..."
-		sleep "${E2E_POLL_INTERVAL}"
-		waited=$((waited + E2E_POLL_INTERVAL))
-	done
-	echo "  lane settled — latest ${workflow} run ${run_id} is completed."
-}
-
 # dispatch_e2e_run — trigger E2E_WORKFLOW with its runs-on pinned to the e2e
 # scale set for that single run, and set E2E_RESOLVED_RUN_ID to the new run.
 # The id comes from the run URL `gh workflow run` prints, never from the run
@@ -477,9 +431,8 @@ dispatch_e2e_run() {
 	local ref="${E2E_DISPATCH_REF:-main}"
 
 	echo "Dispatching ${workflow} @ ${ref} routed to ${GAG_E2E_RUNNER_INPUT} (this run only)..."
-	# Not gh_retry: a dispatch that failed after GitHub accepted it would queue
-	# a second run into the concurrency group, where it parks in the single
-	# pending slot.
+	# Not gh_retry: a dispatch that failed after GitHub accepted it would start
+	# a second run beside the first.
 	local out
 	if ! out="$(gh workflow run "${workflow}" --repo "${REPO}" --ref "${ref}" \
 		-f runner="${GAG_E2E_RUNNER_INPUT}" 2>&1)"; then
@@ -2084,25 +2037,20 @@ main() {
 	# Reclaim before anything else spends: a gate killed mid-run left this
 	# cluster scaled up, and a run that deployed on top of it would inherit the
 	# leak instead of ending it. Also the point where a second concurrent gate
-	# is refused, cheaply and before the wait below.
+	# is refused, cheaply.
 	reclaim_orphaned_gate
 
 	# After the reclaim, because that is what releases an orphaned run's nodes
 	# and so decides how much of the CPU budget is already spoken for.
 	quota_preflight
 
-	# Settle the e2e lane BEFORE the trap arms and before anything billable: a
-	# collision with an in-flight run must not cost a cluster cycle.
-	settle_e2e_lane
-
 	# Claim the target, then arm the teardown that releases it. The lease is
 	# taken here rather than at reclaim time so it spans exactly the window in
-	# which this run owns billable state — a settle wait that times out spends
-	# nothing and so leaves nothing to reclaim. Two gates that raced through the
+	# which this run owns billable state. Two gates that raced through the
 	# check above both arrive here; the Lease create decides, and the loser has
 	# spent nothing.
 	if ! lease_acquire "${PROJECT}" "${ZONE}" "${CLUSTER}" "${GAG_IMAGE_TAG}"; then
-		echo "error: another release gate claimed ${PROJECT}/${ZONE}/${CLUSTER} while this one waited." >&2
+		echo "error: another release gate claimed ${PROJECT}/${ZONE}/${CLUSTER} during this one's preflight." >&2
 		echo "  $(lease_describe "${PROJECT}" "${ZONE}" "${CLUSTER}")" >&2
 		exit 1
 	fi
@@ -2220,7 +2168,7 @@ main() {
 }
 
 # scripts/dogfood/validate-release-test.sh sources this file to exercise
-# settle_e2e_lane and dispatch_e2e_run in isolation (they gate an hour-long
+# dispatch_e2e_run and the other steps in isolation (they gate an hour-long
 # billable run, so their failure modes are asserted rather than discovered
 # live). Only a direct invocation runs the gate.
 [[ -n "${VALIDATE_RELEASE_LIB_ONLY:-}" ]] || main "$@"

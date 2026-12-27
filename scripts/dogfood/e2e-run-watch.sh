@@ -38,8 +38,8 @@ E2E_RUN_WATCH_INTERVAL="${E2E_RUN_WATCH_INTERVAL:-30}"
 
 # Upper bound on one watch, whose only other exit is `completed`. 90 minutes:
 # the 60-minute job ceiling (`timeout_minutes` in e2e-calico.yml, the largest
-# any gate-dispatchable e2e workflow passes) plus validate-release.sh's
-# E2E_WAIT_TIMEOUT. See docs/operations/release.md § "Validate the release
+# any gate-dispatchable e2e workflow passes) plus 30 minutes for the run to
+# queue for a runner. See docs/operations/release.md § "Validate the release
 # candidate on dogfood".
 E2E_RUN_WATCH_TIMEOUT="${E2E_RUN_WATCH_TIMEOUT:-5400}"
 
