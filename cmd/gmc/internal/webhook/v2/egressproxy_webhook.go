@@ -121,6 +121,25 @@ func (v *EgressProxyCustomValidator) validateNoProxyCIDRs(ctx context.Context, o
 	return nil
 }
 
+// targetCPUWarnings warns, and never refuses, when the managed HPA would carry a
+// targetCPUUtilizationPercentage the API server rejects. There is no upper bound to
+// check: an HPA accepts a target above 100. With managedAutoscaling false the field is
+// unused, so any value passes silently.
+//
+// TODO(Q1526): reject the value instead of warning.
+func targetCPUWarnings(spec *agcv2.EgressProxySpec) admission.Warnings {
+	target, managed := spec.TargetCPUUtilizationPercentage, spec.ManagedAutoscaling
+	if target == nil || *target >= 1 || (managed != nil && !*managed) {
+		return nil
+	}
+	return admission.Warnings{fmt.Sprintf(
+		"spec.targetCPUUtilizationPercentage: %d is below 1, the lowest target a HorizontalPodAutoscaler accepts, "+
+			"so the GMC cannot apply this pool's autoscaler and the EgressProxy goes Degraded. "+
+			"A later release, no earlier than v2.4.0, will reject this value. "+
+			"Set it to 1 or higher, or set spec.managedAutoscaling: false to bring your own autoscaler",
+		*target)}
+}
+
 // +kubebuilder:webhook:path=/validate-actions-gateway-com-v2-egressproxy,mutating=false,failurePolicy=fail,sideEffects=None,groups=actions-gateway.com,resources=egressproxies,verbs=create;update,versions=v2,name=vegressproxy-v2.kb.io,admissionReviewVersions=v1
 
 // EgressProxyCustomValidator validates the namespaced, tenant-authorable EgressProxy
@@ -166,7 +185,8 @@ type EgressProxyCustomValidator struct {
 // validate runs the shared admission checks for both create and update: it rejects an
 // FQDN intent with no operator backend, gates any extra destinations against the
 // platform allowlist, and rejects noProxyCIDRs entries that would bypass the proxy for
-// GitHub. old is the stored object on update and nil on create.
+// GitHub. old is the stored object on update and nil on create. An admitted write can
+// still carry a warning (targetCPUWarnings).
 func (v *EgressProxyCustomValidator) validate(ctx context.Context, verb string, old, obj *agcv2.EgressProxy) (admission.Warnings, error) {
 	if err := validateFQDNBackend(obj.Spec.EgressPolicyMode, v.FQDNBackend); err != nil {
 		return nil, logRejection(ctx, "EgressProxy", verb, obj.Namespace, obj.Name, err)
@@ -180,7 +200,7 @@ func (v *EgressProxyCustomValidator) validate(ctx context.Context, verb string, 
 	if err := validateSchedulingPriorityClass(obj.Spec.Scheduling, v.InfraPriorityClasses); err != nil {
 		return nil, logRejection(ctx, "EgressProxy", verb, obj.Namespace, obj.Name, err)
 	}
-	return nil, nil
+	return targetCPUWarnings(&obj.Spec), nil
 }
 
 // ValidateCreate rejects an EgressProxy created in a reserved namespace,

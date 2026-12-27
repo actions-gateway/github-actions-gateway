@@ -130,6 +130,7 @@ The recommended `app.kubernetes.io/name` label is `actions-gateway-controller` o
 - [Prometheus Not Scraping Proxy or AGC Metrics](#prometheus-not-scraping-proxy-or-agc-metrics)
 - [Proxy Replica Stuck Pending After Enabling HA Defaults](#proxy-replica-stuck-pending-after-enabling-ha-defaults)
 - [Node Drain and a One-Replica Proxy Pool](#node-drain-and-a-one-replica-proxy-pool)
+- [EgressProxy Degraded: CPU Target Below 1](#egressproxy-degraded-cpu-target-below-1)
 - [Proxy Pool Never Scales Out](#proxy-pool-never-scales-out)
 
 ## How to Validate a Fresh Deployment
@@ -5367,6 +5368,50 @@ It now requires that only while the pool has two or more replicas, and allows a 
 
 A pool of two or more still blocks a drain while only one of its replicas is ready, which is the budget doing its job.
 If that lasts, a replica is probably stuck [`Pending`](#proxy-replica-stuck-pending-after-enabling-ha-defaults).
+
+---
+
+## EgressProxy Degraded: CPU Target Below 1
+
+**Symptom.** An `EgressProxy` reports `Degraded=True` with reason `ProvisioningFailed` and this message:
+
+```text
+reconcile proxy HPA: HorizontalPodAutoscaler.autoscaling "<name>-proxy" is invalid: spec.metrics[0].resource.target.averageUtilization: Invalid value: 0: must be greater than 0
+```
+
+After `v2.2.0`, applying the object also prints a warning, and the apply still succeeds:
+
+```text
+Warning: spec.targetCPUUtilizationPercentage: 0 is below 1, the lowest target a HorizontalPodAutoscaler accepts, so the GMC cannot apply this pool's autoscaler and the EgressProxy goes Degraded. A later release, no earlier than v2.4.0, will reject this value. Set it to 1 or higher, or set spec.managedAutoscaling: false to bring your own autoscaler
+```
+
+A GitOps tool may not show the warning, so check the condition too.
+A later release, no earlier than `v2.4.0`, will reject the value instead, so correct it before then.
+
+**Cause.** `spec.targetCPUUtilizationPercentage` is `0` or negative, and the API server refuses a HorizontalPodAutoscaler (HPA) with that target.
+The GMC stops at that step, so the objects it applies afterwards are missing or stale too:
+
+- **A new pool** gets no HPA and no PodDisruptionBudget.
+  With `egressPolicyMode: FQDN` it also gets no policy admitting GitHub, so its runners cannot reach GitHub.
+- **A pool that already had an HPA** keeps it at the last valid target.
+- **In both cases,** changes to the FQDN egress policy, the ServiceMonitor and cross-namespace sharing objects are not applied until the target is fixed.
+
+**Resolution.** Set a target of 1 or higher, or remove the field to get the default of 60:
+
+```sh
+kubectl patch egressproxy -n <namespace> <name> --type merge \
+  -p '{"spec":{"targetCPUUtilizationPercentage":60}}'
+```
+
+The target is a percentage of the pods' CPU request, so a value above 100 is valid.
+To stop the GMC managing an HPA at all, set `spec.managedAutoscaling: false`; the target is then unused, and `0` draws no warning.
+
+To find every affected pool:
+
+```sh
+kubectl get egressproxies.actions-gateway.com -A -o json \
+  | jq -r '.items[] | select(.spec.managedAutoscaling != false and .spec.targetCPUUtilizationPercentage < 1) | "\(.metadata.namespace)/\(.metadata.name)"'
+```
 
 ---
 
