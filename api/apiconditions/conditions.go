@@ -460,16 +460,15 @@ const (
 	// one failure this rung's whole design is ordered around, since SchedulerVerdict's
 	// semantics on an elastic cluster starve a tenant.
 	ReasonGateModeUnsupported = "GateModeUnsupported"
-	// Ready=False reasons for classic-path runtime provisioning failures. No non-test
-	// code sets either reason.
+	// ReasonAgentProvisioningFailed was the classic tier's Ready=False reason for
+	// listener agent Secrets that could not be provisioned. Nothing sets it.
 	//
-	// ReasonAgentProvisioningFailed — the listener agents' Secrets could not be
-	// provisioned (e.g. the registration API rejected the agent).
+	// Deprecated: will be removed in v3.0.0, with no replacement.
 	ReasonAgentProvisioningFailed = "AgentProvisioningFailed"
-	// ReasonListenerStartFailed — the classic multiplexer could not (re)start its
-	// listener goroutines, so no session is polling for work. Distinct from
-	// NoActiveSessions (the benign not-started-yet state): a start error, not merely an
-	// as-yet-empty pool.
+	// ReasonListenerStartFailed was the classic tier's Ready=False reason for
+	// listener goroutines that could not be started. Nothing sets it.
+	//
+	// Deprecated: will be removed in v3.0.0, with no replacement.
 	ReasonListenerStartFailed = "ListenerStartFailed"
 )
 
@@ -565,8 +564,7 @@ const (
 // The scale-set protocol carries no runner version at session creation, since the
 // per-job JIT config is minted server-side, so the RunnerSet reconciler publishes
 // RunnerVersionTooOld from the worker image every reconcile (the WorkerImage*
-// reasons below). No non-test code sets the session-sourced VersionTooOld or
-// VersionAccepted reasons.
+// reasons below).
 const (
 	// ConditionRateLimited is True when GitHub has been rate-limiting the set's
 	// sessions for a sustained period (abnormal-is-True).
@@ -579,11 +577,17 @@ const (
 	// ReasonSustainedRateLimit is the RateLimited=True reason (message polling has
 	// been answered 429 for over ten minutes).
 	ReasonSustainedRateLimit = "SustainedRateLimit"
-	// ReasonVersionTooOld is the RunnerVersionTooOld=True reason when GitHub itself
-	// rejected the session as too old (classic tier only).
+	// ReasonVersionTooOld was the classic tier's RunnerVersionTooOld=True reason
+	// for a session GitHub rejected as too old. Nothing sets it.
+	//
+	// Deprecated: will be removed in v3.0.0. A RunnerVersionTooOld=True condition
+	// now carries ReasonWorkerImageBelowMinimum.
 	ReasonVersionTooOld = "VersionTooOld"
-	// ReasonVersionAccepted is the RunnerVersionTooOld=False reason for GitHub
-	// accepting agent.version at session creation. No non-test code sets it.
+	// ReasonVersionAccepted was the classic tier's RunnerVersionTooOld=False reason
+	// for a session GitHub accepted. Nothing sets it.
+	//
+	// Deprecated: will be removed in v3.0.0. A RunnerVersionTooOld=False condition
+	// now carries ReasonWorkerImageCurrent.
 	ReasonVersionAccepted = "VersionAccepted"
 	// ReasonWorkerImageBelowMinimum is the RunnerVersionTooOld=True reason when the
 	// worker image's tag declares an actions/runner version below the enforced
