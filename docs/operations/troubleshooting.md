@@ -43,6 +43,7 @@ The recommended `app.kubernetes.io/name` label is `actions-gateway-controller` o
 - [Tenant Namespace Stuck Terminating After Narrowing the PriorityClass Allowlist](#tenant-namespace-stuck-terminating-after-narrowing-the-priorityclass-allowlist)
 - [Self-Serviced PriorityClasses Stopped Being Accepted All At Once](#self-serviced-priorityclasses-stopped-being-accepted-all-at-once)
 - [EgressProxy Rejected: CiliumFQDN / CalicoFQDN Are Not egressPolicyMode Values](#egressproxy-rejected-ciliumfqdn--calicofqdn-are-not-egresspolicymode-values)
+- [EgressProxy Degraded With FQDNPolicyUnenforceable](#egressproxy-degraded-with-fqdnpolicyunenforceable)
 - [AGC CrashLoopBackOff or Not Acquiring Jobs](#agc-crashloopbackoff-or-not-acquiring-jobs)
 - [ScaleSet RunnerSet Stuck Not Ready: `ScaleSetListenerStartFailed` Naming the Guard ConfigMap](#scaleset-runnerset-stuck-not-ready-scalesetlistenerstartfailed-naming-the-guard-configmap)
 - [AGC Exits at Startup: GATEWAY_NAME Set but the v2 RunnerSet CRD Is Missing](#agc-exits-at-startup-gateway_name-set-but-the-v2-runnerset-crd-is-missing)
@@ -1252,7 +1253,7 @@ spec:
 and the platform operator sets the matching backend on the GMC:
 
 ```text
---fqdn-policy-backend=cilium   # or calico
+--fqdn-policy-backend=cilium   # or calico, on Calico Enterprise only
 ```
 
 The emitted policy is identical (each alias pins its namesake backend, and `FQDN` plus the matching selector resolves to the same emitter), so this is a re-label rather than a change in what is enforced.
@@ -1262,6 +1263,40 @@ If the flag is not yours to set, the backend is a platform decision: see [expres
 Use `CIDR`, or ask the platform operator to enable a backend.
 
 **Finding every pool that still needs this** before an upgrade: [the pre-upgrade alias check](upgrade.md#before-upgrading-to-v200-no-egressproxy-still-names-a-deprecated-fqdn-alias).
+
+---
+
+## EgressProxy Degraded With `FQDNPolicyUnenforceable`
+
+**Symptoms.** An `EgressProxy` with `egressPolicyMode: FQDN` reports `Degraded=True` and `Ready=False` with reason `FQDNPolicyUnenforceable`, and jobs behind it cannot reach GitHub.
+The message names the field the cluster refused, such as `spec.egress[4].destination.domains`.
+
+**Cause.** The cluster's policy API cannot hold the hostname rule the GMC writes.
+On open-source Calico this is permanent: its `NetworkPolicy` has no `domains` field.
+The GMC keeps no policy it cannot limit by hostname, so the pool's GitHub egress is denied, not opened.
+If the message instead says an earlier policy stays in force, the pool still filters by the hostnames in that policy, which may be out of date.
+
+If the pool also has an Event with that reason saying the GMC `removed Calico NetworkPolicy <proxy>-proxy-fqdn`, the pool was open until then: see [what an earlier release left behind](upgrade.md#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress).
+
+**Recovery.** Move the pool to `CIDR`, which every NetworkPolicy-enforcing CNI supports.
+Remove `destinationFQDNs` in the same edit, because admission accepts it only with `FQDN`; `destinationCIDRs` is the `CIDR` equivalent.
+
+```yaml
+spec:
+  egressPolicyMode: CIDR
+```
+
+Then set `fqdnPolicyBackend: none` in the GMC's chart values, so the next `FQDN` pool is rejected when it is applied.
+
+**If the reason is `ProvisioningFailed` and the message names the tier `default`,** Calico 3.29 or later is refusing the GMC access to its policies.
+Do not grant it for an `FQDN` pool on open-source Calico: the pool would only move to `FQDNPolicyUnenforceable`.
+The GMC also cannot read or remove an open policy that an earlier release stored, so [delete it by hand](upgrade.md#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress).
+
+**If a `CIDR` pool reports the same thing with no Calico policy stored,** the cluster runs Calico 3.29 to 3.31.
+Those versions refuse the GMC's delete even when there is nothing to delete, so every pool on them is `Degraded`, including one that never used `FQDN`.
+The pool still reaches GitHub, and only GitHub, and jobs still run through it.
+Its other status conditions stop updating, so do not read them until this clears.
+Upgrading to Calico 3.32 or later clears it.
 
 ---
 
@@ -1566,7 +1601,7 @@ kubectl logs -n gmc-system deploy/gmc-controller-manager \
 
 - Confirm the GMC pod itself can reach `api.github.com` (corporate egress firewall, DNS, or proxy in front of the cluster).
   The reconciler retries automatically; once connectivity is restored the next successful fetch patches every existing `NetworkPolicy`.
-- If the tenant manages its own egress policy (Cilium/Calico FQDN rules), set `spec.managedNetworkPolicy: false` on the `EgressProxy` so the reconciler leaves the policy alone.
+- If the tenant manages its own egress policy (Cilium or Calico Enterprise FQDN rules), set `spec.managedNetworkPolicy: false` on the `EgressProxy` so the reconciler leaves the policy alone.
 
 ---
 
@@ -4646,6 +4681,7 @@ Events are emitted only on a genuine state change (never on every reconcile):
 | `ActionsGateway` | `TeardownIncomplete` | Warning | Teardown could not confirm every child deleted (a delete failed, or a child lingers under another controller's finalizer); the cleanup finalizer is retained and teardown retries (Q328 — see [ActionsGateway Stuck Deleting](#actionsgateway-stuck-deleting-teardown-blocked-on-a-failing-delete)). |
 | `EgressProxy` | `ProxyCertificateIssued` | Normal | The self-signed proxy TLS certificate was issued, rotated (near expiry), or replaced because the Secret held something other than the certificate the GMC issued. |
 | `EgressProxy` | `ProvisioningFailed` | Warning | A reconcile failed partway through provisioning the proxy pool; the message names the failing step. |
+| `EgressProxy` | `FQDNPolicyUnenforceable` | Warning | The cluster's policy API cannot limit egress by hostname, so the pool has no FQDN policy and no GitHub egress ([recovery](#egressproxy-degraded-with-fqdnpolicyunenforceable)). |
 | `EgressProxy` | `ProxyReady` / `ProxyNotReady` | Normal / Warning | The proxy pool reached / lost its `minReplicas` ready pods. |
 | `EgressProxy` | `ReconcileSucceeded` | Normal | Proxy-pool provisioning recovered after a prior `ProvisioningFailed`. |
 

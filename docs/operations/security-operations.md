@@ -847,7 +847,7 @@ What the project commits to instead is a stable **integration surface**: every w
 
 For anything beyond a handful of static CIDRs, prefer the ecosystem over hand-written `NetworkPolicy`:
 
-- **Your CNI's richer egress** — `CiliumNetworkPolicy` `toFQDNs` (DNS-aware, hostname allowlists), Calico `NetworkSet` (reusable CIDR groups) / DNS policy, and policy tiers.
+- **Your CNI's richer egress** — `CiliumNetworkPolicy` `toFQDNs` (DNS-aware, hostname allowlists), Calico `NetworkSet` (reusable CIDR groups) and policy tiers, or Calico Enterprise DNS policy.
   This is the right tool for "let `gpu-builders` reach `*.internal.corp` and a database."
   It pairs with the `spec.managedNetworkPolicy: false` hand-off above.
 - **`AdminNetworkPolicy`** ([sig-network `network-policy-api`](https://network-policy-api.sigs.k8s.io/)) — cluster-admin-level, cross-namespace egress baselines (`AdminNetworkPolicy` / `BaselineAdminNetworkPolicy`), implemented by Cilium/Calico/OVN-Kubernetes.
@@ -885,7 +885,7 @@ spec:
 
 ```yaml
 # values.yaml — the platform operator picks how FQDN intent is enforced, cluster-wide.
-fqdnPolicyBackend: cilium   # none (default) | cilium | calico | gke
+fqdnPolicyBackend: cilium   # none (default) | cilium | calico (Calico Enterprise) | gke
 ```
 
 **Operator backend selector (`--fqdn-policy-backend`):**
@@ -894,7 +894,7 @@ fqdnPolicyBackend: cilium   # none (default) | cilium | calico | gke
 | --- | --- | --- |
 | `none` (default) | *(nothing)* — FQDN intent is **rejected at admission** | — the cluster declares no FQDN backend |
 | `cilium` | `CiliumNetworkPolicy` (`cilium.io/v2`) with `toFQDNs` | A **self-managed** Cilium with DNS-aware policy **and the `cilium.io/v2 CiliumNetworkPolicy` CRD installed** |
-| `calico` | Calico `NetworkPolicy` (`projectcalico.org/v3`) with destination `domains` | Calico with DNS-based policy enabled, and the `projectcalico.org/v3 NetworkPolicy` CRD installed |
+| `calico` | Calico `NetworkPolicy` (`projectcalico.org/v3`) with destination `domains` | Calico Enterprise, whose `NetworkPolicy` documents `domains`; **not open-source Calico**, which has no such field. Not tested on Calico Enterprise |
 | `gke` | GKE `FQDNNetworkPolicy` (`networking.gke.io/v1alpha1`) | GKE Dataplane V2 with `--enable-fqdn-network-policy` |
 
 The emitted object is named `<proxy>-proxy-fqdn`, owned by the `EgressProxy` (garbage-collected with it), and covers the GitHub Actions runner endpoint families: `api.github.com`, `github.com`, `codeload.github.com`, `objects.githubusercontent.com`, `*.actions.githubusercontent.com`, and `*.blob.core.windows.net` — **plus the `githubURL` host of every gateway that references this proxy**, directly via `defaultProxyRef` or through a `RunnerSet`'s `proxyRef` (Q506), when the [platform egress allowlist](#how-the-allowlist-works) covers that host.
@@ -923,11 +923,16 @@ Reasoning and the pre-upgrade check: [the removal notice](v1alpha1-deprecation.m
 > If a selected backend's CRD is absent, the GMC's apply fails loudly and the `EgressProxy` goes `Degraded`; GitHub egress stays **denied** (the base NetworkPolicy default-denies it), never silently opened.
 > The still-deferred cluster-scoped backends (AKS `CiliumClusterwideNetworkPolicy`, EKS `ClusterNetworkPolicy`) and OpenShift OVN `EgressFirewall` are tracked in the [Q245 plan](../plan/q245-fqdn-intent-backend-split.md).
 
+> **Open-source Calico cannot use the `calico` backend.** Its `NetworkPolicy` has no `domains` field, so it cannot limit egress by hostname.
+> The GMC refuses to keep a policy without its hostnames: the pool goes `Degraded` with reason `FQDNPolicyUnenforceable`, no Calico policy is stored, and GitHub egress stays **denied**.
+> Use `egressPolicyMode: CIDR` there ([recovery](troubleshooting.md#egressproxy-degraded-with-fqdnpolicyunenforceable)).
+
 > **The `gke` backend is additive-allow, so the base NetworkPolicy is load-bearing.** Unlike Cilium/Calico policies (which are self-default-denying), a GKE `FQDNNetworkPolicy` only *adds* an allow — it is a union with any NetworkPolicy on the same pod, not a default-deny.
 > GAG's fail-closed guarantee therefore depends on the base standard NetworkPolicy (always emitted, GitHub-CIDR rule dropped in FQDN mode) staying present: the FQDN object widens the union to permit GitHub, and if it is absent or unenforced, GitHub egress stays denied by the base NP.
 > **`gke`-backend enforcement is not yet live-validated on a real GKE cluster** (see the Q245 plan's live-validation follow-up); also note GKE's ~50-IP-per-FQDN resolution ceiling can intermittently drop egress for a wide wildcard like `*.blob.core.windows.net` under load — reserve FQDN egress for what an in-cluster caching mirror can't proxy.
 
 **Secure-by-default guarantee.** Selecting an FQDN mode can never weaken egress: the standard NetworkPolicy still default-denies GitHub egress, so if the CNI-native policy is absent or unenforced, GitHub egress is denied rather than wide-open.
+The GMC also removes a Calico policy the cluster stored without its hostnames, which would admit every address on TCP 443.
 Confirm your CNI actually enforces DNS-based egress before relying on it (see the [network isolation validation](../design/network-architecture.md#how-to-validate-network-isolation) procedure).
 `egressPolicyMode` has no effect when `managedNetworkPolicy: false`.
 

@@ -244,6 +244,10 @@ const (
 	// in the message. ReasonReconcileSucceeded clears it.
 	ReasonProvisioningFailed = "ProvisioningFailed"
 	ReasonReconcileSucceeded = "ReconcileSucceeded"
+	// ReasonFQDNPolicyUnenforceable is the EgressProxy Degraded=True (and Ready=False)
+	// reason when the cluster's CNI policy API cannot hold the hostname rule. No FQDN
+	// policy is left in place, so the pool's GitHub egress is denied.
+	ReasonFQDNPolicyUnenforceable = "FQDNPolicyUnenforceable"
 )
 
 // Ready=False reasons for RunnerSet reference resolution (§H.7). Resolution is a

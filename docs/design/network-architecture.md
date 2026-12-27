@@ -294,7 +294,7 @@ spec:
 The actual IP ranges are fetched at provisioning time and refreshed every 24 hours.
 The example CIDRs above are illustrative; the authoritative list is at `https://api.github.com/meta`.
 
-If `spec.proxy.managedNetworkPolicy: false` is set, the GMC omits the GitHub-CIDR egress rule from Policy 3 — operators using FQDN-based egress policies (Cilium, Calico) provide their own equivalent rule and the GMC stops fighting them on every IP range refresh.
+If `spec.proxy.managedNetworkPolicy: false` is set, the GMC omits the GitHub-CIDR egress rule from Policy 3 — operators using FQDN-based egress policies (Cilium, Calico Enterprise) provide their own equivalent rule and the GMC stops fighting them on every IP range refresh.
 
 #### CNI-native FQDN egress mode (opt-in, Q208, Q245)
 
@@ -310,7 +310,8 @@ The choice is **split across two roles** (Q245) so the tenant API stays stable a
     Removed at `v2.0.0`: the GA `v2` version does not define them ([why](../operations/v1alpha1-deprecation.md#the-ciliumfqdn--calicofqdn-aliases-ride-the-v200-clock)).
 - **Operator backend** — the GMC `--fqdn-policy-backend` flag (`none` | `cilium` | `calico` | `gke`) resolves an `FQDN` intent to a concrete emitter, once per cluster:
   - `cilium` → a `CiliumNetworkPolicy` (`cilium.io/v2`) with `toFQDNs` rules on TCP/443 plus a DNS-visibility rule so Cilium's DNS proxy learns the resolved IPs.
-  - `calico` → a Calico `NetworkPolicy` (`projectcalico.org/v3`) with the GitHub hostnames as destination `domains`.
+  - `calico` → a Calico `NetworkPolicy` (`projectcalico.org/v3`) with the GitHub hostnames as destination `domains`, a field Calico Enterprise documents and open-source Calico does not have.
+    Where the field is missing the GMC keeps no policy and the pool is `Degraded` (`FQDNPolicyUnenforceable`).
   - `gke` → a GKE Dataplane V2 `FQDNNetworkPolicy` (`networking.gke.io/v1alpha1`) with `matches` on TCP/443 (no DNS rule — DNS bypasses GKE FQDN enforcement and is carried by the base NetworkPolicy).
   - `none` (default) → **no backend**; an `FQDN`-intent `EgressProxy` is **rejected at admission**, fail-closed and loud, never a silent `Degraded`.
 
@@ -330,6 +331,7 @@ In any FQDN mode the standard NetworkPolicy keeps its DNS + ingress rules but **
 > Note the remedy is platform-gated (`--allowed-egress-cidrs`), so a tenant cannot self-serve it.
 > The CNI-native object is named `<proxy>-proxy-fqdn` and is owned by the `EgressProxy` for cascade GC.
 > The posture stays **fail-closed**: because the standard NetworkPolicy still default-denies GitHub egress, a CNI that cannot enforce the FQDN policy leaves GitHub egress *denied*, never wide-open — so the opt-in cannot silently weaken the default.
+> A policy the server stored without its hostnames would break that, because its Allow then covers every address, so the GMC has the server refuse unknown fields and deletes such a Calico policy if it finds one ([why](05-security.md)).
 > Backend prerequisites (the matching CRD installed / the platform feature enabled) are the operator's responsibility, documented in [security-operations.md § Expressing GitHub egress by FQDN](../operations/security-operations.md#expressing-github-egress-by-fqdn-the-egresspolicymode-opt-in).
 > FQDN mode is scoped to the v2 `EgressProxy`; the v1 proxy and v2 direct egress stay on the CIDR path.
 
