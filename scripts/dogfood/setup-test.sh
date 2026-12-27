@@ -400,6 +400,14 @@ check_not_contains "  ...and never reads the checkout's chart" \
 	"${FAKE_ROOT}/charts/actions-gateway" "$(calls_matching 'helm ')"
 check_contains "  ...with the same image pins" "tag: abc1234" "$(grep -A2 '^gmc:' "${HELM_VALUES}")"
 
+# Without a version helm picks one, which need not be the ref the images are at.
+reset_stubs
+GAG_CHART="oci://ghcr.io/octo/charts/actions-gateway"
+run_main
+check "refuses an OCI chart with no version" 1 "${MAIN_RC}"
+check_contains "  ...and names the variable" "GAG_CHART_VERSION must name" "${MAIN_OUT}"
+check "  ...before the chart is installed" "" "$(call_line 'upgrade --install gag')"
+
 # --- the chart overrides dogfood cannot run without -------------------------
 
 reset_stubs

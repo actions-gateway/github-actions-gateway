@@ -52,7 +52,8 @@
 #                    charts/actions-gateway: a path or an oci:// reference.
 #                    The checkout's chart matches GAG_IMAGE_TAG only when the
 #                    checkout is at that ref.
-#   GAG_CHART_VERSION  Version of an oci:// GAG_CHART (helm's --version).
+#   GAG_CHART_VERSION  Version of an oci:// GAG_CHART (helm's --version), which
+#                    is refused without one: helm would pick the version.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -307,6 +308,10 @@ podDisruptionBudget:
 EOF
 
 	local chart=("${GAG_CHART:-${REPO_ROOT}/charts/actions-gateway}")
+	if [[ "${chart[0]}" == oci://* && -z "${GAG_CHART_VERSION:-}" ]]; then
+		echo "GAG_CHART is an OCI reference, so GAG_CHART_VERSION must name the version to install." >&2
+		return 1
+	fi
 	if [[ -n "${GAG_CHART_VERSION:-}" ]]; then
 		chart+=(--version "${GAG_CHART_VERSION}")
 	fi
