@@ -3337,7 +3337,7 @@ The proxy, AGC, and GMC pods are <strong>uniformly hardened</strong> and not ten
 </table>
 <h3 id="row-notes-the-why-grounded-in-the-pod-specs">Row notes (the <em>why</em>, grounded in the pod specs)<a class="headerlink" href="#row-notes-the-why-grounded-in-the-pod-specs" title="Permanent link">&para;</a></h3>
 <p><strong><code>runAsNonRoot: true</code></strong> — On <code>baseline</code>/<code>restricted</code> the AGC gap-fills pod-level <code>runAsNonRoot: true</code> <em>and</em> a numeric <code>runAsUser: 1001</code> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/provisioner.go"><code>provisioner.go</code></a> <code>applySecurityDefaults</code>).
-The numeric UID matters: kubelet cannot verify <code>runAsNonRoot</code> against the runner image's non-numeric <code>USER runner</code>, so without it the pod is rejected with <code>CreateContainerConfigError</code> (Q115).
+The numeric UID matters: kubelet cannot verify <code>runAsNonRoot</code> against the runner image's non-numeric <code>USER runner</code>, so without it the pod is rejected with <code>CreateContainerConfigError</code>.
 The <code>privileged</code> profile stamps <strong>no</strong> securityContext defaults — that is its whole purpose (DinD, root-requiring builds) — so a <code>runAsNonRoot</code> policy will reject it; that is correct, and those tenants need an explicit exception.
 Proxy, AGC, and GMC containers set <code>runAsNonRoot: true</code> directly.</p>
 <p><strong><code>seccompProfile: RuntimeDefault</code></strong> — Set on every <code>baseline</code>/<code>restricted</code> worker (pod-level) and on every proxy/AGC/GMC container.

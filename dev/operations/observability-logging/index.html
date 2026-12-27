@@ -3143,7 +3143,7 @@ The apiserver attaches such a warning to every read and write of a deprecated AP
 It needs a second opt-in on the consuming side to be useful: see <a href="#attributing-a-record-to-a-tenant-and-a-job">attributing a record to a tenant and a job</a> below.</p>
 <p>Flipping it rolls the proxy pool, since the value is part of the pod template, so the records start once the new pods are up rather than on the write.</p>
 <p><strong>Turning it back off wants quotes.</strong> YAML reads a bare <code>Off</code> as the boolean false, so <code>auditLogging: Off</code> is rejected as the wrong type for a string field, naming a value you never typed.
-Write <code>auditLogging: "Off"</code>, or remove the field, which means the same thing (Q985).
+Write <code>auditLogging: "Off"</code>, or remove the field, which means the same thing.
 See <a href="../tenant-onboarding/#per-pool-egress-audit-record">tenant onboarding: per-pool egress audit record</a> for when to turn it on and what it costs.</p>
 <p>A record looks like this (one JSON object per line, on the same stdout stream as everything else the pool logs):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span>
@@ -3269,9 +3269,9 @@ The window matters because addresses are reused: a worker pod is deleted when it
 <ul>
 <li><strong>Two switches, and half-on is legal.</strong> <code>ConnectionsWithSource</code> without <code>WorkerAddresses</code> gives addresses nothing names; <code>WorkerAddresses</code> without it gives bindings nothing asks about.
   Neither is an error, and neither attributes anything.
-  Which state a gateway is in is on its <code>EgressAuditUnattributed</code> condition and the <code>actions_gateway_egress_audit_unattributed</code> gauge (Q1062), so you do not have to read two specs to find out: <code>True</code> means a half is off and the reason names which, and <code>False</code>/<code>EgressAuditJoined</code> means both are on.
+  Which state a gateway is in is on its <code>EgressAuditUnattributed</code> condition and the <code>actions_gateway_egress_audit_unattributed</code> gauge, so you do not have to read two specs to find out: <code>True</code> means a half is off and the reason names which, and <code>False</code>/<code>EgressAuditJoined</code> means both are on.
   Those read the gateway's <code>defaultProxyRef</code>, the AGC's own pool.
-  Each <code>RunnerSet</code> carries the same condition judged off the pool its workers actually use, its own <code>spec.proxyRef</code> first, and the <code>actions_gateway_runnerset_egress_audit_unattributed</code> gauge (Q1069); that is the one to read for worker egress.</li>
+  Each <code>RunnerSet</code> carries the same condition judged off the pool its workers actually use, its own <code>spec.proxyRef</code> first, and the <code>actions_gateway_runnerset_egress_audit_unattributed</code> gauge; that is the one to read for worker egress.</li>
 <li><strong>It assumes the proxy sees the worker's own address.</strong> Pod-to-ClusterIP traffic is not source-NAT'd on the in-cluster path, so <code>sourceIP</code> is the worker's <code>podIP</code>.
   A CNI that SNATs it breaks the join, so check yours before relying on the records.</li>
 <li><strong>The gateway's own egress has no binding.</strong> The AGC reaches GitHub through the same pool, so its connections carry a <code>sourceIP</code> no <code>bind</code> record ever names.

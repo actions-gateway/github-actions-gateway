@@ -3382,11 +3382,11 @@ On a managed cloud you must run the workload on a node pool with nested virtuali
 </tr>
 <tr>
 <td>Autoscaling from zero</td>
-<td>If the pool autoscales 0→N, <strong>also bake <code>katacontainers.io/kata-runtime=true</code> into the pool's <code>--node-labels</code></strong> (found live under Q286): the cluster autoscaler simulates scheduling against the pool's <em>configured</em> labels only, so a label that kata-deploy applies post-install can never trigger the scale-up and Kata pods stay Pending forever. The window where a pod binds before kata-deploy finishes resolves via kubelet sandbox-create retries. Fixed-size pools should keep the two labels separate.</td>
+<td>If the pool autoscales 0→N, <strong>also bake <code>katacontainers.io/kata-runtime=true</code> into the pool's <code>--node-labels</code></strong> (found live): the cluster autoscaler simulates scheduling against the pool's <em>configured</em> labels only, so a label that kata-deploy applies post-install can never trigger the scale-up and Kata pods stay Pending forever. The window where a pod binds before kata-deploy finishes resolves via kubelet sandbox-create retries. Fixed-size pools should keep the two labels separate.</td>
 </tr>
 <tr>
 <td>Taints</td>
-<td>If the pool is tainted, give the kata-deploy chart a matching <code>tolerations:</code> value (the chart ships none) — otherwise the installer can never reach the only nodes it targets (found live under Q286).</td>
+<td>If the pool is tainted, give the kata-deploy chart a matching <code>tolerations:</code> value (the chart ships none) — otherwise the installer can never reach the only nodes it targets (found live).</td>
 </tr>
 </tbody>
 </table>
@@ -3529,7 +3529,7 @@ All were validated live; the reference implementation is the <code>args:</code> 
    <code>kind</code> then switches its node snapshotter to <code>fuse-overlayfs</code>, which needs <code>/dev/fuse</code> (absent from the guest), and the inner kubelet never becomes healthy.
    Use a PVC with <code>volumeMode: Block</code> + <code>volumeDevices</code>, then <code>mkfs.ext4</code> it inside the guest.
    Beware: the <code>docker:dind</code> image declares <code>VOLUME /var/lib/docker</code> and Kata pre-mounts virtiofs there, so a "is it mounted?" check passes and silently skips your ext4 mount — test for the <strong>device</strong>.
-   Also do <strong>not</strong> gate the <code>mkfs</code> on <code>blkid</code> (root-caused live under Q286): <code>docker:dind</code>'s <code>blkid</code> is <strong>busybox</strong> blkid, which exits 0 even on a blank device, so <code>blkid || mkfs</code> skips the format on every fresh volume and the mount fails <code>EINVAL</code>.
+   Also do <strong>not</strong> gate the <code>mkfs</code> on <code>blkid</code> (root-caused live): <code>docker:dind</code>'s <code>blkid</code> is <strong>busybox</strong> blkid, which exits 0 even on a blank device, so <code>blkid || mkfs</code> skips the format on every fresh volume and the mount fails <code>EINVAL</code>.
    Mount-first and <code>mkfs</code> on failure instead — the device is a disposable per-pod cache, so reformatting on any mount failure is safe.</li>
 <li><strong><code>/dev/kmsg</code> does not exist in the Kata guest</strong>, and a nested kubelet requires it.
    <code>mknod /dev/kmsg c 1 11</code> (needs <code>CAP_MKNOD</code>).</li>

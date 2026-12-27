@@ -3072,7 +3072,7 @@ Migrating first makes that choice explicit instead of leaving it to the upgrade.
 </ul>
 <p>Full rationale: <a href="../../design/appendix-h-v2-api-decomposition/">Appendix H</a>.</p>
 <h2 id="the-dual-read-window-closed-at-v200">The dual-read window closed at <code>v2.0.0</code><a class="headerlink" href="#the-dual-read-window-closed-at-v200" title="Permanent link">&para;</a></h2>
-<p>The v2 cutover aligned two grandfathered, boolean-looking label/annotation values and moved the project's domain-prefixed keys off <code>actions-gateway.github.com/</code> onto <code>actions-gateway.com/</code> (Q147 / the API-group rename).
+<p>The v2 cutover aligned two grandfathered, boolean-looking label/annotation values and moved the project's domain-prefixed keys off <code>actions-gateway.github.com/</code> onto <code>actions-gateway.com/</code> (the API-group rename).
 Through 1.x both consumers of these values, the <code>ValidatingAdmissionPolicy</code> objects and the GMC validating webhook, dual-read both spellings:</p>
 <table>
 <thead>

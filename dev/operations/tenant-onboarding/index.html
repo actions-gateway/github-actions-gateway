@@ -3584,7 +3584,7 @@ For day-2 operations after onboarding, see the <a href="../runbook/">Runbook</a>
   Any <code>priorityClassName</code> a tenant references in <code>priorityTiers</code> must (1) be pre-created at the cluster level by the platform (<code>kubectl get priorityclass</code>) <strong>and</strong> (2) appear on the GMC <code>--allowed-priority-classes</code> flag.
   The GMC validating webhook rejects any <code>priorityClassName</code> not on the allowlist (an empty allowlist rejects <em>all</em> of them) — this stops a tenant naming a high-priority, preempting class and evicting other tenants' worker pods.
   Create allowlisted classes with <code>preemptionPolicy: Never</code> unless cross-tenant preemption is genuinely intended for that tier; see <a href="../security-operations/#priority-classes-the-allowed-priority-classes-allowlist">security-operations.md § Priority classes</a>.
-  <strong>If you do enable a preempting tier, tell the tenant what preemption costs them:</strong> a preempted worker's job concludes on GitHub <em>and</em> is re-run automatically (Q497), but the re-run starts from the beginning rather than resuming — so a long, expensive job in a displaceable tier pays its whole runtime again.
+  <strong>If you do enable a preempting tier, tell the tenant what preemption costs them:</strong> a preempted worker's job concludes on GitHub <em>and</em> is re-run automatically, but the re-run starts from the beginning rather than resuming — so a long, expensive job in a displaceable tier pays its whole runtime again.
   Put cheap-to-repeat work in the tiers that can be displaced.
   See <a href="../troubleshooting/#a-preempted-workers-job-is-not-re-run">troubleshooting: a preempted worker's job is not re-run</a>.</li>
 <li>[ ] <strong><code>noProxyCIDRs</code> is left unset unless the tenant has its own internal destination.</strong> The cluster-internal exemptions — <code>svc.cluster.local</code>, <code>kubernetes.default.svc</code>, <code>localhost</code>, <code>127.0.0.1</code>, and the cluster's API server ClusterIP — are appended automatically on every distribution, so neither the service CIDR nor the API server needs to be named here (this was not true before Q465; see <a href="../troubleshooting/#agc-crash-loops-dialling-the-api-server-through-the-egress-proxy">troubleshooting: AGC crash-loops dialling the API server through the egress proxy</a>).
@@ -3903,10 +3903,10 @@ Both objects also carry an <code>OwnerReference</code> to their <code>RunnerSet<
 If you do see <code>job-</code> or <code>job-ss-</code> Secrets outliving their pods, check the AGC log for <code>reclaim completed job's worker Secret</code> warnings — a persistently failing delete (usually an RBAC regression on <code>secrets</code>) falls back to that cascade-GC and leaves credentials in the namespace until the owner is deleted.</p>
 <p><strong>Up to three small ConfigMaps per <code>RunnerSet</code> is normal.</strong> All are labelled <code>actions-gateway.com/runner-set=&lt;name&gt;</code>, bounded rather than accumulating, owner-ref'd to their RunnerSet so they are garbage-collected with it, and neither is something to edit.</p>
 <ul>
-<li><code>scaleset-guards-&lt;runnerset&gt;</code> is the AGC's durable record of jobs it has concluded whose queue messages are not yet deleted, which is what stops a hard-killed AGC from re-running a finished job's assignment (Q606); a hand-edited one fails the listener start, see <a href="../troubleshooting/#scaleset-runnerset-stuck-not-ready-scalesetlistenerstartfailed-naming-the-guard-configmap">troubleshooting</a>.</li>
-<li><code>scaleset-recovery-claims-&lt;runnerset&gt;</code> appears only once a worker of that set has been disrupted: it records which disruptions have already been recovered, so a drained or preempted worker's run is re-run exactly once even though the pod that used to hold that record is gone (Q1108).
+<li><code>scaleset-guards-&lt;runnerset&gt;</code> is the AGC's durable record of jobs it has concluded whose queue messages are not yet deleted, which is what stops a hard-killed AGC from re-running a finished job's assignment; a hand-edited one fails the listener start, see <a href="../troubleshooting/#scaleset-runnerset-stuck-not-ready-scalesetlistenerstartfailed-naming-the-guard-configmap">troubleshooting</a>.</li>
+<li><code>scaleset-recovery-claims-&lt;runnerset&gt;</code> appears only once a worker of that set has been disrupted: it records which disruptions have already been recovered, so a drained or preempted worker's run is re-run exactly once even though the pod that used to hold that record is gone.
   Deleting it re-opens the at-most-once window for whatever is in flight at that instant, and loses any recovery the AGC had started and not finished.</li>
-<li><code>scaleset-failures-&lt;runnerset&gt;</code> appears beside it on the same occasion: it holds each run's <code>maxEvictionRetries</code> budget and what each automatic re-run covered, so an AGC restart does not refill a budget (Q1182).
+<li><code>scaleset-failures-&lt;runnerset&gt;</code> appears beside it on the same occasion: it holds each run's <code>maxEvictionRetries</code> budget and what each automatic re-run covered, so an AGC restart does not refill a budget.
   Deleting it resets every run's budget for that set.</li>
 </ul>
 <p><strong>Optional — worker scale-up rate limit (<code>scaleUp</code>, opt-in, default-off).</strong> A <code>RunnerSet</code> accepts an optional <code>spec.scaleUp</code> token bucket that caps the <strong>rate</strong> at which the AGC <em>creates</em> new worker pods.
@@ -3966,7 +3966,7 @@ With it, those jobs stay queued at GitHub instead.</p>
 <a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="w">    </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Observe</span><span class="w">   </span><span class="c1"># Off (default) | Observe — Observe gates, it is not a dry-run tier</span>
 </code></pre></div>
 <p><strong>Quote <code>Off</code> if you set it back explicitly.</strong> YAML reads a bare <code>Off</code> as the boolean false, so <code>mode: Off</code> is rejected as the wrong type for a string field, naming a value you never typed.
-Write <code>mode: "Off"</code>, or drop the <code>capacityGate</code> block, which means the same thing (Q985).</p>
+Write <code>mode: "Off"</code>, or drop the <code>capacityGate</code> block, which means the same thing.</p>
 <p><strong>You turn it on; the platform decides what it reads.</strong> "Can this pod be placed" has two different sound answers depending on whether anything is waiting on the unplaceable pod to make capacity appear — and that is a fact about the <em>cluster</em>, not about your runner set.
 So the gate takes one input from each party, and a runner set cannot choose a signal that is wrong for the cluster it runs in:</p>
 <table>
@@ -4584,7 +4584,7 @@ Setting the field without it does <strong>not</strong> break the gateway — see
 </table>
 <p>Upstream's <code>Auto</code> mode is not offered: it is an alias whose actuation mechanism changes between autoscaler releases, so this API names <code>Recreate</code> explicitly instead.</p>
 <p><strong>Quote <code>Off</code> if you write it out.</strong> YAML reads a bare <code>Off</code> as the boolean false, so <code>mode: Off</code> is rejected as the wrong type for a string field, naming a value you never typed.
-Write <code>mode: "Off"</code>, or leave <code>mode</code> out, since <code>agcAutoscaling: {}</code> above already means recommendation-only (Q985).</p>
+Write <code>mode: "Off"</code>, or leave <code>mode</code> out, since <code>agcAutoscaling: {}</code> above already means recommendation-only.</p>
 <p><strong>How it interacts with <code>agcResources</code> — they compose, neither one silently wins:</strong></p>
 <ul>
 <li><code>agcResources</code> still decides what is stamped on the Deployment, and is the sizing in effect whenever the autoscaler is not actuating (<code>mode: Off</code>, VPA components down, or before the first recommendation).</li>
@@ -4625,9 +4625,9 @@ Both roll their workload.
 The record shapes, the join, and the CNI assumption it rests on are in <a href="../observability-logging/#attributing-a-record-to-a-tenant-and-a-job">logging: attributing a record to a tenant and a job</a>.</p>
 <p><strong>Checking it took effect.</strong> <code>kubectl describe actionsgateway &lt;gateway&gt;</code> shows an <code>EgressAuditUnattributed</code> condition, which clears to <code>False</code>/<code>EgressAuditJoined</code> once both halves are on.
 While it is <code>True</code> the reason names the half still off: <code>ProxySourceAuditDisabled</code> (the pool), <code>WorkerAuditDisabled</code> (the gateway), <code>EgressAuditDisabled</code> (neither), or <code>DirectEgress</code> (no <code>defaultProxyRef</code>, so the AGC's own egress leaves from no pool).
-Fleet-wide the same fact is the <code>actions_gateway_egress_audit_unattributed</code> gauge (Q1062), which reads <code>1</code> until you turn both on.
+Fleet-wide the same fact is the <code>actions_gateway_egress_audit_unattributed</code> gauge, which reads <code>1</code> until you turn both on.
 Both read the gateway's spec and its <code>defaultProxyRef</code>, so they say the pair is <em>configured</em>, not that a log pipeline is running the join.</p>
-<p>Worker egress is judged per set: <code>kubectl describe runnerset &lt;set&gt;</code> shows the same condition read off the pool that set's workers use, its own <code>spec.proxyRef</code> before the gateway's <code>defaultProxyRef</code>, and <code>actions_gateway_runnerset_egress_audit_unattributed</code> is its fleet-wide gauge (Q1069).
+<p>Worker egress is judged per set: <code>kubectl describe runnerset &lt;set&gt;</code> shows the same condition read off the pool that set's workers use, its own <code>spec.proxyRef</code> before the gateway's <code>defaultProxyRef</code>, and <code>actions_gateway_runnerset_egress_audit_unattributed</code> is its fleet-wide gauge.
 For a shared pool the set learns the pool's setting from the share the provider's grant projects, so it can lag a change by the projection recheck.
 A set with no pool reads <code>WorkerAuditWithoutProxy</code> when the gateway half is on, since its workers egress directly and leave no proxy record to join, and <code>DirectEgress</code> when it is off.</p>
 <p>Weigh it as a third cost on top of the two below: together the two streams say which host each of a tenant's jobs reached, which is the evidence an auditor asks for and also a per-worker record the platform now keeps.</p>
@@ -4716,7 +4716,7 @@ Instead you put the non-secret App identity (<code>appId</code>/<code>installati
 <a id="__codelineno-39-16" name="__codelineno-39-16" href="#__codelineno-39-16"></a><span class="w">          </span><span class="nt">auth</span><span class="p">:</span>
 <a id="__codelineno-39-17" name="__codelineno-39-17" href="#__codelineno-39-17"></a><span class="w">            </span><span class="nt">role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">agc-acme</span><span class="w">          </span><span class="c1"># the Vault Kubernetes-auth role bound to this gateway's AGC ServiceAccount</span>
 <a id="__codelineno-39-18" name="__codelineno-39-18" href="#__codelineno-39-18"></a><span class="w">            </span><span class="nt">mount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kubernetes</span><span class="w">       </span><span class="c1"># optional; defaults to "kubernetes"</span>
-<a id="__codelineno-39-19" name="__codelineno-39-19" href="#__codelineno-39-19"></a><span class="w">          </span><span class="c1"># Optional (Q202): on a policy-enforcing CNI, identify Vault as a NetworkPolicy</span>
+<a id="__codelineno-39-19" name="__codelineno-39-19" href="#__codelineno-39-19"></a><span class="w">          </span><span class="c1"># Optional: on a policy-enforcing CNI, identify Vault as a NetworkPolicy</span>
 <a id="__codelineno-39-20" name="__codelineno-39-20" href="#__codelineno-39-20"></a><span class="w">          </span><span class="c1"># egress peer so the GMC opens a scoped AGC→Vault egress rule automatically.</span>
 <a id="__codelineno-39-21" name="__codelineno-39-21" href="#__codelineno-39-21"></a><span class="w">          </span><span class="c1"># Set exactly one form — a pod/namespace selector (in-cluster Vault) OR a cidr</span>
 <a id="__codelineno-39-22" name="__codelineno-39-22" href="#__codelineno-39-22"></a><span class="w">          </span><span class="c1"># (external Vault). Omit on a non-enforcing CNI (kindnet) or to manage it by hand.</span>
@@ -4740,13 +4740,13 @@ Instead you put the non-secret App identity (<code>appId</code>/<code>installati
   A plaintext address is rejected unless the AGC carries an explicit dev/test opt-in.</li>
 </ul>
 <blockquote>
-<p><strong>NetworkPolicy egress to Vault (Q202).</strong> The GMC's per-tenant AGC NetworkPolicy default-denies egress except DNS, GitHub, and the kube API server.
+<p><strong>NetworkPolicy egress to Vault.</strong> The GMC's per-tenant AGC NetworkPolicy default-denies egress except DNS, GitHub, and the kube API server.
 Vault's <code>address</code> is not itself a NetworkPolicy-expressible peer, so set <code>signer.vault.networkPolicy</code> (above) to identify Vault — a <code>namespaceSelector</code>/<code>podSelector</code> for an in-cluster Vault, or a <code>cidr</code> for an external one.
 The GMC then opens a <strong>scoped</strong> AGC→Vault egress rule (that peer, on the Vault API port from <code>address</code>) on the AGC NetworkPolicy automatically — you no longer add it by hand.</p>
 <p>If you leave <code>networkPolicy</code> unset on a policy-enforcing CNI (Calico/Cilium — the production recommendation), the AGC's Vault login will be dropped, so set it; on a non-enforcing CNI (kindnet) it is inert and may be omitted.
 A <code>cidr</code> can be no broader than <code>/16</code> for IPv4 or <code>/48</code> for IPv6 and cannot be link-local, so name Vault's address or its subnet (<a href="../troubleshooting/#egress-peer-cidr-rejected-by-admission">what admission refuses</a>).
 As with all egress rules, it is enforced only by a policy-aware CNI.</p>
-<p>The field is a shared <code>EgressPeer</code> type (Q204) — the optional <code>port</code> overrides the address-derived port and is normally left unset; <code>spec.tracing.networkPolicy</code> is the same type, and future egress peers such as a cloud KMS will be too, so the example shape stays stable.</p>
+<p>The field is a shared <code>EgressPeer</code> type — the optional <code>port</code> overrides the address-derived port and is normally left unset; <code>spec.tracing.networkPolicy</code> is the same type, and future egress peers such as a cloud KMS will be too, so the example shape stays stable.</p>
 </blockquote>
 <p>The GMC provisions the workload-identity AGC the same as a <code>GitHubApp</code> gateway — minus the credential <code>Secret</code> mount (there is none), plus the projected Vault-audience ServiceAccount token and the signer config env.
 A <code>WorkloadIdentity</code> gateway reaches <code>Ready=True</code> once its AGC mints its first installation token through Vault.</p>

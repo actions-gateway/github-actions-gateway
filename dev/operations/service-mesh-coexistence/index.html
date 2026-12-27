@@ -3440,7 +3440,7 @@ This guide explains why the collision happens and gives the concrete configurati
 <p>If you read nothing else, read this: <strong>the supported, lowest-risk coexistence posture is to opt the GAG tenant namespace out of the mesh entirely.</strong> One label resolves both problems at once, and it costs you nothing GAG-specific — see <a href="#the-one-label-answer">The one-label answer</a>.</p>
 <blockquote>
 <p><strong>Validation status.</strong> The failure analysis, the <a href="#the-one-label-answer">namespace opt-out</a>, and the in-mesh mitigations below were exercised end-to-end on a live <strong>kind</strong> cluster (Kubernetes 1.35).
-All four meshes/modes named here have now been run through a real GAG job in a meshed tenant namespace: <strong>Istio 1.30.2</strong> in both sidecar (Q220) and <strong>ambient/ztunnel</strong> (Q280) modes, <strong>Linkerd edge-26.6.3</strong> sidecar (Q220, plus the <code>skip-outbound-ports</code> fix confirmed in Q280), and <strong>Cilium 1.19.5</strong> as the CNI/sidecar-less mesh (Q280).
+All four meshes/modes named here have now been run through a real GAG job in a meshed tenant namespace: <strong>Istio 1.30.2</strong> in both sidecar and <strong>ambient/ztunnel</strong> modes, <strong>Linkerd edge-26.6.3</strong> sidecar (plus the <code>skip-outbound-ports</code> fix confirmed in Q280), and <strong>Cilium 1.19.5</strong> as the CNI/sidecar-less mesh.
 The exercise confirmed the two hazards, surfaced two hard prerequisites the earlier draft omitted (<a href="#two-hard-prerequisites-for-any-in-mesh-gag-namespace">in-mesh prerequisites</a>: mesh CNI for Pod Security, and a NetworkPolicy that reaches the mesh control plane), and pinned down the one path every mesh breaks.</p>
 <p><strong>That path is the worker/AGC → per-tenant-proxy HTTPS <code>CONNECT</code> leg</strong> (port <code>8080</code>): the mesh proxy wraps it in mesh mTLS (Istio sidecar/ztunnel HBONE, Linkerd mTLS) and collides with the per-tenant proxy's own TLS, resetting the connection.
 Plain in-cluster HTTP (e.g. the AGC's control-plane calls to a same-cluster endpoint) survives; GitHub-bound egress, which all tunnels through that proxy leg, does not.</p>
@@ -3521,7 +3521,7 @@ No sidecar means no stranded slots (problem 1) and no traffic interception (prob
 <hr />
 <h2 id="two-hard-prerequisites-for-any-in-mesh-gag-namespace">Two hard prerequisites for any in-mesh GAG namespace<a class="headerlink" href="#two-hard-prerequisites-for-any-in-mesh-gag-namespace" title="Permanent link">&para;</a></h2>
 <p>Before the lifecycle and egress fixes below matter at all, an in-mesh GAG namespace must clear two gates that GAG's own hardening puts in the sidecar's way.
-Both were found during live validation (Q220); miss either and the tenant never starts — the symptom is <em>"no pods"</em> or <em>"pods stuck at <code>Init</code>"</em>, not a slow leak.</p>
+Both were found during live validation; miss either and the tenant never starts — the symptom is <em>"no pods"</em> or <em>"pods stuck at <code>Init</code>"</em>, not a slow leak.</p>
 <h3 id="1-pod-security-admission-rejects-the-classic-proxy-init-container--use-the-mesh-cni">1. Pod Security Admission rejects the classic proxy-init container — use the mesh CNI<a class="headerlink" href="#1-pod-security-admission-rejects-the-classic-proxy-init-container--use-the-mesh-cni" title="Permanent link">&para;</a></h3>
 <p>The GMC stamps <code>pod-security.kubernetes.io/enforce=baseline</code> on every tenant namespace.
 A mesh's <strong>classic</strong> sidecar injection adds an init container (<code>istio-init</code>, <code>linkerd-init</code>) that requests the <code>NET_ADMIN</code> + <code>NET_RAW</code> capabilities to program the iptables redirect.
@@ -3608,7 +3608,7 @@ The pod stays <code>Running</code>:</p>
 <p>GAG never sees a terminal phase, so it never frees the slot.
 With <code>maxWorkers: N</code>, after <code>N</code> jobs every slot is held by a done-but-<code>Running</code> pod and <strong>no new job is ever admitted</strong>.
 This is the top silent-breakage mesh users hit.
-(Reproduced on Istio 1.30.2 with <code>ENABLE_NATIVE_SIDECARS=false</code> — Q220: the <code>runner</code> container exited but <code>istio-proxy</code> stayed <code>running</code>, leaving the pod at <code>READY 1/2</code> and non-terminal 90 s+ after the job finished.)</p>
+(Reproduced on Istio 1.30.2 with <code>ENABLE_NATIVE_SIDECARS=false</code>: the <code>runner</code> container exited but <code>istio-proxy</code> stayed <code>running</code>, leaving the pod at <code>READY 1/2</code> and non-terminal 90 s+ after the job finished.)</p>
 <blockquote>
 <p><strong>Why the reaper does not save you.</strong> <code>completedPodTTL</code> only deletes pods that reached a <em>terminal</em> phase, and <code>pendingPodDeadline</code> only deletes pods stuck <code>Pending</code>.
 A sidecar-pinned pod is neither — it is <code>Running</code> — so it falls through both phase-based reaper paths.
@@ -3623,7 +3623,7 @@ Stop here unless mesh membership is mandatory.</p>
 <p>If the namespace must stay in the mesh, run the proxy as a <strong>native sidecar</strong> — a Kubernetes <em>sidecar container</em> (an init container with <code>restartPolicy: Always</code>, the <code>SidecarContainers</code> feature, GA in Kubernetes 1.29).
 The kubelet treats native sidecars specially: once all <em>regular</em> containers exit, it terminates the native sidecars and the pod reaches a terminal phase.
 A run-to-completion worker pod then completes normally and GAG reaps it.</p>
-<p><strong>Good news from validation (Q220): current meshes do this by default.</strong> On Istio 1.30.2 the proxy was injected as a native sidecar with <code>ENABLE_NATIVE_SIDECARS</code> <em>unset</em>, and Linkerd edge-26.6.3 likewise injected <code>linkerd-proxy</code> with <code>restartPolicy: Always</code> by default.
+<p><strong>Good news from validation: current meshes do this by default.</strong> On Istio 1.30.2 the proxy was injected as a native sidecar with <code>ENABLE_NATIVE_SIDECARS</code> <em>unset</em>, and Linkerd edge-26.6.3 likewise injected <code>linkerd-proxy</code> with <code>restartPolicy: Always</code> by default.
 So on a recent mesh you typically get Fix B for free — the knobs below matter for <em>older</em> meshes or for confirming the mode, and <code>ENABLE_NATIVE_SIDECARS=false</code> is what <em>re-introduces</em> the stranding bug:</p>
 <ul>
 <li><strong>Istio</strong> — native sidecars are the default on ≥ 1.28.
@@ -3685,11 +3685,11 @@ Per-mesh recipes follow.</p>
 <h2 id="per-mesh-recipes">Per-mesh recipes<a class="headerlink" href="#per-mesh-recipes" title="Permanent link">&para;</a></h2>
 <blockquote>
 <p>These recipes are the in-mesh path.
-Each was validated end-to-end on the versions noted in its section (Q220/Q280), but mesh knob names, values, and version floors drift between releases — verify against your own mesh release before relying on them.
+Each was validated end-to-end on the versions noted in its section, but mesh knob names, values, and version floors drift between releases — verify against your own mesh release before relying on them.
 The <a href="#the-one-label-answer">namespace opt-out</a> remains the recommended default.</p>
 </blockquote>
 <h3 id="istio--sidecar-mode-in-mesh-if-opt-out-is-not-allowed">Istio — sidecar mode (in-mesh, if opt-out is not allowed)<a class="headerlink" href="#istio--sidecar-mode-in-mesh-if-opt-out-is-not-allowed" title="Permanent link">&para;</a></h3>
-<p>Validated end-to-end on Istio 1.30.2 / k8s 1.35 (Q220).
+<p>Validated end-to-end on Istio 1.30.2 / k8s 1.35.
 The full working sequence:</p>
 <ol>
 <li><strong>Prerequisites</strong> (<a href="#two-hard-prerequisites-for-any-in-mesh-gag-namespace">details</a>) — without both, the tenant never starts:</li>
@@ -3720,14 +3720,14 @@ Confirm your cluster service CIDR first:</p>
 Use it only when policy forbids the simpler options.</p>
 </blockquote>
 <h3 id="istio--ambient-mode">Istio — ambient mode<a class="headerlink" href="#istio--ambient-mode" title="Permanent link">&para;</a></h3>
-<p>Validated end-to-end on Istio 1.30.2 / k8s 1.35 (Q280).
+<p>Validated end-to-end on Istio 1.30.2 / k8s 1.35.
 Ambient is sidecar-less, so problem 1 does not arise — a meshed worker pod stays single-container and reached a terminal phase in ~3 s, reaped normally.
 <strong>The catch is egress.</strong> Keep the GAG namespace <strong>out</strong> of the ambient data plane so <code>ztunnel</code> does not capture the worker→proxy leg:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># Leave the GAG namespace unlabeled, or explicitly:</span>
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>kubectl<span class="w"> </span>label<span class="w"> </span>namespace<span class="w"> </span>&lt;tenant-ns&gt;<span class="w"> </span>istio.io/dataplane-mode<span class="o">=</span>none
 </code></pre></div>
 <blockquote>
-<p><strong>Validated: opt-out is required, not merely preferred (Q280).</strong> With the tenant namespace <em>enrolled</em> (<code>istio.io/dataplane-mode=ambient</code>), the AGC still started and registered listeners (its plain in-cluster HTTP survives ztunnel, and ambient needs <strong>no</strong> control-plane egress NetworkPolicy — ztunnel is per-node, not a pod sidecar), but the worker→proxy HTTPS <code>CONNECT</code> leg was <strong>reset</strong> (<code>curl (35) Recv failure: Connection reset by peer</code>, HTTP 000): ztunnel wraps the L4 leg in HBONE/mTLS, which collides with the per-tenant proxy's own TLS.
+<p><strong>Validated: opt-out is required, not merely preferred.</strong> With the tenant namespace <em>enrolled</em> (<code>istio.io/dataplane-mode=ambient</code>), the AGC still started and registered listeners (its plain in-cluster HTTP survives ztunnel, and ambient needs <strong>no</strong> control-plane egress NetworkPolicy — ztunnel is per-node, not a pod sidecar), but the worker→proxy HTTPS <code>CONNECT</code> leg was <strong>reset</strong> (<code>curl (35) Recv failure: Connection reset by peer</code>, HTTP 000): ztunnel wraps the L4 leg in HBONE/mTLS, which collides with the per-tenant proxy's own TLS.
 This happened with <strong>no</strong> waypoint, <code>CiliumEnvoyConfig</code>, or explicit egress policy in play — plain ztunnel capture is enough to break it.
 Setting <code>istio.io/dataplane-mode=none</code> and rolling the pods restored the proxy egress to HTTP 200.
 So do not enroll the GAG namespace in ambient; leave it out of the dataplane and verify the egress path as <a href="#verifying-coexistence">below</a>.</p>
@@ -3744,8 +3744,8 @@ So do not enroll the GAG namespace in ambient; leave it out of the dataplane and
 </li>
 </ul>
 <blockquote>
-<p><strong>Validation (Q220 + Q280): Linkerd in-mesh coexistence needs one extra annotation, and the opt-out is still strongly preferred.</strong> On Linkerd edge-26.6.3 / k8s 1.35, after clearing both <a href="#two-hard-prerequisites-for-any-in-mesh-gag-namespace">in-mesh prerequisites</a> — the <code>linkerd2-cni</code> chart + <code>cniEnabled=true</code> for Pod Security, and a control-plane egress NetworkPolicy for <code>linkerd-dst:8086</code> / <code>linkerd-identity:8080</code> / <code>linkerd-policy:8090</code> — <strong>lifecycle is fine</strong>: <code>linkerd-proxy</code> injects as a native sidecar (the edge default) and worker pods reached a terminal phase in ~7 s and were reaped.</p>
-<p>The problem is the <strong>per-tenant-proxy HTTPS <code>CONNECT</code> leg</strong> (port <code>8080</code>): <code>linkerd-proxy</code> mTLS-wraps that outbound connection, which collides with the proxy's own per-tenant TLS and <strong>resets it</strong> (Q280 A/B: without the fix, <code>curl -x https://actions-gateway-proxy:8080</code> → HTTP 000, <code>curl (35) Connection reset by peer</code>).
+<p><strong>Validation: Linkerd in-mesh coexistence needs one extra annotation, and the opt-out is still strongly preferred.</strong> On Linkerd edge-26.6.3 / k8s 1.35, after clearing both <a href="#two-hard-prerequisites-for-any-in-mesh-gag-namespace">in-mesh prerequisites</a> — the <code>linkerd2-cni</code> chart + <code>cniEnabled=true</code> for Pod Security, and a control-plane egress NetworkPolicy for <code>linkerd-dst:8086</code> / <code>linkerd-identity:8080</code> / <code>linkerd-policy:8090</code> — <strong>lifecycle is fine</strong>: <code>linkerd-proxy</code> injects as a native sidecar (the edge default) and worker pods reached a terminal phase in ~7 s and were reaped.</p>
+<p>The problem is the <strong>per-tenant-proxy HTTPS <code>CONNECT</code> leg</strong> (port <code>8080</code>): <code>linkerd-proxy</code> mTLS-wraps that outbound connection, which collides with the proxy's own per-tenant TLS and <strong>resets it</strong> (A/B: without the fix, <code>curl -x https://actions-gateway-proxy:8080</code> → HTTP 000, <code>curl (35) Connection reset by peer</code>).
 Because every GitHub-bound request tunnels through that proxy leg, this is what Q220 saw as the AGC's installation-token fetch failing (<code>POST access_tokens returned 504</code>) — the fetch to api.github.com goes through the proxy.
 (Plain in-cluster HTTP to a <em>same-cluster</em> endpoint is unaffected — Linkerd proxies it fine.)</p>
 <p>The same knobs Istio needs (native sidecars; PSA + NP prerequisites) all apply, plus you must stop Linkerd from capturing the proxy egress port:</p>
@@ -3755,11 +3755,11 @@ Because every GitHub-bound request tunnels through that proxy leg, this is what 
 <a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>kubectl<span class="w"> </span>annotate<span class="w"> </span>namespace<span class="w"> </span>&lt;tenant-ns&gt;<span class="w"> </span>config.linkerd.io/skip-outbound-ports<span class="o">=</span><span class="m">8080</span>
 </code></pre></div>
 <p>As with Istio, the per-pod <code>config.linkerd.io/skip-outbound-ports</code> annotation does <strong>not</strong> reach GAG worker pods if set on the <code>podTemplate</code>; apply it at the <strong>namespace</strong> so Linkerd's injector picks it up (confirmed: the annotation lands on the injected pods and reprograms the outbound redirect).
-  <strong>Confirmed live (Q280):</strong> with <code>skip-outbound-ports=8080</code> set and the pods rolled, the same proxy-egress check returns <strong>HTTP 200</strong>.
+  <strong>Confirmed live:</strong> with <code>skip-outbound-ports=8080</code> set and the pods rolled, the same proxy-egress check returns <strong>HTTP 200</strong>.
   Port <code>8080</code> alone suffices in the proxied model because all GitHub-bound egress <code>CONNECT</code>-tunnels through the per-tenant proxy on that port; if you run the proxy on a non-default port, skip that port instead.
   Prefer the <a href="#the-one-label-answer">namespace opt-out</a> unless mesh membership is mandatory.</p>
 <h3 id="cilium-service-mesh">Cilium Service Mesh<a class="headerlink" href="#cilium-service-mesh" title="Permanent link">&para;</a></h3>
-<p>Validated end-to-end on Cilium 1.19.5 / k8s 1.35 (Q280), as the cluster CNI.
+<p>Validated end-to-end on Cilium 1.19.5 / k8s 1.35, as the cluster CNI.
 Sidecar-less (per-node Envoy), so <strong>neither problem arises by default</strong> — the worker pod stayed single-container and reached a terminal phase in ~2 s (lifecycle), and the worker→proxy <code>CONNECT</code> egress returned HTTP 200 (egress preserved), with no mesh-specific configuration.
 Cilium also genuinely <strong>enforces</strong> the tenant's default-deny egress: a workload-labeled probe's direct (non-proxied) egress to GitHub timed out, so traffic can only leave via the per-tenant proxy and the egress-isolation boundary holds — unlike kindnet, which does not enforce it.</p>
 <p>The only thing to check is that no L7 <code>CiliumEnvoyConfig</code> / <code>CiliumClusterwideEnvoyConfig</code> or L7 <code>CiliumNetworkPolicy</code> redirects the worker's <code>:8080</code> egress or the GitHub-bound <code>CONNECT</code> into an Envoy listener — that would reintroduce the same interception Istio/Linkerd exhibit.
@@ -3828,7 +3828,7 @@ If the observed source IP is the mesh egress gateway's, the per-tenant attributi
 </tr>
 <tr>
 <td>You run Linkerd and must stay in-mesh</td>
-<td>Clear both prerequisites, then add <code>config.linkerd.io/skip-outbound-ports=8080</code> on the namespace to un-break the proxy <code>CONNECT</code> leg (Q280-confirmed: 000→200). <a href="#linkerd">Prefer the opt-out</a>.</td>
+<td>Clear both prerequisites, then add <code>config.linkerd.io/skip-outbound-ports=8080</code> on the namespace to un-break the proxy <code>CONNECT</code> leg (confirmed: 000→200). <a href="#linkerd">Prefer the opt-out</a>.</td>
 </tr>
 <tr>
 <td>You run Istio <strong>ambient</strong></td>
@@ -3836,7 +3836,7 @@ If the observed source IP is the mesh egress gateway's, the per-tenant attributi
 </tr>
 <tr>
 <td>You run <strong>Cilium</strong> Service Mesh</td>
-<td>Safe by default (Q280): sidecar-less lifecycle + proxy egress both work, and it enforces the egress deny. Just <a href="#cilium-service-mesh">confirm no L7 redirect</a> captures <code>:8080</code>.</td>
+<td>Safe by default: sidecar-less lifecycle + proxy egress both work, and it enforces the egress deny. Just <a href="#cilium-service-mesh">confirm no L7 redirect</a> captures <code>:8080</code>.</td>
 </tr>
 <tr>
 <td>You were about to set mesh annotations on the <code>RunnerTemplate</code> <code>podTemplate</code></td>

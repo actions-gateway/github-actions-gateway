@@ -3240,7 +3240,7 @@ Then, per container (the runner container is named <code>runner</code>):</p>
 Sizing up (requests ≈ max) buys burst headroom so jobs finish faster.
 The <a href="../../plan/runner-sizing-profiles/">sizing-profiles plan</a> tracks automating this choice; today it is a per-<code>RunnerTemplate</code> decision.</p>
 <h2 id="sizing-profiles-opt-in-auto-apply">Sizing profiles (opt-in auto-apply)<a class="headerlink" href="#sizing-profiles-opt-in-auto-apply" title="Permanent link">&para;</a></h2>
-<p>Instead of copying the recommendation into the <code>RunnerTemplate</code> by hand, a <code>RunnerSet</code> can opt into a <strong>sizing profile</strong> (Q359 Phase 3): the AGC derives the worker containers' CPU/memory at pod-build time, per acquired job, so a spec edit or newly confident history takes effect on the next job with no restart.
+<p>Instead of copying the recommendation into the <code>RunnerTemplate</code> by hand, a <code>RunnerSet</code> can opt into a <strong>sizing profile</strong>: the AGC derives the worker containers' CPU/memory at pod-build time, per acquired job, so a spec edit or newly confident history takes effect on the next job with no restart.
 The template stays authoritative unless you opt in.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">spec</span><span class="p">:</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">sizing</span><span class="p">:</span>
@@ -3289,7 +3289,7 @@ The template stays authoritative unless you opt in.</p>
   <code>status.sizingProfileState</code> reports which side you're on: <code>Active</code> (derived values applied) or <code>AwaitingSamples</code> (template values, history accumulating).</li>
 <li>
 <p><strong>Clamps</strong> — <code>minRequests</code>/<code>maxRequests</code> bound every derived request, and <code>Throughput</code>'s derived memory limit, so a skewed history (one pathological job) cannot push pods beyond an operator-set envelope.
-  The limit needs the bound most: it follows a peak the jobs control, so without <code>maxRequests.memory</code> a job held near its limit raises the next one by the headroom factor each generation (Q1327).
+  The limit needs the bound most: it follows a peak the jobs control, so without <code>maxRequests.memory</code> a job held near its limit raises the next one by the headroom factor each generation.
   Size the ceiling against the namespace <code>ResourceQuota</code> and any <code>LimitRange</code>: derived values are still subject to both at admission, and the existing <code>WorkerQuota*</code> conditions and quota retries surface a conflict at runtime.
   An admission mutation that cancels <code>Throughput</code> rejects nothing, so it gets its own condition — <a href="#when-something-re-injects-the-cpu-limit-throughput-removes"><code>SizingProfileOverridden</code></a>.</p>
 <blockquote>
@@ -3318,25 +3318,25 @@ To give the profile its full derived requests, raise the pod-level request or li
 </ul>
 <h3 id="when-a-job-runs-out-of-memory">When a job runs out of memory<a class="headerlink" href="#when-a-job-runs-out-of-memory" title="Permanent link">&para;</a></h3>
 <p>A job killed at its memory limit is normally the job's to fix: a re-run gets the same limit and is killed the same way.
-Under <code>Binpack</code> and <code>Throughput</code> the AGC chose that limit, so on a scale-set <code>RunnerSet</code> it re-runs a job killed for memory with a higher one (Q1183).
+Under <code>Binpack</code> and <code>Throughput</code> the AGC chose that limit, so on a scale-set <code>RunnerSet</code> it re-runs a job killed for memory with a higher one.
 It does not check that the job reached the limit; <a href="#which-limit-ran-out">which limit ran out</a> is yours to judge.
 The history alone cannot be relied on to raise it, because a job killed at its limit is sampled at or below that limit.</p>
 <p><strong>What it does.</strong> When a worker the profile built has its runner container killed <code>OOMKilled</code>, the job's next attempt gets the killed limit times the profile's headroom (1.4 under <code>Binpack</code>, <code>limitHeadroomPercent / 100</code> under <code>Throughput</code>), rounded up to 64Mi and capped at <code>maxRequests.memory</code>, or at twice the killed limit where you set none.
-Where the template sets pod-level <code>spec.resources</code>, the raise is also held to the pod's memory limit and, under <code>Binpack</code>, to the pod's memory request less what its other containers request, or to the pod's limit less that where the template sets no pod request, since the API server refuses a pod past either (Q1402).
+Where the template sets pod-level <code>spec.resources</code>, the raise is also held to the pod's memory limit and, under <code>Binpack</code>, to the pod's memory request less what its other containers request, or to the pod's limit less that where the template sets no pod request, since the API server refuses a pod past either.
 The <code>MemoryLimitRaisedForRetry</code> Event says when the pod-level resources cut the raise.
 Under <code>Binpack</code> the memory request rises with it, and nothing checks that a node can hold the raised request: the AGC reads no nodes, and a full cluster looks the same as one too small.
-One that no node can hold leaves the re-run's worker <code>Pending</code> with <code>WorkersUnschedulable</code> set, until <code>pendingPodDeadline</code> removes it and the AGC cancels the run, with a Warning <code>RaisedMemoryUnplaced</code> Event naming the raise and the scheduler's message (Q1388).
+One that no node can hold leaves the re-run's worker <code>Pending</code> with <code>WorkersUnschedulable</code> set, until <code>pendingPodDeadline</code> removes it and the AGC cancels the run, with a Warning <code>RaisedMemoryUnplaced</code> Event naming the raise and the scheduler's message.
 The cancelled run is re-run only once a worker of the set requesting at least as much CPU and memory is placed, so a smaller job's worker no longer re-runs it into the same wait; with none in 30 minutes it gets <code>AbandonedRunRerunExpired</code>, having spent no slot on the wait, and needs a re-run by hand.
 That holds on a cluster that is full rather than too small as well: a job raised above its siblings waits for a worker as large, or for the 30-minute expiry and a manual re-run, where a placement of any size used to re-run it.
 So under <code>Binpack</code> set <code>maxRequests.memory</code> no higher than the memory an empty worker node has free after its DaemonSets, less what the pod's other containers request: the cap applies to each container, not to the pod.
 The job is then re-run automatically on the same per-run budget as every other recovery (<code>maxEvictionRetries</code>), and a Normal <code>MemoryLimitRaisedForRetry</code> Event on the <code>RunnerSet</code> names the worker, its node, the job, the run, the memory request and both limits.
 The re-run waits until GitHub concludes the run, because GitHub refuses one while any other job of the run is still going, so a long matrix is re-run only after its last job finishes.
 It waits up to 24 hours, then gives up with an <code>EvictionRerunFailed</code> Warning Event and <code>actions_gateway_eviction_rerun_failures_total{cause="oom",reason="run_never_concluded"}</code>; re-run it by hand then.
-An AGC restart does not lose the wait (Q1244).</p>
+An AGC restart does not lose the wait.</p>
 <p><strong>A job killed in its first seconds</strong> can die before GitHub's message saying which runner took it is handled.
-The AGC then waits for that message, up to 15 minutes, before it raises any limit, and keeps the <code>Failed</code> pod until it has acted (Q1389).
+The AGC then waits for that message, up to 15 minutes, before it raises any limit, and keeps the <code>Failed</code> pod until it has acted.
 Without one it raises nothing and re-runs nothing, and reports a Warning <code>EvictionRecoveryIdentityUnknown</code> Event and <code>actions_gateway_eviction_recovery_identity_unknown_total{cause="oom"}</code>; <a href="../troubleshooting/#a-runner-killed-for-memory-whose-job-is-unknown">find the job and re-run it by hand</a>.</p>
-<p>Only the killed job is re-run, found by the name of the runner that died, and a sibling that failed on its own stays failed (Q1319).
+<p>Only the killed job is re-run, found by the name of the runner that died, and a sibling that failed on its own stays failed.
 Five things follow:</p>
 <ul>
 <li><strong>Jobs that need it run again</strong>, even ones that passed: GitHub re-runs a job's <code>needs:</code> dependents with it.</li>
@@ -3345,14 +3345,14 @@ Five things follow:</p>
 <li><strong>Several killed jobs of one run</strong> are re-run together, on one slot, where every failed job of the run was killed for memory.
   Where another job failed on its own, they are re-run one after another, each once the attempt before it concludes and each on its own slot, until <code>maxEvictionRetries</code> is spent and the rest get <code>EvictionRetriesExhausted</code>.</li>
 <li><strong>A job that reports on the others</strong> (<code>if: always()</code>, red when one it needs is) costs the rest of the run a second attempt and slot, because GitHub's job list does not say what needs what.
-  The first killed job is re-run with it; where it is red again and nothing else failed, the other killed jobs and the cancelled ones are then re-run together (Q1401).</li>
+  The first killed job is re-run with it; where it is red again and nothing else failed, the other killed jobs and the cancelled ones are then re-run together.</li>
 <li><strong>A cancelled job is re-run with the killed one where no other job failed</strong>, such as the unfinished legs that GitHub's default <code>fail-fast: true</code> cancels with a killed leg.
-  GitHub's job list spells a job past its <code>timeout-minutes</code> the same way, and one a concurrency group cancelled, so the AGC reads each cancelled job's annotations and counts those two as jobs that failed on their own: the killed job is re-run alone, and the matrix's legs stay cancelled with them (Q1399).
+  GitHub's job list spells a job past its <code>timeout-minutes</code> the same way, and one a concurrency group cancelled, so the AGC reads each cancelled job's annotations and counts those two as jobs that failed on their own: the killed job is re-run alone, and the matrix's legs stay cancelled with them.
   Where the GitHub App lacks the optional <a href="../tenant-onboarding/#0a-create-the-app-web-ui"><code>Checks: Read</code></a> in a private repository, the AGC cannot tell them apart, and re-runs them with the legs.
   A run GitHub itself concludes <code>cancelled</code>, as it can one holding a failure and a timeout, is not re-run at all (<code>run_cancelled</code>), unless the attempt only carries cancelled jobs from an earlier one.
   Behind a job that reports on the matrix the cancelled legs are re-run in a second attempt, which needs <code>maxEvictionRetries</code> of at least 2, the default; at 1 they get <code>EvictionRetriesExhausted</code>.
   It needs one more for each other killed job re-run before the matrix's leg.
-  Two matrices that each lost a leg and have a reporting job each need a third attempt: at the default <code>maxEvictionRetries</code> of 2 their cancelled legs stay cancelled and the run gets <code>EvictionRetriesExhausted</code> naming them, and at 3 the run is recovered (Q1404).
+  Two matrices that each lost a leg and have a reporting job each need a third attempt: at the default <code>maxEvictionRetries</code> of 2 their cancelled legs stay cancelled and the run gets <code>EvictionRetriesExhausted</code> naming them, and at 3 the run is recovered.
   Where another job failed on its own they are not re-run: re-run the run's failed jobs by hand, or set <code>fail-fast: false</code> on a matrix whose legs outgrow their memory.</li>
 </ul>
 <p>Every failed job is re-run, as a disruption's recovery does, where the AGC cannot tell which jobs were killed: GitHub's job list cannot be read, the worker's pod names no runner and its job name is not unique, a disruption recovery is re-running the same attempt, or 16 or more workers of one attempt were killed.</p>
@@ -3398,11 +3398,11 @@ The raised limit stays with that job of that run for up to 7 days, so a manual r
 <p>A sidecar killed for memory, such as <code>dind</code>, is not retried: the runner survives it and reports the job's own result.
 Neither is a runner with no memory limit, since there is none to raise; it gets no Event from the retry, but for <code>above_container</code>, and <code>PlatformFaultOnFailedJob</code> reports its job.</p>
 <p><strong>What it hides.</strong> A change that doubles a job's memory gets the memory on its one retry instead of failing.
-Watch <code>actions_gateway_eviction_retries_total{cause="oom"}</code> and the <code>MemoryLimitRaisedForRetry</code> Events; <code>actions_gateway_eviction_rerun_outcomes_total{cause="oom"}</code> says how often the raised retry passed, and the <code>ActionsGatewayRetryCauseMisclassified</code> alert fires when more than half of them fail over 7 days (Q1245).
+Watch <code>actions_gateway_eviction_retries_total{cause="oom"}</code> and the <code>MemoryLimitRaisedForRetry</code> Events; <code>actions_gateway_eviction_rerun_outcomes_total{cause="oom"}</code> says how often the raised retry passed, and the <code>ActionsGatewayRetryCauseMisclassified</code> alert fires when more than half of them fail over 7 days.
 <code>actions_gateway_auto_retry_paused{cause="oom"}</code> reads 1 while the breaker has retries paused.
 The re-run's worker pods carry <code>actions-gateway.com/rerun-cause: oom</code>, so <a href="../cost-attribution/#the-labels-and-namespaces-to-query">cost attribution</a> can count what the retries cost.</p>
 <h4 id="which-limit-ran-out">Which limit ran out<a class="headerlink" href="#which-limit-ran-out" title="Permanent link">&para;</a></h4>
-<p><code>OOMKilled</code> says the runner was killed for memory, and a runner is expected to read that way too when its node ran out, or the pod reached a limit of its own (Q1400).
+<p><code>OOMKilled</code> says the runner was killed for memory, and a runner is expected to read that way too when its node ran out, or the pod reached a limit of its own.
 With no <a href="../oom-reporter/">oom-reporter</a> the AGC cannot tell them apart, so its Events name no cause and give you the node, the memory request and the limit.
 Under <code>oomRetryPolicy: UseReportedLimit</code> its Events say what the pod's condition names, and a limit above the runner's gets no raise (<code>above_container</code>, above).</p>
 <ul>

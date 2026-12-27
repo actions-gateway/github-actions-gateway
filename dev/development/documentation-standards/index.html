@@ -3022,6 +3022,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#operator-pages-name-releases-not-backlog-ids" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Operator pages name releases, not backlog IDs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#conventions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3522,6 +3533,20 @@ The count is the part with nothing to check it against; the names are checkable 
 <p>The sibling defect is the same failure from the layout side, and it is worth repairing in the same pass because the tell is identical: a true statement about a set, invalidated by a change that never touches it.
 Six dashboard panels at <code>w=4</code> is exactly 24 columns, so the arithmetic stays right while four previously-full titles come back ellipsed, which the source cannot answer and only the render can.
 Two instances already ship on the tenant dashboard (<code>Denied CONNECTs/s (SSRF signal)</code> at 31 chars, <code>Tunnel duration p95</code> at 19), which is what makes it a class rather than one mistake.</p>
+<h2 id="operator-pages-name-releases-not-backlog-ids">Operator pages name releases, not backlog IDs<a class="headerlink" href="#operator-pages-name-releases-not-backlog-ids" title="Permanent link">&para;</a></h2>
+<p>A page under <code>docs/operations/</code> does not cite a backlog item that has closed.
+A done item's file is deleted, so the ID names nothing the operator can open.</p>
+<ul>
+<li><strong>A cite is deleted.</strong> A parenthetical like <code>(Q683, Q766)</code> after a sentence is provenance for a maintainer, who can recover it with <code>git log -S</code> on the sentence.
+  Keep any words that shared the parentheses.</li>
+<li><strong>A version marker becomes a release.</strong> "Since Q606" or "before Q1029" tells the operator when behaviour changed, so it names the release that shipped the change.</li>
+<li><strong>An open item may be cited</strong>, since its file in <a href="../../queue/"><code>docs/queue/</code></a> still resolves.</li>
+<li><strong>A heading that already carries an ID keeps it</strong> while its anchor is linked, because renaming the heading breaks the link.
+  Do not put an ID in a new heading.</li>
+</ul>
+<p>The existing pages do not all meet this yet.
+The first pass, deleting parenthetical cites, has left some pages for later, and the second, replacing version markers and other prose uses of an ID, is pending on every page (<a href="../../queue/Q1493/">Q1493</a>).
+Nothing checks the rule.</p>
 <h2 id="conventions">Conventions<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

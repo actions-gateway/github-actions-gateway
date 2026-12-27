@@ -3541,7 +3541,7 @@ The linger cannot do its job on that path, and this is a measured result rather 
 </div>
 <p>The upstream design intent is exactly what the proxy does.
 A SIG Node maintainer on 116965: <em>"the Kubernetes-portable behavior is to use the readiness endpoint to control being in rotation during graceful shutdown."</em> Failing <code>/readyz</code> is correct and stays.
-It simply does not work yet: as measured above (Q388), the probe's failures never reach the <code>Ready</code> condition on the delete path — and on eviction, 124648 halts the probe worker outright.</p>
+It simply does not work yet: as measured above, the probe's failures never reach the <code>Ready</code> condition on the delete path — and on eviction, 124648 halts the probe worker outright.</p>
 <div class="admonition note">
 <p class="admonition-title">Reproducing this yourself: kind needs dbus first</p>
 <p>Stock kind <strong>cannot</strong> run graceful node shutdown.

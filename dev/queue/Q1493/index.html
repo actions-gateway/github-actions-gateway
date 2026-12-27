@@ -2780,30 +2780,27 @@
 
 
 <h1 id="take-deleted-backlog-ids-out-of-the-operator-docs">Take deleted backlog IDs out of the operator docs<a class="headerlink" href="#take-deleted-backlog-ids-out-of-the-operator-docs" title="Permanent link">&para;</a></h1>
-<p><code>docs/operations/</code> cites backlog IDs inline, and almost none of them resolve: a done row is deleted, so the ID an operator reads names nothing they can open.</p>
-<p><strong>Measured 2026-12-20</strong> with <code>\bQ\d{2,4}\b</code> over the 37 pages: 625 cites of 250 distinct IDs, and all but 26 of the cites name a row the store no longer holds.
-<code>troubleshooting.md</code> carries 169, <code>observability-metrics.md</code> 152 (13 per 1,000 words), <code>upgrade.md</code> 82, <code>release.md</code> 58 and <code>security-operations.md</code> 44.</p>
-<p>They come in two shapes, and only one is mechanical:</p>
+<p><code>docs/operations/</code> cites backlog IDs inline, and a done row is deleted, so the ID an operator reads names nothing they can open.
+The rule is in <a href="../../development/documentation-standards/#operator-pages-name-releases-not-backlog-ids">documentation-standards.md</a>.</p>
+<p>Step 1, deleting parenthetical cites, is done on every page but the six below.
+What is left, counted 2026-12-27 as <code>Q</code> or <code>q</code> plus two to four digits:</p>
 <ul>
-<li><strong>A parenthetical cite</strong>, as in <code>(Q683, Q766)</code> after a sentence.
-  It is provenance for a maintainer, who can still <code>git log --grep</code> it, and noise for an operator.
-  Removing it changes no claim.</li>
-<li><strong>A version marker</strong>, as in "On an AGC before Q1029" or "Since Q606".
-  The operator needs a release there and is given an ID that maps to none.
-  Replacing it means finding the release each one shipped in.</li>
+<li><strong>Step 1 on six pages</strong> that other work was editing: <code>troubleshooting.md</code> (179 tokens), <code>upgrade.md</code> (95), <code>release.md</code> (69), <code>security-operations.md</code> (57), <code>install.md</code> (9) and <code>gitops.md</code> (none).
+  Their counts include link anchors, headings, open rows and version markers, so fewer than these are cites.</li>
+<li>
+<p><strong>Step 2, on every page:</strong> replace each version marker with the release it shipped in, and reword the other prose uses of a dead ID ("Q226 verified", "the Q205 naming audit").
+  On the other pages that is 31 tokens of 16 IDs, most of them in <code>observability-metrics.md</code>.
+  It needs a lookup per ID, so it can land as its own PR.</p>
+</li>
+<li>
+<p><strong>The tenant dashboard's row title</strong> <code>Reliability Signals (Q315)</code>: the shipped dashboard is titled that way and <code>observability-dashboards.md</code> quotes it, which <code>make dashboard-tables-check</code> enforces.
+  Change the dashboard JSON and the page together.</p>
+</li>
 </ul>
-<p>A few headings carry an ID too, and so do their anchors (<code>#breaking-observability-changes-q417</code>), which other pages link.
-Any change keeps those anchors.</p>
-<p><strong>Decided 2026-12-26: do both, in this order.</strong></p>
-<ol>
-<li>Strip the parenthetical cites.</li>
-<li>Replace each version marker with the release it shipped in.</li>
-</ol>
-<p>The second needs a lookup per ID, so it can land as its own PR.
-An ID whose row is still open stays, since it resolves.
-What this costs is a maintainer's <code>grep</code> from the page to the history, for which <code>git log -S</code> on the sentence is the substitute.
-Code comments already follow this rule: a finished ID goes in the commit and the PR (<a href="../../development/code-comments/">code-comments.md</a>).</p>
-<p><strong>Done when</strong> no page under <code>docs/operations/</code> cites a row the store no longer holds, outside a heading whose anchor is linked, and the rule is in <a href="../../development/documentation-standards/">documentation-standards.md</a>.</p>
+<p>An ID whose row is still open stays, since it resolves.
+A heading that carries an ID keeps it, and so does its anchor (<code>#breaking-observability-changes-q417</code>), which other pages link.
+Some headings in the six pages have no inbound link, so those may lose theirs.</p>
+<p><strong>Done when</strong> no page under <code>docs/operations/</code> cites a row the store no longer holds, outside a heading whose anchor is linked.</p>
 
 
 
