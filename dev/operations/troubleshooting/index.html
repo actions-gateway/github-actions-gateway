@@ -7105,7 +7105,7 @@ It is fixed, and worth recognising if you are running an older release, where th
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-74-1" name="__codelineno-74-1" href="#__codelineno-74-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>events<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>--field-selector<span class="w"> </span><span class="nv">reason</span><span class="o">=</span>WorkerPodCreateFailed
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-75-1" name="__codelineno-75-1" href="#__codelineno-75-1"></a><span class="c1"># The same rejection in the AGC log, with the pod name it tried to create.</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-75-1" name="__codelineno-75-1" href="#__codelineno-75-1"></a><span class="c1"># The same rejection in the AGC log, uncut, with the pod name it tried to create.</span>
 <a id="__codelineno-75-2" name="__codelineno-75-2" href="#__codelineno-75-2"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>deploy/&lt;gateway&gt;-agc<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span><span class="s2">"rejected worker pod"</span>
 </code></pre></div>
 <p><strong>Resolution.</strong></p>
@@ -7793,6 +7793,7 @@ Each <code>Reason</code> mirrors the corresponding metric name so you can correl
 <p>Events are recorded <strong>on a transition / terminal outcome</strong>, not on every reconcile or every requeue, so they do not spam.
 (The cluster's event recorder additionally aggregates repeats of the same reason+message into one event with a count.)
 An event is recorded on the owner's next reconcile, so it can trail the underlying metric by a few seconds; the metric is the real-time signal.</p>
+<p>The API server refuses an Event whose note is over 1,024 bytes, so the Actions Gateway Controller (AGC) and the Gateway Manager Controller (GMC) cut a longer one, such as a long admission webhook denial, and end it in <code>…(truncated)</code>.</p>
 <table>
 <thead>
 <tr>
