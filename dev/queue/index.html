@@ -4404,6 +4404,22 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>Q540 built the node layer on Dragonfly (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/dragonfly-node/README.md"><code>deploy/dragonfly-node/</code></a>), which pre-heats nodes and …</td>
 </tr>
 <tr>
+<td><a href="Q1539/">Q1539</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/setup.sh">Dogfood setup.sh installs the checkout's chart whatever ref it pins</a></td>
+<td><code>dogfood</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>A hand-run <code>scripts/dogfood/setup.sh</code> installs the chart in the checkout while pinning the four images, and the CRD chart, to …</td>
+</tr>
+<tr>
+<td><a href="Q1540/">Q1540</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/validate-release.sh">Release gate applies the checkout's tenant manifests to the tag's CRDs</a></td>
+<td><code>ci</code> <code>dogfood</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>The release gate installs the candidate's CRDs and then applies custom resources written on <code>main</code>, so a manifest that adopts a field newer …</td>
+</tr>
+<tr>
 <td><a href="Q1206/">Q1206</a></td>
 <td><a href="../operations/reference-architectures/">Drop the Dragonfly node-client caveat once a candidate's gate runs it</a></td>
 <td><code>docs</code> <code>retro</code></td>

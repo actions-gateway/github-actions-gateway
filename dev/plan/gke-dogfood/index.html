@@ -3527,7 +3527,9 @@ Dogfood uses the <strong>from-source render</strong> variant — it git-archives
 <a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">  </span>--namespace<span class="w"> </span>gmc-system<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>apply<span class="w"> </span>--server-side<span class="w"> </span>--force-conflicts<span class="w"> </span>-f<span class="w"> </span>-
 </code></pre></div>
-<p>Then install the GMC chart:</p>
+<p>Then install the GMC chart.
+This is the checkout's chart, so the checkout must be at <code>$GAG_IMAGE_TAG</code>: a newer chart can pass the GMC an argument that image does not define, and it exits at start.
+<code>setup.sh</code> takes <code>GAG_CHART</code> (a path or an <code>oci://</code> reference) and <code>GAG_CHART_VERSION</code> to install another, which is how the release gate installs a candidate's published chart.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>helm<span class="w"> </span>install<span class="w"> </span>gag<span class="w"> </span>charts/actions-gateway<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span>--namespace<span class="w"> </span>gmc-system<span class="w"> </span>--create-namespace<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span>--values<span class="w"> </span>tmp/values-dogfood.yaml
@@ -3578,6 +3580,7 @@ The single <code>GAG_IMAGE_TAG</code> variable makes this safe by construction: 
 <li>as the git object <code>install_crds</code> runs <code>git archive &lt;ref&gt; charts/actions-gateway-crds-v2</code> against (the v2 CRD chart, whose alpha schema drifts between refs).</li>
 </ol>
 <p>Because both come from the <strong>same ref</strong>, the running image and the installed CRDs can never disagree on the v2 schema.
+The main chart is not tied the same way: <code>setup.sh</code> installs the checkout's unless <code>GAG_CHART</code> names one (<a href="../../queue/Q1539/">Q1539</a>).
 The publish pipeline builds images only on <code>v*</code> tags, so for a non-release ref you build and push the four control-plane images by hand once, then set <code>GAG_IMAGE_TAG</code> to that ref.
 GKE nodes are amd64, so a single-arch build is enough for dogfood:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nv">SHA</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>origin/main<span class="k">)</span><span class="s2">"</span><span class="w">          </span><span class="c1"># any post-Q74 ref that carries the v2 CRD chart</span>

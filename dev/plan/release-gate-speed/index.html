@@ -2956,6 +2956,7 @@
 <h1 id="release-gate-speed">Release gate speed<a class="headerlink" href="#release-gate-speed" title="Permanent link">&para;</a></h1>
 <blockquote>
 <p><strong>Status:</strong> 🚧 Investigation done 2026-11-18; the first five options (Q1363, Q1362, Q1365, Q1364, Q1366) are implemented, the sixth (Q1367) was measured and closed without a change, and the seventh is open.
+Q1365's saving was given back when the deploy began installing the published chart (Q1538, section 3).
 Two rows are open: <a href="../../queue/Q1387/">Q1387</a>, which came out of the sixth, and <a href="../../queue/Q1368/">Q1368</a>.</p>
 </blockquote>
 <p>The release-candidate gate (<code>.github/workflows/validate-candidate.yml</code> running <code>scripts/dogfood/validate-release.sh</code>) took 115.5 minutes for <code>v2.0.1-rc.1</code> and 133.1 minutes for <code>v2.0.0-rc.3</code>, counted from the start of its gate step to its verdict.
@@ -3144,7 +3145,7 @@ The gate runs on <code>ubuntu-latest</code> in a public repository, so its minut
 </tr>
 <tr>
 <td>3</td>
-<td>Q1365 (shipped)</td>
+<td>Q1365 (shipped, then given back by Q1538)</td>
 <td>Deploy once the image jobs succeed; require the whole publish run only before the CRD smoke</td>
 <td>Up to 5.8 min (measured: <code>chart-publish</code> took 5m47s and 5m30s), and only when the approval beats the images</td>
 <td>Falls by the same Actions minutes; node-hours unchanged</td>
@@ -3220,6 +3221,11 @@ The legs that read what <code>chart-publish</code> produces wait for the whole r
 The saving was not re-measured after the change; the 5m47s and 5m30s above are the <code>chart-publish</code> durations it is sized against.</p>
 <p>The risk is spending: a red <code>chart-publish</code> would now be found after the Kata leg rather than before deploy, costing about 35 minutes of node time on a candidate that cannot ship.
 How often <code>chart-publish</code> fails was not counted.</p>
+<p><strong>Given back by Q1538.</strong> The premise that the deploy needs only the images was false: it also installs a chart, and it took the one in the gate's checkout, which is <code>main</code>'s on every line.
+On <code>v2.2.1-rc.1</code> that chart passed the GMC an argument the candidate's image does not define, and the deploy failed.
+The deploy now installs the chart <code>chart-publish</code> pushes, so <code>deploy_leg</code> calls <code>await_publish_run</code> first and the whole-run wait is back ahead of the deploy.
+The <code>--images</code> step still runs first and still fails a red image job before any cloud access, but the saving above is gone, and with it the spending risk: a red <code>chart-publish</code> stops the gate before anything scales.
+Archiving the chart from the tag, as <code>setup.sh</code> does for the CRD chart, would keep the saving and install a chart no operator pulls; the gate installs the published one because that is the artifact a release ships.</p>
 <h3 id="4-bring-the-e2e-node-up-during-deploy-q1364">4. Bring the e2e node up during deploy (Q1364)<a class="headerlink" href="#4-bring-the-e2e-node-up-during-deploy-q1364" title="Permanent link">&para;</a></h3>
 <p>The Kata leg's worker triggers the e2e pool's scale-up from zero, so its start pays the whole cold path.
 For rc.1: 1m42s from scale-up to node Ready, 33s until the CSI driver and scheduler placed the pod, a 37s <code>kata-qemu</code> sandbox failure, and 36s of image pulls.
