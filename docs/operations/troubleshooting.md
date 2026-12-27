@@ -1833,7 +1833,12 @@ The wait is the point.
 The job was abandoned because its worker could not be scheduled, so re-running at once would put it straight back into the pool that was starved, and a shortage would compound into a re-run storm.
 "Capacity returned" is a worker pod of this owner binding to a node (`PodScheduled=True`) after the abandonment; a pod that was already bound before it does not count.
 
-Beside a job of the run that failed on its own, the re-run takes the abandoned job and the jobs that `needs:` it, and the other jobs the force-cancel ended stay `cancelled`: re-run the run's failed jobs by hand to restart them (Q1478, Q1429).
+Beside a job of the run that failed on its own, the re-run takes the abandoned job and the jobs that `needs:` it, and leaves the failed job alone (Q1429).
+The other jobs the AGC's force-cancel ended are then re-run one at a time, each once the attempt before it concludes (Q1478).
+Each takes a slot of `maxEvictionRetries`, so the default of 2 covers the abandoned job and one more; the rest get an `EvictionRetriesExhausted` Event, and you re-run them by hand or raise the budget.
+
+A job somebody else had cancelled, such as a concurrency group or a `fail-fast` matrix, stays `cancelled`.
+So does one whose name another job of the run shares, and every one of them where the abandoned job's own re-run is abandoned or killed: re-run those by hand.
 
 Two bounds apply, and both are visible:
 

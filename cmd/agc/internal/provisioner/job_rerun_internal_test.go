@@ -1,6 +1,7 @@
 package provisioner
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -39,6 +40,9 @@ type runJob struct {
 	cancel string
 }
 
+// stillQueued, as a next conclusion, leaves a re-run job queued with no runner.
+const stillQueued = "queued"
+
 // jobsAPI fakes one run as GitHub treats it (measured 2026-11-24, the design's M6): each
 // attempt lists every job under a new ID, a job it did not re-run keeps its runner and
 // times, and a single-job re-run is refused while the run is in progress or for an earlier
@@ -71,9 +75,14 @@ type jobsAPI struct {
 	stale int
 	// busy refuses every re-run as if the run were in progress, whatever its status says.
 	busy bool
+	// refuseForceCancels is how many force-cancels are answered 502.
+	refuseForceCancels int
+	// personCancelled concludes attempt 1 cancelled, as a person's cancel of the run does.
+	personCancelled bool
 	// hold, where set, keeps every re-run call waiting until it is closed.
 	hold chan struct{}
-	// calls is every accepted re-run: "failed-jobs", or a job's runner.
+	// calls is every accepted re-run: "failed-jobs", or a job's runner, its name where no
+	// runner took it.
 	calls []string
 	// denyAnnotations refuses every annotations read, as for an App without Checks: Read.
 	denyAnnotations bool
@@ -93,6 +102,8 @@ func (a *jobsAPI) conclusion(attempt int, jobs []runJob) string {
 		return "success"
 	case !slices.ContainsFunc(jobs, runJob.failed):
 		return "success"
+	case attempt == 1 && a.personCancelled:
+		return "cancelled"
 	case attempt > 1 && slices.ContainsFunc(jobs, func(j runJob) bool { return j.conclusion == "cancelled" }):
 		return "cancelled"
 	}
@@ -136,7 +147,28 @@ func (a *jobsAPI) rerun(call string, indexes ...int) {
 		if c := a.next[a.jobs[i].name]; c != "" {
 			a.jobs[i].conclusion = c
 		}
+		if a.jobs[i].conclusion == stillQueued {
+			a.jobs[i].conclusion, a.jobs[i].runner = "", ""
+		}
 	}
+}
+
+// cancelQueued ends the attempt with every job no runner took cancelled.
+func (a *jobsAPI) cancelQueued() {
+	for i := range a.jobs {
+		if a.jobs[i].conclusion == "" {
+			a.jobs[i].conclusion = "cancelled"
+		}
+	}
+	a.running = false
+}
+
+// personCancels cancels the run, as somebody's click does.
+func (a *jobsAPI) personCancels() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.cancelQueued()
+	a.personCancelled = true
 }
 
 // humanReruns re-runs the job at i, as somebody's click does, and ends the attempt.
@@ -191,6 +223,14 @@ func (a *jobsAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			rows = append(rows, map[string]string{"annotation_level": "failure", "message": j.cancel})
 		}
 		_ = json.NewEncoder(w).Encode(rows)
+	case path == "runs/4242/force-cancel" && r.Method == http.MethodPost:
+		if a.refuseForceCancels > 0 {
+			a.refuseForceCancels--
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		a.cancelQueued()
+		w.WriteHeader(http.StatusAccepted)
 	case path == "runs/4242/rerun-failed-jobs" && r.Method == http.MethodPost:
 		if a.running || a.busy {
 			_ = r.Body.Close()
@@ -214,10 +254,10 @@ func (a *jobsAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case a.stale > 0 || id/1000 != a.attempt:
 			a.stale--
 			refuse("Only jobs from the current attempt can be re-run")
-		case a.refuseFor == a.jobs[id%1000].runner:
+		case a.refuseFor != "" && a.refuseFor == a.jobs[id%1000].runner:
 			refuse("Resource not accessible by integration")
 		default:
-			a.rerun(a.jobs[id%1000].runner, id%1000)
+			a.rerun(cmp.Or(a.jobs[id%1000].runner, a.jobs[id%1000].name), id%1000)
 			w.WriteHeader(http.StatusCreated)
 		}
 	case strings.HasPrefix(path, "runs/4242/attempts/") && strings.HasSuffix(path, "/jobs"):
@@ -241,8 +281,12 @@ func (a *jobsAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			at := time.Now().Add(-time.Duration(100-10*max(j.ranIn, 1)) * time.Minute)
+			status := "completed"
+			if j.conclusion == "" {
+				status = "queued"
+			}
 			rows = append(rows, map[string]any{"id": attempt*1000 + i, "name": j.name, "runner_name": j.runner,
-				"conclusion": j.conclusion, "run_attempt": attempt, "completed_at": at.Format(time.RFC3339)})
+				"status": status, "conclusion": j.conclusion, "run_attempt": attempt, "completed_at": at.Format(time.RFC3339)})
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"total_count": len(rows), "jobs": rows})
 	case strings.HasPrefix(path, "runs/4242") && r.Method == http.MethodGet:

@@ -121,9 +121,15 @@ type rerunRecord struct {
 	Count     int       `json:"count"`
 	// SelfCancelledAttempt is the run attempt GAG last force-cancelled itself, so a
 	// cancelled conclusion on that attempt is read as GAG's own and not as a user's.
-	SelfCancelledAttempt int                      `json:"selfCancelledAttempt,omitempty"`
-	Attempts             map[string]*rerunAttempt `json:"attempts,omitempty"`
-	extra                map[string]json.RawMessage
+	SelfCancelledAttempt int `json:"selfCancelledAttempt,omitempty"`
+	// CancelledBefore names the jobs of attempt CancelledBeforeAttempt that were listed
+	// cancelled before GAG's force-cancel of it, so somebody else cancelled them. It is
+	// written once GitHub accepts that call: a CancelledBeforeAttempt other than
+	// SelfCancelledAttempt means GAG may not have cancelled the attempt, or not know them.
+	CancelledBefore        []string                 `json:"cancelledBefore,omitempty"`
+	CancelledBeforeAttempt int                      `json:"cancelledBeforeAttempt,omitempty"`
+	Attempts               map[string]*rerunAttempt `json:"attempts,omitempty"`
+	extra                  map[string]json.RawMessage
 }
 
 // rerunAttempt is one re-run GAG reserved.
@@ -155,13 +161,14 @@ type (
 var (
 	rerunLedgerNames = []string{"version", "minWriterVersion", "reruns", "failures", "memoryFloors", "pending",
 		"abandoned", "unstarted"}
-	rerunRecordNames   = []string{"expiresAt", "count", "selfCancelledAttempt", "attempts"}
+	rerunRecordNames = []string{"expiresAt", "count", "selfCancelledAttempt", "cancelledBefore",
+		"cancelledBeforeAttempt", "attempts"}
 	rerunAttemptNames  = []string{"scope", "cause", "jobs", "disruptions"}
 	failureRecordNames = []string{"expiresAt", "failedAt", "jobID", "runner", "cause", "event", "workflowRef",
 		"context"}
 	memoryFloorNames  = []string{"expiresAt", "pod", "container", "killedLimit", "limit", "requestsFollow"}
 	pendingRerunNames = []string{"expiresAt", "firedAt", "cause", "repository", "runID", "job", "disruption",
-		"failedAttempt", "workers", "startedAttempt", "startedJob", "ownCancels", "dependents"}
+		"failedAttempt", "workers", "startedAttempt", "startedJob", "ownCancels", "dependents", "forceCancelled"}
 	killedWorkerNames  = []string{"job", "runner", "disruption"}
 	abandonedWaitNames = []string{"expiresAt", "abandonedAt", "repository", "disruption", "job", "failedAttempt",
 		"requests"}
@@ -610,6 +617,34 @@ func (p *Provisioner) recordSelfCancel(ctx context.Context, target Target, runID
 		}
 		r.SelfCancelledAttempt = attempt
 		r.ExpiresAt = now.Add(rerunRecordTTL)
+		return true
+	})
+}
+
+// settleSelfCancel records what GitHub answered the force-cancel of a's attempt of runID.
+// Accepted, it stores the jobs that were cancelled before it, which are then known not to be
+// GAG's; a second force-cancel of the attempt keeps the first's, since its own list may hold
+// what the first ended. Refused, it puts back the attempt the ledger held before, so a
+// later cancel of this one is not read as GAG's.
+func (p *Provisioner) settleSelfCancel(ctx context.Context, target Target, runID string, a abandonedAttempt, accepted bool) error {
+	return p.updateRerunLedger(ctx, target, func(l *rerunLedger, now time.Time) bool {
+		r := l.Reruns[runID]
+		if !accepted {
+			if r == nil || r.SelfCancelledAttempt != a.attempt || r.CancelledBeforeAttempt == a.attempt {
+				return false
+			}
+			r.SelfCancelledAttempt = a.earlier
+			return a.earlier != a.attempt
+		}
+		if r == nil {
+			r = &rerunRecord{}
+			l.Reruns[runID] = r
+		}
+		r.SelfCancelledAttempt = a.attempt
+		r.ExpiresAt = now.Add(rerunRecordTTL)
+		if names := cancelledNames(a.jobs); r.CancelledBeforeAttempt != a.attempt && len(a.jobs) > 0 && len(names) <= maxMergedPerAttempt {
+			r.CancelledBefore, r.CancelledBeforeAttempt = names, a.attempt
+		}
 		return true
 	})
 }

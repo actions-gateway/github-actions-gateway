@@ -71,12 +71,16 @@ type pendingRerun struct {
 	// Dependents names the red dependents the entry's releases found, which stay no other
 	// failure while an attempt the entry's own call started carries them.
 	Dependents []string `json:"dependents,omitempty"`
-	extra      map[string]json.RawMessage
+	// ForceCancelled names the jobs GAG's own force-cancel ended beside the workers', in the
+	// order the siblings' turn re-runs them where another job of the run failed. It is kept
+	// while every attempt since is one the entry's own calls started.
+	ForceCancelled []string `json:"forceCancelled,omitempty"`
+	extra          map[string]json.RawMessage
 }
 
 // releaseReadings is what a release read that the entry's next release needs.
 type releaseReadings struct {
-	ownCancels, dependents []string
+	ownCancels, dependents, forceCancelled []string
 }
 
 // siblingsKey is the disruption that re-runs the jobs GitHub cancelled beside r's last
@@ -461,7 +465,18 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 	if run.conclusion != runConclusionSuccess {
 		own, ownNames = p.ownCancels(rctx, owner, repo, e.RunID, run, jobs, workers, e.OwnCancels, log)
 	}
-	if siblings && (run.conclusion == runConclusionSuccess || !onlyCancelledLeft(jobs, dependents, own)) {
+	forced, err := p.forceCancelledLeft(rctx, target, e, run, jobs, own)
+	if err != nil {
+		log.Warn("could not read the failure ledger for the jobs GAG's own force-cancel ended; will retry", "runID", e.RunID, "error", err)
+		p.pendingSets.settle(entry, runKey, false)
+		return nil, false
+	}
+	// alone is the force-cancelled job a siblings' turn beside another failure re-runs.
+	var alone string
+	if siblings && run.conclusion != runConclusionSuccess && !onlyCancelledLeft(jobs, dependents, own) {
+		alone = nextForceCancelled(forced, run, jobs)
+	}
+	if siblings && alone == "" && (run.conclusion == runConclusionSuccess || !onlyCancelledLeft(jobs, dependents, own)) {
 		log.Info("the jobs cancelled beside a killed one are not re-run: none is left, or another job of the run failed on its own",
 			"runID", e.RunID, "runAttempt", run.attempt, "cause", e.Cause)
 		drop()
@@ -483,6 +498,10 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 	var refused bool
 	var started startedJob
 	d := rerunDisruption{key: e.siblingsKey(), failedAttempt: run.attempt, exhausted: fmt.Sprintf("the jobs GitHub cancelled beside a job of run %s that was lost to %s are not re-run, because the auto-retry budget is exhausted; re-run the run's failed jobs by hand", e.RunID, e.Cause)}
+	if alone != "" {
+		// Each job's turn is a re-run of its own, so each takes a slot of its own.
+		scope, d.key, d.job = rerunScopeJob, d.key+"/"+alone, alone
+	}
 	if !siblings {
 		w := workers[0]
 		d = rerunDisruption{key: w.Disruption, job: w.Job, runner: w.Runner, failedAttempt: e.FailedAttempt, with: workers[1:]}
@@ -512,7 +531,7 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 		// A single-job re-run leaves the other workers parked, for the attempt it started,
 		// and the jobs GitHub cancelled where it was the last.
 		var rest []killedWorker
-		if ran == rerunScopeJob {
+		if ran == rerunScopeJob && !siblings {
 			rest = workers[1:]
 		}
 		if !cancelledBeside(jobs, workers) && len(rest) == 0 {
@@ -521,7 +540,7 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 		// Dropped only once the release has finished, so a restart mid-release releases
 		// it again and the reservation resumes rather than reserving a second slot.
 		for {
-			gone, err := p.finishPendingRerun(context.WithoutCancel(ctx), target, key, e, rest, started, releaseReadings{ownNames, dependentNames}, log)
+			gone, err := p.finishPendingRerun(context.WithoutCancel(ctx), target, key, e, rest, started, releaseReadings{ownNames, dependentNames, forced}, log)
 			if !errors.Is(err, errLedgerTimedOut) {
 				p.pendingSets.settle(entry, runKey, gone)
 				return
@@ -532,6 +551,27 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 		}
 	}()
 	return done, true
+}
+
+// forceCancelledLeft returns the names of the jobs GAG's own force-cancel ended that e's
+// siblings' turn may re-run alone: those of run's latest attempt, where GAG cancelled that
+// one, or the ones e holds, where its own call started the attempt.
+func (p *Provisioner) forceCancelledLeft(ctx context.Context, target Target, e pendingRerun, run runState, jobs []workflowJobSummary, own map[int64]bool) ([]string, error) {
+	if len(cancelledNames(jobs)) == 0 {
+		return nil, nil
+	}
+	l, _, err := p.readRerunLedger(ctx, target)
+	if err != nil {
+		return nil, err
+	}
+	r := l.Reruns[e.RunID]
+	switch {
+	case r != nil && r.SelfCancelledAttempt == run.attempt:
+		return forceCancelled(r, run, jobs, own), nil
+	case run.attempt == e.StartedAttempt:
+		return e.ForceCancelled, nil
+	}
+	return nil, nil
 }
 
 // ownerEvictionRetryDelay reads the owner's evictionRetryDelay from its live spec, zero
@@ -590,7 +630,7 @@ func (p *Provisioner) finishPendingRerun(ctx context.Context, target Target, key
 		if started.attempt > 0 {
 			r.StartedAttempt, r.StartedJob = started.attempt, started.job
 		}
-		r.OwnCancels, r.Dependents = read.ownCancels, read.dependents
+		r.OwnCancels, r.Dependents, r.ForceCancelled = read.ownCancels, read.dependents, read.forceCancelled
 		return true
 	})
 	if err != nil {
