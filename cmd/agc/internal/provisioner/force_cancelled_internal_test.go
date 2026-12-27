@@ -211,24 +211,28 @@ func TestForceCancelled_APersonsRerunEndsTheTurn(t *testing.T) {
 // release off, rather than re-running the abandoned job and forgetting the ones beside it.
 func TestForceCancelled_AnUnreadLedgerKeepsTheTurn(t *testing.T) {
 	ctx := context.Background()
-	p, api, target, clock, _ := jobsFixture(t, runJob{name: "lint", runner: "r-lint", conclusion: "failure"}, queued("build"), queued("test"))
-	abandonBeside(t, p, target)
-	reads := 0
-	p.APIReader = interceptor.NewClient(p.Client.(client.WithWatch), interceptor.Funcs{
-		Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
-			// The sweep's own read is the first.
-			if reads++; reads == 2 {
-				return errors.New("the API server is away")
-			}
-			return c.Get(ctx, key, obj, opts...)
-		},
-	})
-	clock.advance(10 * time.Minute)
-	sweepPendingAndWait(t, p, ctx, 0)
-	require.GreaterOrEqual(t, reads, 2, "the release's read failed")
-	assert.Empty(t, api.accepted())
-	drain(t, p, api, target, clock)
-	assert.Equal(t, []string{"build", "test"}, api.accepted())
+	// The first read is the sweep's own.
+	for failed, name := range map[int]string{2: "the claim's read", 3: "the read of the jobs GAG cancelled"} {
+		t.Run(name, func(t *testing.T) {
+			p, api, target, clock, _ := jobsFixture(t, runJob{name: "lint", runner: "r-lint", conclusion: "failure"}, queued("build"), queued("test"))
+			abandonBeside(t, p, target)
+			reads := 0
+			p.APIReader = interceptor.NewClient(p.Client.(client.WithWatch), interceptor.Funcs{
+				Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+					if reads++; reads == failed {
+						return errors.New("the API server is away")
+					}
+					return c.Get(ctx, key, obj, opts...)
+				},
+			})
+			clock.advance(10 * time.Minute)
+			sweepPendingAndWait(t, p, ctx, 0)
+			require.Equal(t, failed, reads, "nothing is read after the failure")
+			assert.Empty(t, api.accepted())
+			drain(t, p, api, target, clock)
+			assert.Equal(t, []string{"build", "test"}, api.accepted())
+		})
+	}
 }
 
 // TestForceCancelled_RootsComeBeforeTheirDependents, whatever order GitHub lists them in.
