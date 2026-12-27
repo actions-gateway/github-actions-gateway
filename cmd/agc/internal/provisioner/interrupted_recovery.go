@@ -301,6 +301,20 @@ func (l *rerunLedger) awaitsStart(podName string) bool {
 // holdsDisruption reports whether l records podName's disruption as reserved, parked, or
 // waiting for capacity, which is where its recovery no longer needs the claim.
 func (l *rerunLedger) holdsDisruption(podName string) bool {
+	if l.reservedDisruption(podName) {
+		return true
+	}
+	for _, a := range l.Abandoned {
+		if a != nil && a.Disruption == podName {
+			return true
+		}
+	}
+	return false
+}
+
+// reservedDisruption reports whether l records a re-run for podName's disruption, parked or
+// already made.
+func (l *rerunLedger) reservedDisruption(podName string) bool {
 	for _, r := range l.Reruns {
 		if r == nil {
 			continue
@@ -313,11 +327,6 @@ func (l *rerunLedger) holdsDisruption(podName string) bool {
 	}
 	for _, e := range l.Pending {
 		if e != nil && (e.Disruption == podName || slices.ContainsFunc(e.Workers, func(w killedWorker) bool { return w.Disruption == podName })) {
-			return true
-		}
-	}
-	for _, a := range l.Abandoned {
-		if a != nil && a.Disruption == podName {
 			return true
 		}
 	}
