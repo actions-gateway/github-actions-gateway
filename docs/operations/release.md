@@ -1003,7 +1003,9 @@ It asserts each digest matches the registry **and** is a multi-arch index, becau
 ### 5. Cut the GitHub Release
 
 **`publish.yml` creates the GitHub Release itself** (Q293) — no manual step.
-The `chart-publish` job's "Compose and create the GitHub Release" step writes the body with the eight `name@sha256:…` **index digests**, the `make verify-release VERSION=vX.Y.Z` command, and a generated changelog (previous-tag compare link), and sets `--prerelease` from the tag (0.x or a `-rc`/`-alpha`/`-beta` suffix ⇒ prerelease; a stable `≥1.0.0` tag ⇒ latest).
+The `chart-publish` job's "Compose and create the GitHub Release" step writes the body with the eight `name@sha256:…` **index digests**, the `make verify-release VERSION=vX.Y.Z` command, and a generated changelog (previous-tag compare link), and sets `--prerelease` from the tag (0.x or a `-rc`/`-alpha`/`-beta` suffix ⇒ prerelease).
+The job's last step publishes that Release and marks it `latest` only when the tag is the highest stable version, so a [backport](#patch-releases-and-backports) leaves `latest` on the newer minor.
+If the step cannot list the existing releases it publishes without claiming `latest` and warns with the command to run by hand.
 So the default flow for this step is: **nothing — verify the auto-created Release looks right.**
 
 The step only creates a Release when the tag has **none yet**, so it never clobbers curated notes.
@@ -1581,6 +1583,7 @@ If `main` is clean and ready to ship, that's the next **minor** (`vX.(Y+1).0`), 
 
 The **docs site follows automatically**: `mike` builds each version from its own tag, so a patch tagged off the release line publishes docs with only that line's content — no unreleased features.
 And the site's `stable` alias + default root redirect move **only to the highest released version**, so a backport patch released *after* a newer minor updates its own version's docs without demoting the site (see [website.md § Versioned deploy](../development/website.md#versioned-deploy-mike)).
+GitHub's `latest` release follows the same rule.
 No docs-specific branch is ever required beyond what the release itself needs.
 
 ### Ship a security fix developed in private
