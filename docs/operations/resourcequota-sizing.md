@@ -31,7 +31,7 @@ Kubernetes composes it from four parts, and two of them are easy to miss on exac
 | Pod element | Counts toward `requests.*` / `limits.*` | Why it matters here |
 |---|---|---|
 | Regular containers | **Summed** | The `runner` container. |
-| Native sidecars (`restartPolicy: Always` init containers) | **Summed** | The DinD daemon is declared this way, and must be — a regular-container sidecar strands the pod (Q249). Its whole ask counts. |
+| Native sidecars (`restartPolicy: Always` init containers) | **Summed** | The DinD daemon is declared this way, and must be — a regular-container sidecar strands the pod. Its whole ask counts. |
 | Plain init containers | **`max()` against the regular-container sum** | The AGC-injected `gag-wrapper-install` init container declares no resources, so it contributes nothing. A tenant-authored init container only matters if it out-asks the runner. |
 | `RuntimeClass` pod overhead (`overhead.podFixed`) | **Added** to requests in full; added to limits **only for a key the pod already limits** with a non-zero value | Kata workers carry `250m` CPU / `160Mi` memory per pod on top of their containers. The asymmetry matters: a shape with no CPU limit gets no overhead on `limits.cpu`. |
 

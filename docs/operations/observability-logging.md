@@ -68,7 +68,7 @@ It needs a second opt-in on the consuming side to be useful: see [attributing a 
 Flipping it rolls the proxy pool, since the value is part of the pod template, so the records start once the new pods are up rather than on the write.
 
 **Turning it back off wants quotes.** YAML reads a bare `Off` as the boolean false, so `auditLogging: Off` is rejected as the wrong type for a string field, naming a value you never typed.
-Write `auditLogging: "Off"`, or remove the field, which means the same thing (Q985).
+Write `auditLogging: "Off"`, or remove the field, which means the same thing.
 See [tenant onboarding: per-pool egress audit record](tenant-onboarding.md#per-pool-egress-audit-record) for when to turn it on and what it costs.
 
 A record looks like this (one JSON object per line, on the same stdout stream as everything else the pool logs):
@@ -163,9 +163,9 @@ Three things to know before you build on it:
 
 - **Two switches, and half-on is legal.** `ConnectionsWithSource` without `WorkerAddresses` gives addresses nothing names; `WorkerAddresses` without it gives bindings nothing asks about.
   Neither is an error, and neither attributes anything.
-  Which state a gateway is in is on its `EgressAuditUnattributed` condition and the `actions_gateway_egress_audit_unattributed` gauge (Q1062), so you do not have to read two specs to find out: `True` means a half is off and the reason names which, and `False`/`EgressAuditJoined` means both are on.
+  Which state a gateway is in is on its `EgressAuditUnattributed` condition and the `actions_gateway_egress_audit_unattributed` gauge, so you do not have to read two specs to find out: `True` means a half is off and the reason names which, and `False`/`EgressAuditJoined` means both are on.
   Those read the gateway's `defaultProxyRef`, the AGC's own pool.
-  Each `RunnerSet` carries the same condition judged off the pool its workers actually use, its own `spec.proxyRef` first, and the `actions_gateway_runnerset_egress_audit_unattributed` gauge (Q1069); that is the one to read for worker egress.
+  Each `RunnerSet` carries the same condition judged off the pool its workers actually use, its own `spec.proxyRef` first, and the `actions_gateway_runnerset_egress_audit_unattributed` gauge; that is the one to read for worker egress.
 - **It assumes the proxy sees the worker's own address.** Pod-to-ClusterIP traffic is not source-NAT'd on the in-cluster path, so `sourceIP` is the worker's `podIP`.
   A CNI that SNATs it breaks the join, so check yours before relying on the records.
 - **The gateway's own egress has no binding.** The AGC reaches GitHub through the same pool, so its connections carry a `sourceIP` no `bind` record ever names.

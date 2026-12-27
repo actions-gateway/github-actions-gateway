@@ -61,7 +61,7 @@ Full rationale: [Appendix H](../design/appendix-h-v2-api-decomposition.md).
 
 ## The dual-read window closed at `v2.0.0`
 
-The v2 cutover aligned two grandfathered, boolean-looking label/annotation values and moved the project's domain-prefixed keys off `actions-gateway.github.com/` onto `actions-gateway.com/` (Q147 / the API-group rename).
+The v2 cutover aligned two grandfathered, boolean-looking label/annotation values and moved the project's domain-prefixed keys off `actions-gateway.github.com/` onto `actions-gateway.com/` (the API-group rename).
 Through 1.x both consumers of these values, the `ValidatingAdmissionPolicy` objects and the GMC validating webhook, dual-read both spellings:
 
 | Key | Legacy (v1) | Aligned (v2) |

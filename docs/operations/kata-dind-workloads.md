@@ -80,8 +80,8 @@ On a managed cloud you must run the workload on a node pool with nested virtuali
 | Flag | `--enable-nested-virtualization` (GA). Accepted by *both* `gcloud container node-pools create` and `gcloud container clusters create` — prefer the cluster form so a capacity stockout fails fast instead of wedging the cluster. |
 | Workload Identity | `--workload-pool` + `--workload-metadata=GKE_METADATA`. **Required**, not optional — Kata does not block the metadata server. See [the security rationale](#the-security-rationale). |
 | Node label | Label the pool with your **own** label (e.g. `gag.dev/kata-ci=true`) and use it to scope the Kata installer. Do **not** reuse `katacontainers.io/kata-runtime` as the *installer* scope — `kata-deploy` sets that itself once the runtime is installed, and the `RuntimeClass` schedules on it. |
-| Autoscaling from zero | If the pool autoscales 0→N, **also bake `katacontainers.io/kata-runtime=true` into the pool's `--node-labels`** (found live under Q286): the cluster autoscaler simulates scheduling against the pool's *configured* labels only, so a label that kata-deploy applies post-install can never trigger the scale-up and Kata pods stay Pending forever. The window where a pod binds before kata-deploy finishes resolves via kubelet sandbox-create retries. Fixed-size pools should keep the two labels separate. |
-| Taints | If the pool is tainted, give the kata-deploy chart a matching `tolerations:` value (the chart ships none) — otherwise the installer can never reach the only nodes it targets (found live under Q286). |
+| Autoscaling from zero | If the pool autoscales 0→N, **also bake `katacontainers.io/kata-runtime=true` into the pool's `--node-labels`** (found live): the cluster autoscaler simulates scheduling against the pool's *configured* labels only, so a label that kata-deploy applies post-install can never trigger the scale-up and Kata pods stay Pending forever. The window where a pod binds before kata-deploy finishes resolves via kubelet sandbox-create retries. Fixed-size pools should keep the two labels separate. |
+| Taints | If the pool is tainted, give the kata-deploy chart a matching `tolerations:` value (the chart ships none) — otherwise the installer can never reach the only nodes it targets (found live). |
 
 The repo ships a parameterized provisioning script — [`scripts/dev/kata-node-pool.sh`](../../scripts/dev/kata-node-pool.sh) — that wraps the `gcloud container node-pools create` call with these flags.
 Preview it with `DRY_RUN=1` before spending cloud time; see [runbook step 1](kata-ci-spike-runbook.md#step-1--create-a-nested-virt-cluster).
@@ -231,7 +231,7 @@ All were validated live; the reference implementation is the `args:` block of [`
    `kind` then switches its node snapshotter to `fuse-overlayfs`, which needs `/dev/fuse` (absent from the guest), and the inner kubelet never becomes healthy.
    Use a PVC with `volumeMode: Block` + `volumeDevices`, then `mkfs.ext4` it inside the guest.
    Beware: the `docker:dind` image declares `VOLUME /var/lib/docker` and Kata pre-mounts virtiofs there, so a "is it mounted?" check passes and silently skips your ext4 mount — test for the **device**.
-   Also do **not** gate the `mkfs` on `blkid` (root-caused live under Q286): `docker:dind`'s `blkid` is **busybox** blkid, which exits 0 even on a blank device, so `blkid || mkfs` skips the format on every fresh volume and the mount fails `EINVAL`.
+   Also do **not** gate the `mkfs` on `blkid` (root-caused live): `docker:dind`'s `blkid` is **busybox** blkid, which exits 0 even on a blank device, so `blkid || mkfs` skips the format on every fresh volume and the mount fails `EINVAL`.
    Mount-first and `mkfs` on failure instead — the device is a disposable per-pod cache, so reformatting on any mount failure is safe.
 2. **`/dev/kmsg` does not exist in the Kata guest**, and a nested kubelet requires it.
    `mknod /dev/kmsg c 1 11` (needs `CAP_MKNOD`).
