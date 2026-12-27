@@ -17,7 +17,7 @@ A set gives up a name when its first `runnerLabel` changes or when the `RunnerSe
 
 | Question | Answer |
 |---|---|
-| Where is the name recorded? | Proposed: in a ConfigMap beside the `RunnerSet`, written before the scale set is registered, so a rename never opens a gap. `RunnerSet.status` shows it to operators and decides nothing. [Other places are compared below](#where-the-record-of-a-name-lives). |
+| Where is the name recorded? | Proposed: in `RunnerSet.status`, by the AGC, before the scale set is registered, so a rename never opens a gap. On a delete, the finalizer keeps the object and its record. [Other places are compared below](#where-the-record-of-a-name-lives). |
 | What says the queue is empty? | Two zero readings of GitHub's queued and assigned counts, with one unanswered poll between them that offered a free slot, and no re-run of the old name's jobs waiting in the AGC. |
 | What ends a drain that cannot finish? | A deadline, 24 hours by default. The AGC then deletes the scale set, frees the name and reports the jobs left behind. A set can ask for those jobs to be cancelled first. |
 | What if GitHub never answers the delete? | The AGC retries for 10 minutes past the deadline and then releases. Deleting a gateway clears its sets first. If no AGC can run, or the namespace was deleted first, [a person clears the set](#two-cases-stay-manual). |
@@ -38,36 +38,29 @@ The Gateway Manager Controller (GMC) runs admission and tears gateways down; eac
 
 ## The name is recorded before it is needed
 
-Each `RunnerSet` gets one more ConfigMap, `scaleset-names-<set>`, that only the AGC writes.
-It holds a list, keyed by `name` and `gitHubURL` together:
+`RunnerSet.status` gains one optional list, keyed by `name` and `gitHubURL` together, that only the AGC writes:
 
-```json
-[
-  {
-    "name": "ci-large",
-    "gitHubURL": "https://github.com/acme",
-    "gatewayUID": "5b1f…",
-    "runnerSetUID": "91c0…",
-    "id": 31
-  },
-  {
-    "name": "ci",
-    "gitHubURL": "https://github.com/acme",
-    "gatewayUID": "5b1f…",
-    "runnerSetUID": "91c0…",
-    "id": 29,
-    "retiringSince": "2026-12-27T20:26:00Z",
-    "deadline": "2026-12-28T20:26:00Z"
-  }
-]
+```yaml
+status:
+  scaleSets:
+    - name: ci-large                       # the live name
+      gitHubURL: https://github.com/acme
+      gatewayUID: 5b1f…                    # the gateway object it was served under
+      runnerSetUID: 91c0…                  # this RunnerSet object
+      id: 31
+    - name: ci                             # given up, still draining
+      gitHubURL: https://github.com/acme
+      gatewayUID: 5b1f…
+      runnerSetUID: 91c0…
+      id: 29
+      retiringSince: "2026-12-27T20:26:00Z"
+      deadline: "2026-12-28T20:26:00Z"
 ```
-
-Here `ci-large` is the live name, and `ci` has been given up and is still draining.
-The two UIDs are the gateway object the name was served under and this `RunnerSet` object.
 
 The AGC writes the name, URL and both UIDs **before** it registers a scale set, and `id` as soon as GitHub has returned it, before opening a session.
 The old name is therefore already recorded when an operator edits the label, and stays reserved whether or not an AGC or GMC is running at that moment.
 Recording it in reaction to the rename would leave a gap between the stored edit and the AGC's next write.
+That write has to succeed before the AGC goes on, unlike its other status writes, which let a conflict pass and wait for the next reconcile.
 
 An entry is retiring when its name is not the set's first label, or its GitHub scope is not that of the set's gateway.
 The second half covers a set that keeps its label and moves to a gateway on another organization.
@@ -76,19 +69,6 @@ That is derived from the spec on every reconcile, so a restart needs no other st
 `retiringSince` starts the clock, and [`deadline`](#the-deadline-is-recorded-not-worked-out) is written with it.
 On a delete, every entry is retiring.
 An entry that already has `retiringSince` keeps that clock, and the others are marked with the `deletionTimestamp`.
-
-### The ConfigMap has no owner, so that a drain cannot lose it
-
-GAG's other ConfigMaps name their `RunnerSet` as owner, so that Kubernetes deletes them with it.
-This one must not, because a **foreground** delete removes what an object owns first, while the object itself still waits on its finalizer.
-[Argo CD prunes that way by default](https://argo-cd.readthedocs.io/en/stable/user-guide/sync-options/).
-**Measured 2026-12-27 on a local Kubernetes 1.36.1 cluster**, with ConfigMaps standing in for the set: 20 seconds after a foreground delete, an owned ConfigMap was gone and its owner was still there.
-After a background delete both were still there.
-
-So the AGC deletes the ConfigMap itself, just before it removes the set's finalizer.
-That needs one new permission: `delete` on ConfigMaps in the tenant's namespace, where it can already overwrite them.
-If a person removes the finalizer instead, or an older AGC does, the ConfigMap stays behind.
-It reserves nothing, because no stored set has its `runnerSetUID`, and the AGC of a new set with the same name replaces it.
 
 ### The AGC acts only on a record held without a break
 
@@ -109,12 +89,12 @@ No later change can make it held again:
 - **A drain in progress when its gateway is deleted** carries on, because the AGC marks every held entry that is already retiring [before the gateway goes](#deleting-a-gateway-clears-its-sets-first).
   An entry it missed counts as broken, so a mistake there leaves a scale set behind and deletes nothing.
 - **A set restored by a tool that re-creates objects**, such as Velero, has a new UID, so any entry restored with it is broken.
-  Restoring etcd keeps UIDs and ConfigMaps, so a drain resumes from the snapshot, but every other set's records go back to the same moment with it.
+  Restoring etcd keeps UIDs and status, so a drain resumes from the snapshot, but every other set's records go back to the same moment with it.
 - **A live name wanted again** gets a new record.
   Admission checks it against everyone else's, and the AGC writes a new entry for it.
 - **A lapsed entry** stays lapsed, because its `deadline` is never rewritten.
-- **A ConfigMap that is missing or cannot be read as a list** records nothing.
-  The AGC starts it again with the live name alone, and never rebuilds an old name from `status` or from memory, because the name was free in between.
+- **An entry that was erased** is not written back from memory, because the name was free in between.
+  The AGC records only the live name again.
 
 ### The deadline is recorded, not worked out
 
@@ -132,11 +112,8 @@ A shorter timeout would put the deadline in the past and free the name with its 
 
 ### What admission does with an entry
 
-Admission reads the ConfigMaps, not `status`.
-It lists the ones labelled as a record, after it has listed the `RunnerSet`s, so a rename that lands between the two reads shows up in one of them.
-It counts one only if its name is the expected one for a set that is stored beside it.
-
-It then counts each held entry as a taken name, scoped by the entry's own `gitHubURL`, so a retiring name stays reserved after the gateway is deleted.
+Admission already lists every `RunnerSet`.
+It will also count each held entry as a taken name, scoped by the entry's own `gitHubURL`, so a retiring name stays reserved after the gateway is deleted.
 The live name does not: it is freed with its gateway, as it is today.
 Four rules differ from a name in the spec:
 
@@ -150,26 +127,20 @@ Four rules differ from a name in the spec:
 The refusal says the name is being retired and when the deadline falls.
 It withholds a holder in another namespace, as [the existing message does](../../cmd/gmc/internal/webhook/v2/scaleset_scope.go).
 
-### Status shows the record and decides nothing
+### Status is an ordinary place for this
 
-The AGC copies what an operator needs from the ConfigMap into the [`ScaleSetRetiring` condition](#what-an-operator-sees), which gives `kubectl get runnersets` its `Retiring` column.
-It rewrites the condition from the ConfigMap on every reconcile.
-Neither the AGC nor admission ever reads it back, so where the two disagree, **the ConfigMap wins**.
+The AGC reconciles a `RunnerSet`, and the entry says which scale set it last applied for it.
+Kubernetes' own conventions allow that: status [may hold the results of allocations](https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#spec-and-status) made in response to the spec.
+An earlier draft of this page called it an exception to [GAG's API rule](../development/api-review.md#status-reports-it-does-not-control), which says never to rest a spec decision on a value only status carries.
+That was too broad:
 
-The condition is the whole copy.
-A second list in `status` would add an API field to support for good, and could follow in a later minor if somebody needs one.
+- **The AGC reading back its own record is ordinary.** It decides nothing about a spec.
+- **Admission refusing a name because of an entry is what the rule's words cover.** The GMC already does something close: it holds a gateway's deletion on the job counts in `RunnerSet.status` (`undrainedRunnerSets`, [`actionsgateway_v2_controller.go`](../../cmd/gmc/internal/controller/actionsgateway_v2_controller.go)).
 
-This keeps to [the API rule](../development/api-review.md#status-reports-it-does-not-control) that no decision rests on a value only status carries.
-
-**The copy can be out of date while no AGC runs**, because only the AGC writes it:
-
-| What happened | What `Retiring` shows | What is true |
-|---|---|---|
-| A set was renamed | Nothing | The old name is reserved. The refusal another tenant gets says so |
-| A drain lapsed | `True` | The old name is free. The message gives the deadline as a date and time, so a reader can see it has passed |
-
-Keeping the record in `status` would not avoid this, since the same AGC would write the same condition.
-The troubleshooting page has to say that the ConfigMap is the one to read when the AGC is down.
+What the rule guards against is status being lost, and that risk is real here.
+Nothing GAG reads at GitHub names a scale set's owner (the fields it decodes are in [`types.go`](../../scaleset/types.go)), so an erased entry cannot be rebuilt.
+**Losing one falls back to today's behaviour**: the name is free and the scale set is left behind.
+The build words the rule to allow a record whose loss fails that way.
 
 ## Two zero readings and an unanswered poll say the queue is empty
 
@@ -337,7 +308,9 @@ That exemption, and the matching one in the `priorityclass-allowlist-guard` poli
 
 **A foreground delete still kills running jobs at once**, an Argo CD prune included, because the set owns its worker pods.
 It also removes the set's other ConfigMaps, so a re-run waiting in the failure ledger is lost.
-Jobs still queued should still drain, which the build has to test: in [the same test](#the-configmap-has-no-owner-so-that-a-drain-cannot-lose-it), an object created under the set after the delete was still there 20 seconds later.
+**Measured 2026-12-27 on a local Kubernetes 1.36.1 cluster**, with ConfigMaps standing in for the set and for what it owns: 20 seconds after a foreground delete, the owned object was gone while its owner still waited on a finalizer.
+After a background delete both were still there.
+Jobs still queued should still drain, which the build has to test: an object created under the owner after the foreground delete was still there 20 seconds later.
 To let running jobs finish, delete in the background, which is `kubectl`'s default, or set Argo CD's `PrunePropagationPolicy=background`.
 
 ## A delete GitHub never answers still releases the object
@@ -353,7 +326,7 @@ In that time the AGC will also, for every set of that gateway:
 
 1. Write `retiringSince` and `deadline` on each entry that is already retiring, so that drain can resume if the gateway comes back.
 2. If the set is being deleted too, try the scale-set delete once.
-3. Delete the ConfigMap if the set is going too or nothing in it is retiring, then remove the set's finalizer.
+3. Remove the set's finalizer.
 
 The GMC waits for those finalizers as it waits for the pods, inside the same 90 seconds.
 A set that is not being deleted loses its finalizer too, so deleting it later does not hang.
@@ -370,10 +343,10 @@ In both, the set stays `Terminating` until a person removes its finalizer, as to
 
 | Case | What an operator does |
 |---|---|
-| **The AGC cannot start**, for example because its credential Secret is gone | Fix the AGC, and it finishes the drain and clears the set. If it cannot be fixed, retire each scale set the ConfigMap names, then remove the finalizer and delete the ConfigMap |
-| **The namespace was deleted before its gateway** | Nothing can start there again. Retire the scale set named by each stuck set's first label, then remove the finalizer. Kubernetes has already deleted the ConfigMap, so a name given up by an earlier rename is no longer listed |
+| **The AGC cannot start**, for example because its credential Secret is gone | Fix the AGC, and it finishes the drain and clears the set. If it cannot be fixed, retire each scale set in the set's `status.scaleSets`, then remove the finalizer |
+| **The namespace was deleted before its gateway** | Nothing can start there again. Retire each scale set in the stuck set's `status.scaleSets`, then remove the finalizer |
 
-In the second case the names are free as soon as the gateway is gone, as they are today, so the operator step may come too late.
+In the second case the live names are free as soon as the gateway is gone, as they are today, so the operator step may come too late.
 Deleting the gateway first and the namespace last avoids it.
 The commands are in [the teardown-order section](../operations/migration-v1-to-v2.md#teardown-order-is-load-bearing-never-delete-the-namespace-first).
 
@@ -406,12 +379,12 @@ A set in another gateway is refused even in the same namespace, because a differ
 | Event | Result |
 |---|---|
 | Upgrade | The new AGC records the live name on its first reconcile. A name given up before the upgrade was never recorded and still needs the operator step. |
-| New controllers on the old CRDs | The record needs no CRD, so a rename and a delete both drain. The API server drops the two new spec fields, so every drain uses the default deadline and `Release`. |
+| New controllers on the old CRDs | The API server drops the unknown field. The AGC sees its write come back without the entry and handles a rename as today. A delete still drains, on the default deadline, because its name is in the spec. If the AGC restarts during it, the `id` is lost and the set is released with no delete. |
 | New GMC, old AGC | A delete releases at once, as today. Deleting a gateway takes the full 90 seconds, because the old AGC does not remove finalizers. |
-| AGC rollback mid-drain | The old AGC never touches the ConfigMap. A renamed set's old name stays reserved until its deadline, and the drain resumes if the new AGC returns before then. A set being deleted is released at once, its scale set stays, and the operator step applies. |
+| AGC rollback mid-drain | The old AGC does not know the field and its next status write erases it. A set being deleted is released at once. The old scale set stays, and the operator step applies. |
 | GMC rollback mid-drain | Admission frees a renamed set's old name early, and the AGC still drains and deletes. **This breaks the [held-record rule](#the-agc-acts-only-on-a-record-held-without-a-break)**: another tenant can take the name while the AGC acts on it. |
-| Restore with Velero | A drain in progress is lost: the old scale set stays, and the operator step applies. The restored ConfigMap does not count, and the AGC records the live name again on the first reconcile. |
-| Two AGCs during a rollout | An older one cannot erase the record. Two that both write it are kept from overwriting each other by Kubernetes' check for a stale copy. |
+| Restore with Velero | A drain in progress is lost: the old scale set stays, and the operator step applies. The live name is recorded again on the first reconcile. |
+| Two AGCs during a rollout | The old one can erase entries until it exits, which frees the name. The new one does not write a retiring entry back, since the name may have been taken. That scale set stays, and the operator step applies. |
 
 The rollback rows belong in the `v2.3.0` upgrade notes: finish or shorten drains before rolling back, the GMC above all.
 
@@ -419,6 +392,8 @@ The rollback rows belong in the `v2.3.0` upgrade notes: finish or shorten drains
 
 - **`ScaleSetRetiring`**, a `RunnerSet` condition that is `True` while anything is retiring, shown as a `Retiring` column in `kubectl get runnersets`.
   Its reason says whether the drain is progressing, refused the session, or failing on credentials, and its message gives each name, its last counts and its deadline.
+  While no AGC runs it is out of date: it misses a rename, and stays `True` after a record has lapsed.
+  The deadline in the message is a date and time, so a reader can see it has passed.
 - **Events** when a retirement starts and when it ends.
 - **`actions_gateway_scaleset_retiring`**, a gauge of entries being retired, and **`actions_gateway_scaleset_retired_total`**, a counter by `outcome`: `drained`, `cancelled`, `deadline`, `served_elsewhere`, `not_held`, `delete_failed`, `handed_over`.
 
@@ -478,61 +453,67 @@ Kubernetes removes the AGC's role and pod along with everything else in a delete
 
 ### Where the record of a name lives
 
-**Proposed: the ConfigMap is the record, and `status` is a copy of it for people to read.** The rest of this page describes that design.
+**Proposed: `RunnerSet.status`, written by the AGC.** The component that applies a spec records in that object's status what it last applied.
+Here that is the AGC, because a scale set's name comes from a `RunnerSet`, and the AGC is what reconciles one.
 
-It works, and each half does what it is good at.
-What it costs over either one alone:
-
-| | `status` alone | A ConfigMap alone | Both, as proposed |
+| | `ActionsGateway.status`, by the GMC | `RunnerSet.status`, by the AGC | A ConfigMap, copied to `status`, by the AGC |
 |---|---|---|---|
-| Keeps to the API rule | No | Yes | Yes |
-| An operator sees a drain in `kubectl get runnersets` | Yes | No | Yes |
-| Survives an older AGC writing the set | No: its next status write erases it | Yes | Yes |
-| Works before the CRDs are upgraded | No | Yes | Yes |
-| Admission's cost | None: it reads the sets already | One more list of ConfigMaps across the cluster | The same |
-| Survives a foreground delete | Yes, it is part of the set | Only because [the set does not own it](#the-configmap-has-no-owner-so-that-a-drain-cannot-lose-it) | The same |
-| Malformed content | The API server refuses it | The controllers have to handle it | The same |
-| Who can change the record | Anyone who can act as the AGC | Also a role that may edit ConfigMaps and nothing stronger | The same, unless [a policy](#a-policy-has-to-guard-the-configmap) stops it |
-| Writes for each change | One | One | Two, and the copy can lag |
+| Works alone | **No**: [it needs the AGC to report back](#why-the-gateways-status-does-not-work) | Yes | Yes |
+| One writer | Yes, but not the one that acts | Yes | Yes, of two objects |
+| Mixes what was asked with what was done | No | No | No, since the ConfigMap holds only what was done |
+| What an operator sees | Names on the gateway, away from the set that is draining | The drain, on the set itself | The same column. The ConfigMap wins if they differ |
+| Who in the tenant's namespace can change it | Nobody directly: the AGC may only read gateways. Its reports could still be forged | Anyone who can act as the AGC, which the built-in `edit` role can | The same, and a role that may only edit ConfigMaps, unless a new policy stops it |
+| After a Velero restore | Gone, and the drain with it | The same | The data returns but does not count, so the same |
+| Set deleted | Stays | Stays until the finalizer goes | Stays only if the set does not own it |
+| Gateway deleted | **Gone, so names still draining are freed** | Stays | Stays |
+| An older version running | An older GMC erases it | An older AGC erases it | **Stays** |
+| New to build | A way for the AGC to report, and to wait for the GMC | The list | The ConfigMap, a cluster-wide list at each admission check, `delete` on ConfigMaps for the AGC, and the policy |
 
-The cost of admission's extra list is unmeasured.
-The GMC may already get and list ConfigMaps.
-The AGC may already get, create and update them, and gains `delete`.
+#### Why the gateway's status does not work
 
-Two other places were ruled out:
+The principle is right, and for the AGC's own pod it would be the place: the GMC builds that pod from the gateway.
+But the name being given up is a scale set's, not the AGC's.
 
-- **A ConfigMap in the GMC's namespace** is out of a tenant's reach, but an AGC would have to wait for the GMC to confirm each name, so a new set could not start while the GMC is down.
-- **A CRD of its own** adds a schema and a readable list, and costs a new API to support and a new permission to write it.
-  The condition already gives operators the readable part.
+- **The GMC can miss a rename.** It does not apply the name, so it would have to copy every set's current name all the time.
+  A watch delivers the latest state and not every step, so the AGC can register a name that is changed again before the GMC records it.
+  Closing that means the AGC waits for the GMC before it registers anything, and a new set then cannot start while the GMC is down.
+- **The webhook cannot fill the gap.** It sees the old name on an update, but it is declared to have no side effects, and a change it allows can still be refused later.
+  It is not called for a delete.
+- **The GMC cannot tell when a drain is over.** Only the AGC talks to GitHub, and it may not write to a gateway.
+  It would report through `RunnerSet.status` or a new permission, so the record would end up in two places.
+- **The record goes when the gateway does.** A name still draining would then be free, with its jobs queued.
 
-An annotation was ruled out because `kubectl replace` drops it, and forbidding the rename because a minor release may not tighten validation on a shipped field.
+It has two real advantages: the GMC already has every permission it needs, and a tenant cannot edit the record.
+It also survives the `RunnerSet`, but that gains nothing, because a drain runs worker pods from the set's spec and needs the set to stay.
 
-#### One writer, two readers
+#### What the ConfigMap would add
 
-| Component | Writes the ConfigMap | Reads the ConfigMap |
-|---|---|---|
-| The AGC | Always, and alone | After a restart, and before it drains, cancels or deletes |
-| The GMC's admission check | Never | On each write that takes a name, to a `RunnerSet` or an `ActionsGateway` |
+It works, and it gains one thing over `RunnerSet.status`: an older AGC cannot erase it, so a drain survives a rollback.
+Losing it there costs what a loss always does, today's behaviour.
+Against that:
 
-With one writer, a ConfigMap's lack of a separate `spec` and `status` costs nothing: everything an operator asks for is already in `RunnerSet.spec`, and the ConfigMap holds only what the AGC did and when.
+- **It needs a policy.** A role that may edit ConfigMaps, but not run pods or read Secrets, could point the AGC at any scale set the tenant's GitHub App can reach, another tenant's included.
+  An install with the chart's policies off (`admissionPolicy.enabled=false`) would be open to that.
+- **The set must not own it.** [A foreground delete](#what-a-slower-delete-means-for-an-operator) would remove it while the set still drains, so the AGC has to delete it and needs that permission.
+  GAG's other ConfigMaps are owned by their set.
+- **The controllers have to handle malformed content**, which the API server refuses in `status`.
+- **Admission reads one more list**, of ConfigMaps across the cluster.
+  Its cost is unmeasured.
 
-#### A policy has to guard the ConfigMap
+#### Tampering with `RunnerSet.status`
 
-Someone who can change the record could:
+Someone who can write it could free a name early, hold a name another tenant wants with a far-off deadline, or point the AGC at a scale set another tenant uses.
+That takes write access to `runnersets/status`, or the ability to [run a pod as the AGC](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#user-facing-roles), which the built-in `edit` role has.
+Whoever can do the second already holds the AGC's GitHub credentials, so the last of the three gains them nothing.
+[Q1379](../queue/Q1379.md) is about holding names through a `RunnerSet`, and its fix has to cover entries too.
 
-- **free a name early**, so queued jobs reach the next tenant
-- **hold a name another tenant wants**, with an entry whose deadline is far off.
-  [Q1379](../queue/Q1379.md) is about holding names this way through a `RunnerSet`, and its fix has to cover this too
-- **point the AGC at another tenant's scale set**, by inventing or reviving an entry, so that it takes that tenant's jobs or deletes the scale set
+Three more places were ruled out:
 
-The last one reaches only what the tenant's own GitHub App can reach.
-Kubernetes' built-in `edit` role gains nothing by it, because it [can already run a pod as the AGC](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#user-facing-roles), whose credentials do the same.
-**A narrower role would gain it**: one that may edit ConfigMaps but not run pods or read Secrets.
+- **A ConfigMap in the GMC's namespace** has the gateway status' problem: each AGC would have to wait for the GMC and report back.
+- **A CRD of its own** adds an API to support and a permission to write it, for a list the set can carry itself.
+- **An annotation** can be removed by anyone who can edit the set, and `kubectl replace` drops it.
 
-So the build adds an admission policy, in the step that adds the ConfigMap.
-It lets only a gateway's AGC service account in the same namespace create or update a ConfigMap with this name pattern or label.
-It leaves deletes alone, because Kubernetes has to delete the ConfigMap with its namespace, so that role could still free a name early.
-An install that turns the chart's policies off (`admissionPolicy.enabled=false`) is left with the wider exposure, and [05-security.md](../design/05-security.md#recovery-state-in-the-tenant-namespace-is-trusted-on-read) has to say so beside the existing advice to grant ConfigMap writes as carefully as the App key.
+Forbidding the rename is not open either: a minor release may not tighten validation on a shipped field.
 
 ## The build
 
@@ -540,7 +521,7 @@ Each step can merge on its own, and nothing is deleted before the last.
 
 1. The listener re-creates a scale set that has gone missing.
 2. The probe arm, and its readings recorded here.
-3. The ConfigMap, written by the AGC, with the policy that guards it, the admission check that reads it, and the condition that shows it.
+3. The status list, written by the AGC, the admission check that reads it, the condition that shows it, and the reworded API rule.
    A different answer on [where the record lives](#where-the-record-of-a-name-lives) changes this step.
    [Q1379](../queue/Q1379.md) gains a line saying that a forged entry can hold a name too.
 4. The gateway teardown that removes finalizers.
@@ -557,11 +538,9 @@ The ones easy to miss:
 - a 409 never leads to a delete
 - a rename back during the delete call ends with a working listener
 - a gateway deleted with its sets finishes, and leaves no finalizer on a set that was kept
-- a foreground delete of a set mid-drain leaves its ConfigMap in place until the drain ends, and its queued jobs still get workers
-- a finished drain leaves no ConfigMap behind
-- a drain in progress survives a `status` that was erased or edited by hand
-- a ConfigMap that is missing or malformed blocks no other tenant, and brings no old name back
-- the policy refuses a create or update of the ConfigMap by anyone but an AGC, and lets Kubernetes delete it
+- after a foreground delete of a set, its queued jobs still get workers
+- an entry that could not be written stops the AGC registering the scale set
+- an erased entry brings no old name back
 - a run cancelled at the deadline is not re-run by disruption recovery
 - a collision on one set of a gateway does not release another set's old name early
 - a set moved to another organization with its label unchanged keeps the old name reserved
@@ -572,7 +551,7 @@ The ones easy to miss:
 - deleting a set does not restart the clock of an entry already retiring
 - a gateway deleted, its set renamed, and the gateway re-created: the AGC leaves the old name alone, taken by another tenant or not
 - the same with the gateway re-created on another organization, and no rename
-- a set re-created by a restore, with its ConfigMap, does not resume an old drain
+- a set re-created by a restore, with its status, does not resume an old drain
 - a drain in progress resumes when its gateway is deleted and re-applied before the deadline
 - a waiting re-run holds the name, and none is made after the release
 
@@ -580,8 +559,8 @@ The ones easy to miss:
 
 - [05-security.md](../design/05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name): the open residual shrinks to [What stays open](#what-stays-open), and the reasoning on this page about records, sessions and the deadline moves there.
 - [security-operations.md](../operations/security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted): the manual step stops being routine and covers only names given up before the upgrade and retirements that ended without a delete.
-- [02-architecture.md](../design/02-architecture.md): the second listener, the split of `guards.json`, and the ConfigMap of names.
-- [troubleshooting.md](../operations/troubleshooting.md#tenant-namespace-stuck-terminating-on-agentpool-cleanup-finalizers) and [the v1 migration guide](../operations/migration-v1-to-v2.md#teardown-order-is-load-bearing-never-delete-the-namespace-first): a gateway delete clears its sets, the two manual cases and their order, a set that sits `Terminating` while it drains, and which record to read when the AGC is down.
+- [02-architecture.md](../design/02-architecture.md): the second listener and the split of `guards.json`.
+- [troubleshooting.md](../operations/troubleshooting.md#tenant-namespace-stuck-terminating-on-agentpool-cleanup-finalizers) and [the v1 migration guide](../operations/migration-v1-to-v2.md#teardown-order-is-load-bearing-never-delete-the-namespace-first): a gateway delete clears its sets, the two manual cases and their order, a set that sits `Terminating` while it drains, and a `Retiring` column that is out of date while the AGC is down.
 - [migration-from-arc.md](../operations/migration-from-arc.md#rollback): deleting a `RunnerSet` that took over ARC's scale set now deletes that scale set.
   Whether ARC re-creates it is unmeasured.
 - The metrics, alerting and API references, and the `v2.3.0` upgrade notes.
