@@ -111,29 +111,49 @@ func TestE2E_SaysWhichLimitRanOut(t *testing.T) {
 				waitForEvent(t, kube, p, "OOM"+string(tc.reason))
 				line := waitForLine(t, kube, p)
 				require.Equal(t, tc.level, line.Level, "the level the kernel's line names")
-				kubeletKeeps(t, kube, p, got)
+				err = kubeletKeeps(t, kube, p, got)
+				if errors.Is(err, errEndedAlone) && kill < kills {
+					t.Logf("kill %d of %d is not counted: %s is one %v", kill, kills, p.Name, err)
+					continue
+				}
+				require.NoError(t, err, "kill %d of %d", kill, kills)
 				return
 			}
 		})
 	}
 }
 
+// errEndedAlone is a pod whose containers had all ended, and whose phase was Failed, before the
+// kubelet read its deadline. The kubelet writes it nothing more (v1.35.5), so the deadline set up
+// nothing to test.
+var errEndedAlone = errors.New("which ended before its deadline did")
+
 // kubeletKeeps ends p by its deadline, so the kubelet writes its status after the controller's
 // condition, and requires that write to go through the condition guard with the condition kept.
-func kubeletKeeps(t *testing.T, kube kubernetes.Interface, p *corev1.Pod, ours corev1.PodCondition) {
+// It returns errEndedAlone for a pod the deadline came too late to end.
+func kubeletKeeps(t *testing.T, kube kubernetes.Interface, p *corev1.Pod, ours corev1.PodCondition) error {
 	t.Helper()
 	forged := fmt.Sprintf(`{"status":{"conditions":[{"type":%q,"status":"False","reason":"Forged"}]}}`, ours.Type)
 	_, err := kube.CoreV1().Pods(p.Namespace).Patch(t.Context(), p.Name, types.StrategicMergePatchType, []byte(forged), metav1.PatchOptions{DryRun: []string{metav1.DryRunAll}}, "status")
 	require.ErrorContains(t, err, "only the oom-reporter controller writes", "the guard is in force")
 	_, err = kube.CoreV1().Pods(p.Namespace).Patch(t.Context(), p.Name, types.StrategicMergePatchType, []byte(`{"spec":{"activeDeadlineSeconds":1}}`), metav1.PatchOptions{})
 	require.NoError(t, err)
-	var now *corev1.Pod
+	// The reason, not the phase: the kubelet writes a pod whose containers have just all ended
+	// Failed first, and the deadline's reason about a second later (v1.35.5).
+	now := &corev1.Pod{}
 	err = wait.PollUntilContextTimeout(t.Context(), time.Second, time.Minute, true, func(ctx context.Context) (bool, error) {
-		now, err = kube.CoreV1().Pods(p.Namespace).Get(ctx, p.Name, metav1.GetOptions{})
-		return err == nil && now.Status.Phase == corev1.PodFailed, err
+		read, err := kube.CoreV1().Pods(p.Namespace).Get(ctx, p.Name, metav1.GetOptions{})
+		if err != nil {
+			return false, err
+		}
+		now = read
+		return now.Status.Reason == "DeadlineExceeded", nil
 	})
-	require.NoError(t, err, "the kubelet's status of %s", p.Name)
-	assert.Equal(t, "DeadlineExceeded", now.Status.Reason)
+	alone := err != nil && now.Status.Phase == corev1.PodFailed && now.Status.Reason == ""
+	if !alone {
+		require.NoError(t, err, "the kubelet's status of %s reads %s %q; its containers: %s", p.Name, now.Status.Phase, now.Status.Reason, states(now))
+		assert.Equal(t, corev1.PodFailed, now.Status.Phase)
+	}
 	var kept []corev1.PodCondition
 	for _, c := range now.Status.Conditions {
 		if c.Type == ours.Type {
@@ -145,6 +165,10 @@ func kubeletKeeps(t *testing.T, kube kubernetes.Interface, p *corev1.Pod, ours c
 		assert.Equal(t, ours.Reason, kept[0].Reason)
 		assert.Equal(t, ours.Message, kept[0].Message)
 	}
+	if alone {
+		return errEndedAlone
+	}
+	return nil
 }
 
 // hogPod is a pod on the worker whose hog container takes memory beside one that idles.
