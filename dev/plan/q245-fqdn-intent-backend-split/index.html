@@ -3001,6 +3001,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-50-address-limit-measured-2026-12-25" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The 50-address limit, measured (2026-12-25)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#docs-to-update-when-this-lands" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3043,7 +3054,7 @@ The live GKE enforcement validation is now <strong>done</strong> (§ Live-valida
 <p>Design for decoupling the <strong>tenant-facing egress intent</strong> (<code>CIDR</code> vs <code>FQDN</code>) from the <strong>platform-chosen FQDN enforcement backend</strong> (Cilium, Calico, GKE Dataplane V2, …), and for adding a <code>gke</code> backend that emits GKE's managed <code>networking.gke.io FQDNNetworkPolicy</code>.
 It closes the fragmentation the Q242 turn-on surfaced: today <code>egressPolicyMode</code> bakes a <strong>per-CNI object kind</strong> directly into the tenant API, so the same intent ("allow GitHub egress by hostname") is spelled differently on every CNI and cannot scale past the enum.</p>
 <p><strong>Scope of this document: design + phased implementation plan.</strong> The <code>gke</code> backend interacts with GKE Dataplane V2's in-kernel FQDN enforcement, which can only be confirmed on a real GKE cluster; that live validation was originally deferred and has since been <strong>completed</strong> (see the Live-validation section below).
-Guarantees previously marked <strong>(to be validated)</strong> are now validated, except the wildcard-blob 50-IP ceiling, which remains unstressed.</p>
+Guarantees previously marked <strong>(to be validated)</strong> are now validated, the 50-address limit included (<a href="#the-50-address-limit-measured-2026-12-25">measured 2026-12-25</a>).</p>
 <p>Tracks Q245 (shipped + validated).
 A v2beta1 (Q74) input alongside <a href="../archive/q242-g1-proxy-destination-allowlist/">Q242</a> / <a href="../q243-egress-ip-reference-arch/">Q243</a>.
 <strong>Note (2026-07-06): <code>egressPolicyMode</code> has already graduated into <code>v2beta1</code> (served + storage) via Q74 (#557), so the reshape is no longer a free alpha-only change — it now needs a compatible-superset + conversion path (see <a href="#migration--compatibility">Migration</a>).</strong> Promoted from the <a href="../archive/q242-g1-proxy-destination-allowlist/#provider-fqdn-egress-fragmentation-post-implementation-finding">Q242 plan § Provider FQDN-egress fragmentation</a>.</p>
@@ -3283,7 +3294,7 @@ An operator running the add-on instead would want a distinct backend value, e.g.
 Reconcile/GC reuse <code>applyCNIPolicy</code> / <code>deleteCNIPolicy</code> unchanged.</p>
 <h3 id="dns-handling--simpler-than-cilium-q229-interaction">DNS handling — simpler than Cilium (Q229 interaction)<a class="headerlink" href="#dns-handling--simpler-than-cilium-q229-interaction" title="Permanent link">&para;</a></h3>
 <p>Cilium's backend needs a <strong>DNS-visibility</strong> rule so its DNS proxy learns the resolved IPs, plus (Q229 — see <a href="../../design/network-architecture/">network-architecture.md</a>) a <code>node-local-dns</code> DNS peer on GKE Dataplane V2, where NodeLocal DNSCache redirects the kube-dns ClusterIP to the per-node <code>node-local-dns</code> pod.</p>
-<p>The <code>gke</code> <code>FQDNNetworkPolicy</code> needs <strong>neither</strong> inside the FQDN object: the GKE docs state an active <code>FQDNNetworkPolicy</code> "does not affect the ability of workloads to make DNS requests" — DNS bypasses FQDN enforcement, and GKE resolves the names itself.
+<p>The <code>gke</code> <code>FQDNNetworkPolicy</code> needs <strong>neither</strong> inside the FQDN object: the GKE docs state an active <code>FQDNNetworkPolicy</code> "does not affect the ability of workloads to make DNS requests" — DNS bypasses FQDN enforcement, and GKE learns a name's addresses when a pod looks it up (<a href="#the-50-address-limit-measured-2026-12-25">measured</a>).
 <strong>But</strong> DNS still has to be allowed by the <strong>base <code>NetworkPolicy</code></strong>, and that base NP already carries the Q229 <code>node-local-dns</code> peer (<code>dnsEgressRule</code>, shared with the Cilium/Calico builders).
 So the Q229 DPv2-DNS fix is inherited for free by the <code>gke</code> backend — no new DNS rule, and no risk of the Q229 regression, precisely because DNS lives in the base NP that <code>gke</code> composes with (see <a href="#secure-by-default-the-composition-crux">Secure by default</a>).</p>
 <h3 id="composition-with-the-q242-allowlist">Composition with the Q242 allowlist<a class="headerlink" href="#composition-with-the-q242-allowlist" title="Permanent link">&para;</a></h3>
@@ -3297,9 +3308,9 @@ So the Q229 DPv2-DNS fix is inherited for free by the <code>gke</code> backend �
 <p>No Q242 code changes; the split only renames the intent the CEL rule keys on (<code>FQDN</code> instead of <code>CiliumFQDN||CalicoFQDN</code>).</p>
 <h3 id="gke-caveats-to-document-in-operator-docs"><code>gke</code> caveats (to document in operator docs)<a class="headerlink" href="#gke-caveats-to-document-in-operator-docs" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>50-IP resolution ceiling per FQDN, 100-IP quota per hostname.</strong> A wildcard like <code>*.blob.core.windows.net</code> (Azure-blob-backed Actions cache/artifacts) can resolve to many IPs; if enforcement caps at 50 resolved IPs, some blob egress may be dropped intermittently.
-  This is the same "DNS-based allowlisting is inherently leaky" fragility Q242 documented — reinforce the <strong>in-cluster caching mirror</strong> as the robust path and reserve FQDN egress for what a mirror can't proxy.
-  <strong>(to be validated on a real GKE cluster.)</strong></li>
+<li><strong>GKE documents a maximum of 50 addresses per <code>FQDNNetworkPolicy</code> and 100 per hostname</strong> (<a href="https://cloud.google.com/kubernetes-engine/docs/how-to/fqdn-network-policies">GKE's limits</a>, re-read 2026-12-25; this plan first read the 50 as per FQDN).
+  GKE 1.36.6 did not enforce the 50: <a href="#the-50-address-limit-measured-2026-12-25">one policy held 119 addresses open</a>.
+  Another version may, and the policy naming GitHub's published storage accounts resolves to more than 50.</li>
 <li><strong><code>v1alpha1</code>, managed, GKE-version-gated</strong> (1.26.4-gke.500+ / 1.27.1-gke.400+, Dataplane V2, <code>--enable-fqdn-network-policy</code>, kube-dns or Cloud DNS).
   Absence → <code>NoMatch</code>, which the reconcile tolerates on delete and surfaces as <code>Degraded</code> on apply (fail-closed by the base NP).</li>
 </ul>
@@ -3334,7 +3345,7 @@ So the Q229 DPv2-DNS fix is inherited for free by the <code>gke</code> backend �
 <td><code>networking.gke.io/v1alpha1 FQDNNetworkPolicy</code></td>
 <td>namespaced</td>
 <td>per-<code>EgressProxy</code> owner ref (reuse)</td>
-<td><strong>this plan</strong> (Phase 2; enforcement to-be-validated)</td>
+<td><strong>this plan</strong> (Phase 2; enforcement validated)</td>
 </tr>
 <tr>
 <td><code>aks</code></td>
@@ -3420,8 +3431,75 @@ Full setup + evidence: <a href="../q243-q245-q230-live-validation-campaign/">the
    Restoring the GMC re-emitted the policy and GitHub returned to HTTP 200.</li>
 <li>✅ <strong>DNS unaffected</strong> under the FQDN policy (see Q230 in the campaign — DNS resolves through the base NP's <code>node-local-dns</code> peer).</li>
 </ol>
-<p><strong>Still (to be validated):</strong> the wildcard-blob <strong>50-IP resolution ceiling</strong> on <code>*.blob.core.windows.net</code> under real Actions cache/artifact load was <em>not</em> stressed (no workers/jobs in this control-plane-only validation).
-That caveat (§ <code>gke</code> caveats) stands; reserve it for a run that drives real artifact traffic.</p>
+<h2 id="the-50-address-limit-measured-2026-12-25">The 50-address limit, measured (2026-12-25)<a class="headerlink" href="#the-50-address-limit-measured-2026-12-25" title="Permanent link">&para;</a></h2>
+<p><strong>GKE did not enforce its documented limit of 50 addresses per policy.</strong> A single policy kept 119 addresses open, and still refused the unlisted hosts it was tried against.</p>
+<p>The cluster was a throwaway: GKE <code>1.36.6-gke.1146000</code>, regular channel, one <code>e2-standard-2</code> node, created with <code>--enable-dataplane-v2 --enable-fqdn-network-policy --enable-ip-alias</code>.
+There was no GMC.
+The policies were written in the shape <code>buildEgressProxyGKEFQDNNetworkPolicy</code> emits, beside a base <code>NetworkPolicy</code> that allows only DNS.
+A probe pod looked up each name, then opened an HTTPS connection to every address it got.</p>
+<table>
+<thead>
+<tr>
+<th>Policies on the pod</th>
+<th>Names</th>
+<th>Distinct addresses</th>
+<th>Connections open</th>
+<th>Refused</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One, GitHub's 140 published storage accounts and four fixed hosts</td>
+<td>144</td>
+<td>52</td>
+<td>427 of 427</td>
+<td>0</td>
+</tr>
+<tr>
+<td>One, the same and 72 more exact names from <code>/meta</code></td>
+<td>216</td>
+<td>119</td>
+<td>515 of 515</td>
+<td>0</td>
+</tr>
+<tr>
+<td>One, <code>*.blob.core.windows.net</code> and the four fixed hosts</td>
+<td>144 probed</td>
+<td>55</td>
+<td>427 of 427</td>
+<td>0</td>
+</tr>
+<tr>
+<td>15, the 144 names in parts of ten</td>
+<td>144</td>
+<td>52</td>
+<td>427 of 427</td>
+<td>0</td>
+</tr>
+<tr>
+<td>22, the 216 names in parts of ten</td>
+<td>216</td>
+<td>122</td>
+<td>515 of 515</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Nothing was evicted.</strong> After each run, GitHub's four fixed hosts and then every address from the run were tried again without a new lookup of the storage names, and all were open.</li>
+<li><strong>The policy was still enforced past 50.</strong> With each set but the first loaded, <code>www.wikipedia.org</code>, <code>gitlab.com</code>, <code>www.google.com</code> and <code>1.1.1.1</code> were refused.
+  A pod no policy selects reached all of them, and <code>azurecliprod.blob.core.windows.net</code> as well.
+  The single 144-name policy was not tried against them; the same names in 15 policies were.</li>
+<li><strong>The published list does what it is for.</strong> <code>azurecliprod.blob.core.windows.net</code>, an Azure account GitHub does not publish, was open under the wildcard and refused under the three lists of exact names it was tried against.</li>
+<li><strong>A name counts only once a pod looks it up.</strong> Six storage addresses stayed refused for five minutes with all 144 names in the policy, and opened when the pod looked their names up.
+  An idle pool therefore holds no addresses, however many names its policy carries.</li>
+<li><strong>Several policies on one pod combine.</strong> With one policy naming <code>api.github.com</code> and another <code>github.com</code>, both were open and <code>codeload.github.com</code> was refused.</li>
+<li><strong>The probe can fail.</strong> With no FQDN policy, all 19 connections to eight listed names were refused.</li>
+</ul>
+<p><strong>So the GMC keeps one policy per pool.</strong> Splitting the names works, but there is no refusal for it to fix.
+It would also cost a guess at addresses per name, because the GMC never resolves them; parts that stay stable when GitHub's list changes; and cleanup of the parts left over when it shrinks.</p>
+<p>Not measured: other GKE versions, more than 122 addresses, more than one node, and real Actions traffic.
+If a later version enforces the limit, the sign is a refused connection to a listed name just after a lookup.</p>
 <h2 id="docs-to-update-when-this-lands">Docs to update when this lands<a class="headerlink" href="#docs-to-update-when-this-lands" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Design:</strong> <a href="../../design/network-architecture/">network-architecture.md § CNI-native FQDN egress mode</a> (intent/backend split; drop the "not yet emit" note for GKE), <a href="../../design/appendix-h-v2-api-decomposition/">appendix-h-v2-api-decomposition.md</a> (<code>EgressPolicyMode</code> enum <code>CIDR;FQDN</code>), <a href="../../design/05-security/">05-security.md</a> (the union-vs-default-deny composition invariant).</li>

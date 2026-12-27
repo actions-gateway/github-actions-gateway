@@ -421,10 +421,6 @@
          <lastmod>2026-12-27</lastmod>
     </url>
     <url>
-         <loc>https://actions-gateway.com/dev/plan/q1253-azure-egress-residual/</loc>
-         <lastmod>2026-12-27</lastmod>
-    </url>
-    <url>
          <loc>https://actions-gateway.com/dev/plan/q1316-dogfood-reproduction/</loc>
          <lastmod>2026-12-27</lastmod>
     </url>
@@ -750,6 +746,10 @@
     </url>
     <url>
          <loc>https://actions-gateway.com/dev/plan/archive/q121-q122-q125-gmc-confinement/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://actions-gateway.com/dev/plan/archive/q1253-azure-egress-residual/</loc>
          <lastmod>2026-12-27</lastmod>
     </url>
     <url>
@@ -1641,10 +1641,6 @@
          <lastmod>2026-12-27</lastmod>
     </url>
     <url>
-         <loc>https://actions-gateway.com/dev/queue/Q1350/</loc>
-         <lastmod>2026-12-27</lastmod>
-    </url>
-    <url>
          <loc>https://actions-gateway.com/dev/queue/Q1354/</loc>
          <lastmod>2026-12-27</lastmod>
     </url>
@@ -1997,6 +1993,10 @@
          <lastmod>2026-12-27</lastmod>
     </url>
     <url>
+         <loc>https://actions-gateway.com/dev/queue/Q1518/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
          <loc>https://actions-gateway.com/dev/queue/Q1519/</loc>
          <lastmod>2026-12-27</lastmod>
     </url>
@@ -2010,6 +2010,14 @@
     </url>
     <url>
          <loc>https://actions-gateway.com/dev/queue/Q1530/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://actions-gateway.com/dev/queue/Q1533/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://actions-gateway.com/dev/queue/Q1534/</loc>
          <lastmod>2026-12-27</lastmod>
     </url>
     <url>

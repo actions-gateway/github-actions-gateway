@@ -2789,7 +2789,9 @@ GitHub's documentation, recalled rather than read for this row, puts the REST AP
 Confirm it against GitHub's current docs before coding to it, together with the Actions registration path the scale-set client posts to (<code>&lt;apiBase&gt;/actions/runner-registration</code>).
 What a GHE.com gateway does today is also unmeasured: registration probably fails, but nobody has tried, and trying needs a GHE.com tenant with a GitHub App installed.</p>
 <p>The egress side needs the same check.
-The EgressProxy referrer filter matches a built-in list of GitHub hosts, and whether a GHE.com tenant's API and Actions hosts reach the proxy allowlist was not read for this row.</p>
+The EgressProxy referrer filter matches a built-in list of GitHub hosts, and whether a GHE.com tenant's API and Actions hosts reach the proxy allowlist was not read for this row.
+Its storage accounts are a separate list: GitHub's docs (read 2026-12-25 at <code>github/docs</code> <code>4810584fb</code>, <code>network-details-for-ghecom.md</code>) put them under <code>domains.storage</code> in the tenant's own <code>/meta</code>, for example <code>gh api /meta --hostname octocorp.ghe.com</code>.
+The GMC reads only <code>api.github.com/meta</code>, so a hostname allowlist would refuse them.</p>
 <p>The fix is a resolver branch, not user-declared host aliases.
 Q1322 finding 6 showed that the scale-set scope guard has to agree with this resolver about which spellings name one place, and an alias list written by tenants would let one tenant decide another's scope.</p>
 <p><strong>Done when</strong> <code>DeriveAPIBaseURL</code> derives the documented API base for a <code>*.ghe.com</code> host, a table case covers it, the egress host list is checked for the same tenant, and <code>docs/operations/</code> says GHE.com is supported or names what is missing.</p>

@@ -2884,12 +2884,28 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 </thead>
 <tbody>
 <tr>
+<td><a href="Q1534/">Q1534</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/integration/storage_version_sweep_test.go">TestStorageVersionSweep_V2OnlyCRDs flakes: v2beta1 still served</a></td>
+<td><code>flake</code> <code>tests</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>TestStorageVersionSweep_V2OnlyCRDs</code> fails its first assertion, <code>this test needs v2beta1 not served, got &lt;nil&gt;</code> …</td>
+</tr>
+<tr>
 <td><a href="Q1530/">Q1530</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/pending_rerun.go">Stop a stale ledger read releasing a parked re-run twice</a></td>
 <td><code>flake</code> <code>bug</code></td>
 <td>🔲</td>
 <td>S</td>
 <td>**Top of queue per <a href="../development/maintaining-backlog/#flake-fixes-go-first">flakes-first</a> …</td>
+</tr>
+<tr>
+<td><a href="Q1518/">Q1518</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/release/check-release-digests-test.sh">check-release-digests-test fails under load: stub killed before it logs</a></td>
+<td><code>flake</code> <code>tests</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>**Top of queue per <a href="../development/maintaining-backlog/#flake-fixes-go-first">flakes-first</a>: it fails <code>make check</code> on a busy workstation …</td>
 </tr>
 <tr>
 <td><a href="Q1519/">Q1519</a></td>
@@ -3202,14 +3218,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>💤</td>
 <td>S</td>
 <td><strong>Decision:</strong> whether a withheld PR is surfaced at all, or the maintainer finds it at their own cadence.</td>
-</tr>
-<tr>
-<td><a href="Q1350/">Q1350</a></td>
-<td><a href="../plan/q1253-azure-egress-residual/">Narrow FQDN-mode blob egress to GitHub's published storage accounts</a></td>
-<td><code>security</code></td>
-<td>🔲</td>
-<td>M</td>
-<td>Every FQDN-mode egress backend admits <code>*.blob.core.windows.net</code>, which is every Azure storage account, and the proxy's opt-in CONNECT …</td>
 </tr>
 <tr>
 <td><a href="Q1354/">Q1354</a></td>
@@ -3562,6 +3570,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>M</td>
 <td>A patch line's source goes through e2e nowhere today.</td>
+</tr>
+<tr>
+<td><a href="Q1533/">Q1533</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/unit-test.yml">Run CI on pushes to release branches, and protect them from deletion</a></td>
+<td><code>ci</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>A commit that reaches a <code>release-X.Y</code> branch without a pull request gets no CI at all.</td>
 </tr>
 <tr>
 <td><a href="Q888/">Q888</a></td>

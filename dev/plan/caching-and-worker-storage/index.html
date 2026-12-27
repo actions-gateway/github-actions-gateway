@@ -2996,7 +2996,7 @@ Do not read this table as three deployments.</p>
 </tbody>
 </table>
 <h3 id="actionscache-works-today-and-the-roadmap-says-otherwise"><code>actions/cache</code> works today, and the roadmap says otherwise<a class="headerlink" href="#actionscache-works-today-and-the-roadmap-says-otherwise" title="Permanent link">&para;</a></h3>
-<p><code>*.blob.core.windows.net</code> is in the GMC's default GitHub egress allowlist (<code>cmd/gmc/internal/controller/egressproxy_fqdn.go</code>, the entry commented as the Azure-blob-backed Actions results / cache / artifact store), asserted by both <code>egressproxy_fqdn_test.go</code> and <code>egressproxy_builder_test.go</code>.
+<p>The Azure storage accounts GitHub publishes for Actions results, caches and artifacts are in the GMC's default GitHub egress allowlist (<code>cmd/gmc/internal/controller/github_blob_hosts.go</code>), asserted by <code>github_blob_hosts_test.go</code>.
 A tenant's worker reaches the Actions cache data plane through its own proxy pool like any other GitHub endpoint.</p>
 <h3 id="one-backend-can-serve-several-classes">One backend can serve several classes<a class="headerlink" href="#one-backend-can-serve-several-classes" title="Permanent link">&para;</a></h3>
 <p>Distinct problems do not imply distinct deployments, and scoping them as three projects is how this becomes three times the work it needs to be.</p>
@@ -3080,8 +3080,8 @@ ARC has none either, so this is not a reason to prefer ARC; GitLab Runner and th
 <p>Do not claim a local cache, a shared build cache, or persistent worker storage.
 Do not repeat that <code>actions/cache</code> has no home.</p>
 <h2 id="deliverables">Deliverables<a class="headerlink" href="#deliverables" title="Permanent link">&para;</a></h2>
-<p>Shipped: per-tenant egress that admits the Actions cache data plane; the registry-mirror contract and the Athens pattern it derives from; the RWX validation and the reference-architecture stance (Q719, <a href="../../operations/worker-shared-storage/">worker-shared-storage.md</a>); the mirror itself and the tight egress policy that rides it (Q408, validated 2026-08-28); the per-tenant job cache server (Q215, <a href="../q215-worker-cache/">q215-worker-cache.md</a>, validated 2026-11-01).</p>
-<p>Open, with rows: <a href="../../queue/Q1225/">Q1225</a> (sharing that server across tenants), <a href="../../queue/Q1350/">Q1350</a> (narrowing the blob storage a worker may reach to GitHub's published accounts), <a href="../../queue/Q1224/">Q1224</a> (retiring the runner patch that design rests on), <a href="../../queue/Q268/">Q268</a> (warm worker pool, the competing lever for the latency half of the same complaint).</p>
+<p>Shipped: per-tenant egress that admits the Actions cache data plane, on an FQDN-mode pool by GitHub's published storage accounts alone (Q1350); the registry-mirror contract and the Athens pattern it derives from; the RWX validation and the reference-architecture stance (Q719, <a href="../../operations/worker-shared-storage/">worker-shared-storage.md</a>); the mirror itself and the tight egress policy that rides it (Q408, validated 2026-08-28); the per-tenant job cache server (Q215, <a href="../q215-worker-cache/">q215-worker-cache.md</a>, validated 2026-11-01).</p>
+<p>Open, with rows: <a href="../../queue/Q1225/">Q1225</a> (sharing that server across tenants), <a href="../../queue/Q1224/">Q1224</a> (retiring the runner patch that design rests on), <a href="../../queue/Q268/">Q268</a> (warm worker pool, the competing lever for the latency half of the same complaint).</p>
 <p><strong>Scope note for Q539 and Q540.</strong> Both are currently written as image-only validations.
 Because the candidate backend is a general file distributor, both should also answer whether <em>one</em> deployment serves the artifact class as well, and at what cost to the §3.5 contract.
 Answering it there is nearly free while the deployment is already stood up, and expensive later.

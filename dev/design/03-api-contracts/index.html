@@ -3424,10 +3424,10 @@ The schemas below describe the 1.x <code>v1alpha1</code> API as it was served be
 <a id="__codelineno-0-353" name="__codelineno-0-353" href="#__codelineno-0-353"></a><span class="c1">//                        stalled refresh loop may have let the proxy NetworkPolicy</span>
 <a id="__codelineno-0-354" name="__codelineno-0-354" href="#__codelineno-0-354"></a><span class="c1">//                        drift from GitHub's published ranges (reason</span>
 <a id="__codelineno-0-355" name="__codelineno-0-355" href="#__codelineno-0-355"></a><span class="c1">//                        RefreshStalled; RefreshNeverSucceeded while no ranges have</span>
-<a id="__codelineno-0-356" name="__codelineno-0-356" href="#__codelineno-0-356"></a><span class="c1">//                        loaded at all, so the NP carries no GitHub rule (Q1228);</span>
-<a id="__codelineno-0-357" name="__codelineno-0-357" href="#__codelineno-0-357"></a><span class="c1">//                        RefreshCurrent clears it, RefreshPending for an unmanaged</span>
-<a id="__codelineno-0-358" name="__codelineno-0-358" href="#__codelineno-0-358"></a><span class="c1">//                        NP). Does NOT</span>
-<a id="__codelineno-0-359" name="__codelineno-0-359" href="#__codelineno-0-359"></a><span class="c1">//                        gate Ready. Only evaluated for managed proxy NetworkPolicy.</span>
+<a id="__codelineno-0-356" name="__codelineno-0-356" href="#__codelineno-0-356"></a><span class="c1">//                        loaded at all, so the NP carries no GitHub rule (Q1228),</span>
+<a id="__codelineno-0-357" name="__codelineno-0-357" href="#__codelineno-0-357"></a><span class="c1">//                        or no storage account names have, so a hostname allowlist</span>
+<a id="__codelineno-0-358" name="__codelineno-0-358" href="#__codelineno-0-358"></a><span class="c1">//                        denies uploads; RefreshCurrent clears it, RefreshPending</span>
+<a id="__codelineno-0-359" name="__codelineno-0-359" href="#__codelineno-0-359"></a><span class="c1">//                        where the allowlist carries neither). Does NOT gate Ready.</span>
 <a id="__codelineno-0-360" name="__codelineno-0-360" href="#__codelineno-0-360"></a><span class="c1">//                        Exported as the gauge actions_gateway_egress_rules_stale.</span>
 <a id="__codelineno-0-361" name="__codelineno-0-361" href="#__codelineno-0-361"></a><span class="c1">// ProxyQuota{Pressure,Exceeded} are mutually exclusive and do NOT gate Ready —</span>
 <a id="__codelineno-0-362" name="__codelineno-0-362" href="#__codelineno-0-362"></a><span class="c1">// the pool keeps serving at its current scale. See the two-tier convention in</span>
