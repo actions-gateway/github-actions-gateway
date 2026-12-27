@@ -311,14 +311,17 @@ Run it before every stable (`vX.Y.Z`) cut, patch releases included; skip it only
 A patch line cuts and validates its own candidate like any other release: `publish.yml` refuses a stable tag whose line has no candidate validated in CI, and there is no patch exemption ([the verdict](#the-gate-records-its-verdict-and-publish-reads-it)).
 
 The dogfood scripts pin GAG to any published ref via `GAG_IMAGE_TAG`, which resolves both as an image tag (`ghcr.io/actions-gateway/{gmc,agc,proxy,wrapper}:<ref>`) and as a git ref (for the matching CRDs) — an RC tag satisfies both by construction.
+The gate also installs the candidate's own published chart, `oci://ghcr.io/actions-gateway/charts/actions-gateway` at the tag's version, and never the chart in its checkout: the checkout is `main`, whose chart can hand the GMC an argument an older line's image does not define, and that image then exits at start.
+A hand-run `setup.sh` still installs the checkout's chart unless `GAG_CHART` and `GAG_CHART_VERSION` name another, so run it from a checkout of the ref it deploys.
 
 **Pushing a candidate tag also starts the gate in CI.** [`validate-candidate.yml`](../../.github/workflows/validate-candidate.yml) dispatches the gate on `main` for the tag, and the run waits for approval in the `dogfood-validation` environment: open the run, choose **Review deployments**, tick the environment, and approve.
 It runs the same script from a GitHub-hosted runner with no stored credential, under the identity [below](#the-gates-ci-identity).
 
 The tag also starts [`publish.yml`](../../.github/workflows/publish.yml) from the same push, and nothing else orders the gate's deploy after the images it pulls: a deploy that wins that race fails `kubectl rollout status`, which says nothing about the candidate.
 So the gate's first step waits for that run's image jobs (up to 45 minutes), and fails on a red or cancelled one, or on a wait that runs out, before taking any cloud access (Q1162).
-It does not wait for `chart-publish`, because the deploy reads only the images.
-In CI, the legs that read what `chart-publish` produces, the Release assets the CRD smoke and the storage sweep download and the OCI chart the storage sweep pulls, first wait for the whole run to succeed, so a red `chart-publish` stops the gate there.
+That step does not wait for `chart-publish`.
+The deploy does: it installs the OCI chart `chart-publish` pushes, so in CI the gate waits for the whole run to succeed before it scales anything, and a red `chart-publish` stops it there with no node time spent.
+The CRD smoke and the storage sweep, which download the Release assets, rest on the same wait.
 Both waits find the run by the tag's name and commit and the push event, so neither a manual dispatch nor a sibling tag on the same commit can stand in for it.
 A gate that fails at either wait says the publish needs attention, not the candidate: fix or re-run `publish.yml` for the tag, then re-run the gate.
 
@@ -1572,7 +1575,8 @@ If `main` is clean and ready to ship, that's the next **minor** (`vX.(Y+1).0`), 
 > Cutting it from an older RC's commit to make the tag byte-match the validated artifact is the trap — it strands every gate fix found *during* that release's validation, which is exactly when gate fixes tend to be found.
 > `v1.3.0` is the worked example: rc.5's validation produced two harness fixes ([Q627](../plan/archive/release-1.3.md#Q627) and the e2e watch deadline), and a `release-1.3` branch cut from rc.5's commit would reproduce both on every future `v1.3.x`.
 >
-> Validating an RC whose product code matches `main` is unaffected: the images and CRDs come from the tag, the harness from your checkout, so the two move independently by design.
+> Validating an RC whose product code matches `main` is unaffected: the images, the CRDs and the chart come from the tag, the harness from your checkout, so the two move independently by design.
+> The tenant manifests the gate applies are harness, so they are `main`'s on every line ([Q1540](../queue/Q1540.md)).
 
 The **docs site follows automatically**: `mike` builds each version from its own tag, so a patch tagged off the release line publishes docs with only that line's content — no unreleased features.
 And the site's `stable` alias + default root redirect move **only to the highest released version**, so a backport patch released *after* a newer minor updates its own version's docs without demoting the site (see [website.md § Versioned deploy](../development/website.md#versioned-deploy-mike)).

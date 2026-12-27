@@ -391,8 +391,16 @@ prewarm_e2e_node() {
 	return 0
 }
 
+# candidate_chart — print the OCI reference of the main chart publish.yml
+# pushes for a tag; the tag's version, without its `v`, selects the candidate's.
+candidate_chart() {
+	printf 'oci://ghcr.io/%s/charts/actions-gateway\n' "${REPO%%/*}"
+}
+
 # deploy_leg — bring the system pool up, deploy the RC + tenant, route CI to GAG.
 deploy_leg() {
+	# setup.sh installs the chart chart-publish pushes, after the image jobs.
+	await_publish_run || return 1
 	# Pre-scale BEFORE setup: the cluster is at 0 nodes at rest and setup.sh's
 	# GMC-rollout wait (kubectl rollout status, no `|| true`) hard-fails with nothing
 	# schedulable — aborting setup before it provisions the tenant (apply_cr). Nodes
@@ -402,8 +410,11 @@ deploy_leg() {
 	# AGCs and resizes again only if a third tenant needs more.
 	scale_system_pool 2
 
+	# The candidate's published chart, never the checkout's: the gate runs from
+	# main, whose chart can pass the GMC arguments an older candidate lacks.
 	echo "Deploying RC ${GAG_IMAGE_TAG} to dogfood (setup.sh)..."
-	bash "${SCRIPT_DIR}/setup.sh"
+	GAG_CHART="$(candidate_chart)" GAG_CHART_VERSION="${GAG_IMAGE_TAG#v}" \
+		bash "${SCRIPT_DIR}/setup.sh"
 
 	# Between setup and routing: setup.sh creates `workers` at its full ceiling,
 	# and start.sh below is what lets CI start consuming it.
@@ -1495,11 +1506,12 @@ EOF
 }
 
 # await_publish_run — block until the candidate's whole publish.yml run has
-# succeeded, before a leg reads what chart-publish produces: the GitHub Release
-# assets (crd_smoke, fetch_gag_migrate) and the OCI chart (storage_leg's helm
-# pull). The CI wait step returns on the image jobs alone, so this is
-# where a red chart-publish stops the gate. It runs only when the workflow sets
-# GATE_AWAIT_PUBLISH_RUN=1; unset, a missing asset fails the leg's own download.
+# succeeded, before anything reads what chart-publish produces: the OCI chart
+# (deploy_leg, storage_leg) and the GitHub Release assets (crd_smoke,
+# fetch_gag_migrate). The CI wait step returns on the image jobs alone, so this
+# is where a red chart-publish stops the gate. It runs only when the workflow
+# sets GATE_AWAIT_PUBLISH_RUN=1; unset, a missing chart or asset fails its
+# reader.
 AWAITED_PUBLISH_RUN=0
 await_publish_run() {
 	[[ "${GATE_AWAIT_PUBLISH_RUN:-0}" == 1 && "${AWAITED_PUBLISH_RUN}" == 0 ]] || return 0
@@ -1621,7 +1633,7 @@ storage_leg() {
 	echo "Applying the main chart's PriorityClassAllowlist CRD for ${GAG_IMAGE_TAG}..."
 	# Read the CRDs from a pulled chart: `helm show crds oci://…` prints its pull
 	# banner on stdout (Helm 4.2.3), which breaks the captured manifest.
-	helm pull "oci://ghcr.io/${REPO%%/*}/charts/actions-gateway" \
+	helm pull "$(candidate_chart)" \
 		--version "${GAG_IMAGE_TAG#v}" --untar --untardir "${WORKDIR}/chart" >/dev/null || return 1
 	helm show crds "${WORKDIR}/chart/actions-gateway" >"${WORKDIR}/actions-gateway-crds.yaml" || return 1
 	kubectl apply -f "${WORKDIR}/actions-gateway-crds.yaml" || return 1

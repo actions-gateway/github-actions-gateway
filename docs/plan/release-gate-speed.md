@@ -1,6 +1,7 @@
 # Release gate speed
 
 > **Status:** 🚧 Investigation done 2026-11-18; the first five options (Q1363, Q1362, Q1365, Q1364, Q1366) are implemented, the sixth (Q1367) was measured and closed without a change, and the seventh is open.
+> Q1365's saving was given back when the deploy began installing the published chart (Q1538, section 3).
 > Two rows are open: [Q1387](../queue/Q1387.md), which came out of the sixth, and [Q1368](../queue/Q1368.md).
 
 The release-candidate gate (`.github/workflows/validate-candidate.yml` running `scripts/dogfood/validate-release.sh`) took 115.5 minutes for `v2.0.1-rc.1` and 133.1 minutes for `v2.0.0-rc.3`, counted from the start of its gate step to its verdict.
@@ -109,7 +110,7 @@ The gate runs on `ubuntu-latest` in a public repository, so its minutes are not 
 |---|---|---|---|---|
 | 1 | Q1363 (shipped) | Put the Dragonfly leg on a fresh e2e node explicitly | None: it keeps rank 2 from weakening a reading | Neutral (estimate): that leg cold-starts today too |
 | 2 | Q1362 (shipped) | Release the gateway delete once the finished worker pod is reaped, not when its node goes | 20–24 min (estimate, from measured holds of 21.7 and 25.3 min) | Falls (estimate): 2 system nodes × 20–24 min ≈ 0.7–0.8 node-h, the same Actions minutes, and the e2e node's 10-min idle before scale-down |
-| 3 | Q1365 (shipped) | Deploy once the image jobs succeed; require the whole publish run only before the CRD smoke | Up to 5.8 min (measured: `chart-publish` took 5m47s and 5m30s), and only when the approval beats the images | Falls by the same Actions minutes; node-hours unchanged |
+| 3 | Q1365 (shipped, then given back by Q1538) | Deploy once the image jobs succeed; require the whole publish run only before the CRD smoke | Up to 5.8 min (measured: `chart-publish` took 5m47s and 5m30s), and only when the approval beats the images | Falls by the same Actions minutes; node-hours unchanged |
 | 4 | Q1364 (shipped) | Bring the e2e node up during deploy instead of on the Kata dispatch | About 3 min (estimate, from rc.1's measured 3m59s dispatch-to-runner) | Falls slightly (estimate): the e2e node starts ~1–2 min early, while 2 system nodes stop ~3 min early |
 | 5 | Q1366 (shipped) | Take the Dragonfly readings concurrently | About 2.5 min (estimate: 3m42s of probes measured in series, the slowest 74s) | Falls by the same minutes and system node time |
 | 6 | Q1367 (closed, not built) | Schedule Kata workers only once a node's `kata-qemu` runtime is ready | 3–5s per cold node (measured over 11 nodes against a two-sample control); the rest of the 37–74s failure window is time placement cannot remove | Neutral |
@@ -168,6 +169,12 @@ The saving was not re-measured after the change; the 5m47s and 5m30s above are t
 
 The risk is spending: a red `chart-publish` would now be found after the Kata leg rather than before deploy, costing about 35 minutes of node time on a candidate that cannot ship.
 How often `chart-publish` fails was not counted.
+
+**Given back by Q1538.** The premise that the deploy needs only the images was false: it also installs a chart, and it took the one in the gate's checkout, which is `main`'s on every line.
+On `v2.2.1-rc.1` that chart passed the GMC an argument the candidate's image does not define, and the deploy failed.
+The deploy now installs the chart `chart-publish` pushes, so `deploy_leg` calls `await_publish_run` first and the whole-run wait is back ahead of the deploy.
+The `--images` step still runs first and still fails a red image job before any cloud access, but the saving above is gone, and with it the spending risk: a red `chart-publish` stops the gate before anything scales.
+Archiving the chart from the tag, as `setup.sh` does for the CRD chart, would keep the saving and install a chart no operator pulls; the gate installs the published one because that is the artifact a release ships.
 
 ### 4. Bring the e2e node up during deploy (Q1364)
 

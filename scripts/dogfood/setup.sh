@@ -48,6 +48,12 @@
 #                        --set "wrapper.tags=ghcr.io/actions-gateway/wrapper:$SHA"
 #                    See the GKE dogfood plan's section on tracking
 #                    pre-release builds.
+#   GAG_CHART        Chart to install in place of the checkout's
+#                    charts/actions-gateway: a path or an oci:// reference.
+#                    The checkout's chart matches GAG_IMAGE_TAG only when the
+#                    checkout is at that ref.
+#   GAG_CHART_VERSION  Version of an oci:// GAG_CHART (helm's --version), which
+#                    is refused without one: helm would pick the version.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -301,8 +307,12 @@ podDisruptionBudget:
   enabled: false
 EOF
 
-	echo "Installing/upgrading GAG chart..."
-	helm upgrade --install gag "${REPO_ROOT}/charts/actions-gateway" \
+	local chart=("${GAG_CHART:-${REPO_ROOT}/charts/actions-gateway}")
+	if [[ -n "${GAG_CHART_VERSION:-}" ]]; then
+		chart+=(--version "${GAG_CHART_VERSION}")
+	fi
+	echo "Installing/upgrading GAG chart (${chart[*]})..."
+	helm upgrade --install gag "${chart[@]}" \
 		--namespace gmc-system --create-namespace \
 		--values "${values}"
 
@@ -698,6 +708,11 @@ main() {
 	if [[ "${GAG_APP_KEY_FROM_CLUSTER:-}" != 1 ]]; then
 		require_cmd security "built-in macOS tool — macOS required to read keychain"
 		require_cmd xxd "built-in macOS/Linux tool"
+	fi
+
+	if [[ "${GAG_CHART:-}" == oci://* && -z "${GAG_CHART_VERSION:-}" ]]; then
+		echo "GAG_CHART is an OCI reference, so GAG_CHART_VERSION must name the version to install." >&2
+		exit 1
 	fi
 
 	confirm_target
