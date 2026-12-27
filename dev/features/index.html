@@ -3099,7 +3099,7 @@ A capability listed under <code>dev</code> but not under a numbered release has 
 </ul>
 <h2 id="install-and-day-2-operations">Install and day-2 operations<a class="headerlink" href="#install-and-day-2-operations" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong><a href="../operations/install/">Helm install</a></strong>: the OCI chart, digest pinning, healthy-install verification, and a <code>scripts/e2e/validate-cluster.sh</code> pre-flight that fails loudly on a network-policy-less CNI.</li>
+<li><strong><a href="../operations/install/">Helm install</a></strong>: the OCI chart carrying its own image digests, healthy-install verification, and a <code>scripts/e2e/validate-cluster.sh</code> pre-flight that fails loudly on a network-policy-less CNI.</li>
 <li><strong><a href="../operations/install/#verify-a-healthy-install">Highly available manager</a></strong>: the GMC installs as two replicas with leader election, a <code>PodDisruptionBudget</code>, and anti-co-location spread by default, releasing its lease on shutdown so failover takes seconds rather than a lease timeout.</li>
 <li><strong><a href="../operations/air-gapped-install/">Air-gapped install</a></strong>: relocate images and the OCI chart to a private registry with digests preserved, including pull Secrets for the runtime pods.</li>
 <li><strong><a href="../operations/gitops/">GitOps install</a></strong>: declarative Argo CD <code>Application</code> and Flux <code>HelmRelease</code> examples, with the CustomResourceDefinition (CRD) pruning gotcha handled.</li>

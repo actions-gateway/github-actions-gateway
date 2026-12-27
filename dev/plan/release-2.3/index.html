@@ -2902,10 +2902,16 @@ The ledger takes a row for each other item that merges onto the released surface
 </thead>
 <tbody>
 <tr>
-<td><a href="../../queue/Q1354/">Q1354</a></td>
-<td>Bake the image digests into the published chart</td>
+<td>Q1354</td>
+<td>Bake the image digests into the published charts</td>
 <td><code>2.3-gate</code></td>
-<td>🔲 open</td>
+<td>✅ landed (#2738)</td>
+</tr>
+<tr>
+<td><a href="../../queue/Q1547/">Q1547</a></td>
+<td>Delete the image digests from the install commands, in the pin bump</td>
+<td><code>2.3-gate</code></td>
+<td>🔲 open; waits for the bump</td>
 </tr>
 <tr>
 <td><a href="../../queue/Q1344/">Q1344</a></td>
@@ -3044,8 +3050,9 @@ The ledger takes a row for each other item that merges onto the released surface
 <h2 id="why-the-gating-rows-gate">Why the gating rows gate<a class="headerlink" href="#why-the-gating-rows-gate" title="Permanent link">&para;</a></h2>
 <h3 id="q1354">Q1354<a class="headerlink" href="#q1354" title="Permanent link">&para;</a></h3>
 <p>The failure it removes is silent: the chart checks that a digest is set, and not that it belongs to the chart's version.
-<code>publish.yml</code> already runs <code>chart-publish</code> only after every image leg succeeds, and each leg resolves the index digest it pushed; handing those digests to the chart job is still to be built.
-The first upgrade is the part to get right: the documented <code>--reset-then-reuse-values</code> replays an operator's stored digests over the baked ones, which is the same silent mismatch, so the upgrade note has to clear them (<a href="../../queue/Q1354/">measured</a>).</p>
+<code>publish.yml</code> hands each image leg's own digest to <code>chart-publish</code>, which writes the four into the chart before signing it, and the oom-reporter's one into its chart.
+Another digest beside the chart's own repository draws a warning in Helm's output and is not refused, since refusing would stop upgrades that replay stored digests and installs that run a custom image or hold one back.
+The first upgrade is the part to get right: the documented <code>--reset-then-reuse-values</code> replays an operator's stored digests over the baked ones, which is the same silent mismatch, so <a href="../../operations/upgrade/#action-required-if-your-helm-release-stores-image-digests-clear-them-once">the upgrade note</a> clears them.</p>
 <h3 id="q1344">Q1344<a class="headerlink" href="#q1344" title="Permanent link">&para;</a></h3>
 <p>It closes an open residual in <a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">the threat model</a> that today depends on an operator remembering a manual step.
 GitHub's half is <a href="../q1344-scaleset-delete/#the-readings-2026-11-22">measured</a>: it accepts the delete, and a queued job survives it, so only draining protects the queue.

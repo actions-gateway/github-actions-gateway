@@ -2934,10 +2934,6 @@ No pill means no release is decided for that item yet.</p>
   Next, a job killed at the limit all pods share, through no fault of its tenant, is re-run.</p>
 </li>
 <li>
-<p><strong><a href="../operations/install/">Install without copying image digests</a></strong> <span class="gag-release-chip" title="Blocks the 2.3 release">2.3</span> <!-- q:Q1354 --> The install command carries four image digests that an operator copies from the docs, and a version bump that misses them installs the previous release's images.
-  The published chart will carry its own.</p>
-</li>
-<li>
 <p><strong><a href="../operations/security-operations/#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted">Retire a renamed runner set's scale set automatically</a></strong> <span class="gag-release-chip" title="Blocks the 2.3 release">2.3</span> <!-- q:Q1344 --> Renaming or deleting a runner set leaves its scale set at GitHub, where the next tenant to claim the name receives its queued jobs.
   Today an operator drains and deletes it by hand; the controller will do both.</p>
 </li>

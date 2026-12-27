@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1354/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1547/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Bake the image digests into the published chart - GitHub Actions Gateway</title>
+        <title>Delete image digests from install commands at the v2.3.0 pin bump - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#bake-the-image-digests-into-the-published-chart" class="md-skip">
+        <a href="#delete-image-digests-from-install-commands-at-the-v230-pin-bump" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Bake the image digests into the published chart
+              Delete image digests from install commands at the v2.3.0 pin bump
             
           </span>
         </div>
@@ -2779,70 +2779,18 @@
   
 
 
-<h1 id="bake-the-image-digests-into-the-published-chart">Bake the image digests into the published chart<a class="headerlink" href="#bake-the-image-digests-into-the-published-chart" title="Permanent link">&para;</a></h1>
-<p><strong>The install commands carry real digests since <code>v2.2.0</code>, written in by hand after the publish, and no per-PR gate reads them.</strong> The six pages are <code>README.md</code>, <code>docs/index.md</code>, <code>docs/oom-reporter.md</code>, and <code>install.md</code>, <code>upgrade.md</code> and <code>gitops.md</code> under <code>docs/operations/</code>.
-<code>scripts/release/check-release-digests.sh</code> reads the release note alone, and <code>check-release-pins.sh</code> reads versions alone.</p>
-<p><strong>The failure is silent.</strong> A version bump that leaves the digests behind installs the new chart with the previous release's images; the chart checks only that a digest is set.
-The <a href="../../operations/release/#7-bump-the-pinned-release-in-the-docs">runbook</a> says to reset them at the bump, and <code>make pre-tag-check</code> fails if one is left, but only when somebody runs it before a stable tag; <code>main</code> can carry the mismatch until then.</p>
-<p><strong>Decided 2026-12-26: the published chart carries its own digests, in 2.3.</strong> <code>chart-publish</code> sets <code>gmc</code>, <code>agc</code>, <code>proxy</code> and <code>wrapper</code> <code>image.digest</code> before it packages and signs the chart, so <code>helm install --version X.Y.Z</code> needs no <code>--set</code> and the pages have nothing to transcribe.
-This is the sign-off a changed security default needs.
-A local <code>charts/actions-gateway</code> render stays empty and fails closed, and every published chart differs from its source tree by those four values.
-The alternative was a gate that compares each command's digests with the release note; it polices the transcription and this removes it.</p>
-<p>What the change has to get right:</p>
-<ul>
-<li><strong>Bake the digest each image leg pushed</strong>, never one read back from the tag, which can move.
-  The hand-off has to be built: <code>publish</code> is a matrix job with no <code>outputs</code>, and one output name would keep a single leg's value, so each leg needs its own artifact or an equivalent.</li>
-<li><strong>The first upgrade from a release that stored digests.</strong> Dropping the <code>--set</code> flags is not enough: <code>--reset-then-reuse-values</code>, the flag <a href="../../operations/upgrade/">upgrade.md</a> prescribes for every upgrade, replays the digests stored in the Helm release, so the new chart runs the old images and says nothing.
-  The upgrade note has to clear the four once, with <code>--set &lt;image&gt;.image.digest=null</code> beside that flag.
-  It is a one-time step: with no digest stored, the same <code>null</code> removes the chart's own and the render fails.</li>
-<li><strong>Whether the chart refuses a digest that is not its own.</strong> Without that, an operator who misses the note still gets the silent mismatch; with it, a deliberate override needs an opt-out.</li>
-<li><strong><code>--reuse-values</code> gets worse.</strong> Once digests are chart defaults, it replays the old chart's even for an operator who never set one; <code>upgrade.md</code> already warns against that flag.</li>
-<li><strong><a href="../../design/05-security/#first-party-digests-are-enforced-at-chart-render-time">The render-time enforcement's reasoning</a></strong>, restated for a chart that arrives pinned.</li>
-<li><strong><code>docs/oom-reporter.md</code></strong> installs a different chart, whose image is not one of the four; decide whether that chart gets the same treatment.</li>
-</ul>
-<p>Measured 2026-12-26 with Helm v4.2.3, <code>helm upgrade --dry-run=client</code> on this chart with its four digests filled in, an in-memory stored release and a stub API server; <code>priorityclass-allowlist.yaml</code> was left out because it reads the cluster:</p>
-<table>
-<thead>
-<tr>
-<th>Stored release</th>
-<th>Flags</th>
-<th>Result</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Operator set all four</td>
-<td><code>--reset-then-reuse-values</code></td>
-<td>four old images</td>
-</tr>
-<tr>
-<td>Operator set all four</td>
-<td><code>--reset-then-reuse-values</code> and the four <code>null</code>s</td>
-<td>four new images</td>
-</tr>
-<tr>
-<td>Operator set all four</td>
-<td><code>--reset-values</code></td>
-<td>four new images</td>
-</tr>
-<tr>
-<td>Nothing set</td>
-<td><code>--reset-then-reuse-values</code></td>
-<td>four new images</td>
-</tr>
-<tr>
-<td>Nothing set</td>
-<td><code>--reset-then-reuse-values</code> and the four <code>null</code>s</td>
-<td>render fails, naming <code>gmc.image</code></td>
-</tr>
-<tr>
-<td>Nothing set, digests baked in the old chart</td>
-<td><code>--reuse-values</code></td>
-<td>four old images</td>
-</tr>
-</tbody>
-</table>
-<p><strong>Done when</strong> an upgrade from a release with stored digests, run as the upgrade note says, ends on the new images; a published chart installs with no digest passed, the pages it covers and the runbook's reset step no longer carry one, and a render from a checkout still fails without them.</p>
+<h1 id="delete-image-digests-from-install-commands-at-the-v230-pin-bump">Delete image digests from install commands at the v2.3.0 pin bump<a class="headerlink" href="#delete-image-digests-from-install-commands-at-the-v230-pin-bump" title="Permanent link">&para;</a></h1>
+<p>Q1354 put the digests into the published charts; this removes the copies the docs still carry for the charts before it.</p>
+<p><strong>Do this in the change that bumps the pinned release to <code>v2.3.0</code>, not before.</strong> Until then the commands name a chart that carries no digests, so without the <code>--set …image.digest</code> flags the README's install command fails to render.
+After it, an old digest beside the new version installs the previous release's images with only a warning in Helm's output.</p>
+<p>The <code>actions-gateway</code> commands are in <code>README.md</code>, <code>docs/index.md</code>, and <code>install.md</code>, <code>upgrade.md</code> and <code>gitops.md</code> under <code>docs/operations/</code>.
+The prose beside them goes too: the sentence saying where the four digests come from, and the ones that say what changes from <code>v2.3.0</code>.
+<code>gitops.md</code> carries them as Argo CD <code>parameters</code> and as Flux <code>values</code>.
+<code>docs/oom-reporter.md</code> carries one, for the oom-reporter chart, and its sentence about charts from 2.3 on.
+The <a href="../../operations/release/#7-bump-the-pinned-release-in-the-docs">runbook step</a> asks for the deletion and lists what is left, and is itself deleted with the last one.</p>
+<p><code>make pre-tag-check</code> fails the tag while a real digest is left on any of those pages.
+It does not catch a placeholder such as <code>sha256:&lt;gmc&gt;</code>, so delete the flags instead of resetting them, which is what the runbook asked for up to <code>v2.2.0</code>.</p>
+<p><strong>Done when</strong> the install commands on those pages pass no digest, <code>make pre-tag-check</code> passes, and the runbook has no digest step.</p>
 
 
 

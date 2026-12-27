@@ -3041,7 +3041,7 @@
 <p><strong>Audience:</strong> Platform engineer</p>
 </blockquote>
 <p>This page shows how to install the Gateway Manager Controller (GMC) <strong>declaratively</strong> from a Git repository using either <a href="https://argo-cd.readthedocs.io">Argo CD</a> or <a href="https://fluxcd.io">Flux</a>, instead of running <code>helm install</code> by hand.
-It builds on the imperative <a href="../install/">install.md</a> reference — the prerequisites, the required image-digest pinning, and the healthy-install verification all apply unchanged here.</p>
+It builds on the imperative <a href="../install/">install.md</a> reference — the prerequisites, image-digest pinning, and the healthy-install verification all apply unchanged here.</p>
 <p>Two things move into Git:</p>
 <ol>
 <li><strong>The chart install</strong> — the published, cosign-signed <code>actions-gateway</code> OCI Helm chart, rendered by your GitOps controller with the four image digests pinned.</li>
@@ -3073,7 +3073,8 @@ The examples below add the controller-native guardrails anyway (<code>Prune=fals
 <hr />
 <h2 id="argo-cd">Argo CD<a class="headerlink" href="#argo-cd" title="Permanent link">&para;</a></h2>
 <p>The chart is an OCI artifact, so the Argo CD <code>Application</code> points its Helm source at the GHCR registry path.
-The four image digests in them are the ones in the <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0">release notes</a> — the chart ships <strong>no</strong> baked-in digests (an unconfigured render is rejected, fail-closed).</p>
+The four image digests in them are the ones in the <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0">release notes</a>.
+Charts from 2.3 on carry their own, so delete the four from your manifest in the change that moves to one: a digest left there keeps the old image (<a href="../upgrade/#action-required-if-your-helm-release-stores-image-digests-clear-them-once">upgrade note</a>).</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">argoproj.io/v1alpha1</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Application</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nt">metadata</span><span class="p">:</span>

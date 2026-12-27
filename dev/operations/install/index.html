@@ -3344,7 +3344,8 @@ Newer patch releases publish as <code>2.2.z</code>; pin the version you have ver
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span>--set<span class="w"> </span>proxy.image.digest<span class="o">=</span>sha256:1b3b9edd70634e652493edf89a23b07b29167509682bf9f21d02fc6be1f95bbf<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span>--set<span class="w"> </span>wrapper.image.digest<span class="o">=</span>sha256:fa326780ef30cafdee2f5c14352ae88e0dfb4b71a126fc0ae413ace7758a34c0
 </code></pre></div>
-<p>The four digests are the ones in the <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0">release notes</a> (the chart ships <strong>no</strong> baked-in digests — empty digests are the fail-closed secure default, so an unconfigured render is rejected).
+<p>The four digests are the ones in the <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0">release notes</a>.
+Charts from 2.3 on carry their own release's digests, so with those you pass none.
 Verify the chart and image signatures before installing — see <a href="../release/#3-verify-the-publish">release.md § Verify the publish</a> and <a href="../security-operations/#image-provenance-signature--sbom-verification">security-operations.md § Image provenance</a>.</p>
 <blockquote>
 <p><strong>Installing from a source checkout</strong> (dev/CI, or to install an unreleased chart) still works — substitute the local <code>charts/actions-gateway</code> path for the <code>oci://…</code> ref in any command on this page:</p>
@@ -3368,7 +3369,13 @@ This is the secure default: a digest is immutable, so neither the controller nor
 <li><strong>AGC/proxy/wrapper images — re-checked at GMC startup (second layer).</strong> Even past render, the GMC <strong>rejects floating <code>AGC_IMAGE</code> / <code>PROXY_IMAGE</code> / <code>WRAPPER_IMAGE</code> tags and crash-loops</strong> until those three images are pinned by digest.
   The worker-wrapper (Q235) is on by default — the chart always sets <code>WRAPPER_IMAGE</code>, so <code>wrapper.image.digest</code> is required like the rest.</li>
 </ul>
-<p>Pin <code>gmc.image.digest</code>, <code>agc.image.digest</code>, <code>proxy.image.digest</code>, and <code>wrapper.image.digest</code> as shown above.</p>
+<p><strong>Where the digests come from depends on the chart:</strong></p>
+<ul>
+<li><strong>A published chart from 2.3 on</strong> carries the four digests its release pushed, written in before the chart is signed, so verifying the chart's signature covers which images it runs.
+  Pass none: a digest you set replaces the chart's, and Helm keeps it in later upgrades.
+  The notes Helm prints after an install or upgrade warn of each such image, unless its <code>repository</code> is changed too.</li>
+<li><strong>A published chart older than 2.3, or a source checkout,</strong> has them empty, so set all four as shown above.</li>
+</ul>
 <p>For <strong>dev/test only</strong>, you can bypass the pin:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>helm<span class="w"> </span>install<span class="w"> </span>gag<span class="w"> </span>charts/actions-gateway<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span>--namespace<span class="w"> </span>gmc-system<span class="w"> </span>--create-namespace<span class="w"> </span><span class="se">\</span>
@@ -3376,7 +3383,8 @@ This is the secure default: a digest is immutable, so neither the controller nor
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span>--set<span class="w"> </span>gmc.image.tag<span class="o">=</span>&lt;tag&gt;<span class="w"> </span>--set<span class="w"> </span>agc.image.tag<span class="o">=</span>&lt;tag&gt;<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span>--set<span class="w"> </span>proxy.image.tag<span class="o">=</span>&lt;tag&gt;<span class="w"> </span>--set<span class="w"> </span>wrapper.image.tag<span class="o">=</span>&lt;tag&gt;
 </code></pre></div>
-<p>Do <strong>not</strong> set <code>allowFloatingImageTags=true</code> in production.</p>
+<p>A published chart's own digest does not apply to an image whose <code>tag</code> or <code>repository</code> you set this way.
+Do <strong>not</strong> set <code>allowFloatingImageTags=true</code> in production.</p>
 <h3 id="air-gapped--private-registry">Air-gapped / private registry<a class="headerlink" href="#air-gapped--private-registry" title="Permanent link">&para;</a></h3>
 <p>On a cluster that cannot pull from GHCR, relocate the images and chart to a private registry, point the chart at it, and authenticate the pulls — see <a href="../air-gapped-install/">air-gapped-install.md</a>.
 Digest pinning is preserved throughout (relocation is content-addressed).</p>
@@ -3461,7 +3469,7 @@ On startup the GMC logs <code>actions-gateway.com/v2 CRDs detected; enabling v2 
 <p>See <a href="../../getting-started/#4-create-your-gateway-and-runner-set">getting-started.md § the v2 API</a> for what v2 adds, and <a href="../../getting-started/#1-deploy-the-gmc">§1 Deploy the GMC</a> for the v2 CRD chart install and the Kubernetes version requirements.</p>
 <hr />
 <h2 id="key-values-an-operator-sets">Key values an operator sets<a class="headerlink" href="#key-values-an-operator-sets" title="Permanent link">&para;</a></h2>
-<p>The chart ships secure, HA defaults; most installs only set the four image digests.
+<p>The chart ships secure, HA defaults.
 The knobs an operator is most likely to override:</p>
 <table>
 <thead>
@@ -3474,8 +3482,8 @@ The knobs an operator is most likely to override:</p>
 <tbody>
 <tr>
 <td><code>gmc.image.digest</code> / <code>agc.image.digest</code> / <code>proxy.image.digest</code> / <code>wrapper.image.digest</code></td>
-<td><code>""</code></td>
-<td>Always — pin all four by digest. The chart refuses to render while any of the four is empty (the GMC additionally re-checks <code>agc</code>/<code>proxy</code>/<code>wrapper</code> at startup).</td>
+<td>The release's own digest; <code>""</code> in a source checkout and before 2.3</td>
+<td>Always where the default is empty, since the chart refuses to render without all four (<a href="#pin-images-by-digest">details</a>). Otherwise only to hold one image at another build.</td>
 </tr>
 <tr>
 <td><code>allowFloatingImageTags</code></td>

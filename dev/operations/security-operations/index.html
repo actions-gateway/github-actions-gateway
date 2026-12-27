@@ -4921,7 +4921,7 @@ It runs on every PR that touches a chart or the <code>Makefile</code>, again on 
 </ul>
 <blockquote>
 <p>The scan audits <em>workload posture in the generated manifests</em>.
-It does not replace pinning real image digests (<code>gmc.image.digest</code>, <code>agc.image.digest</code>, <code>proxy.image.digest</code>, <code>wrapper.image.digest</code> in <code>values.yaml</code>) at install time — see <a href="../tenant-onboarding/">tenant-onboarding.md</a> and the chart README.</p>
+It says nothing about the digests you install: a published chart from 2.3 on carries its release's four, and for an older chart or a source checkout you set <code>gmc.image.digest</code>, <code>agc.image.digest</code>, <code>proxy.image.digest</code> and <code>wrapper.image.digest</code> — see <a href="../tenant-onboarding/">tenant-onboarding.md</a> and the chart README.</p>
 </blockquote>
 <h3 id="cis-benchmark-posture--kube-bench-manual-pre-production">CIS-benchmark posture — kube-bench (manual, pre-production)<a class="headerlink" href="#cis-benchmark-posture--kube-bench-manual-pre-production" title="Permanent link">&para;</a></h3>
 <p>polaris scans our <em>manifests</em>; it cannot see how the <em>cluster itself</em> is configured (kubelet flags, API-server settings, etcd permissions, control-plane file modes).

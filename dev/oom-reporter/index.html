@@ -3223,7 +3223,8 @@ GKE Autopilot is expected to refuse the agent's host mount.</p>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span>--set<span class="w"> </span><span class="s2">"namespaces={team-a,team-b}"</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span>--set<span class="w"> </span>image.digest<span class="o">=</span>sha256:a8cf80b9ffc1b85d77150c47d25340aac8b317564e1d78979bae11f944e18b23
 </code></pre></div>
-<p>On Helm 3, write <code>--atomic</code> for <code>--rollback-on-failure</code>.
+<p>Charts from 2.3 on carry their image's digest, so with those you pass none.
+On Helm 3, write <code>--atomic</code> for <code>--rollback-on-failure</code>.
 On kind, add <code>--set agent.podsRoot=kubelet.slice/kubelet-kubepods.slice</code>, since kind's kubelet keeps its pods there rather than in <code>kubepods.slice</code>.</p>
 </li>
 <li>

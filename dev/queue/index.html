@@ -3252,12 +3252,12 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><strong>Decision:</strong> whether a withheld PR is surfaced at all, or the maintainer finds it at their own cadence.</td>
 </tr>
 <tr>
-<td><a href="Q1354/">Q1354</a></td>
-<td><a href="../operations/release/">Bake the image digests into the published chart</a></td>
-<td><code>2.3-gate</code> <code>docs</code> <code>feature</code></td>
+<td><a href="Q1547/">Q1547</a></td>
+<td><a href="../operations/release/">Delete image digests from install commands at the v2.3.0 pin bump</a></td>
+<td><code>2.3-gate</code> <code>docs</code></td>
 <td>🔲</td>
-<td>M</td>
-<td><strong>The install commands carry real digests since <code>v2.2.0</code>, written in by hand after the publish, and no per-PR gate reads them.</strong> The six …</td>
+<td>S</td>
+<td>Q1354 put the digests into the published charts; this removes the copies the docs still carry for the charts before it.</td>
 </tr>
 <tr>
 <td><a href="Q1379/">Q1379</a></td>

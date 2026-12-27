@@ -3008,7 +3008,8 @@ They are not installed by the chart.</p>
 </code></pre></div>
 <p>All four images must be <strong>pinned by digest</strong>.
 The chart refuses to render while any of the four digests (<code>gmc</code>/<code>agc</code>/<code>proxy</code>/<code>wrapper</code>) is empty, naming the one to set (the worker-wrapper image is on by default, so it is required too).
-Pin them as above, or pass <code>--set allowFloatingImageTags=true</code> for dev/test only.
+A published chart from <code>v2.3.0</code> carries its own release's four digests, so it needs none of these flags.
+For any other chart, pin them as above, or pass <code>--set allowFloatingImageTags=true</code> for dev/test only.
 See the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/charts/actions-gateway/README.md">chart README</a> for the full values reference and the cert-manager toggle.</p>
 <blockquote>
 <p><strong>Dev/CI.</strong> The Helm chart is the single install path.

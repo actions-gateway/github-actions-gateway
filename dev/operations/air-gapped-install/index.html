@@ -3117,6 +3117,7 @@ Either way the worker image is set per tenant on the <code>RunnerTemplate</code>
 See <a href="../release/#the-worker-images-wrapper-worker-build-runner-and-cache-runner">release.md § The worker images</a>.</p>
 </blockquote>
 <p>Copy the four chart-referenced image digests (<code>gmc</code>, <code>agc</code>, <code>proxy</code>, <code>wrapper</code>) from the <a href="https://github.com/actions-gateway/github-actions-gateway/releases">release notes</a> for the version you are installing; that is the count the mirror loop below uses.
+A published chart from <code>v2.3.0</code> carries the same four, so there the install in step 4 needs only the <code>repository</code> overrides.
 The worker image is the fifth row of the table above and is chosen per tenant rather than by the chart, so mirror whichever ref your tenants set.
 Throughout this guide, replace <code>registry.internal/gag</code> with your private registry path.</p>
 <hr />
@@ -3196,7 +3197,8 @@ Create a <code>kubernetes.io/dockerconfigjson</code> Secret <strong>from a crede
 <li><code>imagePullSecrets</code> is attached to the <strong>GMC pod only</strong> — that is the one workload this chart runs.</li>
 <li><code>agc.image.*</code> / <code>proxy.image.*</code> / <code>wrapper.image.*</code> set the references the GMC <strong>injects</strong> into the gateways it provisions — the AGC and proxy pods, and the wrapper init container in every worker pod; relocating the repository here is enough for the GMC to pull them from the mirror.
   Their <em>pull Secret</em> is wired separately in <a href="#5-wire-pull-secrets-for-the-runtime-workloads-agc--proxy--worker">step 5</a>.</li>
-<li>Digest pinning is unchanged — <code>gmc.image.digest</code> is still mandatory (rendering fails without it) and the GMC still rejects floating AGC/proxy/wrapper tags at startup.
+<li><strong>From <code>v2.3.0</code>, leave the four <code>digest</code> lines out.</strong> The chart carries them, and one you set stays in force over later releases' digests.</li>
+<li>Digest pinning is unchanged: rendering fails while any of the four digests is empty, and the GMC still rejects floating AGC/proxy/wrapper tags at startup.
   Do <strong>not</strong> reach for <code>allowFloatingImageTags</code>; relocation keeps the digest.</li>
 </ul>
 <blockquote>
