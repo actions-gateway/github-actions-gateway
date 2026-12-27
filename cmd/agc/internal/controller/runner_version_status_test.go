@@ -93,7 +93,7 @@ func TestRunnerSetRunnerVersionStatus(t *testing.T) {
 		meta.SetStatusCondition(&rs.Status.Conditions, metav1.Condition{
 			Type:    v2.ConditionRunnerVersionTooOld,
 			Status:  metav1.ConditionTrue,
-			Reason:  v2.ReasonVersionTooOld,
+			Reason:  v2.ReasonVersionTooOld, //nolint:staticcheck // a reason an older AGC can have left in status
 			Message: "GitHub rejected the session",
 		})
 

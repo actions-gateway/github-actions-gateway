@@ -98,17 +98,21 @@ const (
 	ReasonPodsNotStarting          = apiconditions.ReasonPodsNotStarting
 	ReasonAwaitingProbe            = apiconditions.ReasonAwaitingProbe
 	ReasonGateModeUnsupported      = apiconditions.ReasonGateModeUnsupported
-	ReasonAgentProvisioningFailed  = apiconditions.ReasonAgentProvisioningFailed
-	ReasonListenerStartFailed      = apiconditions.ReasonListenerStartFailed
-	ReasonRunnerSetsImpaired       = apiconditions.ReasonRunnerSetsImpaired
-	ReasonAllRunnerSetsHealthy     = apiconditions.ReasonAllRunnerSetsHealthy
-	ReasonRefreshStalled           = apiconditions.ReasonRefreshStalled
-	ReasonRefreshNeverSucceeded    = apiconditions.ReasonRefreshNeverSucceeded
-	ReasonRefreshCurrent           = apiconditions.ReasonRefreshCurrent
-	ReasonRefreshPending           = apiconditions.ReasonRefreshPending
-	ReasonSustainedRateLimit       = apiconditions.ReasonSustainedRateLimit
-	ReasonVersionTooOld            = apiconditions.ReasonVersionTooOld
-	ReasonVersionAccepted          = apiconditions.ReasonVersionAccepted
+	// Deprecated: nothing sets it; will be removed in v3.0.0.
+	ReasonAgentProvisioningFailed = apiconditions.ReasonAgentProvisioningFailed //nolint:staticcheck // alias of a deprecated name
+	// Deprecated: nothing sets it; will be removed in v3.0.0.
+	ReasonListenerStartFailed   = apiconditions.ReasonListenerStartFailed //nolint:staticcheck // alias of a deprecated name
+	ReasonRunnerSetsImpaired    = apiconditions.ReasonRunnerSetsImpaired
+	ReasonAllRunnerSetsHealthy  = apiconditions.ReasonAllRunnerSetsHealthy
+	ReasonRefreshStalled        = apiconditions.ReasonRefreshStalled
+	ReasonRefreshNeverSucceeded = apiconditions.ReasonRefreshNeverSucceeded
+	ReasonRefreshCurrent        = apiconditions.ReasonRefreshCurrent
+	ReasonRefreshPending        = apiconditions.ReasonRefreshPending
+	ReasonSustainedRateLimit    = apiconditions.ReasonSustainedRateLimit
+	// Deprecated: nothing sets it; will be removed in v3.0.0.
+	ReasonVersionTooOld = apiconditions.ReasonVersionTooOld //nolint:staticcheck // alias of a deprecated name
+	// Deprecated: nothing sets it; will be removed in v3.0.0.
+	ReasonVersionAccepted          = apiconditions.ReasonVersionAccepted //nolint:staticcheck // alias of a deprecated name
 	ReasonSessionUnauthorized      = apiconditions.ReasonSessionUnauthorized
 	ReasonPollingHealthy           = apiconditions.ReasonPollingHealthy
 	ReasonSessionAuthorized        = apiconditions.ReasonSessionAuthorized

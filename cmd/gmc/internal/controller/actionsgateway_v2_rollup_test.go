@@ -121,7 +121,7 @@ func TestEvalRunnerSetHealth_ListenerPushedImpairment(t *testing.T) {
 	// A too-old runner: RunnerVersionTooOld while Ready=True.
 	tooOld := boundRunnerSet("rs-old", "ns", "gw",
 		metav1.Condition{Type: gmcv2.ConditionReady, Status: metav1.ConditionTrue, Reason: gmcv2.ReasonListenerActive},
-		metav1.Condition{Type: gmcv2.ConditionRunnerVersionTooOld, Status: metav1.ConditionTrue, Reason: gmcv2.ReasonVersionTooOld},
+		metav1.Condition{Type: gmcv2.ConditionRunnerVersionTooOld, Status: metav1.ConditionTrue, Reason: gmcv2.ReasonVersionTooOld}, //nolint:staticcheck // a reason an older AGC can have left in status
 	)
 	// Rate-limited but otherwise healthy: advisory, excluded.
 	limited := boundRunnerSet("rs-limited", "ns", "gw",
