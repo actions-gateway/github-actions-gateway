@@ -96,6 +96,18 @@ No later change can make it held again:
 - **An entry that was erased** is not written back from memory, because the name was free in between.
   The AGC records only the live name again.
 
+### A running drain keeps checking its record
+
+An entry can be erased while its drain is running, by an older AGC during a rollout or by someone who can write the status.
+Admission then frees the name, and a listener that never looked again would go on taking jobs, the next tenant's included.
+
+So the draining listener reads the stored entry, not its cached copy, before each poll, before it starts a worker or cancels a run, and before it deletes the scale set.
+If the entry is gone or no longer held, or the read fails, it takes nothing more; once the entry is known to be gone it closes its session for good.
+That is one extra read for each poll.
+
+**What remains is one poll.** A job that arrives on a poll already waiting when the entry is erased is assigned to this AGC, which does not start it.
+What GitHub does with that job once the session closes is unmeasured.
+
 ### The deadline is recorded, not worked out
 
 `deadline` starts as `retiringSince` plus the timeout in effect, or as the moment of writing if that is later.
@@ -496,6 +508,8 @@ Against that:
   An install with the chart's policies off (`admissionPolicy.enabled=false`) would be open to that.
 - **The set must not own it.** [A foreground delete](#what-a-slower-delete-means-for-an-operator) would remove it while the set still drains, so the AGC has to delete it and needs that permission.
   GAG's other ConfigMaps are owned by their set.
+- **That policy would refuse a Velero restore of it**, since Velero creates objects as its own account.
+  The ConfigMap would have to be labelled out of backups, or every tenant restore would report errors.
 - **The controllers have to handle malformed content**, which the API server refuses in `status`.
 - **Admission reads one more list**, of ConfigMaps across the cluster.
   Its cost is unmeasured.
@@ -541,6 +555,7 @@ The ones easy to miss:
 - after a foreground delete of a set, its queued jobs still get workers
 - an entry that could not be written stops the AGC registering the scale set
 - an erased entry brings no old name back
+- an entry erased mid-drain: the draining listener takes no further job, starts no worker, and deletes nothing
 - a run cancelled at the deadline is not re-run by disruption recovery
 - a collision on one set of a gateway does not release another set's old name early
 - a set moved to another organization with its label unchanged keeps the old name reserved
