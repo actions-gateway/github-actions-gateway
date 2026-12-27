@@ -476,26 +476,29 @@ A ConfigMap would work, and where the ConfigMap lives matters more than its kind
 |---|---|---|---|
 | Who writes it | The AGC | The AGC | The GMC, since no AGC can write there |
 | How admission reads it | With the sets it already lists | One more uncached list on each check. The GMC may already list ConfigMaps | One read in its own namespace |
-| Who else could change it | Nobody holding only a Kubernetes `edit` role | **Anyone in the namespace who may edit ConfigMaps** | Only someone with access to the GMC's namespace |
+| Who else could change it | Anyone who can act as the AGC, which includes Kubernetes' built-in `edit` role | The same, and anyone with a narrower role that may edit ConfigMaps | Only someone with access to the GMC's namespace |
 | When the set is deleted | It goes with the set | The same, if the set owns it, as with the other three | It stays until the GMC removes it, so the set need not wait |
 | When the namespace is deleted | It goes too, and the name is freed | The same | It stays, and the GMC has to free the name |
 | After a Velero restore | Dropped | The data returns, but does not count | Outside a tenant's backup |
 | What an operator sees | A `Retiring` column in `kubectl get runnersets` | One more ConfigMap for each set, with the names as JSON inside | One ConfigMap listing every tenant's names |
 | New permissions | None to record a name | None | None for the GMC. Each AGC needs a way to learn that its name is recorded |
 
-**The weakness of a ConfigMap beside the set is who can edit it.** Kubernetes' built-in `edit` role covers ConfigMaps, and this chart gives it nothing on `RunnerSet` status.
-Someone with that role alone could:
+**Tampering barely separates `status` from a ConfigMap beside the set.** Someone who can change the record, in either place, could:
 
-- **Free a name early**, by deleting the ConfigMap, so queued jobs reach the next tenant.
+- **Free a name early**, so queued jobs reach the next tenant.
 - **Hold a name another tenant wants**, by writing an entry for it with a far-off deadline.
-  That is easier than [Q1379](../queue/Q1379.md), which takes a gateway and a `RunnerSet`.
+  Whoever fixes [Q1379](../queue/Q1379.md), which is about holding names this way through a `RunnerSet`, has to cover this too.
 - **Revive a lapsed entry**, so the AGC acts on a scale set the next tenant uses.
 
-An admission policy that lets only the AGC and the GMC write these ConfigMaps would close all three, except where the chart's policies are turned off.
-The three ledgers there today carry a smaller version of this risk, which stays inside [what the tenant's own GitHub App can reach](../design/05-security.md#recovery-state-in-the-tenant-namespace-is-trusted-on-read).
+Kubernetes' built-in `edit` role can do this in both places.
+It covers ConfigMaps directly, and it [can run a pod as any service account in the namespace](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#user-facing-roles), the AGC's included, which may write `RunnerSet` status.
+The difference is a narrower custom role, one that may edit ConfigMaps but not run pods, read Secrets or act as a service account.
+It can change the ConfigMap and not `status`.
+An admission policy that lets only the AGC and the GMC write these ConfigMaps would stop that role, and nothing stronger.
 
-**It has two points in its favour.** It keeps to [the API rule](#why-status-given-the-rule-against-it) that `status` breaks.
+**A ConfigMap beside the set has two points in its favour.** It keeps to [the API rule](#why-status-given-the-rule-against-it) that `status` breaks.
 The GMC may already write it, so choosing it would remove one of the two grants [asked for above](#what-the-gmc-is-newly-allowed-to-write), leaving the one for the finalizer.
+That also gives up a limit: a policy can check that one `status` field only moves earlier, and cannot sensibly check a time inside JSON.
 
 **A ConfigMap in the GMC's namespace is the safest from tampering and the most work.** An AGC must know its name is recorded before it registers a scale set, so it would have to wait for the GMC and hear back through `status` or a new permission.
 A new set could then not start while the GMC is down.
@@ -510,8 +513,8 @@ A restored ConfigMap names a gateway and a set by [UIDs that no longer exist](..
 A live name is recorded again in every case.
 No restore was tried.
 
-**Proposed: status.** It is the only one that needs neither a new admission policy nor a conversation between the two controllers, and it shows up where an operator already looks.
-If breaking the API rule is the greater worry, the next choice is a ConfigMap beside the set together with that policy.
+**Proposed: status, by a small margin over a ConfigMap beside the set.** Admission already reads it, it adds no object to look after, and an operator sees it in `kubectl get runnersets`.
+The ConfigMap is a sound choice too, and the better one if keeping to the API rule matters more than those three.
 
 #### Is there only one reader and one writer?
 
@@ -528,7 +531,7 @@ So with option C alone the AGC is the only writer, and the GMC only reads.
 
 **What the missing split costs is small, because nothing in the record is a request.** Everything an operator asks for, the label, the timeout and the action at the deadline, is already in `RunnerSet.spec`.
 The record holds only what the controllers did and when, so a ConfigMap would not mix the two.
-The split also gives `status` its own write permission, and losing that is the real cost: it is the tampering problem above.
+The split also gives `status` its own write permission, which keeps out only the narrower role described above.
 
 **A second writer needs care in either place.** Kubernetes refuses an update made from an out-of-date copy, so neither writer can silently overwrite the other if both read the record again and change only their own fields.
 The AGC's existing ledger code would not do: `Save` ([`scaleset_guards.go`](../../cmd/agc/internal/controller/scaleset_guards.go)) replaces the whole content from memory, so it would erase a time the GMC had written.
@@ -541,7 +544,6 @@ The GMC could be the only writer, and the only reader:
   Those messages need a place of their own, most likely `RunnerSet.status`, so the ledger gets simpler and the two controllers get a protocol between them.
 
 This test does not rule out a ConfigMap beside the set, least of all with option C alone.
-Who else can edit it stays the reason to prefer `status`.
 
 ## The build
 
