@@ -5392,8 +5392,9 @@ A later release, no earlier than `v2.4.0`, will reject the value instead, so cor
 The GMC stops at that step, so the objects it applies afterwards are missing or stale too:
 
 - **A new pool** gets no HPA, no PodDisruptionBudget and, where the GMC manages one, no ServiceMonitor.
-- **A pool that already had an HPA** keeps it at the last valid target.
-- **In both cases,** changes to the PodDisruptionBudget, the ServiceMonitor and cross-namespace sharing objects are not applied until the target is fixed.
+- **A pool that already had an HPA** keeps it unchanged, so edits to `minReplicas` and `maxReplicas` do not reach it either.
+- **A gateway in another namespace that starts using the pool** stays `Degraded` with reason `ProxyShareNotGranted`, even though the pool grants its namespace, and its Actions Gateway Controller (AGC) is not provisioned.
+- **In every case,** changes to the PodDisruptionBudget, the ServiceMonitor and cross-namespace sharing objects are not applied until the target is fixed.
   The Deployment, the Service and the network policies, including the FQDN egress policy, are still applied.
 
 **Resolution.** Set a target of 1 or higher, or remove the field to get the default of 60:
