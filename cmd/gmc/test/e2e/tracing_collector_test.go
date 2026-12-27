@@ -157,6 +157,8 @@ spec:
 		utils.WaitForDeploymentReady(tenantNS, agcDeploy, 5*time.Minute)
 
 		pf = startFakegithubPortForward(20390)
+		// A Ready AGC has not yet registered its scale set, and an enqueue before that is a 404.
+		waitForScaleSetSession(label)
 	})
 
 	AfterEach(func() {
