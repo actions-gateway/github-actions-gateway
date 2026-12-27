@@ -3,6 +3,7 @@
 **Status:** designed, not built.
 [Q1344](../queue/Q1344.md) builds it for `v2.3.0`.
 The [24-hour deadline and the choice of action at it](#a-deadline-ends-a-drain-that-cannot-finish) were decided on 2026-12-27.
+[Two choices](#two-choices-wait-for-the-maintainer) wait for the maintainer.
 Statements about GAG's code were read at `c328e71ab` on 2026-12-27.
 Statements about GitHub cite a measurement or say there is none.
 
@@ -17,7 +18,7 @@ A set gives up a name when its first `runnerLabel` changes or when the `RunnerSe
 | Question | Answer |
 |---|---|
 | Where does the claim live? | In `RunnerSet.status`, written before the scale set is registered, so a rename never opens a gap. On a delete, the finalizer keeps the object and its claim. |
-| What says the queue is empty? | Two zero readings of GitHub's queued and assigned counts, with one unanswered poll between them that offered a free slot. |
+| What says the queue is empty? | Two zero readings of GitHub's queued and assigned counts, with one unanswered poll between them that offered a free slot, and no re-run of the old name's jobs waiting in the AGC. |
 | What ends a drain that cannot finish? | A deadline, 24 hours by default. The AGC then deletes the scale set, frees the name and reports the jobs left behind. A set can ask for those jobs to be cancelled first. |
 | What if GitHub never answers the delete? | The AGC retries for 10 minutes past the deadline and then releases. If no AGC is running, the Gateway Manager Controller (GMC) releases the finalizer. |
 | What about a rename back, an upgrade or a rollback? | A name its own gateway wants again stops retiring and keeps its scale set. A rollback falls back to today's behaviour. |
@@ -35,7 +36,7 @@ A set gives up a name when its first `runnerLabel` changes or when the `RunnerSe
 
 ## The claim is recorded in status before it is needed
 
-`RunnerSet.status` gains one optional list, keyed by `name`:
+`RunnerSet.status` gains one optional list, keyed by `name` and `gitHubURL` together:
 
 ```yaml
 status:
@@ -49,24 +50,29 @@ status:
       retiringSince: "2026-12-27T20:26:00Z"
 ```
 
-The AGC writes `name` and `gitHubURL` **before** it registers a scale set, and `id` once it has opened a session on it.
+The AGC writes `name` and `gitHubURL` **before** it registers a scale set, and `id` as soon as GitHub has returned it, before opening a session.
 The old name is therefore already recorded when an operator edits the label, and stays claimed whether or not an AGC or GMC is running at that moment.
 Recording it in reaction to the rename would leave a gap between the stored edit and the AGC's next write.
 
-An entry whose name is not the set's first label is retiring.
+An entry is retiring when its name is not the set's first label, or its GitHub scope is not that of the set's gateway.
+The second half covers a set that keeps its label and moves to a gateway on another organization, and a gateway deleted and re-created with another `gitHubURL`.
+Scopes are compared the way admission compares them (`GitHubScope`), so a different spelling of one URL retires nothing.
+While the gateway is not stored, only the name is compared, and an entry already marked `retiringSince` stays retiring.
 That is derived from the spec on every reconcile, so a restart needs no other state.
 `retiringSince` only starts the clock.
 On a delete, every entry is retiring and the clock starts at `deletionTimestamp`.
 
 ### What admission does with an entry
 
-`scalesetscope.Of` adds one claim per entry, scoped by the entry's own `gitHubURL`, so the name stays claimed after the gateway is deleted.
-Three rules differ from a claim in the spec:
+`scalesetscope.Of` adds one claim per entry, scoped by the entry's own `gitHubURL`, so a retiring name stays claimed after the gateway is deleted.
+The live name does not: it is freed with its gateway, as it is today.
+Four rules differ from a claim in the spec:
 
 - **It refuses only a write that newly takes the name.** An update that keeps its label and gateway ignores retiring claims, so an entry cannot freeze another tenant's existing set.
 - **It does not refuse the same gateway.** A set may take a name that another set of its gateway is retiring, or that a set of its gateway being deleted still holds.
   [Handing a name over](#a-name-its-own-gateway-wants-again-stops-retiring) covers what follows.
 - **It does not raise `ScaleSetNameCollision`.** A retiring claim ends without anyone acting on it.
+- **It lapses 15 minutes after its deadline.** Admission then ignores it, so a claim ends even if nothing is running to remove it.
 
 The refusal says the name is being retired and when the deadline falls.
 It withholds a holder in another namespace, as [the existing message does](../../cmd/gmc/internal/webhook/v2/scaleset_scope.go).
@@ -75,7 +81,8 @@ It withholds a holder in another namespace, as [the existing message does](../..
 
 [api-review.md](../development/api-review.md#status-reports-it-does-not-control) says never to rest a spec decision on a value only status carries, because status can be lost.
 This is a deliberate exception, for two reasons.
-Nothing else can hold the value: GitHub does not say which `RunnerSet` created a scale set.
+Nothing GAG reads elsewhere holds the value: the scale-set fields it decodes ([`types.go`](../../scaleset/types.go)) name no owner.
+Whether GitHub returns more than that is unmeasured.
 And losing it fails to today's behaviour, where the name is freed and the scale set is left behind, so a loss costs the improvement and nothing else.
 
 | Alternative | Why not |
@@ -94,6 +101,7 @@ The queue is empty when all of these hold, in order:
 2. A poll sent after it, offering at least one free slot, comes back with no message.
 3. A second refresh, at least 60 seconds after the first, reads zero for both again.
 4. The listener holds no deferred job and no message waiting on a job.
+5. The failure ledger holds no re-run for the old name, waiting or being recovered.
 
 Any other answer starts again at step 1.
 
@@ -103,7 +111,17 @@ The behaviour of a free slot is measured: with two jobs queued, a poll offering 
 A poll that offers a slot and gets nothing is therefore evidence of an empty queue even if the count turns out to mean something else.
 
 The poll waits for the first zero reading so that a set with no room does not claim a job it cannot run.
-A claimed job reads as assigned and is out of reach of [GitHub's queue timeout](../why-gag.md).
+A claimed job would then sit assigned to a set that cannot start it.
+
+### A re-run waiting in the AGC counts as queued
+
+When a worker is lost, the AGC can wait up to 24 hours for the run to conclude, or longer for capacity, before it re-runs the job (`pendingRerunMaxWait`, [`pending_rerun.go`](../../cmd/agc/internal/provisioner/pending_rerun.go)).
+GitHub counts nothing for that job meanwhile, so without condition 5 the AGC could release the name and then queue a job onto it.
+
+- Each ledger entry records the scale-set name its job ran under.
+  One written by an older AGC has none, and holds every name its set is retiring.
+- At the deadline the AGC drops the old name's entries, and an Event names each run so that someone can re-run it.
+- Once a name is released, a worker of that name lost later is not re-run either.
 
 Two things this signal cannot see:
 
@@ -114,7 +132,7 @@ Two things this signal cannot see:
 ## The old name keeps its own listener while it drains
 
 After a rename, one `RunnerSet` has two listeners: the live one, and one that drains the old name.
-Today everything about a listener is keyed by `RunnerSet`, so four things have to be split:
+Today everything about a listener is keyed by `RunnerSet`, so five things have to be split:
 
 - **Saved job state.** Each listener replaces the whole of `guards.json` in the set's guard ConfigMap, so two would erase each other.
   On a rename the AGC stops the old listener, moves that content to a key named for the old scale set and clears `guards.json` in one update, and then starts both.
@@ -124,6 +142,8 @@ Today everything about a listener is keyed by `RunnerSet`, so four things have t
   The old queue is finite and holds up the name, so it goes first.
 - **Conditions and gauges.** A listener publishes a healthy baseline when it starts, which would overwrite the live listener's state.
   The draining one reports through the [retirement signals](#what-an-operator-sees) only.
+- **Runner records.** The worker reaper removes a runner's record at GitHub only if the one listener it knows created the name (`deregisterScaleSetRunner`).
+  It has to try both, or the old name's workers are never deregistered.
 - **Shutdown.** The drain on SIGTERM has to stop both, inside the same 60-second grace period.
   It never waits for a queue to empty: the next AGC reads the entry and continues.
 
@@ -134,35 +154,43 @@ If its template or proxy is gone, the listener advertises no capacity: an empty 
 ## The AGC deletes only a scale set it holds the session on
 
 The AGC finds the scale set by the recorded `id`, checks that its name still matches, and deletes it by that `id` while its own session is open.
-A 404 counts as deleted.
 It then removes the entry or the finalizer.
-A crash between those two steps repeats the delete, gets the 404, and finishes.
+A crash between those two steps repeats the delete.
+What GitHub answers to a repeated delete by `id` is unmeasured, so the AGC looks the name up, and no scale set by that name counts as deleted.
+Investigation J measured that lookup coming back empty right after a delete.
 
-An entry with no `id` is released with no delete, because this set never served that name.
+An entry with no `id` is released with no delete.
+The AGC never learned which scale set it made, and one may exist if it stopped between creating it and recording it, so the Event says to check.
 
 The session is what stops the AGC deleting a scale set someone else is using, such as Actions Runner Controller (ARC), a GAG install in another cluster, or a tenant in a collision that predates the admission guard.
 If the session is refused with a 409, the AGC retries until the deadline and then releases without deleting.
 It does not give up earlier, because a session leaked by a hard-killed AGC looks the same and how long GitHub keeps one is unmeasured.
-When the gateway already reports `ScaleSetNameCollision=True`, it releases at once without deleting.
+
+**While the gateway reports `ScaleSetNameCollision=True`, the AGC still drains but does not delete, and treats `Cancel` as `Release`.** The scale set may be another tenant's too, and so may the jobs on it.
+The condition covers every set of the gateway and does not say in a machine-readable way which name is shared, so a drain beside an unrelated collision also ends without a delete.
+That leaves an empty scale set for the operator step, and never releases a name early.
 
 **The listener must also survive losing its scale set.** On a 404 it re-creates the session on the `id` it started with, and retries that for as long as it runs (`handlePollError`).
 If the scale set itself is gone, no retry can succeed.
 It has to look the name up again and create the scale set if it is missing.
 This lands first, because it bounds the damage of every wrong delete, an operator's included.
+It is for the live listener only: to a draining one, a missing scale set means the work is done.
 
 ## A deadline ends a drain that cannot finish
 
 A drain fails to finish in two ways.
 A queued job may be one nothing can run, because its template is gone or the quota is zero.
-Or workflows may still name the old label, so new jobs keep arriving, and GitHub offers no way to stop them.
+Or workflows may still name the old label, so new jobs keep arriving.
+The AGC knows no call that stops them.
+A runner group that does not admit the repository did keep a job from being routed ([Investigation E](archive/q264-scale-set-protocol-phases.md)), but groups apply only to organization-wide sets, and moving a scale set with jobs already queued is unmeasured.
 
 `RunnerSet.spec` gains an optional `scaleSetDrainTimeout`, a duration.
 Unset means 24 hours, applied in the controller so that it can change later.
 `"0s"` means do not wait.
 It can be changed while a drain runs, on a set that is already `Terminating` too.
 
-Why 24 hours: GitHub ends a job queued for that long, by [the limit why-gag.md cites](../why-gag.md), so whatever was queued at the rename should have run or ended.
-**That limit is not measured here for scale sets.** It is also above the 12-hour default of `maxWorkerLifetime`, so a job running at the rename can finish.
+Why 24 hours: GitHub documents [24 hours as the longest a job can stay queued](https://docs.github.com/en/actions/reference/limits) for self-hosted runners, so whatever was queued at the rename should have run or ended.
+**That page does not mention scale sets, and the limit is not measured here for them.** It is also above the 12-hour default of `maxWorkerLifetime`, so a job running at the rename can finish.
 
 ### The set says what happens at the deadline
 
@@ -236,12 +264,27 @@ When no AGC runs, the GMC removes the finalizer from a `RunnerSet` that is being
 
 This also fixes the namespace that hangs today.
 The scale set stays at GitHub in all three cases, so the GMC logs its name and counts it, and [the operator step](../operations/security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) still applies.
-The claim cannot outlive the object that holds it.
 
-The GMC only reads `RunnerSet`s today and needs `patch` on them.
-That grants nothing it could not already reach: it may bind `agc-tenant-role`, which can update them, to a service account in any tenant namespace.
+### A renamed set with no AGC still gives its old name up
 
-**Deleting a gateway does not wait for a drain.** It kills running jobs today, and the GMC holds the AGC for at most 90 seconds while that happens.
+A set that was renamed is not being deleted, so none of those cases reach it.
+Its claim [lapses at admission](#what-admission-does-with-an-entry) 15 minutes after the deadline, which needs a start time.
+The AGC writes `retiringSince`, and if it has not done so within five minutes of the GMC seeing the entry retire, the GMC writes it.
+The scale set stays at GitHub.
+An AGC that comes back after that removes the entry and deletes nothing, because the name may be another tenant's by then.
+
+### What the GMC is newly allowed to write
+
+The GMC only reads `RunnerSet`s today.
+It needs `patch` on them for the finalizer, and on `runnersets/status` for the start time.
+Both are cluster-wide grants, and `tenant-resource-guard` narrows them: it already refuses a GMC write to a `RunnerSet` outside a namespace marked as a tenant.
+The build adds `runnersets/status` to that policy, and a rule that the GMC may change nothing else on a `RunnerSet`.
+Inside a tenant namespace this adds no reach, because the GMC may already bind `agc-tenant-role`, which can update them, to a service account there.
+A set stuck in a namespace that has lost its marker still has to be cleared by hand.
+
+### Deleting a gateway does not wait for a drain
+
+It kills running jobs today, and the GMC holds the AGC for at most 90 seconds while that happens.
 For a set also being deleted, the AGC tries the scale-set delete once inside that time and releases.
 The GMC's hold has to wait for those finalizers as well as for worker pods.
 A set that is not being deleted keeps its entries, and re-applying the gateway resumes any drain with its clock still running.
@@ -264,7 +307,7 @@ A set in another gateway is refused even in the same namespace, because a differ
 | Event | Result |
 |---|---|
 | Upgrade | The new AGC records the live name on its first reconcile. A name given up before the upgrade was never recorded and still needs the operator step. |
-| New controllers on the old CRDs | The API server drops the unknown field. The AGC sees its write come back without the entry and handles a rename as today. A delete still drains, on the default deadline, because its claim is in the spec. |
+| New controllers on the old CRDs | The API server drops the unknown field. The AGC sees its write come back without the entry and handles a rename as today. A delete still drains, on the default deadline, because its claim is in the spec. If the AGC restarts during it, the `id` is lost and the set is released with no delete. |
 | New GMC, old AGC | A delete releases at once, as today. The new GMC rules never fire early. |
 | AGC rollback mid-drain | The old AGC does not know the field and its next status write erases it. A set being deleted is released at once. The old scale set stays, and the operator step applies. |
 | GMC rollback mid-drain | Admission frees a renamed set's old name early. The AGC still drains and deletes. |
@@ -286,6 +329,8 @@ An alert on any outcome other than `drained`, `cancelled` or `handed_over` finds
 
 - **A set moved to a gateway on another org or repository** leaves its old scale set behind too, and the new gateway's credentials may not reach it.
   The entry holds the old name until the deadline, then releases it with an Event that points at the operator step.
+- **A gateway deleted while its sets remain** frees their live names at once, with any jobs still queued on them.
+  That is today's behaviour, unchanged.
 - **A name freed by any path other than `drained` or `cancelled`** can still pass on its queue.
 - **A job queued after the delete** goes to whoever claims the label next, as any job does.
 - **Moving an unpinned adoption into the default runner group** stays ruled out, for the reason in [05-security.md](../design/05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name).
@@ -301,10 +346,20 @@ It is [credential-gated](../development/testing.md) and needs the maintainer's g
 | With a job queued and capacity zero, does a session refresh report `totalAvailableJobs` above zero? | The poll alone decides, and a set with no room may claim one job it cannot run |
 | Does GitHub refuse a second session while the first is open? The repository asserts it from upstream behaviour and has [not measured it](../design/05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name) | Holding the session no longer proves nobody else is serving. The zero counts and the re-creating listener are what remain |
 | Does GitHub accept a delete while the caller's session is open? Investigation J deleted with none | The AGC closes the session and deletes at once, leaving a moment in which another client could adopt |
+| Does a second delete of the same `id` return 404? | Nothing changes: the lookup by name decides |
 | What happens to a running job when its scale set is deleted at the deadline? | If GitHub ends the job, the deadline has to say so |
 
 GitHub Enterprise Server offers queued jobs for claiming instead of assigning them.
 Every reading above is unmeasured there.
+
+## Two choices wait for the maintainer
+
+Both are proposed here and neither is needed before the third build step.
+
+| Choice | Proposed | If not |
+|---|---|---|
+| Rest the claim on `status`, against [the API rule](#why-status-given-the-rule-against-it) | Yes | A cluster-scoped claim kind, with its own CRD, grants and cleanup |
+| Give the GMC `patch` on `RunnerSet`s and their status, [narrowed by policy](#what-the-gmc-is-newly-allowed-to-write) | Yes | A deleted set with no AGC stays `Terminating` until cleared by hand, as today, and a set renamed with no AGC holds its old name until an AGC returns |
 
 ## The build
 
@@ -313,7 +368,7 @@ Each step can merge on its own, and nothing is deleted before the last.
 1. The listener re-creates a scale set that has gone missing.
 2. The probe arm, and its readings recorded here.
 3. The status list, written by the AGC, and the admission claims that read it.
-4. The GMC's finalizer release, with its `patch` grant in both role files.
+4. The GMC's finalizer release and start time, with its two `patch` grants in both role files and the narrowed guard policy.
 5. The draining listener, the empty-queue signal, the two spec fields, and the delete.
    `Cancel` can follow separately.
 
@@ -326,6 +381,10 @@ The ones easy to miss:
 - a rename back during the delete call ends with a working listener
 - a namespace deleted with no AGC running finishes
 - a run cancelled at the deadline is not re-run by disruption recovery
+- a collision on one set of a gateway does not release another set's old name early
+- a set moved to another organization with its label unchanged keeps the old claim
+- a set renamed while no AGC runs gives its old name up after the deadline
+- a waiting re-run holds the name, and none is made after the release
 
 ### Docs that change with the build
 
