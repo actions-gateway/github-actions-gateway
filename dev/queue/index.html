@@ -4996,20 +4996,20 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><code>TestGMC_NamespacePSAGuard_PinsStampToDerivedProfile</code> fails whenever it is the first test in the process to install the policy, so <code>RUN=</code> …</td>
 </tr>
 <tr>
-<td><a href="Q1509/">Q1509</a></td>
-<td>EgressProxy admits a targetCPUUtilizationPercentage of 0</td>
-<td><code>bug</code></td>
-<td>🔲</td>
-<td>S</td>
-<td><code>spec.autoscaling.targetCPUUtilizationPercentage</code> on an <code>EgressProxy</code> carries a default of 60 and no bounds, so the API server admits <code>0</code> …</td>
-</tr>
-<tr>
 <td><a href="Q1512/">Q1512</a></td>
 <td>upgrade.md says kubectl delete pod skips the grace period</td>
 <td><code>docs</code></td>
 <td>🔲</td>
 <td>S</td>
 <td>The AGC rollout guidance in <a href="../operations/upgrade/">upgrade.md</a> tells an operator not to use <code>kubectl delete pod</code> because "it sends …</td>
+</tr>
+<tr>
+<td><a href="Q1526/">Q1526</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/api/v2/egressproxy_types.go">EgressProxy should reject a managed CPU target below 1</a></td>
+<td><code>bug</code></td>
+<td>💤</td>
+<td>S</td>
+<td><strong>Event:</strong> <code>v2.3.0</code> ships with the warning, and the release after it opens for scoping.</td>
 </tr>
 <tr>
 <td><a href="Q1507/">Q1507</a></td>

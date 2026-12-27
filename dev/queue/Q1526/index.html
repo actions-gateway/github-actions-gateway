@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1509/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1526/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>EgressProxy admits a targetCPUUtilizationPercentage of 0 - GitHub Actions Gateway</title>
+        <title>EgressProxy should reject a managed CPU target below 1 - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#egressproxy-admits-a-targetcpuutilizationpercentage-of-0" class="md-skip">
+        <a href="#egressproxy-should-reject-a-managed-cpu-target-below-1" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              EgressProxy admits a targetCPUUtilizationPercentage of 0
+              EgressProxy should reject a managed CPU target below 1
             
           </span>
         </div>
@@ -2779,14 +2779,23 @@
   
 
 
-<h1 id="egressproxy-admits-a-targetcpuutilizationpercentage-of-0">EgressProxy admits a targetCPUUtilizationPercentage of 0<a class="headerlink" href="#egressproxy-admits-a-targetcpuutilizationpercentage-of-0" title="Permanent link">&para;</a></h1>
-<p><code>spec.autoscaling.targetCPUUtilizationPercentage</code> on an <code>EgressProxy</code> carries a default of 60 and no bounds, so the API server admits <code>0</code>, a negative number, or <code>500</code>.
-Read 2026-12-25 at <code>610c8dd9b</code>: the field in <code>api/v2/egressproxy_types.go</code> has <code>+kubebuilder:default=60</code> alone, while <code>minReplicas</code> and <code>maxReplicas</code> beside it both carry <code>Minimum=1</code> and <code>Maximum=100</code>.</p>
-<p><strong>Not run against a cluster.</strong> A HorizontalPodAutoscaler (HPA) rejects a CPU target below 1, so the expected result is an <code>EgressProxy</code> that is admitted and then goes Degraded when the Gateway Manager Controller (GMC) fails to apply its HPA.
-Confirm that in envtest before fixing, and check whether a webhook already refuses the value: a grep of the webhook package for the field name found nothing, which is not the same as reading the validator.</p>
-<p>The fix is two markers and a regenerated CRD, which makes it an admission tightening.
-Read <a href="../../development/api-review/">api-review.md</a> for whether a stored object holding an out-of-range value blocks the change.
-Found by the 2026-12-24 Kubernetes-conventions audit.</p>
+<h1 id="egressproxy-should-reject-a-managed-cpu-target-below-1">EgressProxy should reject a managed CPU target below 1<a class="headerlink" href="#egressproxy-should-reject-a-managed-cpu-target-below-1" title="Permanent link">&para;</a></h1>
+<p><strong>Event:</strong> <code>v2.3.0</code> ships with the warning, and the release after it opens for scoping.</p>
+<p><code>spec.targetCPUUtilizationPercentage</code> below 1 is admitted with a warning (Q1509), and a pool with <code>managedAutoscaling: true</code> then goes Degraded because the API server refuses its HorizontalPodAutoscaler (HPA).
+The rejection targets <code>v2.4.0</code>: the warning tells operators to expect it no earlier than that.</p>
+<p>Tightening validation is <a href="../../development/api-review/#is-this-change-breaking">breaking</a>, so this is an exception, which the maintainer approved on 2026-12-26 for pools whose HPA apply already fails.
+That page has no such exception yet.
+Proposed sentence, for the maintainer to review with the rejection: "A tightening may ship in a minor when it refuses only objects whose reconcile already fails, passes an unchanged stored value, and follows a release that warned about it."</p>
+<p>Measured 2026-12-26 in envtest 1.35.0 at <code>9539dd317</code>:</p>
+<ul>
+<li><code>0</code> and <code>-1</code> go Degraded with <code>averageUtilization: Invalid value: 0: must be greater than 0</code>.</li>
+<li><code>101</code>, <code>500</code> and <code>2147483647</code> reconcile, so the rule needs no <code>Maximum</code>.</li>
+<li><code>0</code> with <code>managedAutoscaling: false</code> reconciles, because the field is then unused.
+  A plain <code>Minimum=1</code> would refuse creating that pool.</li>
+</ul>
+<p>The shape that refuses only failing pools is a CEL rule on the spec: the target is at least 1 unless <code>managedAutoscaling</code> is false, with an <code>oldSelf</code> clause that passes an unchanged stored value.
+In the same run, with that rule patched into the CRD, a stored <code>0</code> still took an unrelated edit, a server-side re-apply and a status write, while creating a managed <code>0</code>, changing it to <code>-1</code>, and turning <code>managedAutoscaling</code> on over a stored <code>0</code> were refused.</p>
+<p>When it lands, remove <code>targetCPUWarnings</code> from the GMC webhook, add an upgrade note and a release note, and turn the <a href="../../operations/troubleshooting/#egressproxy-degraded-cpu-target-below-1">runbook</a> into one for the rejection.</p>
 
 
 

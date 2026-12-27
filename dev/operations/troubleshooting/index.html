@@ -3966,6 +3966,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#egressproxy-degraded-cpu-target-below-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EgressProxy Degraded: CPU Target Below 1
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#proxy-pool-never-scales-out" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5630,6 +5641,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#egressproxy-degraded-cpu-target-below-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EgressProxy Degraded: CPU Target Below 1
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#proxy-pool-never-scales-out" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5787,6 +5809,7 @@ The recommended <code>app.kubernetes.io/name</code> label is <code>actions-gatew
 <li><a href="#prometheus-not-scraping-proxy-or-agc-metrics">Prometheus Not Scraping Proxy or AGC Metrics</a></li>
 <li><a href="#proxy-replica-stuck-pending-after-enabling-ha-defaults">Proxy Replica Stuck Pending After Enabling HA Defaults</a></li>
 <li><a href="#node-drain-and-a-one-replica-proxy-pool">Node Drain and a One-Replica Proxy Pool</a></li>
+<li><a href="#egressproxy-degraded-cpu-target-below-1">EgressProxy Degraded: CPU Target Below 1</a></li>
 <li><a href="#proxy-pool-never-scales-out">Proxy Pool Never Scales Out</a></li>
 </ul>
 <h2 id="how-to-validate-a-fresh-deployment">How to Validate a Fresh Deployment<a class="headerlink" href="#how-to-validate-a-fresh-deployment" title="Permanent link">&para;</a></h2>
@@ -10502,6 +10525,34 @@ It now requires that only while the pool has two or more replicas, and allows a 
 <p>A pool of two or more still blocks a drain while only one of its replicas is ready, which is the budget doing its job.
 If that lasts, a replica is probably stuck <a href="#proxy-replica-stuck-pending-after-enabling-ha-defaults"><code>Pending</code></a>.</p>
 <hr />
+<h2 id="egressproxy-degraded-cpu-target-below-1">EgressProxy Degraded: CPU Target Below 1<a class="headerlink" href="#egressproxy-degraded-cpu-target-below-1" title="Permanent link">&para;</a></h2>
+<p><strong>Symptom.</strong> An <code>EgressProxy</code> reports <code>Degraded=True</code> with reason <code>ProvisioningFailed</code> and this message:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-213-1" name="__codelineno-213-1" href="#__codelineno-213-1"></a>reconcile proxy HPA: HorizontalPodAutoscaler.autoscaling "&lt;name&gt;-proxy" is invalid: spec.metrics[0].resource.target.averageUtilization: Invalid value: 0: must be greater than 0
+</code></pre></div>
+<p>After <code>v2.2.0</code>, applying the object also prints a warning, and the apply still succeeds:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-214-1" name="__codelineno-214-1" href="#__codelineno-214-1"></a>Warning: spec.targetCPUUtilizationPercentage: 0 is below 1, the lowest target a HorizontalPodAutoscaler accepts, so the GMC cannot apply this pool's autoscaler and the EgressProxy goes Degraded. A later release, no earlier than v2.4.0, will reject this value. Set it to 1 or higher, or set spec.managedAutoscaling: false to bring your own autoscaler
+</code></pre></div>
+<p>A GitOps tool may not show the warning, so check the condition too.
+A later release, no earlier than <code>v2.4.0</code>, will reject the value instead, so correct it before then.</p>
+<p><strong>Cause.</strong> <code>spec.targetCPUUtilizationPercentage</code> is <code>0</code> or negative, and the API server refuses a HorizontalPodAutoscaler (HPA) with that target.
+The GMC stops at that step, so the objects it applies afterwards are missing or stale too:</p>
+<ul>
+<li><strong>A new pool</strong> gets no HPA and no PodDisruptionBudget.
+  With <code>egressPolicyMode: FQDN</code> it also gets no policy admitting GitHub, so its runners cannot reach GitHub.</li>
+<li><strong>A pool that already had an HPA</strong> keeps it at the last valid target.</li>
+<li><strong>In both cases,</strong> changes to the FQDN egress policy, the ServiceMonitor and cross-namespace sharing objects are not applied until the target is fixed.</li>
+</ul>
+<p><strong>Resolution.</strong> Set a target of 1 or higher, or remove the field to get the default of 60:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-215-1" name="__codelineno-215-1" href="#__codelineno-215-1"></a>kubectl<span class="w"> </span>patch<span class="w"> </span>egressproxy<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>&lt;name&gt;<span class="w"> </span>--type<span class="w"> </span>merge<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-215-2" name="__codelineno-215-2" href="#__codelineno-215-2"></a><span class="w">  </span>-p<span class="w"> </span><span class="s1">'{"spec":{"targetCPUUtilizationPercentage":60}}'</span>
+</code></pre></div>
+<p>The target is a percentage of the pods' CPU request, so a value above 100 is valid.
+To stop the GMC managing an HPA at all, set <code>spec.managedAutoscaling: false</code>; the target is then unused, and <code>0</code> draws no warning.</p>
+<p>To find every affected pool:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-216-1" name="__codelineno-216-1" href="#__codelineno-216-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>egressproxies.actions-gateway.com<span class="w"> </span>-A<span class="w"> </span>-o<span class="w"> </span>json<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-216-2" name="__codelineno-216-2" href="#__codelineno-216-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.items[] | select(.spec.managedAutoscaling != false and .spec.targetCPUUtilizationPercentage &lt; 1) | "\(.metadata.namespace)/\(.metadata.name)"'</span>
+</code></pre></div>
+<hr />
 <h2 id="proxy-pool-never-scales-out">Proxy Pool Never Scales Out<a class="headerlink" href="#proxy-pool-never-scales-out" title="Permanent link">&para;</a></h2>
 <p><strong>Symptom.</strong> Under load the proxy pool sits at <code>minReplicas</code> no matter what the HorizontalPodAutoscaler (HPA) wants.
 <code>kubectl get hpa -n &lt;tenant-namespace&gt;</code> shows a <code>TARGETS</code> percentage well above the target and <code>REPLICAS</code> climbing, while <code>kubectl get deploy</code> keeps reporting <code>minReplicas</code>.
@@ -10538,8 +10589,8 @@ On a fixed GMC, <code>.spec.replicas</code> belongs to the HPA; the reconciler o
 <li>
 <p><strong>Raising the <code>EgressProxy</code>'s <code>spec.minReplicas</code> no longer bumps the Deployment directly.</strong> The GMC raises the HPA's <code>minReplicas</code>, and the HPA scales the pool.
   That needs a working metrics pipeline — check <code>ScalingActive=True</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-213-1" name="__codelineno-213-1" href="#__codelineno-213-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>hpa<span class="w"> </span>&lt;proxy&gt;<span class="w"> </span>-n<span class="w"> </span>&lt;tenant-namespace&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-213-2" name="__codelineno-213-2" href="#__codelineno-213-2"></a><span class="w">  </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.status.conditions[?(@.type=="ScalingActive")].status}{"\n"}'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-217-1" name="__codelineno-217-1" href="#__codelineno-217-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>hpa<span class="w"> </span>&lt;proxy&gt;<span class="w"> </span>-n<span class="w"> </span>&lt;tenant-namespace&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-217-2" name="__codelineno-217-2" href="#__codelineno-217-2"></a><span class="w">  </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.status.conditions[?(@.type=="ScalingActive")].status}{"\n"}'</span>
 </code></pre></div>
 <p><code>False</code> with reason <code>FailedGetResourceMetric</code> means metrics-server is missing or unhealthy; install it, or the floor will not be enforced.</p>
 </li>
