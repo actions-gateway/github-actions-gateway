@@ -60,7 +60,8 @@ Scopes are compared the way admission compares them (`GitHubScope`), so a differ
 While the gateway is not stored, only the name is compared, and an entry already marked `retiringSince` stays retiring.
 That is derived from the spec on every reconcile, so a restart needs no other state.
 `retiringSince` starts the clock, and keeps an entry retiring while the gateway is not stored.
-On a delete, every entry is retiring and the clock starts at `deletionTimestamp`.
+On a delete, every entry is retiring.
+An entry that already has `retiringSince` keeps that clock, and the others start at `deletionTimestamp`.
 
 ### What admission does with an entry
 
@@ -74,6 +75,8 @@ Four rules differ from a claim in the spec:
 - **It does not raise `ScaleSetNameCollision`.** A retiring claim ends without anyone acting on it.
 - **It lapses 15 minutes after its deadline.** Admission then ignores it, so a claim ends even if nothing is running to remove it.
   **A lapse is final.** The webhook refuses to raise `scaleSetDrainTimeout` while the set holds a lapsed entry, on a set being deleted too.
+  It compares the timeouts in effect, so removing a `1h` counts as raising it to 24 hours.
+  Deleting the set does not restart the clock, and a release that raises the default has to leave entries already retiring on the old one.
   Otherwise the entry would revive, and a returning AGC could cancel jobs on, or delete, a scale set the next tenant now uses.
   The refusal ends when an AGC removes the entry.
 
@@ -387,7 +390,8 @@ The ones easy to miss:
 - a collision on one set of a gateway does not release another set's old name early
 - a set moved to another organization with its label unchanged keeps the old claim
 - a set renamed while no AGC runs gives its old name up after the deadline
-- raising the timeout after a claim has lapsed is refused
+- raising the timeout after a claim has lapsed is refused, and so is removing a shorter one
+- deleting a set does not restart the clock of an entry already retiring
 - a waiting re-run holds the name, and none is made after the release
 
 ### Docs that change with the build
