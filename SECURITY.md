@@ -6,14 +6,16 @@ The full threat model lives in [`docs/design/05-security.md`](docs/design/05-sec
 
 ## Supported versions
 
-The project is pre-1.0 and under active development.
-Security fixes land on the `main` branch; there is no backport policy for older commits yet.
-Always track the latest `main` until a tagged release line exists.
+Security fixes land on `main` and ship in a patch release of the newest minor version, which is the line the [latest release](https://github.com/actions-gateway/github-actions-gateway/releases/latest) belongs to.
+Older minors, including every 1.x release, get no security fixes: upgrade to the newest minor to get one.
 
-| Version | Supported          |
+| Version | Security fixes |
 | ------- | ------------------ |
-| `main`  | :white_check_mark: |
-| older   | :x:                |
+| Newest minor, latest patch | :white_check_mark: |
+| `main` | :white_check_mark:, unreleased |
+| Any older minor | :x: |
+
+The [upgrade guide](docs/operations/upgrade.md) covers moving between minors, and the [v1 to v2 migration](docs/operations/migration-v1-to-v2.md) covers leaving 1.x.
 
 ## Reporting a vulnerability
 
