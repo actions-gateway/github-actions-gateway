@@ -23,7 +23,7 @@
     
     
       
-        <title>Stop a stale ledger read releasing a parked re-run twice - GitHub Actions Gateway</title>
+        <title>Flake: a stale ledger read releases a parked re-run twice - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#stop-a-stale-ledger-read-releasing-a-parked-re-run-twice" class="md-skip">
+        <a href="#flake-a-stale-ledger-read-releases-a-parked-re-run-twice" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Stop a stale ledger read releasing a parked re-run twice
+              Flake: a stale ledger read releases a parked re-run twice
             
           </span>
         </div>
@@ -2779,53 +2779,29 @@
   
 
 
-<h1 id="stop-a-stale-ledger-read-releasing-a-parked-re-run-twice">Stop a stale ledger read releasing a parked re-run twice<a class="headerlink" href="#stop-a-stale-ledger-read-releasing-a-parked-re-run-twice" title="Permanent link">&para;</a></h1>
-<p><strong>Top of queue per <a href="../../development/maintaining-backlog/#flake-fixes-go-first">flakes-first</a>: <code>TestV2_RunnerSet_ScaleSet_RolloutOverlapActsOnce</code> fails in CI on branches that touch no AGC code, and the cause is in the AGC.</strong></p>
+<h1 id="flake-a-stale-ledger-read-releases-a-parked-re-run-twice">Flake: a stale ledger read releases a parked re-run twice<a class="headerlink" href="#flake-a-stale-ledger-read-releases-a-parked-re-run-twice" title="Permanent link">&para;</a></h1>
+<p><strong>Event:</strong> <code>TestV2_RunnerSet_ScaleSet_RolloutOverlapActsOnce</code> fails on <code>main</code> on "two AGCs must act on each job once" or "the hand-over must not repeat the first AGC's work", in <code>integration-test (agc)</code>.
+Look in the job log for "disruption auto-retry triggered" twice for one run and attempt, milliseconds apart: that is this defect's signature, and its absence means a different one.</p>
 <p>A re-run that waits for its run to conclude is parked in the failure ledger, and a sweep releases it.
-<code>sweepPendingReruns</code> reads the ledger, then acts on that copy.
-A release that finishes between the two changes or removes the entry and clears its in-process claim (<code>settle</code>), so nothing stops the sweep acting on the entry as it was.
+<code>sweepPendingReruns</code> reads the ledger once per pass and reaches each entry some time later.
+A release that finishes in between changes or removes the entry and clears its in-process claim (<code>settle</code>), so the pass acts on the entry as it was.
 One AGC is enough.</p>
-<p><strong>What it costs, measured 2026-12-27</strong> in unit probes that hold one AGC's second sweep between its read and its use, against current <code>main</code>:</p>
+<p><strong>What it costs, measured 2026-12-27</strong> by unit tests that hold one AGC's second pass between its read and its use:</p>
 <ul>
 <li><strong>Jobs GitHub cancelled beside a killed one are never re-run, and no Event says so.</strong> The first release re-runs the killed job alone and keeps the entry for the others, recording the attempt it started.
-  The stale copy has no started attempt, so the sweep reads that attempt as somebody else's re-run and deletes the entry.
+  The stale copy has no started attempt, so the pass reads that attempt as somebody else's re-run and deletes the entry.
   The run ends cancelled.</li>
-<li><strong>The re-run request goes out twice</strong> where the run's attempt has not moved, which is what CI saw.
-  With the package's fake of GitHub (<code>jobsAPI</code>), which moves the attempt and refuses a re-run of a running run, a run with one killed job is re-run once.</li>
+<li><strong>The re-run request goes out twice</strong> where the run read still shows the attempt the first request was made from, which is what CI saw.</li>
 </ul>
 <p>The first case needs a release still in flight 30 seconds after the run was last read, the poll interval, so it takes a slow release or an <code>evictionRetryDelay</code> longer than the default.
 How often either happens in production is not measured.</p>
-<p><strong>Seen once in CI:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52080725473/job/161036804911">the failed job</a> logs "disruption auto-retry triggered" twice for one disruption, 9 ms apart, and the test fails on "two AGCs must act on each job once".
-<a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52080725473/job/161040082547">The re-run</a> of the same commit passed.
-Run locally in separate processes, the test failed in 0 of 21 runs, and in 4 of 9 with a 50 ms sleep between the ledger read and the loop over its entries.</p>
-<p><strong>Fix the sweep, not the fake.</strong> The test's fake GitHub neither moves the attempt nor refuses, which is why it sees the second request.
-After taking its claim, a release should read the ledger again and compare the entry with its copy.
-Tried as an overlay at all five <code>claimRelease</code> calls in <code>sweepPendingRerun</code>:</p>
-<table>
-<thead>
-<tr>
-<th>Check after the claim</th>
-<th>Second request</th>
-<th>Cancelled jobs</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>The entry still exists</td>
-<td>Stopped</td>
-<td>Still lost</td>
-</tr>
-<tr>
-<td>It also has the same <code>Disruption</code> and <code>StartedAttempt</code></td>
-<td>Stopped</td>
-<td>Re-run</td>
-</tr>
-</tbody>
-</table>
-<p>The existing <code>TestPendingRerun*</code>, <code>TestSiblings*</code> and <code>TestJobRerun*</code> tests pass with the second check.
-Whether another field a release changes also has to match was not examined.
-The open PR for Q1500 (#2703) edits the lines that finish a release and does not close this gap, so start after it lands.</p>
-<p><strong>Done when</strong> unit tests hold a sweep between its read and its release and show the cancelled jobs re-run and one re-run request sent, and the 50 ms sleep no longer fails the integration test.</p>
+<p><strong>Seen twice, both on PR branches that change nothing under <code>cmd/agc</code>:</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52080725473/job/161036804911">run 52080725473</a>, and run 52086765809 attempt 1 on #2686, whose log the reviewer of the fix read and found the same signature in.
+Each passed on a re-run of the same commit.</p>
+<p><strong>The fix: a pass reads the entry again once it holds the release</strong> (<code>claimCurrent</code>), and leaves one that differs in any field or is gone to the entry's next due poll.
+<code>TestPendingRerun_ASweepThatReadBeforeARelease</code> and <code>TestSiblings_ASweepThatReadBeforeTheKilledJobsReRun</code> hold a pass in that window, and both fail with the second read removed.
+With a 50 ms sleep between the ledger read and the loop, the integration test failed in 4 of 9 runs with the second read bypassed, on the two assertions above, and in 0 of 9 with it.</p>
+<p>Two AGCs releasing one entry are a different path, which this does not close: the ledger's reservation and GitHub's refusal of a second re-run hold that one (<a href="../../design/02-architecture/">02-architecture.md</a>).
+The test's fake GitHub neither moves the attempt nor refuses, so a recurrence whose two requests come from two processes points there; in this test only one of the two AGCs sweeps the parked entry, as the fix's reviewer logged in 2 of 2 runs.</p>
 
 
 

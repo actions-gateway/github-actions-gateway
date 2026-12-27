@@ -3978,7 +3978,7 @@ Each <code>Reason</code> mirrors the corresponding metric name so the two correl
 <td><code>EvictionRecoveryEvidenceLost</code></td>
 <td>Warning</td>
 <td><code>actions_gateway_eviction_recovery_evidence_lost_total</code></td>
-<td>A disrupted scale-set worker's pod was deleted before its recovery could be claimed, so the run cannot be re-run automatically by this or any later reconcile; manual re-run required (Q809)</td>
+<td>A disrupted scale-set worker's pod was deleted before its recovery could be claimed, so the run cannot be re-run automatically by this or any later reconcile; manual re-run required (Q809). Also emitted when recording the claim timed out, and then the job <a href="../04-operational-flows/#a-ledger-update-that-times-out">may still be re-run</a></td>
 </tr>
 <tr>
 <td><code>OrphanedWorkerRecovered</code></td>

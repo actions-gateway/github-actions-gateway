@@ -8953,7 +8953,10 @@ Consequences an operator should know:</p>
   Before this change such a run was not re-run and nothing reported it.</li>
 <li>
 <p><strong>What is still reported as unrecoverable is a claim the AGC could not record at all.</strong> If the write to that ConfigMap fails — the tenant <code>Role</code> short the <code>configmaps</code> grant, an apiserver the AGC cannot reach, or a ConfigMap holding unparseable data — <code>actions_gateway_eviction_recovery_evidence_lost_total{cause="deletion"}</code> increments and an <code>EvictionRecoveryEvidenceLost</code> Warning Event is recorded on the <code>RunnerSet</code>.
-  Those runs need a manual re-run.
+  Those runs need a manual re-run, unless the Event says that recording the recovery <strong>timed out</strong>.
+  The AGC gives one write 10 seconds, and a write that timed out may still have been recorded: the AGC then re-runs the job on its own, and it also tries again if the pod is still there at the next reconcile.
+  So check the run once it has concluded, and re-run it by hand only if nothing did within a few minutes.
+  A timeout points at a slow or unreachable apiserver, not at permissions.
   The metric is the same one a lost pod used to produce and it still means the same thing to act on; what changed is the cause behind it, so check the AGC's permissions and the ConfigMap rather than its responsiveness:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-144-1" name="__codelineno-144-1" href="#__codelineno-144-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>configmap<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>scaleset-recovery-claims-&lt;runnerset&gt;<span class="w"> </span>-o<span class="w"> </span>yaml
 <a id="__codelineno-144-2" name="__codelineno-144-2" href="#__codelineno-144-2"></a>kubectl<span class="w"> </span>auth<span class="w"> </span>can-i<span class="w"> </span>update<span class="w"> </span>configmaps<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span><span class="se">\</span>
@@ -9050,6 +9053,7 @@ So for a never-started victim, check that counter and <code>actions_gateway_aban
 <li><strong>The AGC could not record its claim.</strong> Recovery writes an at-most-once claim to the set's <code>scaleset-recovery-claims-&lt;name&gt;</code> ConfigMap before it calls GitHub, so that a second reconcile or a second replica cannot spend another slot of the run's budget for one disruption.
    A write it cannot make leaves the disruption unrecovered: <code>actions_gateway_eviction_recovery_evidence_lost_total{cause="preemption"}</code> increments and an <code>EvictionRecoveryEvidenceLost</code> Warning Event is recorded.
    Check the tenant <code>Role</code>'s <code>configmaps</code> grant (<code>get</code>, <code>create</code>, <code>update</code>) and whether the ConfigMap holds parseable data; a manual re-run is required for the affected run.
+   An Event saying the write timed out is the exception: the AGC may still re-run that one, so check the run after it concludes.
    <strong>A victim removed before the claim landed is not this case and needs nothing</strong> — since Q1108 the claim outlives the pod, so the recovery proceeds off the evidence already read from the informer.</li>
 </ol>
 <p><strong>Diagnostics.</strong></p>

@@ -2909,11 +2909,11 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 </tr>
 <tr>
 <td><a href="Q1530/">Q1530</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/pending_rerun.go">Stop a stale ledger read releasing a parked re-run twice</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/pending_rerun.go">Flake: a stale ledger read releases a parked re-run twice</a></td>
 <td><code>flake</code> <code>bug</code></td>
-<td>🔲</td>
+<td>💤</td>
 <td>S</td>
-<td>**Top of queue per <a href="../development/maintaining-backlog/#flake-fixes-go-first">flakes-first</a> …</td>
+<td><strong>Event:</strong> <code>TestV2_RunnerSet_ScaleSet_RolloutOverlapActsOnce</code> fails on <code>main</code> on "two AGCs must act on each job once" or "the hand-over …</td>
 </tr>
 <tr>
 <td><a href="Q1518/">Q1518</a></td>
@@ -3362,6 +3362,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>S</td>
 <td>When the AGC cannot read a never-started worker's run or its jobs, it withholds the force-cancel as …</td>
+</tr>
+<tr>
+<td><a href="Q1529/">Q1529</a></td>
+<td><a href="../design/04-operational-flows/#the-jobs-a-killed-job-took-with-it-q1401">A refused ledger write after a re-run drops the cancelled jobs beside it</a></td>
+<td><code>bug</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>When a killed matrix leg is re-run alone and the ledger write that follows is refused once, the jobs GitHub cancelled beside it are never …</td>
 </tr>
 <tr>
 <td><a href="Q1484/">Q1484</a></td>
@@ -5066,14 +5074,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>S</td>
 <td>Two of the scripts updatecli runs to resolve a release checksum print nothing and exit 0 when the upstream asset is renamed.</td>
-</tr>
-<tr>
-<td><a href="Q1500/">Q1500</a></td>
-<td>Reconcile-path ledger writes hold a shared mutex with no deadline</td>
-<td><code>bug</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>An AGC serialises every recovery-claim write behind one mutex and every failure-ledger write behind another, across all its <code>RunnerSet</code>s …</td>
 </tr>
 <tr>
 <td><a href="Q1508/">Q1508</a></td>
