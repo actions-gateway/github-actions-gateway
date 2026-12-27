@@ -9,7 +9,7 @@
 # Same extraction, case shape and shell constant as
 # workflow-acting-steps-test.sh, which registers publish.yml as
 # driven-elsewhere. Each subject carries a positive control that must STILL
-# act, and three `regression` cases delete a guard from the extracted body and
+# act, and `regression` cases delete a guard from the extracted body and
 # require the assertions to go red.
 #
 # Runs under `make check` (via `make scripts-test`) and the CI scripts job.
@@ -43,7 +43,7 @@ REPORTS="$WORK/reports"
 fails=0
 
 # The cases plus registry-complete. Bump it with the case you add.
-EXPECTED_REPORTS=22
+EXPECTED_REPORTS=25
 
 fail() {
 	printf 'FAIL %-38s %s\n' "$1" "$2" >&2
@@ -207,10 +207,16 @@ STUB
 #!/usr/bin/env bash
 set -uo pipefail
 printf 'gh %s\n' "$*" >>"${STUB_CALLS}"
-# The one read the bodies make: whether the tag already has a Release. gh exits
-# non-zero when it does not, which is what the guards branch on.
+# The two reads the bodies make. `view`: whether the tag already has a Release;
+# gh exits non-zero when it does not, which is what the guards branch on.
 if [[ "$1 ${2:-}" == "release view" ]]; then
 	[[ "${GH_STUB_RELEASE_EXISTS:-false}" == true ]] || exit 1
+fi
+# `list`: the published stable tags, newest first as gh prints them. A failed
+# read still prints one, so a body that ignored the status would be caught.
+if [[ "$1 ${2:-}" == "release list" ]]; then
+	for tag in ${GH_STUB_RELEASED:-}; do printf '%s\n' "$tag"; done
+	exit "${GH_STUB_LIST_RC:-0}"
 fi
 exit 0
 STUB
@@ -577,70 +583,102 @@ fi
 # ============================================================================
 #
 # The last step to touch the Release, because publishing seals an immutable one.
-# `--latest` is decided by the tag's prerelease state ALONE, with no comparison
-# against the versions already released; the cases record what the step does
-# (docs/development/testing.md § "publish.yml has its own suite").
+# `latest` goes to the highest stable version, and a stable release that is not
+# it must say `--latest=false`: GitHub marks a newly published release latest
+# when nothing is passed (docs/development/testing.md § "publish.yml has its own
+# suite").
 
-# run_publish CASE TAG PRERELEASE — echoes the sandbox.
+# run_publish CASE TAG PRERELEASE RELEASED [LIST_RC] — echoes the sandbox.
+# RELEASED is the space-separated stable tags already published.
 run_publish() {
-	local case="$1" tag="$2" prerelease="$3"
+	local case="$1" tag="$2" prerelease="$3" released="$4" list_rc="${5:-0}"
+	local body="${PUBLISH_UNDER_TEST:-$PUBLISH_BODY}"
 	local dir got
 	dir="$(new_sandbox "$case")"
 	write_release_stubs "$dir"
-	got="$(drive "$dir" "$PUBLISH_BODY" \
+	got="$(drive "$dir" "$body" \
 		"TAG=$tag" "REPO=actions-gateway/github-actions-gateway" \
-		"PRERELEASE=$prerelease" "GH_TOKEN=stub")"
+		"PRERELEASE=$prerelease" "GH_TOKEN=stub" \
+		"GH_STUB_RELEASED=$released" "GH_STUB_LIST_RC=$list_rc")"
 	expect_rc "$case" 0 "$got" "$dir" || return 0
 	printf '%s\n' "$dir"
 }
 
+EDIT_REPO='--repo actions-gateway/github-actions-gateway --draft=false'
+
 # THE POSITIVE CONTROL for this subject: the draft must actually be flipped.
-dir="$(run_publish publish-stable-claims-latest v1.6.0 false)"
+# v1.10.0 over v1.9.0 also pins the version sort, which a plain one gets wrong.
+dir="$(run_publish publish-highest-claims-latest v1.10.0 false 'v1.9.0 v1.8.1 v1.8.0')"
 if [[ -n "$dir" ]]; then
-	expect_call publish-stable-claims-latest "$dir" \
-		'gh release edit v1.6.0 --repo actions-gateway/github-actions-gateway --draft=false --latest' &&
-		pass publish-stable-claims-latest 'a stable tag is published and claims latest'
+	expect_call publish-highest-claims-latest "$dir" \
+		"gh release edit v1.10.0 $EDIT_REPO --latest=true" &&
+		expect_call publish-highest-claims-latest "$dir" \
+			'gh release list --repo actions-gateway/github-actions-gateway --exclude-drafts --exclude-pre-releases --limit 1000' &&
+		pass publish-highest-claims-latest 'the highest stable tag is published and claims latest'
 fi
 
-dir="$(run_publish publish-rc-keeps-latest v1.6.0-rc.1 true)"
+dir="$(run_publish publish-first-claims-latest v1.0.0 false '')"
+if [[ -n "$dir" ]]; then
+	expect_call publish-first-claims-latest "$dir" \
+		"gh release edit v1.0.0 $EDIT_REPO --latest=true" &&
+		pass publish-first-claims-latest 'the first stable release claims latest'
+fi
+
+dir="$(run_publish publish-rc-keeps-latest v1.6.0-rc.1 true 'v1.5.0')"
 if [[ -n "$dir" ]]; then
 	expect_call publish-rc-keeps-latest "$dir" \
-		'gh release edit v1.6.0-rc.1 --repo actions-gateway/github-actions-gateway --draft=false' &&
+		"gh release edit v1.6.0-rc.1 $EDIT_REPO" &&
 		expect_no_call publish-rc-keeps-latest "$dir" '--latest' &&
 		pass publish-rc-keeps-latest 'a prerelease is published without claiming latest'
 fi
 
-dir="$(run_publish publish-backport-claims-latest v1.5.1 false)"
+dir="$(run_publish publish-backport-keeps-latest v1.5.1 false 'v1.6.0 v1.5.0')"
 if [[ -n "$dir" ]]; then
-	expect_call publish-backport-claims-latest "$dir" \
-		'gh release edit v1.5.1 --repo actions-gateway/github-actions-gateway --draft=false --latest' &&
-		pass publish-backport-claims-latest 'a backport claims latest too — the flag reads the tag, not the released set'
+	expect_call publish-backport-keeps-latest "$dir" \
+		"gh release edit v1.5.1 $EDIT_REPO --latest=false" &&
+		pass publish-backport-keeps-latest 'a backport is published and leaves latest on the newer minor'
 fi
 
-# --- the prerelease test, inverted ------------------------------------------
-#
-# Flip the comparison so the flag follows the opposite state, and require the
-# prerelease case to go the other way. Without this, publish-rc-keeps-latest
-# passes for a body that has stopped passing --latest at all.
-# The ${PRERELEASE} here is the workflow's own text, matched literally.
-# shellcheck disable=SC2016
-awk '{ sub(/if \[\[ "\$\{PRERELEASE\}" != "true" \]\]; then/, "if [[ \"${PRERELEASE}\" == \"true\" ]]; then"); print }' \
-	"$PUBLISH_BODY" >"$WORK/publish-inverted.sh"
-if cmp -s "$PUBLISH_BODY" "$WORK/publish-inverted.sh"; then
-	fail publish-regression-inverted 'the prerelease comparison is gone from the publish step, so this control mutates nothing'
-else
-	dir="$(new_sandbox publish-regression-inverted)"
-	write_release_stubs "$dir"
-	got="$(drive "$dir" "$WORK/publish-inverted.sh" \
-		"TAG=v1.6.0-rc.1" "REPO=actions-gateway/github-actions-gateway" \
-		"PRERELEASE=true" "GH_TOKEN=stub")"
-	die_if_killed publish-regression-inverted "$got"
-	if [[ "$got" == 0 ]] && grep -qF -- '--draft=false --latest' "$dir/calls"; then
-		pass publish-regression-inverted 'inverted, an RC claims latest, so that case can fail'
-	else
-		fail publish-regression-inverted "the inverted body did not reproduce the defect (rc=$got)"
-	fi
+# The tag here IS the highest of what the stub prints, so only the failed status
+# can keep it from claiming latest.
+dir="$(run_publish publish-unread-claims-nothing v1.6.0 false 'v1.5.0' 1)"
+if [[ -n "$dir" ]]; then
+	expect_call publish-unread-claims-nothing "$dir" \
+		"gh release edit v1.6.0 $EDIT_REPO --latest=false" &&
+		expect_stdout publish-unread-claims-nothing "$dir" '::warning::Could not list the existing releases' &&
+		pass publish-unread-claims-nothing 'an unreadable release list publishes, claims nothing, and warns'
 fi
+
+# --- the two decisions, inverted --------------------------------------------
+#
+# Mutate one guard at a time and require the case it protects to reproduce the
+# defect, so neither case passes for a body that stopped deciding anything.
+
+# expect_mutant CASE SED_EXPR WHAT TAG PRERELEASE RELEASED NEEDLE
+expect_mutant() {
+	local case="$1" expr="$2" what="$3" tag="$4" prerelease="$5" released="$6" needle="$7"
+	local mutant="$WORK/$case.sh" dir
+	sed -e "$expr" "$PUBLISH_BODY" >"$mutant"
+	if cmp -s "$PUBLISH_BODY" "$mutant"; then
+		fail "$case" 'the guard is gone from the publish step, so this control mutates nothing'
+		return 0
+	fi
+	dir="$(PUBLISH_UNDER_TEST="$mutant" run_publish "$case" "$tag" "$prerelease" "$released")"
+	[[ -n "$dir" ]] || return 0
+	expect_call "$case" "$dir" "$needle" && pass "$case" "$what"
+}
+
+# The ${…} in both expressions is the workflow's own text, matched literally.
+# shellcheck disable=SC2016
+expect_mutant publish-regression-prerelease \
+	's/if \[\[ "${PRERELEASE}" != "true" \]\]/if true/' \
+	'without the prerelease test, an RC passes a latest value, so that case can fail' \
+	v1.6.0-rc.1 true 'v1.5.0' '--draft=false --latest='
+# shellcheck disable=SC2016
+expect_mutant publish-regression-backport \
+	's/if \[\[ "${highest}" == "${TAG}" \]\]/if true/' \
+	'without the version comparison, a backport claims latest, so that case can fail' \
+	v1.5.1 false 'v1.6.0 v1.5.0' '--draft=false --latest=true'
 
 # ============================================================================
 # Completeness: every acting step in publish.yml is driven or classified

@@ -855,11 +855,11 @@ Publish triggers only on a `v*` tag push and a dispatch, so no pull request exec
 
 - **A chart push whose digest did not parse must sign nothing.** `helm push` prints `Digest: sha256:…` and the body awks it back out so the signature binds to the pushed bytes rather than the floating tag; signing `…/charts/actions-gateway@` with an empty digest would produce a signature that verifies today and stops matching the moment anything re-pushes.
 - **`gh release create` must leave a curated Release alone, and must refuse a digest that is not a `sha256:`.** Those digests are what operators pin to.
-- **`gh release edit --draft=false` decides `--latest` from the tag's prerelease state alone.** It makes no comparison against the versions already released, so a stable backport cut after a newer minor claims `latest` and demotes that minor.
-  That is the asymmetry with `pages.yml`'s `mike` step, which moves the `stable` alias only to the highest released version.
-  The case records what the step does; whether a backport should claim it is a question about the release design, filed separately.
+- **`gh release edit --draft=false` claims `latest` only for the highest stable version**, the rule `pages.yml`'s `mike` step applies to the docs site's `stable` alias.
+  A stable backport passes `--latest=false` rather than omitting the flag, because GitHub's [release API](https://docs.github.com/en/rest/releases/releases#update-a-release) defaults `make_latest` to `true` for a newly published release and `gh` sends the field only when the flag is given (read in gh 2.103.3).
+  A release list that cannot be read claims nothing and warns, which leaves `latest` where it was.
 
-Each subject carries a positive control that must still act, and three `regression` cases delete a guard from the extracted body and require the assertions to go red, so the suite is known to be able to fail.
+Each subject carries a positive control that must still act, and `regression` cases delete a guard from the extracted body and require the assertions to go red, so the suite is known to be able to fail.
 Every case builds its own sandbox, so a `cosign sign` recorded by one cannot satisfy another's assertion that none happened, which is exactly the pair of cases that would otherwise pass for the wrong reason.
 The real [`retry.sh`](../../scripts/fetch/retry.sh) is copied into the sandbox rather than stubbed, since every registry call in the lane routes through it.
 

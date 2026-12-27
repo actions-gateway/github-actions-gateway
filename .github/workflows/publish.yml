@@ -734,11 +734,28 @@ jobs:
           # seals it: every asset the steps above attach has to be on the draft
           # first. A run that dies before here leaves a draft rather than a
           # published release missing its CRD manifest and checksums.
-          # --latest is explicit rather than inherited: `gh release create` picks it
-          # for a stable tag at creation, and a draft is not a candidate then.
+          #
+          # `latest` belongs to the highest stable version, the rule pages.yml
+          # applies to the docs site's `stable` alias. A stable release always gets
+          # an explicit value: with none, GitHub marks a newly published one latest.
+          # TAG joins the list by hand because its own release is still a draft.
           extra=()
           if [[ "${PRERELEASE}" != "true" ]]; then
-            extra+=(--latest)
+            latest=false
+            # Five attempts at the default 600s would outlast the job's own timeout.
+            if released="$(RETRY_ATTEMPT_TIMEOUT=60 scripts/fetch/retry.sh gh release list --repo "${REPO}" \
+              --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName')"; then
+              highest="$(printf '%s\n' "${released}" "${TAG}" \
+                | grep -E '^v[1-9][0-9]*\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)"
+              if [[ "${highest}" == "${TAG}" ]]; then
+                latest=true
+              else
+                echo "Backport ${TAG}: ${highest:-no release} is the highest stable release and keeps latest."
+              fi
+            else
+              echo "::warning::Could not list the existing releases, so ${TAG} does not claim latest. If it is the highest stable release, run: gh release edit ${TAG} --repo ${REPO} --latest"
+            fi
+            extra+=("--latest=${latest}")
           fi
           gh release edit "${TAG}" --repo "${REPO}" --draft=false "${extra[@]}"
       - name: Record published chart in the run summary
