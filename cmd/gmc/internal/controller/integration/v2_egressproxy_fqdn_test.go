@@ -13,21 +13,24 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
+	eventsv1 "k8s.io/api/events/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // These tests exercise the CNI-native FQDN egress opt-in on the v2 EgressProxy
-// reconciler end-to-end against the real apiserver: the FQDN intent under a cilium or
-// calico operator backend emits the matching CNI-native policy (asserted as an
-// unstructured object — the suite installs stub Cilium/Calico CRDs), drops the GitHub
-// CIDR rule from the standard NetworkPolicy (fail-closed), and removes the other-mode
-// policy. The CIDR default is covered by the existing v2_egressproxy_test.go emission
-// test, and the gke backend by v2_egressproxy_gke_fqdn_test.go.
+// reconciler end-to-end against the real apiserver: the FQDN intent under the cilium
+// backend emits a CiliumNetworkPolicy, drops the GitHub CIDR rule from the standard
+// NetworkPolicy (fail-closed), and removes the other-mode policy; under the calico
+// backend with open-source Calico's schema it is refused. The CIDR default is covered
+// by the existing v2_egressproxy_test.go emission test, and the gke backend by
+// v2_egressproxy_gke_fqdn_test.go.
 
 var (
 	ciliumGVK = schema.GroupVersionKind{Group: "cilium.io", Version: "v2", Kind: "CiliumNetworkPolicy"}
@@ -393,46 +396,87 @@ func ciliumPolicyAllowsFQDN(t *testing.T, cnp *unstructured.Unstructured, host s
 	return false
 }
 
-func TestV2_EgressProxy_FQDNModeCalico(t *testing.T) {
-	const ns = "v2-ep-calico-fqdn"
-	createNamespace(t, ns)
+// openCalicoPolicy is what an open-source Calico server stored from the policy GMC
+// releases before this check wrote: the domains are gone, so the rule admits every
+// address on TCP 443.
+func openCalicoPolicy(ns string) *unstructured.Unstructured {
+	return &unstructured.Unstructured{Object: map[string]interface{}{
+		"apiVersion": calicoGVK.GroupVersion().String(),
+		"kind":       calicoGVK.Kind,
+		"metadata":   map[string]interface{}{"name": egressProxyName + "-proxy-fqdn", "namespace": ns},
+		"spec": map[string]interface{}{
+			"selector": "actions-gateway.com/egress-proxy == '" + egressProxyName + "'",
+			"types":    []interface{}{"Egress"},
+			"egress": []interface{}{map[string]interface{}{
+				"action": "Allow", "protocol": "TCP",
+				"destination": map[string]interface{}{"ports": []interface{}{int64(443)}},
+			}},
+		},
+	}}
+}
 
-	ipCache := &controller.IPRangeCache{}
-	_, cidr, err := net.ParseCIDR("140.82.112.0/20")
-	require.NoError(t, err)
-	ipCache.Set([]net.IPNet{*cidr})
-	startEgressProxyReconcilerWithBackend(t, ipCache, controller.FQDNBackendCalico)
+// Open-source Calico's NetworkPolicy has no destination.domains, so the calico backend
+// cannot filter by hostname there. The pool must say so, and no policy may be stored.
+func TestV2_EgressProxy_FQDNModeCalicoWithoutDomains(t *testing.T) {
+	for _, tc := range []struct {
+		name, ns string
+		upgraded bool
+	}{
+		{name: "new pool", ns: "v2-ep-calico-new"},
+		{name: "upgraded cluster holding the open policy", ns: "v2-ep-calico-upgraded", upgraded: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			createNamespace(t, tc.ns)
+			fqdnName := egressProxyName + "-proxy-fqdn"
+			if tc.upgraded {
+				require.NoError(t, k8sClient.Create(ctx, openCalicoPolicy(tc.ns)))
+				_, err := getCNIPolicy(t, tc.ns, fqdnName, calicoGVK)
+				require.NoError(t, err, "the open policy must be stored before the GMC starts")
+			}
+			startEgressProxyReconcilerWithBackend(t, &controller.IPRangeCache{}, controller.FQDNBackendCalico)
 
-	ep := &gmcv2.EgressProxy{
-		ObjectMeta: metav1.ObjectMeta{Name: egressProxyName, Namespace: ns},
-		Spec:       gmcv2.EgressProxySpec{EgressPolicyMode: gmcv2.EgressPolicyModeFQDN},
+			ep := &gmcv2.EgressProxy{
+				ObjectMeta: metav1.ObjectMeta{Name: egressProxyName, Namespace: tc.ns},
+				Spec:       gmcv2.EgressProxySpec{EgressPolicyMode: gmcv2.EgressPolicyModeFQDN},
+			}
+			require.NoError(t, k8sClient.Create(ctx, ep))
+			t.Cleanup(func() { _ = k8sClient.Delete(ctx, ep) })
+
+			var degraded *metav1.Condition
+			require.Eventually(t, func() bool {
+				var got gmcv2.EgressProxy
+				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(ep), &got); err != nil {
+					return false
+				}
+				degraded = meta.FindStatusCondition(got.Status.Conditions, gmcv2.ConditionDegraded)
+				return degraded != nil && degraded.Status == metav1.ConditionTrue
+			}, 20*time.Second, 100*time.Millisecond, "the pool must be Degraded")
+			assert.Equal(t, gmcv2.ReasonFQDNPolicyUnenforceable, degraded.Reason)
+			assert.Contains(t, degraded.Message, "destination.domains", "the message must name the refused field")
+
+			_, err := getCNIPolicy(t, tc.ns, fqdnName, calicoGVK)
+			assert.True(t, apierrors.IsNotFound(err), "no Calico policy may be stored, got %v", err)
+
+			// The apiserver rejects an Event over 1024 characters, and nothing retries it.
+			wantActions := []string{"Reconcile"}
+			if tc.upgraded {
+				wantActions = append(wantActions, "RemovePolicy")
+			}
+			assert.EventuallyWithT(t, func(c *assert.CollectT) {
+				var events eventsv1.EventList
+				require.NoError(c, k8sClient.List(ctx, &events, client.InNamespace(tc.ns)))
+				var actions []string
+				for _, e := range events.Items {
+					if e.Reason == gmcv2.ReasonFQDNPolicyUnenforceable {
+						actions = append(actions, e.Action)
+					}
+				}
+				assert.ElementsMatch(c, wantActions, actions)
+			}, 10*time.Second, 100*time.Millisecond)
+
+			var np networkingv1.NetworkPolicy
+			require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: tc.ns, Name: proxyChildName(egressProxyName)}, &np))
+			assert.False(t, stdNPHasGitHubCIDR(np), "the base policy must stay, admitting no GitHub egress")
+		})
 	}
-	require.NoError(t, k8sClient.Create(ctx, ep))
-	t.Cleanup(func() { _ = k8sClient.Delete(ctx, ep) })
-
-	fqdnName := egressProxyName + "-proxy-fqdn"
-
-	var calico *unstructured.Unstructured
-	require.Eventually(t, func() bool {
-		var gerr error
-		calico, gerr = getCNIPolicy(t, ns, fqdnName, calicoGVK)
-		return gerr == nil
-	}, 10*time.Second, 100*time.Millisecond, "Calico NetworkPolicy should be emitted for FQDN intent + calico backend")
-
-	assert.True(t, hasControllerOwnerRef(calico.GetOwnerReferences(), egressProxyName), "Calico policy must be owned by the EgressProxy")
-	egress, found, err := unstructured.NestedSlice(calico.Object, "spec", "egress")
-	require.NoError(t, err)
-	require.True(t, found)
-	githubRule := egress[len(egress)-1].(map[string]interface{})
-	domains, found, err := unstructured.NestedStringSlice(githubRule, "destination", "domains")
-	require.NoError(t, err)
-	require.True(t, found)
-	assert.Contains(t, domains, "api.github.com")
-
-	var np networkingv1.NetworkPolicy
-	require.NoError(t, k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: proxyChildName(egressProxyName)}, &np))
-	assert.False(t, stdNPHasGitHubCIDR(np), "FQDN mode must drop the GitHub CIDR egress rule")
-
-	_, err = getCNIPolicy(t, ns, fqdnName, ciliumGVK)
-	assert.True(t, apierrors.IsNotFound(err), "Cilium policy must be absent under the calico backend, got %v", err)
 }

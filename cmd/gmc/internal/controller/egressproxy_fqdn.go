@@ -16,7 +16,8 @@ import (
 // on every CNI. The CNI-native object is emitted *in addition to* the standard
 // NetworkPolicy, which in an FQDN mode default-denies GitHub egress (no CIDR rule) so
 // the posture is fail-closed: if the CNI cannot enforce the native policy, GitHub
-// egress stays denied rather than opening wide.
+// egress stays denied rather than opening wide. A policy stored without its hostnames
+// would open it, so every write goes through applyFQDNPolicy.
 const (
 	// egressProxyFQDNPolicySuffix is appended to the EgressProxy name to derive the
 	// CNI-native FQDN policy's name: "<ep>-proxy-fqdn".
@@ -49,6 +50,7 @@ const (
 	// FQDNBackendCilium emits a cilium.io/v2 CiliumNetworkPolicy (toFQDNs).
 	FQDNBackendCilium FQDNBackend = "cilium"
 	// FQDNBackendCalico emits a projectcalico.org/v3 NetworkPolicy (destination domains).
+	// Open-source Calico has no such field (v3.33.1), so a pool there is Degraded.
 	FQDNBackendCalico FQDNBackend = "calico"
 	// FQDNBackendGKE emits a networking.gke.io/v1alpha1 FQDNNetworkPolicy (the managed
 	// GKE Dataplane V2 built-in). Additive-allow, so it composes with — never replaces —

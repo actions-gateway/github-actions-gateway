@@ -100,7 +100,7 @@ It does **not** hold `resourcequotas`/`limitranges` write verbs: the namespace `
 * **IP Range Reconciler:** Runs a background loop every 24 hours that fetches the current GitHub IP ranges from `api.github.com/meta` and patches any proxy pod `NetworkPolicy` whose egress rules are stale.
   The cached ranges also seed each proxy `NetworkPolicy`'s `ipBlock` egress allowlist at provisioning time, so the *initial* fetch is on the critical path for proxy egress: until it lands, the allowlist is empty and proxy→GitHub traffic is silently dropped.
   Because the periodic interval is 24 hours, the reconciler retries the initial fetch on a capped exponential backoff (1s→30s) until it succeeds rather than waiting a full interval after a transient failure or stall; the subsequent patch pass repairs any `NetworkPolicy` created with the empty cache during the retry window.
-  Tenants running Cilium or Calico with FQDN-based egress policies can opt out of this feature via `spec.proxy.managedNetworkPolicy: false`.
+  Tenants running Cilium or Calico Enterprise with FQDN-based egress policies can opt out of this feature via `spec.proxy.managedNetworkPolicy: false`.
   The fetcher is abstracted behind a `GitHubIPRangeFetcher` interface (default implementation calls `https://api.github.com/meta`) so integration tests can inject a stub without network access:
 
 ```go

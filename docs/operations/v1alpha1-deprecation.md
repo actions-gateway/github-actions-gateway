@@ -38,6 +38,7 @@ The `v2` CRD accepts only `CIDR` and `FQDN`.
 
 **What to do before upgrading to `v2.0.0`:** if any `EgressProxy` still names `CiliumFQDN` or `CalicoFQDN`, migrate it.
 Set `egressPolicyMode: FQDN` on the `EgressProxy` and have the platform operator set the matching GMC `--fqdn-policy-backend` (`cilium` or `calico`).
+On open-source Calico set `egressPolicyMode: CIDR` instead: it [cannot limit egress by hostname](troubleshooting.md#egressproxy-degraded-with-fqdnpolicyunenforceable).
 The enforced policy is identical either way: each alias pinned its namesake backend, and `FQDN` plus the matching selector resolves to the same emitter, so this is a re-label, not a change in what is enforced.
 
 This is not optional, and the reason is mechanical.

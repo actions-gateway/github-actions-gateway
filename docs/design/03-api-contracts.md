@@ -98,7 +98,7 @@ type ProxyConfig struct {
 
     // ManagedNetworkPolicy controls whether the GMC automatically refreshes
     // proxy pod NetworkPolicy egress rules from api.github.com/meta every 24h.
-    // Set to false when using FQDN-based egress policies (Cilium, Calico).
+    // Set to false when using FQDN-based egress policies (Cilium, Calico Enterprise).
     // Defaults to true.
     // +optional
     // +kubebuilder:default=true

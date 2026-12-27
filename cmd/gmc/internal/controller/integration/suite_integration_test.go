@@ -111,9 +111,8 @@ func TestMain(m *testing.M) {
 			// the cluster-scoped PriorityClassAllowlist the
 			// priorityclass-allowlist-guard policy uses as its paramKind.
 			"testdata/crd",
-			// Stub Cilium/Calico CRDs so the FQDN-mode unstructured apply lands
-			// against the test apiserver. Minimal preserve-unknown-fields schemas — real
-			// clusters install the CNI's own CRDs.
+			// CNI policy CRDs the FQDN modes write to. Calico's is its real schema;
+			// Cilium's and GKE's are stubs that accept any spec.
 			"testdata/cni-crds",
 			// Stub monitoring.coreos.com ServiceMonitor CRD so the tenant
 			// ServiceMonitor apply lands against the test apiserver. Real clusters

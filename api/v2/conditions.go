@@ -62,6 +62,7 @@ const (
 	ReasonSecretNotFound           = apiconditions.ReasonSecretNotFound
 	ReasonProvisioningFailed       = apiconditions.ReasonProvisioningFailed
 	ReasonReconcileSucceeded       = apiconditions.ReasonReconcileSucceeded
+	ReasonFQDNPolicyUnenforceable  = apiconditions.ReasonFQDNPolicyUnenforceable
 	ReasonGatewayNotFound          = apiconditions.ReasonGatewayNotFound
 	ReasonGatewayTerminating       = apiconditions.ReasonGatewayTerminating
 	ReasonTemplateNotFound         = apiconditions.ReasonTemplateNotFound
