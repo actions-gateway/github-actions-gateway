@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -138,13 +139,15 @@ func TestEgressProxyReconcile_OpenCalicoPolicyGoesWhateverElseFails(t *testing.T
 		}
 	}
 	for _, tc := range []struct {
-		name     string
-		mode     func(*gmcv2.EgressProxy)
-		backend  FQDNBackend
-		fails    func(client.Object) bool
-		listErr  error
-		noBase   bool
-		wantKept bool
+		name    string
+		mode    func(*gmcv2.EgressProxy)
+		backend FQDNBackend
+		fails   func(client.Object) bool
+		listErr error
+		// undeletable fails the delete of the objects it matches.
+		undeletable func(client.Object) bool
+		noBase      bool
+		wantKept    bool
 	}{
 		{name: "nothing else fails", mode: cidr, backend: FQDNBackendCalico},
 		{name: "backend moved to cilium, whose policy is refused", mode: fqdn, backend: FQDNBackendCilium, fails: is("CiliumNetworkPolicy")},
@@ -154,6 +157,7 @@ func TestEgressProxyReconcile_OpenCalicoPolicyGoesWhateverElseFails(t *testing.T
 		{name: "certificate refused", mode: fqdn, backend: FQDNBackendCalico, fails: is("Secret")},
 		{name: "base policy refused", mode: cidr, backend: FQDNBackendCalico, fails: is("NetworkPolicy")},
 		{name: "gateways cannot be listed", mode: fqdn, backend: FQDNBackendCalico, listErr: refused},
+		{name: "another backend's policy cannot be deleted", mode: cidr, backend: FQDNBackendCalico, undeletable: is("CiliumNetworkPolicy")},
 		{name: "base policy refused and none stored", mode: fqdn, backend: FQDNBackendCalico, fails: is("NetworkPolicy"), noBase: true, wantKept: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -185,16 +189,44 @@ func TestEgressProxyReconcile_OpenCalicoPolicyGoesWhateverElseFails(t *testing.T
 						}
 						return w.List(ctx, list, opts...)
 					},
+					Delete: func(ctx context.Context, w client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+						if tc.undeletable != nil && tc.undeletable(obj) {
+							return refused
+						}
+						return w.Delete(ctx, obj, opts...)
+					},
 				}).Build()
 			r := &EgressProxyReconciler{Client: c, Scheme: c.Scheme(), IPCache: &IPRangeCache{}, ProxyImage: "proxy:test", FQDNBackend: tc.backend}
 			_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(ep)})
-			if tc.fails != nil || tc.listErr != nil {
+			if tc.fails != nil || tc.listErr != nil || tc.undeletable != nil {
 				require.ErrorIs(t, err, refused, "the case must fail the step it names")
 			}
 			stored := storedCalicoPolicy(t, c, ep)
 			assert.Equal(t, tc.wantKept, stored != nil && calicoEgressIsOpen(stored), "open policy stored")
 		})
 	}
+}
+
+// A step that fails before the FQDN policy is reached must not cost a pool on Calico
+// Enterprise its working policy.
+func TestEgressProxyReconcile_EarlyFailureKeepsAFilteringCalicoPolicy(t *testing.T) {
+	refused := errors.New("refused")
+	ep := newEP("shared", "team-a", func(ep *gmcv2.EgressProxy) { ep.Spec.EgressPolicyMode = gmcv2.EgressPolicyModeFQDN })
+	c := fake.NewClientBuilder().WithScheme(egressProxyTestScheme(t)).WithStatusSubresource(ep).
+		WithObjects(ep, buildEgressProxyCalicoNetworkPolicy(ep, nil),
+			buildEgressProxyNetworkPolicy(ep, []net.IPNet{parseCIDR(t, "192.30.252.0/22")})).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Create: func(ctx context.Context, w client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
+				if _, ok := obj.(*corev1.Secret); ok {
+					return refused
+				}
+				return w.Create(ctx, obj, opts...)
+			},
+		}).Build()
+	r := &EgressProxyReconciler{Client: c, Scheme: c.Scheme(), IPCache: &IPRangeCache{}, ProxyImage: "proxy:test", FQDNBackend: FQDNBackendCalico}
+	_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(ep)})
+	require.ErrorIs(t, err, refused, "the certificate step must fail")
+	assert.NotNil(t, storedCalicoPolicy(t, c, ep), "the filtering policy must stay")
 }
 
 // A policy the server will never accept must not stop the pool's other children.
