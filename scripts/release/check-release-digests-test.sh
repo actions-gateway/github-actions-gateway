@@ -93,18 +93,19 @@ mkdir -p "$WORK/bin"
 cat >"$WORK/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 trap '' TERM
-printf '%s\n' "$*" >>"$STUB_LOG"
 sleep 120
 STUB
 chmod +x "$WORK/bin/docker"
 rc=0
 started=$SECONDS
-out="$(PATH="$WORK/bin:$PATH" STUB_LOG="$WORK/docker.calls" REGISTRY_READ_TIMEOUT=1 \
+out="$(PATH="$WORK/bin:$PATH" REGISTRY_READ_TIMEOUT=1 \
 	"$SUBJECT" v1.5.0 "$WORK/note.md" 2>&1)" || rc=$?
 elapsed=$((SECONDS - started))
 expect "a hung registry read exits 2" 2 "$rc"
 expect "a hung registry read is cut off at its bound" yes "$( ((elapsed < 60)) && echo yes || echo "no, ${elapsed}s")"
-expect "the first timeout ends the run" 1 "$(wc -l <"$WORK/docker.calls" | tr -d ' ')"
+# Counted from the subject's own reports: a stub killed at the bound may not
+# have run a line yet, so nothing it writes can be counted.
+expect "the first timeout ends the run" 1 "$(grep -c 'a registry read exceeded' <<<"$out" || true)"
 expect "a hung registry read names the DOCKER_CONFIG workaround" yes \
 	"$([[ "$out" == *'credential helper'*'export DOCKER_CONFIG='* ]] && echo yes || echo "$out")"
 
