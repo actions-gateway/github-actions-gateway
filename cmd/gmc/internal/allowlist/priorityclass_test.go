@@ -83,7 +83,7 @@ func TestNilAllowlist_PermitsNothing(t *testing.T) {
 }
 
 // TestConcurrentAccess exercises the RWMutex under the race detector: many
-// readers (the admission path) overlapping with writers (the ConfigMap
+// readers (the admission path) overlapping with writers (the CR
 // reconciler) must not race.
 func TestConcurrentAccess(t *testing.T) {
 	a := New([]string{"runner-standard"})
@@ -179,7 +179,7 @@ func TestIntersection(t *testing.T) {
 		t.Errorf("Intersection = %v, want %v", shared, want)
 	}
 
-	// The dynamic set participates too: a ConfigMap-added class that collides is
+	// The dynamic set participates too: a CR-added class that collides is
 	// caught, not just the static flag values.
 	infra.SetDynamic([]string{"runner-burst"})
 	if shared := Intersection(worker, infra); !reflect.DeepEqual(shared, []string{"runner-burst"}) {

@@ -320,7 +320,7 @@ A `ConfigMap` rather than a `Secret` because a certificate is public material; t
 The bundle is **additive** — `BuildTrustPool` seeds from the system roots and appends every supplied PEM — so a gateway on public GitHub with a bundle set behaves identically, and replacing the roots is not offered.
 The GMC mounts it on the AGC `Deployment` and stamps `GITHUB_CA_CONFIGMAP_NAME`; the AGC's pod provisioner projects the same `ConfigMap` into each worker pod, where the wrapper concatenates it with the image's own trust store behind `SSL_CERT_FILE`, so the control plane and the runners trust the same appliance.
 Resolution is a runtime condition per §H.7, not admission: a missing or unparseable referent degrades the gateway (`CABundleNotFound`/`CABundleInvalid`) and provisions no AGC, rather than one whose pod would sit at `ContainerCreating`.
-The read is uncached and re-polled — the GMC's `ConfigMap` informer is name-pinned to its own namespace so it needs no cluster-wide `ConfigMap` read, which rules out a watch.
+The read is uncached and re-polled — the GMC caches no `ConfigMap`, so it needs no cluster-wide `ConfigMap` watch.
 It does **not** cover egress reachability; the appliance's address space is still the operator's obligation (`GitHubEgressIncomplete`). v1alpha1 has no equivalent field.
 
 **Per-gateway managed right-sizing — `agcAutoscaling` (Q360, shipped).** An optional `ActionsGateway.spec.agcAutoscaling` block has the GMC stamp a `VerticalPodAutoscaler` (`autoscaling.k8s.io/v1`) next to that gateway's AGC Deployment, owner-referenced like every other child.
@@ -743,7 +743,7 @@ A pod can mount neither a Secret nor a ConfigMap from another namespace, and the
 So the GMC dials the pool's Service in the provider namespace and does not create the AGC until the projection lands, reporting `ProxyShareNotGranted` meanwhile.
 
 One consequence worth stating: the GMC reads these projections through its **uncached** API reader.
-Its ConfigMap informer is pinned to a single name in its own namespace, so a cached label-selected list would return nothing and the prune that revokes a withdrawn grant would silently find nothing to delete.
+Its cache holds no ConfigMaps, and a cached list would start a cluster-wide informer that it has no `watch` grant for.
 
 **Losing the watch costs an event source in both directions, so the contract is a bounded re-check (Q999).** The AGC's Role grants `get` on ConfigMaps and not `list`/`watch`, which makes the projection the one referent the [§H.7](#h7-reference-integrity--runtime-conditions-not-admission) referent→referrer watch cannot cover.
 Writing it does not resolve a `RunnerSet` sitting `ProxyShareNotGranted`, and deleting it does not fail a resolved one closed; each waits for whatever unrelated trigger reconciles the set next, and a set that has never resolved has none (no listeners running, no worker pods, no spec change), so it waits out the informer resync, ten hours by default.

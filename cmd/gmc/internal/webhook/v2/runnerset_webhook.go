@@ -108,7 +108,7 @@ func (v *RunnerSetCustomValidator) validatePriorityTiers(rs *agcv2.RunnerSet) er
 			return fmt.Errorf(
 				"priorityTiers[%d]: priorityClassName %q is not in the platform allowlist %v; "+
 					"a PriorityClass sets the scheduler's preemption order across the whole cluster, so the platform admin must "+
-					"pre-create it and add it to the GMC --allowed-priority-classes flag or the watched PriorityClass allowlist ConfigMap",
+					"pre-create it and add it to the GMC --allowed-priority-classes flag or the PriorityClassAllowlist the GMC watches",
 				i, tier.PriorityClassName, v.PriorityClasses.Names())
 		}
 	}

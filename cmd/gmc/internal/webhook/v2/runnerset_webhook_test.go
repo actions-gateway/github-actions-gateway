@@ -434,6 +434,8 @@ func TestRunnerSetWebhook_RejectsOffAllowlistTierClass(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "priorityTiers[1]")
 	assert.Contains(t, err.Error(), "system-cluster-critical")
+	assert.Contains(t, err.Error(), "PriorityClassAllowlist")
+	assert.NotContains(t, err.Error(), "ConfigMap")
 }
 
 func TestRunnerSetWebhook_RejectsEmptyTierClassName(t *testing.T) {

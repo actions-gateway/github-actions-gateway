@@ -56,7 +56,7 @@ func Pair(worker, infra *PriorityClassAllowlist) {
 
 // New returns an allowlist whose static base is staticNames (the
 // --allowed-priority-classes flag value). The dynamic set starts empty, so the
-// effective allowlist equals the static base until a ConfigMap is applied. A nil
+// effective allowlist equals the static base until SetDynamic is called. A nil
 // or empty staticNames yields an allowlist that permits nothing until the
 // dynamic set is populated — the secure default (an unset flag forbids every
 // priorityTiers PriorityClass reference).

@@ -15,8 +15,7 @@
 // Cross-namespace sharing (§H.9) projects ConfigMaps into granted consumer
 // namespaces and deletes them on revocation; they carry no owner reference, so
 // delete is needed. No `watch`: these reads go through the uncached APIReader, so
-// no ConfigMap informer is started and the name-pinned egress-allowlist scoping
-// stays intact.
+// no ConfigMap informer is started.
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;list;create;update;patch;delete
 
 package controller
@@ -82,12 +81,10 @@ type EgressProxyReconciler struct {
 	IPStore    *IPRangeStore
 	ProxyImage string
 	// APIReader is the manager's uncached reader, used for every read of a projected
-	// cross-namespace share ConfigMap (§H.9). It must not be the cached client: the
-	// GMC pins its ConfigMap informer to one name in its own namespace
-	// (buildCacheOptions), so a cached label-selected List would quietly return
-	// nothing and the prune that revokes a withdrawn grant would find no projections
-	// to delete. Nil falls back to the cached client for unit tests, which run
-	// against a fake client with no such scoping.
+	// cross-namespace share ConfigMap (§H.9). It must not be the cached client: a
+	// cached read would start a cluster-wide ConfigMap informer, which the GMC has no
+	// watch grant for. Nil falls back to the cached client for unit tests, which run
+	// against a fake client.
 	APIReader client.Reader
 	// EnableServiceMonitor gates creation of the per-EgressProxy Prometheus-Operator
 	// ServiceMonitor that scrapes the proxy's mTLS metrics port. The

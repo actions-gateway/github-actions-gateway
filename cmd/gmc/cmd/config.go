@@ -22,10 +22,10 @@ import (
 // resolvedConfig holds the validated, live objects derived from the GMC's flags
 // and environment that the manager, controllers, and webhooks all consume. It is
 // produced once by resolveConfig so the cross-flag validation (allowlist
-// disjointness, CIDR/FQDN parsing, ConfigMap-informer scoping) lives in one
+// disjointness, CIDR/FQDN parsing, informer scoping) lives in one
 // test-reachable place rather than inline in main. The allowlists are
 // the SAME live instances wired into both the reconcilers and the admission
-// webhooks — the ConfigMap watches mutate them in place.
+// webhooks — the PriorityClassAllowlist watch mutates its two in place.
 type resolvedConfig struct {
 	priorityClassAllowlist      *allowlist.PriorityClassAllowlist
 	infraPriorityClassAllowlist *allowlist.PriorityClassAllowlist
@@ -53,10 +53,8 @@ type resolvedConfig struct {
 // in production; a fake in tests). Any malformed value returns an error so the
 // GMC fails closed at startup.
 func resolveConfig(cfg *gmcFlags, getenv func(string) string) (*resolvedConfig, error) {
-	// The PriorityClass allowlist: a live, shared set the admission webhook
-	// reads and the ConfigMap watch augments. Seeded from the static
-	// --allowed-priority-classes flag; the dynamic half starts empty until a
-	// ConfigMap is applied.
+	// The PriorityClass allowlist: a live set the admission webhook reads, seeded from
+	// --allowed-priority-classes and augmented by the PriorityClassAllowlist watch.
 	priorityClassAllowlist := allowlist.New(parseAllowedPriorityClasses(cfg.allowedPriorityClasses))
 
 	// The infra PriorityClass allowlist: gates spec.scheduling.priorityClassName
@@ -89,10 +87,9 @@ func resolveConfig(cfg *gmcFlags, getenv func(string) string) (*resolvedConfig, 
 	// whatever let it through.
 	allowlist.Pair(priorityClassAllowlist, infraPriorityClassAllowlist)
 
-	// The platform egress destination allowlist: the EgressProxy admission
-	// webhook reads it and the ConfigMap watch augments it. A malformed
-	// --allowed-egress-cidrs value fails startup rather than silently dropping a
-	// guardrail entry.
+	// The platform egress destination allowlist, built from the flags alone. A
+	// malformed --allowed-egress-cidrs value fails startup rather than silently
+	// dropping a guardrail entry.
 	egressCIDRs, err := parseAllowedEgressCIDRs(cfg.allowedEgressCIDRs)
 	if err != nil {
 		return nil, fmt.Errorf("invalid --allowed-egress-cidrs: %w", err)

@@ -100,7 +100,21 @@ func TestValidateEgressDestinations(t *testing.T) {
 			}
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tc.wantErrContains)
+			assert.NotContains(t, err.Error(), "ConfigMap")
 		})
+	}
+}
+
+func TestValidateEgressDestinations_RemedyNamesTheFlag(t *testing.T) {
+	list := allowlist.NewEgressDestination(nil, nil)
+	for flag, spec := range map[string]*agcv2.EgressProxySpec{
+		"--allowed-egress-fqdns": {DestinationFQDNs: []string{"evil.example.com"}},
+		"--allowed-egress-cidrs": {DestinationCIDRs: []string{"192.168.0.0/16"}},
+	} {
+		err := validateEgressDestinations(spec, list)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), flag)
+		assert.NotContains(t, err.Error(), "ConfigMap")
 	}
 }
 

@@ -132,6 +132,8 @@ func TestRunnerTemplate_PodTemplatePriorityClassBypass(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "tenant-escalated")
 		assert.Contains(t, err.Error(), "runner-standard")
+		assert.Contains(t, err.Error(), "PriorityClassAllowlist")
+		assert.NotContains(t, err.Error(), "ConfigMap")
 	})
 
 	t.Run("allowlisted class admitted", func(t *testing.T) {
@@ -146,7 +148,7 @@ func TestRunnerTemplate_PodTemplatePriorityClassBypass(t *testing.T) {
 		require.NoError(t, err, "an unprioritized worker pod must stay admissible under the secure default")
 	})
 
-	t.Run("a ConfigMap-sourced dynamic entry is honoured", func(t *testing.T) {
+	t.Run("a CR-sourced dynamic entry is honoured", func(t *testing.T) {
 		al := allowlist.New(nil)
 		al.SetDynamic([]string{"runner-burst"})
 		v := &RunnerTemplateCustomValidator{PriorityClasses: al}

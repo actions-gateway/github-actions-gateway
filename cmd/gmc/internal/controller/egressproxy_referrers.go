@@ -233,7 +233,7 @@ func refusedGitHubHostsMessage(refused []string) string {
 		parts = append(parts, fmt.Sprintf(
 			"the platform egress allowlist does not cover %s, named by a referrer's githubURL, "+
 				"so the pool's egress policy and CONNECT allowlist leave it out; a platform admin must add it "+
-				"to the GMC --allowed-egress-fqdns flag or the watched allowlist ConfigMap",
+				"to the GMC --allowed-egress-fqdns flag",
 			strings.Join(uncovered, ", ")))
 	}
 	if len(notHostnames) > 0 {
