@@ -2307,31 +2307,50 @@ for leg in crd_smoke storage; do
 	check "  ...and never calls the wait" "" "$(cat "${AWAIT_DIR}/calls")"
 done
 
-# The e2e node is started during deploy, after the CPU reservation and
-# before CI is routed, and only when the Kata leg will use it.
+# The deploy hands setup.sh the candidate's published chart, and in CI waits
+# for the publish run that pushes it before it scales anything. The e2e node is
+# started after the CPU reservation and before CI is routed, and only when the
+# Kata leg will use it.
 DEPLOY_DIR="${SCRATCH}/deploy"
 mkdir -p "${DEPLOY_DIR}"
-for script in setup start; do
-	cat >"${DEPLOY_DIR}/${script}.sh" <<STUB_BODY
+cat >"${DEPLOY_DIR}/setup.sh" <<STUB_BODY
 #!/usr/bin/env bash
-echo "${script}.sh" >>"${DEPLOY_DIR}/order"
+echo "setup.sh chart=\${GAG_CHART:-} version=\${GAG_CHART_VERSION:-}" >>"${DEPLOY_DIR}/order"
 STUB_BODY
-done
+cat >"${DEPLOY_DIR}/start.sh" <<STUB_BODY
+#!/usr/bin/env bash
+echo "start.sh" >>"${DEPLOY_DIR}/order"
+STUB_BODY
+cat >"${DEPLOY_DIR}/wait-for-publish.sh" <<STUB_BODY
+#!/usr/bin/env bash
+echo "wait-for-publish \$*" >>"${DEPLOY_DIR}/order"
+exit "\${FAKE_AWAIT_RC:-0}"
+STUB_BODY
 deploy_order() (
 	SCRIPT_DIR="${DEPLOY_DIR}" GATE_LEGS=("$@") PROJECT=p ZONE=z CLUSTER=c GAG_IMAGE_TAG=v1.10.0-rc.1
+	REPO="octo/repo"
 	scale_system_pool() { echo "scale_system_pool $1" >>"${DEPLOY_DIR}/order"; }
 	reserve_cpu_budget() { echo "reserve_cpu_budget" >>"${DEPLOY_DIR}/order"; }
 	gcloud() { echo "gcloud $*" >>"${DEPLOY_DIR}/order"; }
 	: >"${DEPLOY_DIR}/order"
-	deploy_leg >/dev/null 2>&1
+	rc=0
+	deploy_leg >/dev/null 2>&1 || rc=$?
+	echo "rc=${rc}"
 	paste -sd'|' "${DEPLOY_DIR}/order"
 )
+CANDIDATE_SETUP="setup.sh chart=oci://ghcr.io/octo/charts/actions-gateway version=1.10.0-rc.1"
+check "deploy: setup.sh is handed the candidate's published chart and version" \
+	"rc=0|scale_system_pool 2|${CANDIDATE_SETUP}|reserve_cpu_budget|start.sh" \
+	"$(deploy_order crd-smoke | paste -sd'|' -)"
+check "deploy: in CI the whole publish run is awaited before anything scales" \
+	"rc=0|wait-for-publish v1.10.0-rc.1|scale_system_pool 2|${CANDIDATE_SETUP}|reserve_cpu_budget|start.sh" \
+	"$(GATE_AWAIT_PUBLISH_RUN=1 deploy_order crd-smoke | paste -sd'|' -)"
+check "deploy: a red publish run stops the deploy before anything scales" \
+	"rc=1|wait-for-publish v1.10.0-rc.1" \
+	"$(GATE_AWAIT_PUBLISH_RUN=1 FAKE_AWAIT_RC=1 deploy_order crd-smoke | paste -sd'|' -)"
 check "e2e node: started after the CPU reservation and before CI is routed" \
-	"scale_system_pool 2|setup.sh|reserve_cpu_budget|gcloud container clusters resize c --project=p --node-pool=e2e --num-nodes=1 --zone=z --quiet --async|start.sh" \
-	"$(deploy_order kata crd-smoke)"
-check "e2e node: not started when the kata leg is not selected" \
-	"scale_system_pool 2|setup.sh|reserve_cpu_budget|start.sh" \
-	"$(deploy_order crd-smoke)"
+	"rc=0|scale_system_pool 2|${CANDIDATE_SETUP}|reserve_cpu_budget|gcloud container clusters resize c --project=p --node-pool=e2e --num-nodes=1 --zone=z --quiet --async|start.sh" \
+	"$(deploy_order kata crd-smoke | paste -sd'|' -)"
 prewarm_rc=0
 (
 	GATE_LEGS=(kata) PROJECT=p ZONE=z CLUSTER=c

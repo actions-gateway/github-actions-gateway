@@ -28,10 +28,10 @@
 # stubs: they are the two gates standing between a fat-fingered run and someone
 # else's cluster.
 #
-# Deliberately untested, because the repoint puts the chart path, the
-# git-archive directory and the Athens overlay under the fake root: the CRD
-# apply's --server-side --force-conflicts, `helm template --namespace
-# gmc-system`, the chart's install namespace, and apply_quota's pod count.
+# Deliberately untested, because the repoint puts the git-archive directory and
+# the Athens overlay under the fake root: the CRD apply's --server-side
+# --force-conflicts, `helm template --namespace gmc-system`, the chart's
+# install namespace, and apply_quota's pod count.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -198,6 +198,7 @@ reset_stubs() {
 	ATHENS_PERSISTENT=0
 	ASSUME_YES=1
 	GAG_APP_KEY_FROM_CLUSTER=""
+	unset GAG_CHART GAG_CHART_VERSION
 	APP_SECRET_PRESENT=1
 	APP_SECRET_APP="${APP_ID}"
 	APP_SECRET_INST="${INSTALLATION_ID}"
@@ -377,6 +378,27 @@ for component in gmc agc proxy wrapper; do
 		"tag: feedface" "$(grep -A2 "^${component}:" "${HELM_VALUES}")"
 done
 GAG_IMAGE_TAG=abc1234
+
+# --- which chart is installed -------------------------------------------------
+
+# By hand the checkout's chart is the default. It matches the images only when
+# the checkout is at GAG_IMAGE_TAG, so a caller deploying another ref names one.
+reset_stubs
+run_main
+check_contains "installs the checkout's chart by default" \
+	"helm upgrade --install gag ${FAKE_ROOT}/charts/actions-gateway --namespace gmc-system" \
+	"$(call_line 'upgrade --install gag')"
+
+reset_stubs
+GAG_CHART="oci://ghcr.io/octo/charts/actions-gateway"
+GAG_CHART_VERSION="2.2.1-rc.1"
+run_main
+check_contains "installs a named chart at its version in the checkout's place" \
+	"helm upgrade --install gag oci://ghcr.io/octo/charts/actions-gateway --version 2.2.1-rc.1 --namespace gmc-system" \
+	"$(call_line 'upgrade --install gag')"
+check_not_contains "  ...and never reads the checkout's chart" \
+	"${FAKE_ROOT}/charts/actions-gateway" "$(calls_matching 'helm ')"
+check_contains "  ...with the same image pins" "tag: abc1234" "$(grep -A2 '^gmc:' "${HELM_VALUES}")"
 
 # --- the chart overrides dogfood cannot run without -------------------------
 

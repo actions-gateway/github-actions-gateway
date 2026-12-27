@@ -253,7 +253,9 @@ helm template actions-gateway-crds-v2 tmp/charts/actions-gateway-crds-v2 \
   | kubectl apply --server-side --force-conflicts -f -
 ```
 
-Then install the GMC chart:
+Then install the GMC chart.
+This is the checkout's chart, so the checkout must be at `$GAG_IMAGE_TAG`: a newer chart can pass the GMC an argument that image does not define, and it exits at start.
+`setup.sh` takes `GAG_CHART` (a path or an `oci://` reference) and `GAG_CHART_VERSION` to install another, which is how the release gate installs a candidate's published chart.
 
 ```bash
 helm install gag charts/actions-gateway \
@@ -314,6 +316,7 @@ The single `GAG_IMAGE_TAG` variable makes this safe by construction: it is a **g
 2. as the git object `install_crds` runs `git archive <ref> charts/actions-gateway-crds-v2` against (the v2 CRD chart, whose alpha schema drifts between refs).
 
 Because both come from the **same ref**, the running image and the installed CRDs can never disagree on the v2 schema.
+The main chart is not tied the same way: `setup.sh` installs the checkout's unless `GAG_CHART` names one ([Q1539](../queue/Q1539.md)).
 The publish pipeline builds images only on `v*` tags, so for a non-release ref you build and push the four control-plane images by hand once, then set `GAG_IMAGE_TAG` to that ref.
 GKE nodes are amd64, so a single-arch build is enough for dogfood:
 

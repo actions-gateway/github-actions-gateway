@@ -48,6 +48,11 @@
 #                        --set "wrapper.tags=ghcr.io/actions-gateway/wrapper:$SHA"
 #                    See the GKE dogfood plan's section on tracking
 #                    pre-release builds.
+#   GAG_CHART        Chart to install in place of the checkout's
+#                    charts/actions-gateway: a path or an oci:// reference.
+#                    The checkout's chart matches GAG_IMAGE_TAG only when the
+#                    checkout is at that ref.
+#   GAG_CHART_VERSION  Version of an oci:// GAG_CHART (helm's --version).
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -301,8 +306,12 @@ podDisruptionBudget:
   enabled: false
 EOF
 
-	echo "Installing/upgrading GAG chart..."
-	helm upgrade --install gag "${REPO_ROOT}/charts/actions-gateway" \
+	local chart=("${GAG_CHART:-${REPO_ROOT}/charts/actions-gateway}")
+	if [[ -n "${GAG_CHART_VERSION:-}" ]]; then
+		chart+=(--version "${GAG_CHART_VERSION}")
+	fi
+	echo "Installing/upgrading GAG chart (${chart[*]})..."
+	helm upgrade --install gag "${chart[@]}" \
 		--namespace gmc-system --create-namespace \
 		--values "${values}"
 

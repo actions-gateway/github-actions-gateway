@@ -121,8 +121,9 @@ jobs:
         env:
           GATE_EVIDENCE_FILE: ${{ runner.temp }}/gate-evidence.txt
           RELEASE_READINGS_FILE: ${{ runner.temp }}/soak-readings.jsonl
-          # The wait above returns on the images; the legs that read the release
-          # assets or the OCI chart wait for the whole run.
+          # The wait above returns on the images; the deploy, which installs the
+          # OCI chart, and the legs that read the release assets wait for the
+          # whole run.
           GATE_AWAIT_PUBLISH_RUN: '1'
         run: scripts/dogfood/validate-release.sh --legs "${LEGS}" "${TAG}"
 
