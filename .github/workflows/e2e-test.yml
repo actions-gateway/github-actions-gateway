@@ -50,8 +50,12 @@ on:
 # Keyed on github.ref (not head_ref): for a PR this is the unique
 # refs/pull/<n>/merge, so an attacker cannot pick a colliding branch name to
 # cancel another PR's runs the way a head_ref (source branch name) key allows.
+# A workflow_dispatch run gets its own group (run id appended): in a shared one
+# it waits behind an in-flight run on the ref, and the next run to arrive
+# cancels it there. See docs/operations/release.md § Validate the release
+# candidate on dogfood.
 concurrency:
-  group: e2e-${{ github.workflow }}-${{ github.ref }}
+  group: e2e-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

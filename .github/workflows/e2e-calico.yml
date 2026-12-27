@@ -41,9 +41,10 @@ on:
 
 # Cancel a superseded in-progress run on the same PR (a newer push moots it);
 # pushes to main are a distinct ref and are never cancelled. Same keying rationale
-# as e2e-test.yml (github.ref, not head_ref).
+# as e2e-test.yml (github.ref, not head_ref), and the same per-run group for a
+# workflow_dispatch.
 concurrency:
-  group: e2e-calico-${{ github.workflow }}-${{ github.ref }}
+  group: e2e-calico-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

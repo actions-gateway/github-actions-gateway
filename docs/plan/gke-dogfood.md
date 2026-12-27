@@ -940,8 +940,8 @@ One-node-per-AGC is deliberately conservative; a spare node during the running w
 `scripts/dogfood/pool-test.sh` (in `make check` via `make scripts-test`) asserts the sizing against stubs.
 
 The e2e leg triggers the matrix with `gh workflow run` (a `workflow_dispatch` carrying the run-scoped `runner` input above).
-The dispatched run enters the workflow's per-ref concurrency group, which holds **one pending slot** — a run dispatched into a busy group parks there, and the next push to main cancels it, aborting the gate after the scale-up, deploy, and e2e AGC were already paid for (the rerun-era analog was observed 2026-07-20, after PR #709: `gh run rerun` refuses an in-flight run outright).
-`validate-release.sh` therefore *settles the lane* in `main()` before the trap arms and before anything billable: it waits out an in-flight run for up to `E2E_WAIT_TIMEOUT` (default 1800s) and otherwise fails there, where failure is free.
+The dispatched run gets a concurrency group of its own (run id appended, as on `unit-test.yml`), so it never waits behind a push or daily run on `main` and no later run can cancel it.
+Sharing the per-ref group is what it replaced: a run dispatched into a busy group waited as pending, and the next push to `main` cancelled it after the scale-up, deploy, and e2e AGC were already paid for ([what that cost](../operations/release.md#validate-the-release-candidate-on-dogfood)).
 The dispatch also resolves the **new** run's id (by watching the newest `workflow_dispatch` run change from a pre-dispatch baseline — `gh workflow run` prints no id) and fails rather than watching a stale run.
 `scripts/dogfood/validate-release-test.sh` (in `make check` via `make scripts-test`) asserts these paths against stubs.
 
