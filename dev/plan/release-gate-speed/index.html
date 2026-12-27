@@ -3394,7 +3394,7 @@ It stays on the one dogfood cluster: the legs are serial so the gate runs on a s
 Kata and DinD are two overlays of one namespace, ActionsGateway and RunnerSet, and their namespace security profiles differ (baseline and privileged), so each needs its own tenant with its own runner label.
 The e2e pool already allows two nodes (the autoscaler's <code>max: 2</code>), and e2e node-hours should stay about the same while system-pool hours fall.
 Quota does not block it: the gate already reserves the e2e pool's full ceiling, 2 × 8 vCPU, out of <code>CPUS_ALL_REGIONS</code> before capping <code>workers</code> (Q631).
-<code>e2e-test.yml</code>'s concurrency group keys on workflow and ref, so two dispatches on <code>main</code> would run one after the other; the group needs the <code>runner</code> input in its key.
+<code>e2e-test.yml</code>'s concurrency group does not block it: each dispatch gets a group of its own, so two dispatches on <code>main</code> run side by side.
 Dragonfly stays serial: its mirror back end and node client are cluster-wide.</p>
 <p>What is not known decides whether it is worth doing.
 Whether the Kata leg's mirror census stays complete with a second tenant's clients on the same mirrors is unknown, and so is whether the sizing and capacity readings, taken from the Kata tenant, are disturbed by a concurrent DinD tenant.

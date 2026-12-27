@@ -2786,7 +2786,7 @@ The cross-project form is <a href="../Q1161/">Q1161</a>, deferred, which expects
 Kata and DinD would each need their own tenant: today they are two overlays of one namespace (<code>gag-dogfood-e2e</code>), one ActionsGateway and one RunnerSet registered as scale set <code>gag-ci-e2e</code>, and the namespace security profile differs between them (baseline for Kata, privileged for DinD), so a second namespace with its own runner label is required, not optional.
 The e2e pool already allows two nodes (the autoscaler's <code>max: 2</code>), e2e node-hours should stay about the same, and system-pool hours should fall.
 CPU quota is not a blocker: <code>validate-release.sh</code> already reserves the e2e pool's full ceiling (2 × 8 vCPU) out of the project's <code>CPUS_ALL_REGIONS</code> budget before it caps the <code>workers</code> pool (Q631), so two concurrent e2e nodes fit the reservation the gate makes today.
-<code>e2e-test.yml</code>'s concurrency group is a definite change: it keys on workflow and ref, so two dispatches on <code>main</code> share one group, the second waits as pending, and the legs run serially anyway; the group needs the <code>runner</code> input in its key.
+<code>e2e-test.yml</code>'s concurrency group does not block it: each dispatch gets a group of its own, so two dispatches on <code>main</code> run side by side.
 Dragonfly stays serial: its mirror back end and node client are cluster-wide.</p>
 <p><strong>Measure:</strong> each question below is a reading on dogfood or a read of the workflows, not a maintainer decision.</p>
 <p><strong>The scoping pass should answer:</strong></p>
