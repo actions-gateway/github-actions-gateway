@@ -3655,7 +3655,10 @@ Consequences an operator should know:
   The AGC log says `resuming a disrupted worker's recovery that another process claimed and did not finish`, with the cause and run.
   Before this change such a run was not re-run and nothing reported it.
 - **What is still reported as unrecoverable is a claim the AGC could not record at all.** If the write to that ConfigMap fails — the tenant `Role` short the `configmaps` grant, an apiserver the AGC cannot reach, or a ConfigMap holding unparseable data — `actions_gateway_eviction_recovery_evidence_lost_total{cause="deletion"}` increments and an `EvictionRecoveryEvidenceLost` Warning Event is recorded on the `RunnerSet`.
-  Those runs need a manual re-run.
+  Those runs need a manual re-run, unless the Event says that recording the recovery **timed out**.
+  The AGC gives one write 10 seconds, and a write that timed out may still have been recorded: the AGC then re-runs the job on its own, and it also tries again if the pod is still there at the next reconcile.
+  So check the run once it has concluded, and re-run it by hand only if nothing did within a few minutes.
+  A timeout points at a slow or unreachable apiserver, not at permissions.
   The metric is the same one a lost pod used to produce and it still means the same thing to act on; what changed is the cause behind it, so check the AGC's permissions and the ConfigMap rather than its responsiveness:
 
     ```sh
@@ -3760,6 +3763,7 @@ So for a never-started victim, check that counter and `actions_gateway_abandoned
 5. **The AGC could not record its claim.** Recovery writes an at-most-once claim to the set's `scaleset-recovery-claims-<name>` ConfigMap before it calls GitHub, so that a second reconcile or a second replica cannot spend another slot of the run's budget for one disruption.
    A write it cannot make leaves the disruption unrecovered: `actions_gateway_eviction_recovery_evidence_lost_total{cause="preemption"}` increments and an `EvictionRecoveryEvidenceLost` Warning Event is recorded.
    Check the tenant `Role`'s `configmaps` grant (`get`, `create`, `update`) and whether the ConfigMap holds parseable data; a manual re-run is required for the affected run.
+   An Event saying the write timed out is the exception: the AGC may still re-run that one, so check the run after it concludes.
    **A victim removed before the claim landed is not this case and needs nothing** — since Q1108 the claim outlives the pod, so the recovery proceeds off the evidence already read from the informer.
 
 **Diagnostics.**

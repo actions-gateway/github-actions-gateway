@@ -180,6 +180,9 @@ func (p *Provisioner) reportUnstartedKill(ctx context.Context, target Target, po
 	switch err := p.claimDisruptionRecovery(ctx, target, pod.Name, claimCoversNoJob, recoveryCauseOOM, nil); {
 	case errors.Is(err, errRecoveryClaimHeld):
 		return false
+	case errors.Is(err, errLedgerTimedOut):
+		// Reported now: a claim that was recorded turns the later scan away unreported.
+		log.Warn("claiming a killed worker with no job start recorded timed out; reporting it as claimed", "error", err)
 	case err != nil:
 		log.Warn("could not claim a killed worker with no job start recorded; a later scan retries while its pod is kept", "error", err)
 		return false

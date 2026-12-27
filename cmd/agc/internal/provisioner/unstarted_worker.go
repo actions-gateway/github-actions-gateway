@@ -3,6 +3,7 @@ package provisioner
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -126,7 +127,8 @@ func setIdentity(annotations, identity map[string]string) {
 
 // awaitUnstarted records pod's claimed disruption to wait for its runner's start, and
 // recovers it at once where the start was handled while it was being recorded. One the
-// ledger cannot record is recovered as the job its worker was created for.
+// ledger cannot record is recovered as the job its worker was created for, and one whose
+// record timed out is left to its open claim.
 func (p *Provisioner) awaitUnstarted(ctx context.Context, target Target, spec *ResolvedSpec, log *slog.Logger, pod *corev1.Pod, cause, ownLimit string) <-chan struct{} {
 	// The claim is held, so a stop that failed this write would skip the wait.
 	ctx, cancel := uncancelled(ctx)
@@ -145,6 +147,15 @@ func (p *Provisioner) awaitUnstarted(ctx context.Context, target Target, spec *R
 		l.Unstarted[runner] = &u
 		return true
 	})
+	if errors.Is(err, errLedgerTimedOut) {
+		// Recovering it now would re-run a second job if the wait was recorded. The sweeper
+		// ends the wait if it was, and starts it again from the claim if it was not.
+		p.watchPendingReruns(target)
+		p.watchInterrupted(target)
+		log.Warn("recording a disrupted worker to wait for its runner's job start timed out; the sweeper finishes its recovery",
+			"cause", cause, "runner", runner, "error", err)
+		return closedChan()
+	}
 	if err != nil {
 		log.Warn("could not record a disrupted worker to wait for its runner's job start; recovering it as the job it was created for",
 			"cause", cause, "runner", runner, "error", err)
@@ -164,7 +175,8 @@ func (p *Provisioner) awaitUnstarted(ctx context.Context, target Target, spec *R
 }
 
 // takeUnstarted removes the disruption waiting for runner's start, reporting whether this
-// caller removed it: the one that does recovers it.
+// caller removed it: the one that does recovers it. A removal that timed out can still have
+// happened, and the disruption's open claim is then what recovers it.
 func (p *Provisioner) takeUnstarted(ctx context.Context, target Target, runner string) (unstartedWorker, bool, error) {
 	var u unstartedWorker
 	taken := false
@@ -176,6 +188,9 @@ func (p *Provisioner) takeUnstarted(ctx context.Context, target Target, runner s
 		}
 		return taken
 	})
+	if errors.Is(err, errLedgerTimedOut) {
+		p.watchInterrupted(target)
+	}
 	return u, taken && err == nil, err
 }
 

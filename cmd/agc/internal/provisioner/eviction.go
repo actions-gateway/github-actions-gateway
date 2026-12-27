@@ -277,7 +277,7 @@ func (p *Provisioner) handleScaleSetEviction(ctx context.Context, target Target,
 				Job: d.job, Disruption: d.key, FailedAttempt: d.failedAttempt,
 				Workers: []killedWorker{{Job: d.job, Runner: d.workerRunner, Disruption: d.key}}}
 		}
-		outcome, number, err := p.reserveScaleSetRerun(rctx, target, runID, &d, cause, maxRetries, park)
+		outcome, number, err := p.reserveUntilRecorded(rctx, target, runID, &d, cause, maxRetries, park, log)
 		switch {
 		case err != nil:
 			log.Error("could not record the run's re-run budget decision; the re-run is withheld, manual rerun may be required",

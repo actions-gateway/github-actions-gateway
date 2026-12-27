@@ -473,6 +473,8 @@ func TestFlushPairings_HoldsTheExitForItsBudgetAtMost(t *testing.T) {
 				}).Build()
 				p, target := flakyProvisioner(c), &stubTarget{key: client.ObjectKey{Namespace: "team-a", Name: "gpu"}}
 				p.pairingDelay = defaultPairingDelay
+				// Unbounded, so the write stands for a batch queued behind other sets' updates.
+				p.ledgerWriteContext = context.WithCancel
 				var log bytes.Buffer
 				p.Log = slog.New(slog.NewTextHandler(&log, nil))
 				completeJob(ctx, t, p, target, buildJob(1), "failed")

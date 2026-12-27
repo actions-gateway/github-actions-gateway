@@ -394,6 +394,10 @@ type Provisioner struct {
 	// reason claimMu does (rerun_ledger.go).
 	ledgerMu sync.Mutex
 
+	// ledgerWriteContext replaces the context one ledger update runs on; nil means one
+	// bounded by ledgerWriteTimeout. Tests end an update with it, without waiting.
+	ledgerWriteContext func(context.Context) (context.Context, context.CancelFunc)
+
 	// failureIndex and workerSnapshots are flaky-job detection's in-memory state
 	// (flaky_jobs.go). Their zero values are ready to use.
 	failureIndex    failureIndex

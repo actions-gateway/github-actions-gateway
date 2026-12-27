@@ -68,7 +68,8 @@ func (w claimedWorker) pod(namespace, name, startedJobID string) *corev1.Pod {
 }
 
 // interruptedRecoveries is the claims this process is recovering, and the sets it checks
-// for claims another process left open. Its zero value is ready to use.
+// for claims left open by another process or by a ledger update of its own that timed out.
+// Its zero value is ready to use.
 type interruptedRecoveries struct {
 	mu sync.Mutex
 	// running counts recoveries by set and worker pod.
@@ -132,10 +133,13 @@ func (p *Provisioner) watchInterrupted(target Target) {
 	r.watched[target.Key()] = interruptedSet{target: target, until: p.nowFn().Add(interruptedWatch)}
 }
 
-func (r *interruptedRecoveries) unwatch(set types.NamespacedName) {
+// unwatch removes set unless it was watched again since the sweep read until.
+func (r *interruptedRecoveries) unwatch(set types.NamespacedName, until time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	delete(r.watched, set)
+	if r.watched[set].until.Equal(until) {
+		delete(r.watched, set)
+	}
 }
 
 // endingClaim runs start, the recovery of the claimed worker podName, and drops what the
@@ -204,7 +208,7 @@ func (p *Provisioner) sweepInterruptedRecoveries(ctx context.Context) []<-chan s
 		}
 		resumed = append(resumed, done...)
 		if !remaining && !p.nowFn().Before(set.until) {
-			p.interrupted.unwatch(key)
+			p.interrupted.unwatch(key, set.until)
 		}
 	}
 	return resumed
