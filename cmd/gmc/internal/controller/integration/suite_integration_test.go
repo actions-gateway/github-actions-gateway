@@ -140,7 +140,11 @@ func TestMain(m *testing.M) {
 	// Off by default upstream, on in hardened clusters: it refuses owner-reference
 	// writes the GMC's shipped RBAC does not cover.
 	testEnv.ControlPlane.GetAPIServer().Configure().
-		Append("enable-admission-plugins", "OwnerReferencesPermissionEnforcement")
+		Append("enable-admission-plugins", "OwnerReferencesPermissionEnforcement").
+		// Off by default (Kubernetes 1.35); TestPlacementSamples runs a Kyverno
+		// MutatingPolicy as a MutatingAdmissionPolicy.
+		Append("feature-gates", "MutatingAdmissionPolicy=true").
+		Append("runtime-config", "admissionregistration.k8s.io/v1beta1=true")
 
 	cfg, err := testEnv.Start()
 	if err != nil {

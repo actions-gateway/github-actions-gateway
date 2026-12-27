@@ -1,124 +1,138 @@
-# Kyverno — govern WHERE github-actions-gateway (GAG) pods schedule.
+# Kyverno — pin a tenant's GAG controllers, egress proxies, and workers to separate
+# node pools. Needs policies.kyverno.io/v1 (Kyverno 1.17 or later).
 #
-# GAG lets the CR author place its pods (EgressProxy.spec.scheduling,
-# ActionsGateway.spec.scheduling, RunnerTemplate.spec.podTemplate). Where your
-# cluster attributes traffic by source IP, this policy makes placement yours to
-# decide, by MUTATION: Kubernetes ANDs nodeSelector with nodeAffinity, so a stamped
-# nodeSelector cannot be escaped by an affinity expression, where an allowlist of
-# permitted nodeSelector values can be. Rationale:
-# ../../../admission-policies.md § Governing where GAG pods schedule.
+#   kubectl label namespace tenant-a \
+#     actions-gateway.com/controller-node-pool=gag-system \
+#     actions-gateway.com/egress-node-pool=pool-tenant-a \
+#     actions-gateway.com/worker-node-pool=gag-workers
 #
-# HOW TO USE
-# ----------
-# Label each tenant namespace with the pool it owns:
-#
-#   kubectl label namespace tenant-a actions-gateway.com/node-pool=pool-tenant-a
-#
-# Namespaces WITHOUT that label are left alone (the precondition below), so this
-# policy is safe to apply before you have labelled anything.
-#
-# Adjust POOL_LABEL_KEY for your cloud:
-#   GKE  cloud.google.com/gke-nodepool
-#   EKS  eks.amazonaws.com/nodegroup
-#   AKS  agentpool
+# EDIT: the pool label key (GKE cloud.google.com/gke-nodepool, EKS
+# eks.amazonaws.com/nodegroup, AKS agentpool) and the worker pool's taint.
+# Why, direct egress, and rollout: ../../../admission-policies.md § Governing where
+# GAG pods schedule.
 ---
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
 metadata:
-  name: gag-pin-pods-to-tenant-node-pool
+  name: gag-pin-pods-to-node-pools
   annotations:
-    policies.kyverno.io/title: Pin GAG tenant pods to the tenant's node pool
+    policies.kyverno.io/title: Pin GAG controllers, proxies, and workers to separate node pools
     policies.kyverno.io/category: github-actions-gateway
     policies.kyverno.io/severity: medium
     policies.kyverno.io/description: >-
-      Stamps the tenant namespace's assigned node pool onto every pod in that
-      namespace, so worker, egress-proxy, and AGC pods all egress via that
-      pool's NAT gateway. Because nodeSelector is ANDed with nodeAffinity, this
-      cannot be escaped by a NotIn/DoesNotExist affinity expression.
+      Stamps a nodeSelector on every pod in a GAG tenant namespace, choosing the
+      pool from the pod's component label and the namespace's pool labels.
 spec:
-  background: false # mutation applies at admission
-  rules:
-    # Pin every pod in a labelled tenant namespace onto that namespace's pool.
-    # patchStrategicMerge on spec.nodeSelector is a MAP merge, so this overrides
-    # the pool key if the author set it and leaves any other selector keys alone.
-    - name: pin-node-pool
-      match:
-        any:
-          - resources:
-              kinds:
-                - Pod
-              namespaceSelector:
-                matchLabels:
-                  actions-gateway.com/tenant: managed
-      context:
-        - name: tenantPool
-          apiCall:
-            urlPath: "/api/v1/namespaces/{{ request.namespace }}"
-            jmesPath: 'metadata.labels."actions-gateway.com/node-pool" || '''''
-      preconditions:
-        all:
-          # Unlabelled namespace => no assigned pool => do not touch the pod.
-          - key: "{{ tenantPool }}"
-            operator: NotEquals
-            value: ""
-      mutate:
-        patchStrategicMerge:
-          spec:
-            nodeSelector:
-              cloud.google.com/gke-nodepool: "{{ tenantPool }}"
+  failurePolicy: Fail
+  # Pods only: rewriting a Deployment would fight the GMC, which owns it.
+  autogen:
+    podControllers:
+      controllers: []
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        actions-gateway.com/tenant: managed
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        resources: ["pods"]
+        # A running pod's nodeSelector cannot change, so mutating an UPDATE would
+        # make the API server refuse it.
+        operations: ["CREATE"]
+  variables:
+    - name: poolLabelKey
+      expression: "'cloud.google.com/gke-nodepool'" # EDIT for your cloud
+    - name: component
+      expression: >-
+        object.metadata.?labels[?'app.kubernetes.io/component'].orValue('')
+    # Anything that is not a controller or a proxy is treated as a worker, so a pod
+    # with no label never reaches the controllers' pool.
+    - name: namespaceLabel
+      expression: >-
+        variables.component == 'controller' ? 'actions-gateway.com/controller-node-pool' :
+        variables.component == 'proxy' ? 'actions-gateway.com/egress-node-pool' :
+        'actions-gateway.com/worker-node-pool'
+    # Empty when the namespace lacks the label: the pod is then left alone.
+    - name: pool
+      expression: >-
+        namespaceObject.metadata.?labels[?variables.namespaceLabel].orValue('')
+  mutations:
+    # JSONPatch, because nodeSelector is an atomic map that ApplyConfiguration may
+    # not modify.
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          variables.pool == '' ? [] :
+          has(object.spec.nodeSelector) ? [
+            JSONPatch{
+              op: 'add',
+              path: '/spec/nodeSelector/' + jsonpatch.escapeKey(variables.poolLabelKey),
+              value: variables.pool
+            }
+          ] : [
+            JSONPatch{
+              op: 'add',
+              path: '/spec/nodeSelector',
+              value: {variables.poolLabelKey: variables.pool}
+            }
+          ]
 ---
-# A cheap extra — NOT a substitute for the mutating pin above.
+# The second layer: only a worker may tolerate the worker pool's taint, so a
+# controller or proxy the pin missed still cannot land there.
 #
-# A toleration with `operator: Exists` and NO key tolerates EVERY taint in the
-# cluster, including the taints that keep other tenants' dedicated pools private.
-# Nothing GAG emits needs one, so denying it costs nothing.
-#
-# Be clear about what this does NOT do: it blocks only the BLANKET case. A pod that
-# names the target pool's taint explicitly —
-#     tolerations: [{key: dedicated, operator: Equal, value: pool-tenant-b}]
-# — passes this rule, and taint keys are conventional and readable from
-# `kubectl get nodes`. Only the mutating pin above actually bounds placement.
-#
-# Ships in Audit. Review `kubectl get policyreport -A`, then flip
-# validationFailureAction to Enforce.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+# Ships in Audit. Review `kubectl get policyreport -A`, then change Audit to Deny.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
-  name: gag-no-blanket-tolerations
+  name: gag-restrict-tolerations
   annotations:
-    policies.kyverno.io/title: Forbid keyless Exists tolerations in GAG namespaces
+    policies.kyverno.io/title: Keep GAG controllers and proxies off the worker pool
     policies.kyverno.io/category: github-actions-gateway
     policies.kyverno.io/severity: medium
     policies.kyverno.io/description: >-
-      A keyless `operator: Exists` toleration tolerates every taint, defeating
-      the taints that reserve a node pool for one tenant. No GAG-emitted pod
-      needs one.
+      In GAG tenant namespaces, denies a toleration that matches every taint, and
+      denies the worker pool's toleration on any pod that is not a worker.
 spec:
-  validationFailureAction: Audit # flip to Enforce after reviewing reports
-  background: true
-  rules:
-    - name: deny-keyless-exists-toleration
-      match:
-        any:
-          - resources:
-              kinds:
-                - Pod
-              namespaceSelector:
-                matchLabels:
-                  actions-gateway.com/tenant: managed
-      validate:
-        message: >-
-          A toleration with `operator: Exists` and no `key` tolerates every taint
-          in the cluster, including the taints reserving other tenants' node
-          pools. Name the specific taint key you need to tolerate.
-        foreach:
-          - list: "request.object.spec.tolerations || `[]`"
-            deny:
-              conditions:
-                all:
-                  - key: "{{ element.operator || '' }}"
-                    operator: Equals
-                    value: Exists
-                  - key: "{{ element.key || '' }}"
-                    operator: Equals
-                    value: ""
+  validationActions: [Audit] # change to Deny after reviewing reports
+  failurePolicy: Fail
+  autogen:
+    podControllers:
+      controllers: []
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        actions-gateway.com/tenant: managed
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        resources: ["pods"]
+        operations: ["CREATE", "UPDATE"]
+  variables:
+    - name: workerTaintKey
+      expression: "'dedicated'" # EDIT to your worker pool's taint
+    - name: workerTaintValue
+      expression: "'gag-workers'" # EDIT to your worker pool's taint
+    # Both labels: the AGC pod also carries actions-gateway/component=workload.
+    - name: isWorker
+      expression: >-
+        object.metadata.?labels[?'actions-gateway/component'].orValue('') == 'workload' &&
+        object.metadata.?labels[?'app.kubernetes.io/component'].orValue('') == 'runner'
+    - name: tolerations
+      expression: >-
+        object.spec.?tolerations.orValue([])
+  validations:
+    - message: >-
+        A toleration with operator Exists and no key tolerates every taint in the
+        cluster, including the ones reserving other node pools. Name the taint key.
+      expression: >-
+        !variables.tolerations.exists(t,
+          t.?key.orValue('') == '' && t.?operator.orValue('') == 'Exists')
+    # An operator other than Equal is refused whatever its value.
+    - message: >-
+        Only a GAG worker pod may tolerate the worker pool's taint. Remove the
+        toleration from this controller or proxy (spec.scheduling.tolerations).
+      expression: >-
+        variables.isWorker || !variables.tolerations.exists(t,
+          t.?key.orValue('') == variables.workerTaintKey &&
+          (!(t.?operator.orValue('') in ['', 'Equal']) ||
+           t.?value.orValue('') == variables.workerTaintValue))

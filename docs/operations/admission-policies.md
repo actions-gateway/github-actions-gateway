@@ -109,13 +109,16 @@ Two complementary kinds, for both engines:
 | [`kyverno/policyexception-gag.yaml`](examples/policies/kyverno/policyexception-gag.yaml) | Kyverno | **Allow** GAG where a strict cluster policy would block it (read-only-rootfs, drop-ALL-caps) — scoped to tenant namespaces and the GMC install namespace. |
 | [`gatekeeper/enforce-gag-worker-hardening.yaml`](examples/policies/gatekeeper/enforce-gag-worker-hardening.yaml) | Gatekeeper | Same **enforce** intent as the Kyverno policy, as a `ConstraintTemplate` + `Constraint`. |
 | [`gatekeeper/exclude-gag-namespaces.yaml`](examples/policies/gatekeeper/exclude-gag-namespaces.yaml) | Gatekeeper | **Exclude** GAG namespaces from strict cluster `Constraint`s, two ways: `excludedNamespaces` and a namespace-marker `labelSelector`. |
-| [`kyverno/restrict-gag-placement.yaml`](examples/policies/kyverno/restrict-gag-placement.yaml) | Kyverno | **Govern placement**: pin each tenant namespace's pods to that tenant's node pool, and forbid keyless `Exists` tolerations. See [Governing where GAG pods schedule](#governing-where-gag-pods-schedule) below. |
-| [`gatekeeper/restrict-gag-placement.yaml`](examples/policies/gatekeeper/restrict-gag-placement.yaml) | Gatekeeper | Same **placement** intent, as an `Assign` mutation plus a `ConstraintTemplate` + `Constraint`. |
+| [`kyverno/restrict-gag-placement.yaml`](examples/policies/kyverno/restrict-gag-placement.yaml) | Kyverno | **Govern placement**: pin controllers, proxies, and workers to separate node pools, and keep every pod but a worker off the worker pool. See [Governing where GAG pods schedule](#governing-where-gag-pods-schedule) below. |
+| [`gatekeeper/restrict-gag-placement.yaml`](examples/policies/gatekeeper/restrict-gag-placement.yaml) | Gatekeeper | Same **placement** intent, as `Assign` mutations plus a `ConstraintTemplate` + `Constraint`. |
 
 All samples key off two stable signals so they keep working as tenants come and go:
 
 - The **tenant-namespace marker** `actions-gateway.com/tenant: managed`, which the GMC requires on every namespace it provisions into (worker, proxy, and AGC pods all live in marked namespaces).
 - The **GMC install namespace**, where only the GMC manager pod runs.
+
+> **Kyverno 1.20 and later run only the placement sample.** The other two Kyverno files use `ClusterPolicy` and `PolicyException` from `kyverno.io`, which [Kyverno 1.20 removed](https://kyverno.io/blog/2026/11/12/announcing-kyverno-release-1.20/): it refuses to create them, and stops enforcing any that already exist.
+> Porting them is [Q1523](../queue/Q1523.md).
 
 ### Apply the enforce policies
 
@@ -158,54 +161,123 @@ Each carries the standard `nodeSelector`, `tolerations`, and `affinity`.
 
 It follows that **per-tenant egress-IP *attribution* is a property of your cluster configuration, not something GAG enforces on its own.** If a downstream firewall allowlist or an audit trail attributes traffic by source IP, and CR authors in tenant namespaces are not fully trusted, constrain placement here — at the pod admission layer, where it also covers any pod a tenant can create directly.
 
-### Pin by mutation, not by an allowlist
+### Three pins, one per kind of pod
 
-The instinct is to validate an allowlist of permitted `nodeSelector` values.
-**That is not sound.** `affinity.nodeAffinity` is a small query language supporting `NotIn` and `DoesNotExist`, so "any pool except my own" is expressible, and no key=value allowlist rejects it in general.
+The samples pin a tenant's pods to three node pools, the same three the [recommended topology](security-operations.md#recommended-separate-pools-for-the-control-plane-egress-and-workers) uses.
+A worker that escapes its container can read the credentials of every pod on its node, and the AGC's include the tenant's GitHub App private key, so the two must not share a pool.
 
-Stamping the `nodeSelector` by **mutation** *is* sound, because Kubernetes ANDs `nodeSelector` with `nodeAffinity` — affinity can only narrow the candidate nodes, never widen them.
-Once admission pins the pod to a pool, no affinity expression moves it off.
+| Pod | Recognized by `app.kubernetes.io/component` | Pool | Namespace label (Kyverno) |
+|---|---|---|---|
+| AGC | `controller` | System | `actions-gateway.com/controller-node-pool` |
+| Egress proxy | `proxy` | The tenant's egress pool, whose NAT or subnet owns its public IP | `actions-gateway.com/egress-node-pool` |
+| Worker | `runner`, and any pod whose label is neither of the above | Worker | `actions-gateway.com/worker-node-pool` |
+
+The last row is a catch-all, so a pod a tenant creates with no label goes to the worker pool.
+Do not key a policy on `actions-gateway/component: workload` alone, because the AGC pod carries that label too.
+
+**Pin by mutation, because an allowlist does not hold.** `affinity.nodeAffinity` supports `NotIn` and `DoesNotExist`, so "any pool except my own" is expressible, and no key=value allowlist rejects it in general.
+Kubernetes ANDs `nodeSelector` with `nodeAffinity`, so affinity can only narrow a stamped `nodeSelector`, never widen it.
 The worst a hostile author achieves is an unschedulable pod (`Pending`), never another tenant's egress IP.
+The pin also holds against a pod that sets `nodeName` to bypass the scheduler, because kubelet's `PodMatchNodeSelector` admission re-checks `nodeSelector` against the node it landed on.
 
-Label each tenant namespace with the pool it owns, then apply the policy:
+### Which node decides the egress IP
 
-```bash
-kubectl label namespace tenant-a actions-gateway.com/node-pool=pool-tenant-a
+It depends on whether the traffic goes through a proxy:
 
-# Kyverno — reads the label, pins every pod in that namespace
-kubectl apply -f docs/operations/examples/policies/kyverno/restrict-gag-placement.yaml
+| Traffic to GitHub | Goes through a proxy when | Otherwise it leaves by |
+|---|---|---|
+| A worker's | Its `RunnerSet` sets `proxyRef`, or its gateway sets `defaultProxyRef` | The worker's node |
+| The AGC's | Its gateway sets `defaultProxyRef`; a `RunnerSet`'s own `proxyRef` does not count | The AGC's node |
 
-# Gatekeeper — one Assign per tenant namespace, plus the toleration Constraint
-kubectl apply -f docs/operations/examples/policies/gatekeeper/restrict-gag-placement.yaml
-```
+- **With a proxy**, the egress pool alone decides the tenant's IP, so tenants can share one worker pool.
+- **With direct egress for workers**, give the tenant its own worker pool, with its own NAT or subnet, and name that pool as its worker pool.
+  Never name the system pool or an egress pool there.
+- **With no `defaultProxyRef`**, the AGC's own GitHub calls leave by the system pool's IP, which every such tenant shares.
+  Add that IP to the GitHub organization's IP allow list if it has one.
+  To attribute those calls to the tenant, set `defaultProxyRef`; do not move the AGC to the tenant's worker pool.
 
-Namespaces without the label are left untouched, so the Kyverno policy is safe to apply before you have labelled anything.
+A tenant that can edit its gateway and runner sets can remove those references and switch itself to direct egress.
+Its jobs then leave by the worker pool's IP, and the objects report [`EgressUnattributed`](tenant-onboarding.md#proxy-less-onboarding-direct-egress).
 
-> **These samples put a tenant's AGC and proxy on the same nodes as its workers.** They pin every pod in the namespace to one pool, so a worker that escapes its container reaches the AGC's GitHub App key on the same node.
-> On a cluster that keeps GAG's control plane off worker nodes ([why, and how](security-operations.md#keep-gags-control-plane-off-worker-nodes)), do not apply them as written.
+### Apply the placement samples
 
-### The taint bypass — and why validation alone is not enough
+Both files name GKE's pool label, a `dedicated=gag-workers` taint on the worker pool, and example pool names.
+Edit those first; the header of each file lists them.
 
-A toleration with `operator: Exists` and **no `key`** tolerates *every* taint in the cluster, including the taints that reserve a node pool for one tenant.
-No GAG-emitted pod needs one, so both samples deny it.
+1. **Give every worker template the worker pool's toleration** ([example](security-operations.md#recommended-separate-pools-for-the-control-plane-egress-and-workers)).
+   The samples do not add it, so a worker without it stays `Pending`.
 
-**But do not mistake that rule for a control.** It blocks only the *blanket* case.
-A pod that names the target pool's taint explicitly —
+2. **Kyverno only: label each tenant namespace.** Set all three labels, because a pod whose label is missing is left where its author put it.
 
-```yaml
-tolerations:
-  - {key: dedicated, operator: Equal, value: pool-tenant-b, effect: NoSchedule}
-```
+    ```bash
+    kubectl label namespace tenant-a \
+      actions-gateway.com/controller-node-pool=gag-system \
+      actions-gateway.com/egress-node-pool=pool-tenant-a \
+      actions-gateway.com/worker-node-pool=gag-workers
+    ```
 
-— walks straight past it, and taint keys are conventional and readable (`kubectl get nodes -o jsonpath='{.items[*].spec.taints}'`).
-Denying keyless `Exists` raises the floor; it does not close the door.
+3. **Remove an earlier copy of the sample.** It pinned every pod to one pool, and both versions would write the same `nodeSelector` key.
+   Skip this if you never applied one.
 
-**The mutating pin is the only sound control of the two.** It holds even against a pod that sets `nodeName` directly to bypass the scheduler, because kubelet's `PodMatchNodeSelector` admission re-checks `nodeSelector` and required `nodeAffinity` against the node it actually landed on.
-If you take one thing from this section, apply the mutation; treat the toleration rule as a cheap extra, not a substitute.
+    ```bash
+    # Kyverno
+    kubectl delete clusterpolicy gag-pin-pods-to-tenant-node-pool gag-no-blanket-tolerations
 
-> **Not a substitute for tenant RBAC.** These policies act on **pods**, so they cover worker, proxy, AGC, *and* any pod a tenant creates directly.
-> That breadth is the point: GAG's NetworkPolicies select GAG-labelled pods, so an unlabelled pod a tenant creates in its own namespace is selected by no policy and egresses unrestricted.
-> If tenants hold `pods: create` in their namespaces, placement is the least of what a policy engine needs to constrain.
+    # Gatekeeper: one Assign per tenant, so repeat the first line for each
+    kubectl delete assign gag-pin-tenant-a-node-pool
+    kubectl delete constrainttemplate gagnoblankettolerations
+    ```
+
+4. **Apply the sample for your engine.** If Gatekeeper reports `no matches for kind "GAGRestrictTolerations"`, apply it again once its template is ready.
+
+    ```bash
+    # Kyverno 1.17 or later
+    kubectl apply -f docs/operations/examples/policies/kyverno/restrict-gag-placement.yaml
+
+    # Gatekeeper 3.23 or later
+    kubectl apply -f docs/operations/examples/policies/gatekeeper/restrict-gag-placement.yaml
+    ```
+
+5. **Restart the AGC and the proxies**, because the pins act only when a pod is created.
+   Workers move as their jobs finish.
+
+    ```bash
+    kubectl rollout restart deployment -n tenant-a -l app.kubernetes.io/part-of=actions-gateway
+    ```
+
+6. **Check the pins.** Every pod should show the pool from the table above.
+
+    ```bash
+    kubectl get pods -n tenant-a -o custom-columns='NAME:.metadata.name,COMPONENT:.metadata.labels.app\.kubernetes\.io/component,SELECTOR:.spec.nodeSelector'
+    ```
+
+7. **Turn on the toleration rule.** It ships reporting only: once its reports are clean, change `Audit` to `Deny` (Kyverno) or `dryrun` to `deny` (Gatekeeper).
+
+The two engines fail in opposite directions.
+The Kyverno sample sets `failurePolicy: Fail`, so while Kyverno is down no pod starts in a tenant namespace.
+Gatekeeper's mutating webhook ships with `failurePolicy: Ignore` (read from its 3.24.0 manifest), so a pod created while it is down is not pinned.
+
+**How far these are tested.** The project's CI runs the Kyverno sample's expressions in a Kubernetes API server, as the `MutatingAdmissionPolicy` and `ValidatingAdmissionPolicy` those types extend, against the AGC and proxy pods the GMC builds.
+It checks the Gatekeeper pins' label selectors against the same pods.
+Neither engine itself has been run, and the Gatekeeper toleration rule has not been evaluated, so try both on a non-production cluster first.
+
+### The toleration rule is the second layer
+
+The samples also deny two tolerations in a tenant namespace:
+
+- **On any pod, `operator: Exists` with no `key`.** It tolerates every taint in the cluster, and no pod GAG builds needs one.
+- **On any pod that is not a worker, one that matches the worker pool's taint.** A worker carries both `actions-gateway/component: workload` and `app.kubernetes.io/component: runner`.
+
+With those denied, the worker pool's taint keeps the AGC and proxy out even where a pin is missing, for example in a namespace nobody labelled.
+Unlike the `nodeSelector` allowlist, this check is sound: a toleration matches a taint by its key, operator, value and effect, so the forms that match one taint are a short, complete list.
+
+It does not protect any other pool.
+A pod that names another tenant's taint passes it, and taint keys are readable from `kubectl get nodes`, so the pins are what keep a pod off another tenant's egress pool.
+
+> **Not a substitute for tenant RBAC.** A policy can only read the labels a pod arrives with.
+> A tenant that can create pods or Deployments in its namespace can label one `app.kubernetes.io/component: controller`, and the pin then sends it to the system pool, beside the GMC and every tenant's AGC.
+> Do not grant tenants that: they need to write only GAG's own objects.
+> GAG's NetworkPolicies select GAG-labelled pods as well, so an unlabelled pod a tenant creates is selected by none of them and egresses unrestricted.
 > See [security design §5.2](../design/05-security.md#52-agc--proxy-level-threats-namespace-scoped).
 
 ## See also
