@@ -1636,3 +1636,26 @@ func TestPlanJobRerun(t *testing.T) {
 		})
 	}
 }
+
+// TestSiblings_ASweepThatReadBeforeTheKilledJobsReRun: a sweep that read the entry before
+// the killed job's re-run was recorded leaves it for the jobs cancelled beside that job.
+func TestSiblings_ASweepThatReadBeforeTheKilledJobsReRun(t *testing.T) {
+	p, api, target, clock, _ := jobsFixture(t, matrixJobs("cancelled", "cancelled")...)
+	parkKill(p, target, "pod-a", "a", "r-a")
+	held := holdRead(p)
+	api.hold = make(chan struct{})
+	api.conclude()
+	clock.advance(10 * time.Minute)
+	released := p.sweepPendingReruns(context.Background())
+	require.Len(t, released, 1)
+
+	sweepAfterRelease(p, held, released[0], api.hold, func() {
+		api.conclude()
+		clock.advance(10 * time.Minute)
+	})
+
+	require.Equal(t, []string{"r-a"}, api.accepted())
+	require.Len(t, readLedger(t, p, target).Pending, 1, "the entry still waits for the attempt its re-run started")
+	release(t, p, api, clock, 1)
+	assert.Equal(t, []string{"r-a", "failed-jobs"}, api.accepted())
+}

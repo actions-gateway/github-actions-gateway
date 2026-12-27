@@ -512,3 +512,75 @@ func TestPendingRerun_TheEntryOutlivesItsRelease(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, l.Pending)
 }
+
+// heldRead is a reader that keeps the first read made under a context from held from
+// returning until release is closed, and closes taken when it has that read's answer.
+type heldRead struct {
+	client.Reader
+	once           sync.Once
+	taken, release chan struct{}
+}
+
+type heldReadKey struct{}
+
+func (h *heldRead) held(ctx context.Context) context.Context {
+	return context.WithValue(ctx, heldReadKey{}, true)
+}
+
+// holdRead makes p read through a heldRead. Call it before p has anything in flight.
+func holdRead(p *Provisioner) *heldRead {
+	h := &heldRead{Reader: p.Client, taken: make(chan struct{}), release: make(chan struct{})}
+	p.APIReader = h
+	return h
+}
+
+func (h *heldRead) Get(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+	err := h.Reader.Get(ctx, key, obj, opts...)
+	if ctx.Value(heldReadKey{}) != nil {
+		h.once.Do(func() {
+			close(h.taken)
+			<-h.release
+		})
+	}
+	return err
+}
+
+// sweepAfterRelease starts a sweep, holds it once it has read the ledger until the release
+// in flight has finished and between has run, and waits for whatever the sweep released.
+func sweepAfterRelease(p *Provisioner, h *heldRead, inFlight <-chan struct{}, finish chan struct{}, between func()) {
+	swept := make(chan []<-chan struct{})
+	go func() { swept <- p.sweepPendingReruns(h.held(context.Background())) }()
+	<-h.taken
+	close(finish)
+	<-inFlight
+	between()
+	close(h.release)
+	for _, done := range <-swept {
+		<-done
+	}
+}
+
+// TestPendingRerun_ASweepThatReadBeforeARelease: a sweep that read the ledger while a
+// release was in flight, and reaches the entry once that release has finished, sends no
+// second request, though GitHub still shows the attempt the first was made from.
+func TestPendingRerun_ASweepThatReadBeforeARelease(t *testing.T) {
+	ctx := context.Background()
+	p, api, target, concluded, clock, _, faults := pendingFixtureWith(t)
+	parkOOM(p, target, "pod-a")
+	gate := make(chan struct{})
+	faults.mu.Lock()
+	faults.rerunGate = gate
+	faults.mu.Unlock()
+
+	held := holdRead(p)
+
+	concluded.Store(true)
+	clock.advance(time.Minute)
+	released := p.sweepPendingReruns(ctx)
+	require.Len(t, released, 1)
+
+	sweepAfterRelease(p, held, released[0], gate, func() { api.set("failure", 1) })
+
+	assert.Equal(t, int64(1), api.reruns.Load())
+	assert.Empty(t, readLedger(t, p, target).Pending)
+}

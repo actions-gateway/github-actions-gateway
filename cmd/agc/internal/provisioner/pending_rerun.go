@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -259,6 +260,29 @@ func (s *pendingSets) claimRelease(run string) bool {
 	return true
 }
 
+// claimCurrent claims the release of e's run where the ledger still holds e at key as this
+// turn read it. A release that finished since that read has changed or removed the entry,
+// and what it left is the next sweep's to read.
+func (p *Provisioner) claimCurrent(ctx context.Context, target Target, key string, e pendingRerun) bool {
+	entry, run := pendingEntryKey(target.Key(), key), pendingEntryKey(target.Key(), e.RunID)
+	if !p.pendingSets.claimRelease(run) {
+		return false
+	}
+	l, _, err := p.readRerunLedger(ctx, target)
+	if err != nil {
+		p.logForKey(target.Key()).Warn("could not read the failure ledger again before releasing a parked re-run; will retry",
+			"entry", key, "error", err)
+		p.pendingSets.settle(entry, run, false)
+		return false
+	}
+	r := l.Pending[key]
+	if r != nil && reflect.DeepEqual(*r, e) {
+		return true
+	}
+	p.pendingSets.settle(entry, run, r == nil)
+	return false
+}
+
 // settle ends entry's turn and its claim on run. Its bookkeeping goes with the entry where
 // dropped, and otherwise keeps lastRead, so the next attempt waits out the poll cadence.
 func (s *pendingSets) settle(entry, run string, dropped bool) {
@@ -349,7 +373,7 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 		drop()
 	}
 	retryRead := func(err error) {
-		if final && !now.Before(deadline.Add(pendingRerunFinalReadWindow)) && p.pendingSets.claimRelease(runKey) {
+		if final && !now.Before(deadline.Add(pendingRerunFinalReadWindow)) && p.claimCurrent(ctx, target, key, e) {
 			expire(err)
 			return
 		}
@@ -365,7 +389,7 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 	// answer is expected, and the 24-hour expiry bounds a failure that never clears.
 	switch {
 	case errors.Is(err, errRunGone):
-		if !p.pendingSets.claimRelease(runKey) {
+		if !p.claimCurrent(ctx, target, key, e) {
 			return nil, false
 		}
 		log.Error("a parked re-run's run is gone at GitHub; manual rerun may be required",
@@ -413,7 +437,7 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 	siblings = len(workers) == 0 && e.StartedAttempt > 0 && run.attempt <= e.StartedAttempt
 	switch {
 	case len(workers) == 0 && !siblings:
-		if !p.pendingSets.claimRelease(runKey) {
+		if !p.claimCurrent(ctx, target, key, e) {
 			return nil, false
 		}
 		log.Info("the run was already re-run past the attempt this job failed in; the parked re-run is dropped",
@@ -421,13 +445,13 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 		drop()
 		return nil, false
 	case !concluded:
-		if final && p.pendingSets.claimRelease(runKey) {
+		if final && p.claimCurrent(ctx, target, key, e) {
 			expire(nil)
 		}
 		return nil, false
 	}
 
-	if !p.pendingSets.claimRelease(runKey) {
+	if !p.claimCurrent(ctx, target, key, e) {
 		return nil, false
 	}
 	scope := rerunScopeFailedJobs
