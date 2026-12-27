@@ -2891,6 +2891,8 @@ Sweep the idiom: <code>publish.yml</code>, <code>validate-candidate.yml</code>, 
 </table>
 <p>The <code>card-bullets</code> stall breaks the 2026-11-03 finding that shallow checkouts top out near a minute: a slow window can stall a shallow fetch past the budget too.
 So <code>filter: blob:none</code> alone cannot close this row, and a step timeout with a retry, which covers both depths, is the stronger candidate.</p>
+<p><strong>One more on 2026-12-27, in a job still on the old idiom.</strong> <code>status-lint.yml</code>'s <code>lint-status</code> was cancelled on a pull request with its checkout step still running (<a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52082857277/job/161043543246">job 161043543246</a>), and it passed on a re-run of the same commit.
+A pull request run of another workflow, so the <strong>Event</strong> trigger does not fire; it is one of the four jobs named above as lacking the retry.</p>
 
 
 

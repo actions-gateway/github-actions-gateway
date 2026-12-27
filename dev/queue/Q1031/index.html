@@ -2789,6 +2789,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#one-more-sighting-2026-12-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One more sighting, 2026-12-26
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2935,6 +2946,10 @@ So the probe competes with a concurrency that load average summarises badly: loa
 That is consistent with this row's own finding that the cost is the <strong>exec</strong> rather than the script, and with the timings clustering at 5.001 to 5.004 s.</p>
 <p><strong>This re-keys the open measurement rather than adding to it.</strong> <em>What has not been isolated</em> asks which contention produces the tail and quantifies it against load; the quantification stands as a bound on what contention can cost, but the variable to sweep is concurrent process count at exec time, not load average.
 The cheap discriminator nobody has run: drive the suite alone while <code>run-parallel.sh</code> fans out N unrelated siblings, and sweep N. A soak or threshold keyed on load average cannot discriminate here and should not be written.</p>
+<h2 id="one-more-sighting-2026-12-26">One more sighting, 2026-12-26<a class="headerlink" href="#one-more-sighting-2026-12-26" title="Permanent link">&para;</a></h2>
+<p>A dispatch worker's local <code>make check</code>, on a branch touching nothing under <code>scripts/agent/</code>, at a load average of about 100: <code>throttle probe failed after 5.002s</code>, case <code>bare: go test</code>, and the suite passed standalone on the same tree.
+A PR branch, so the <strong>Event</strong> trigger does not fire.
+It is the case and the timing the two sections above describe, and it adds no reading on the concurrent-process axis, which is still unswept.</p>
 
 
 

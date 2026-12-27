@@ -3388,6 +3388,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>A worker's job can read its runner's just-in-time (JIT) config, and what the job can do with it while its own job runs has never been run …</td>
 </tr>
 <tr>
+<td><a href="Q1544/">Q1544</a></td>
+<td><a href="../operations/examples/apiserver-audit-policy.yaml">Sample audit policy misses AGC Secret deletes that return the Secret</a></td>
+<td><code>security</code> <code>docs</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>Rule 3 of <a href="../operations/examples/apiserver-audit-policy.yaml">apiserver-audit-policy.yaml</a> logs the Actions Gateway Controller's (AGC) …</td>
+</tr>
+<tr>
 <td><a href="Q1396/">Q1396</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/templates/privileged-dind/template.yaml">privileged-dind's memory limit does not bound a job's containers</a></td>
 <td><code>bug</code> <code>security</code></td>
@@ -3426,6 +3434,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>S</td>
 <td>Separate from <a href="Q1165/">Q1165</a>: that row's page made no load-blocking off-host request, and this one is a page that does.</td>
+</tr>
+<tr>
+<td><a href="Q1545/">Q1545</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/actionsgateway_v2_controller.go">Two sentences describe a GMC pinned informer the GMC does not run</a></td>
+<td><code>docs</code> <code>debt</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>Two sentences explain a poll by saying the Gateway Manager Controller's (GMC) "pinned informer cannot see" a tenant ConfigMap: the comment …</td>
 </tr>
 <tr>
 <td><a href="Q1523/">Q1523</a></td>
