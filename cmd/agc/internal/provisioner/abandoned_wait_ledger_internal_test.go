@@ -616,3 +616,31 @@ func freezeLedger(t *testing.T, c client.Client, target *stubTarget) {
 	t.Helper()
 	(&pendingFaults{ledger: c}).freezeLedger(t, target)
 }
+
+// TestAbandonedWait_ATimedOutLeftoverIsNotReported: a wait whose re-run was already made ends
+// without an Event even where the write removing it times out, whether or not that write
+// landed.
+func TestAbandonedWait_ATimedOutLeftoverIsNotReported(t *testing.T) {
+	for _, fate := range writeFates {
+		t.Run(string(fate), func(t *testing.T) {
+			ctx := context.Background()
+			f := newAbandonedWaitFixture(t)
+			f.fireAndKeepWait(t, true)
+			p := f.newP()
+			require.NoError(t, p.AdoptPendingReruns(ctx, f.target))
+			f.target.events = nil
+			api := newHungAPI(t)
+			p.Client = interceptor.NewClient(p.Client.(client.WithWatch), api.funcs())
+			p.ledgerWriteContext = newExpiringContext
+			f.clock.advance(defaultAbandonedRerunWaitWindow)
+			api.hang(scaleSetRerunLedgerConfigMapName("gpu"), fate, 1)
+			for range 3 {
+				sweepAndWait(t, p, ctx, 0)
+				api.deliverLate()
+			}
+			require.Len(t, api.reached, 1)
+			assert.Empty(t, f.target.events)
+			assert.Empty(t, f.parked(t, p))
+		})
+	}
+}
