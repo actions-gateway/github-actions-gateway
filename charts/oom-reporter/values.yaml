@@ -13,7 +13,8 @@ image:
   repository: ghcr.io/actions-gateway/oomreporter
   # Ignored when digest is set.
   tag: ""
-  # Required: sha256:<64 hex digits>.
+  # Required: sha256:<64 hex digits>. A published chart carries its own release's
+  # here, and one you set replaces it. Empty in the source tree.
   digest: ""
 imagePullPolicy: IfNotPresent
 

@@ -98,7 +98,8 @@ helm install gag oci://ghcr.io/actions-gateway/charts/actions-gateway \
   --set wrapper.image.digest=sha256:fa326780ef30cafdee2f5c14352ae88e0dfb4b71a126fc0ae413ace7758a34c0
 ```
 
-The four digests are the ones in the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0) (the chart ships **no** baked-in digests — empty digests are the fail-closed secure default, so an unconfigured render is rejected).
+The four digests are the ones in the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0).
+Charts from 2.3 on carry their own release's digests, so with those you pass none.
 Verify the chart and image signatures before installing — see [release.md § Verify the publish](release.md#3-verify-the-publish) and [security-operations.md § Image provenance](security-operations.md#image-provenance-signature--sbom-verification).
 
 > **Installing from a source checkout** (dev/CI, or to install an unreleased chart) still works — substitute the local `charts/actions-gateway` path for the `oci://…` ref in any command on this page:
@@ -126,7 +127,12 @@ This is the secure default: a digest is immutable, so neither the controller nor
 - **AGC/proxy/wrapper images — re-checked at GMC startup (second layer).** Even past render, the GMC **rejects floating `AGC_IMAGE` / `PROXY_IMAGE` / `WRAPPER_IMAGE` tags and crash-loops** until those three images are pinned by digest.
   The worker-wrapper (Q235) is on by default — the chart always sets `WRAPPER_IMAGE`, so `wrapper.image.digest` is required like the rest.
 
-Pin `gmc.image.digest`, `agc.image.digest`, `proxy.image.digest`, and `wrapper.image.digest` as shown above.
+**Where the digests come from depends on the chart:**
+
+- **A published chart from 2.3 on** carries the four digests its release pushed, written in before the chart is signed, so verifying the chart's signature covers which images it runs.
+  Pass none: a digest you set replaces the chart's, and Helm keeps it in later upgrades.
+  The notes Helm prints after an install or upgrade warn of each such image, unless its `repository` is changed too.
+- **A published chart older than 2.3, or a source checkout,** has them empty, so set all four as shown above.
 
 For **dev/test only**, you can bypass the pin:
 
@@ -258,12 +264,12 @@ See [getting-started.md § the v2 API](../getting-started.md#4-create-your-gatew
 
 ## Key values an operator sets
 
-The chart ships secure, HA defaults; most installs only set the four image digests.
+The chart ships secure, HA defaults.
 The knobs an operator is most likely to override:
 
 | Key | Default | When you change it |
 |---|---|---|
-| `gmc.image.digest` / `agc.image.digest` / `proxy.image.digest` / `wrapper.image.digest` | `""` | Always — pin all four by digest. The chart refuses to render while any of the four is empty (the GMC additionally re-checks `agc`/`proxy`/`wrapper` at startup). |
+| `gmc.image.digest` / `agc.image.digest` / `proxy.image.digest` / `wrapper.image.digest` | The release's own digest; `""` in a source checkout and before 2.3 | Always where the default is empty, since the chart refuses to render without all four ([details](#pin-images-by-digest)). Otherwise only to hold one image at another build. |
 | `allowFloatingImageTags` | `false` | Dev/test only — opt out of digest pinning (render-time check on all four images and the GMC's startup-time AGC/proxy/wrapper check). |
 | `allowUncheckedRunnerTemplatePodShape` | `false` | Only when your own admission policy decides tenant pod shape: the webhook stops holding a namespaced `RunnerTemplate` to Pod Security `baseline` and the `restricted` volume types. Without such a policy, a tenant can again author a host-reaching pod in a `privileged`-profile namespace, and an `nfs` or `iscsi` volume in any namespace below `restricted` ([the full account](upgrade.md#action-required-if-a-namespaced-runnertemplate-goes-past-pod-security-baseline-the-shape-is-now-rejected)). |
 | `certManager.enabled` | `true` | Set `false` to use the self-signed webhook cert instead of cert-manager. |

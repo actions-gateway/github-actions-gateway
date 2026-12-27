@@ -179,18 +179,20 @@ gmc.image must be pinned by digest: set gmc.image.digest=sha256:<64 hex digits>
 DEV/TEST ONLY: set allowFloatingImageTags=true to allow a floating tag.
 ```
 
-**Cause.** One of the four image digests (`gmc`, `agc`, `proxy`, or `wrapper`) is empty in the release values.
+**Cause.** One of the four image digests (`gmc`, `agc`, `proxy`, or `wrapper`) is empty.
+A published chart from `v2.3.0` carries all four; earlier charts and a source checkout carry none.
 The chart enforces digest pinning of **all four** images at render time (secure by default): an empty digest must never silently fall back to a mutable `:latest` tag — for the GMC's own image nothing at runtime validates it, and for the AGC/proxy/wrapper images an unpinned tag would otherwise only surface later as a GMC crash-loop.
 Common ways to get here:
 
-- A fresh install without `--set <image>.image.digest=sha256:<…>` for one of the four (a forgotten `wrapper.image.digest` is the most common).
-- A `helm upgrade` with a values file (or `--reset-values`) that omits a digest.
-  (`--reset-then-reuse-values` carries the previously pinned digests forward.)
+- `--set <image>.image.digest=null` on a release that stores no digest, which clears the chart's own.
+  The [upgrade note](upgrade.md#action-required-if-your-helm-release-stores-image-digests-clear-them-once) asks for it once.
+- A chart that carries none, installed without `--set <image>.image.digest=sha256:<…>` for one of the four (a forgotten `wrapper.image.digest` is the most common), or upgraded with a values file or `--reset-values` that omits one.
 - Offline rendering (`helm template` / `helm lint`) without supplying all four digests.
 
 **Resolution.**
 
-- **Production:** pin the digest published for the release you are installing (see [release.md](release.md) for where digests are recorded):
+- **Published chart from `v2.3.0`:** run the command again without the `digest` settings.
+- **Any other chart:** pin the digest published for the release you are installing (see [release.md](release.md) for where digests are recorded):
 
     ```sh
     helm upgrade --install gag charts/actions-gateway \

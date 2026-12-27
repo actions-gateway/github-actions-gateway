@@ -111,8 +111,10 @@ jobs:
               # The oomreporter entry tests this chart's grants and admission
               # policies, as helm renders them.
               - 'charts/oom-reporter/**'
-              # TestChart_UpgradeCheck runs `helm upgrade` of this chart.
+              # TestChart_UpgradeCheck runs `helm upgrade` of this chart, and
+              # TestChart_BakedDigests bakes digests into it first.
               - 'charts/actions-gateway/**'
+              - 'scripts/release/bake-chart-digests.sh'
               - 'vendor/**'
               - 'go.work'
               - 'go.work.sum'

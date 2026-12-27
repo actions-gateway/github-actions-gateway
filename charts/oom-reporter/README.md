@@ -72,9 +72,13 @@ The agent exits and says so where it is not there.
 ```bash
 helm install oom-reporter oci://ghcr.io/actions-gateway/charts/oom-reporter --version <version> \
   --namespace oom-reporter --rollback-on-failure \
-  --set "namespaces={team-a,team-b}" \
-  --set image.digest=sha256:<digest of the release's oomreporter image>
+  --set "namespaces={team-a,team-b}"
 ```
+
+**The published chart carries its image's digest**, so pass none.
+From a source checkout, or a chart older than 2.3.0, add `--set image.digest=sha256:<digest of the release's oomreporter image>`.
+A digest you set replaces the chart's and stays through later upgrades; the notes Helm prints warn of it, unless `image.repository` is changed too.
+An upgrade from a chart older than 2.3.0 has to [clear the stored one once](https://github.com/actions-gateway/github-actions-gateway/blob/main/docs/operations/upgrade.md#action-required-if-your-helm-release-stores-image-digests-clear-them-once).
 
 **Keep `--rollback-on-failure`** (`--atomic` in Helm 3).
 Helm makes the admission policies last, after the grants and the pods, so an install that fails there leaves the grants without them.
@@ -141,7 +145,7 @@ That namespace already admits `privileged` pods, so it is one tenants must not b
 |---|---|---|
 | `namespaces` | `[]` | Namespaces whose pods are read and written to. Required, unless `allNamespaces` is set, and none the release's own. |
 | `allNamespaces` | `false` | Every namespace instead, by a ClusterRole. Whoever takes over the controller can then read every pod spec in the cluster. |
-| `image.{repository,tag,digest}` | `ghcr.io/actions-gateway/oomreporter`, `""`, `""` | The one image both run. Rendering fails without the digest, unless `allowFloatingImageTags=true`. |
+| `image.{repository,tag,digest}` | `ghcr.io/actions-gateway/oomreporter`, `""`, the release's (`""` in the source tree) | The one image both run. Rendering fails without the digest, unless `allowFloatingImageTags=true`. |
 | `imagePullPolicy` | `IfNotPresent` | Pull policy of both. |
 | `imagePullSecrets` | `[]` | Pull Secrets in the release's namespace. |
 | `allowFloatingImageTags` | `false` | Dev and test only: render `image.tag` where no digest is set. |

@@ -116,6 +116,8 @@ jobs:
               # plus the three chart-sync generators it drift-checks.
               # fetch/ installs the pinned kubeconform/yamllint binaries.
               - 'scripts/manifest/**'
+              # The gate renders the chart this script bakes digests into.
+              - 'scripts/release/bake-chart-digests.sh'
               - 'scripts/fetch/**'
               - 'scripts/lib/**'
               - 'scripts/ci/pins.env'

@@ -162,6 +162,14 @@ jobs:
       # a test fixture, not a published artifact, so its stage is absent here.
       matrix:
         name: [gmc, agc, proxy, worker, wrapper, build-runner, cache-runner, oomreporter]
+    # One name per leg, because legs that wrote the same output would overwrite
+    # each other. chart-publish bakes these into the chart.
+    outputs:
+      gmc: ${{ steps.image.outputs.gmc }}
+      agc: ${{ steps.image.outputs.agc }}
+      proxy: ${{ steps.image.outputs.proxy }}
+      wrapper: ${{ steps.image.outputs.wrapper }}
+      oomreporter: ${{ steps.image.outputs.oomreporter }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Load tool pins (scripts/ci/pins.env)
@@ -293,6 +301,7 @@ jobs:
           RETRIED: ${{ steps.build.outcome == 'failure' }}
           FIRST_DIGEST: ${{ steps.build.outputs.digest }}
           RETRY_DIGEST: ${{ steps.rebuild.outputs.digest }}
+          NAME: ${{ matrix.name }}
         run: |
           set -euo pipefail
           if [[ "${RETRIED}" == "true" ]]; then
@@ -308,6 +317,7 @@ jobs:
           fi
           echo "resolved published index digest ${digest}"
           echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+          echo "${NAME}=${digest}" >> "${GITHUB_OUTPUT}"
       - name: Attest build provenance (signed, keyless)
         # Signed SLSA build-provenance for the pushed multi-arch INDEX, keyless
         # like the cosign flow. push-to-registry attaches it to GHCR as an OCI
@@ -406,8 +416,8 @@ jobs:
       - name: Record published digest in the run summary
         # Surface the immutable ref@digest (the multi-arch INDEX digest) in the
         # workflow summary so the release manager can copy it straight into the
-        # GitHub Release notes and the `helm install --set <img>.image.digest=…`
-        # pins. See the release runbook (docs/operations/release.md).
+        # GitHub Release notes. See the release runbook
+        # (docs/operations/release.md).
         env:
           IMAGE: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.name }}@${{ steps.image.outputs.digest }}
         run: |
@@ -518,6 +528,12 @@ jobs:
       - name: Package, push, and sign the chart (keyless)
         id: chart
         env:
+          # The digest each image leg pushed. Never resolve these from the tag,
+          # which can move between the push and this step.
+          GMC_DIGEST: ${{ needs.publish.outputs.gmc }}
+          AGC_DIGEST: ${{ needs.publish.outputs.agc }}
+          PROXY_DIGEST: ${{ needs.publish.outputs.proxy }}
+          WRAPPER_DIGEST: ${{ needs.publish.outputs.wrapper }}
           TAG: ${{ steps.tag.outputs.tag }}
           OWNER: ${{ github.repository_owner }}
           PRERELEASE: ${{ steps.tag.outputs.prerelease }}
@@ -535,6 +551,13 @@ jobs:
           # in-repo value is now just a dev placeholder the pipeline overrides.
           yq -i '.annotations["artifacthub.io/prerelease"] = strenv(PRERELEASE)' \
             charts/actions-gateway/Chart.yaml
+          # Fails on an empty digest, so a leg whose output went missing stops the
+          # release before the chart is pushed.
+          scripts/release/bake-chart-digests.sh charts/actions-gateway \
+            "gmc.image.digest=${GMC_DIGEST}" \
+            "agc.image.digest=${AGC_DIGEST}" \
+            "proxy.image.digest=${PROXY_DIGEST}" \
+            "wrapper.image.digest=${WRAPPER_DIGEST}"
           helm package charts/actions-gateway \
             --version "${version}" --app-version "${version}" \
             --destination "${RUNNER_TEMP}"
@@ -587,6 +610,7 @@ jobs:
       - name: Package, push, and sign the oom-reporter chart (keyless)
         id: chart_oom_reporter
         env:
+          OOMREPORTER_DIGEST: ${{ needs.publish.outputs.oomreporter }}
           TAG: ${{ steps.tag.outputs.tag }}
           OWNER: ${{ github.repository_owner }}
           PRERELEASE: ${{ steps.tag.outputs.prerelease }}
@@ -599,6 +623,8 @@ jobs:
           # Same tag-derived prerelease stamp as the main chart.
           yq -i '.annotations["artifacthub.io/prerelease"] = strenv(PRERELEASE)' \
             charts/oom-reporter/Chart.yaml
+          scripts/release/bake-chart-digests.sh charts/oom-reporter \
+            "image.digest=${OOMREPORTER_DIGEST}"
           helm package charts/oom-reporter \
             --version "${version}" --app-version "${version}" \
             --destination "${RUNNER_TEMP}"

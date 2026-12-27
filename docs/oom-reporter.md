@@ -142,6 +142,7 @@ Pick the namespaces whose pods it should watch, then:
       --set image.digest=sha256:a8cf80b9ffc1b85d77150c47d25340aac8b317564e1d78979bae11f944e18b23
     ```
 
+    Charts from 2.3 on carry their image's digest, so with those you pass none.
     On Helm 3, write `--atomic` for `--rollback-on-failure`.
     On kind, add `--set agent.podsRoot=kubelet.slice/kubelet-kubepods.slice`, since kind's kubelet keeps its pods there rather than in `kubepods.slice`.
 

@@ -34,7 +34,7 @@ write_workflow() {
 	shift
 	local m
 	local first_coe=1 retry=1 retry_if=1 retry_coe=0 retry_extra=0
-	local retry_cache=1 leaky=0 resolver_first=1 consumers=1
+	local retry_cache=1 leaky=0 resolver_first=1 consumers=1 crossed=0
 	for m in "$@"; do
 		case "$m" in
 		no-first-coe) first_coe=0 ;;
@@ -46,6 +46,7 @@ write_workflow() {
 		leaky-consumer) leaky=1 ;;
 		no-resolver-first) resolver_first=0 ;;
 		no-consumers) consumers=0 ;;
+		crossed-outputs) crossed=1 ;;
 		*)
 			printf 'unknown mutation %s\n' "$m" >&2
 			exit 2
@@ -53,7 +54,9 @@ write_workflow() {
 		esac
 	done
 	{
-		printf 'jobs:\n  publish:\n    steps:\n'
+		printf 'jobs:\n  publish:\n    outputs:\n'
+		printf '      %s: ${{ steps.image.outputs.%s }}\n' gmc gmc agc agc proxy proxy wrapper wrapper oomreporter oomreporter
+		printf '    steps:\n'
 		printf '      - name: Build and push\n        id: build\n'
 		((first_coe)) && printf '        continue-on-error: true\n'
 		printf '        uses: docker/build-push-action@abc # v7.3.0\n'
@@ -87,6 +90,13 @@ write_workflow() {
 			printf '          IMAGE: ghcr.io/o/n@${{ steps.build.outputs.digest }}\n'
 			printf '        run: echo "${IMAGE}"\n'
 		fi
+		printf '  chart-publish:\n    steps:\n      - id: chart\n        env:\n'
+		if ((crossed)); then
+			printf '          %s_DIGEST: ${{ needs.publish.outputs.%s }}\n' GMC agc AGC gmc
+		else
+			printf '          %s_DIGEST: ${{ needs.publish.outputs.%s }}\n' GMC gmc AGC agc
+		fi
+		printf '          %s_DIGEST: ${{ needs.publish.outputs.%s }}\n' PROXY proxy WRAPPER wrapper OOMREPORTER oomreporter
 	} > "$out"
 	printf '%s\n' "$out"
 }
@@ -123,6 +133,12 @@ expect compliant 0 "$(write_workflow compliant)" 'publish-digest: ok'
 # names an index the tag no longer serves, so the signature would be valid over
 # an image nobody can pull by tag.
 expect consumer-reads-attempt 1 "$(write_workflow leaky leaky-consumer)" 'outside the resolver'
+
+# --- the digests the chart is given -----------------------------------------
+#
+# Both names are present and both digests are real, so nothing later in the
+# release could notice that the GMC's value holds the AGC's image.
+expect chart-digests-crossed 1 "$(write_workflow crossed crossed-outputs)" 'the gmc digest is not handed to the chart'
 
 # --- the retry's own wiring -------------------------------------------------
 expect first-attempt-unmasked 1 "$(write_workflow nocoe no-first-coe)" 'can never run'

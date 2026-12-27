@@ -1,3 +1,18 @@
+{{- $stale := list -}}
+{{- $clear := list -}}
+{{- range splitList "\n" (.Files.Get "image-digests.txt" | trim) -}}
+  {{- if . -}}
+    {{- $pin := splitn "=" 2 . -}}
+    {{- $own := splitn "@" 2 $pin._1 -}}
+    {{- $image := $.Values -}}
+    {{- range splitList "." (trimSuffix ".digest" $pin._0) -}}{{- $image = index $image . -}}{{- end -}}
+    {{- /* An image from another repository is the operator's own build or mirror. */ -}}
+    {{- if and $image.digest (eq $image.repository $own._0) (ne $image.digest $own._1) -}}
+      {{- $stale = append $stale (printf "  %s is %s\n    this chart's own: %s" $pin._0 $image.digest $own._1) -}}
+      {{- $clear = append $clear (printf "--set %s=null" $pin._0) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 The agent runs on every node it tolerates, and needs namespace {{ .Release.Namespace }} to have the label
 pod-security.kubernetes.io/enforce=privileged. With none of its pods there:
 
@@ -25,3 +40,14 @@ An agent that exits naming its pods' root has the wrong agent.podsRoot for its n
 
 A controller that keeps exiting with "the admission policies are not in force" has its grants
 without them: uninstall the release.
+{{- if $stale }}
+
+WARNING — not this chart's own image digests:
+{{ join "\n" $stale }}
+  A digest in your values, or one an earlier install stored, replaces the
+  chart's. Unless you hold these images back on purpose, delete them from any
+  values file you pass, and clear the stored ones once:
+    helm upgrade {{ .Release.Name }} <chart> --version {{ .Chart.Version }} \
+      --namespace {{ .Release.Namespace }} --reset-then-reuse-values \
+      {{ join " \\\n      " $clear }}
+{{- end }}

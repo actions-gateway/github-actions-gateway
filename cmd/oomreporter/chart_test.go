@@ -274,3 +274,35 @@ func parses(t *testing.T, args []any) {
 // than the chart's takes them too.
 // TODO(Q1482): pass -log-socket, and drop this.
 var oldNameKept = map[string]bool{"logreader -socket": true}
+
+// TestChart_WarnsOfStaleDigest verifies that the published chart's notes say when the chart's
+// repository is set to another digest than its own, and not for an image from elsewhere.
+func TestChart_WarnsOfStaleDigest(t *testing.T) {
+	const warning = "WARNING — not this chart's own image digests"
+	own, other := fmt.Sprintf("sha256:%064d", 1), fmt.Sprintf("sha256:%064d", 2)
+	chart := filepath.Join(t.TempDir(), "chart")
+	require.NoError(t, os.CopyFS(chart, os.DirFS("testdata/chart")))
+	//nolint:gosec // G204: constant binary, the test's own arguments.
+	out, err := exec.CommandContext(t.Context(), "bash", "testdata/bake-chart-digests.sh", chart, "image.digest="+own).CombinedOutput()
+	require.NoError(t, err, string(out))
+
+	notes := func(t *testing.T, args ...string) string {
+		t.Helper()
+		args = append([]string{"install", release, chart, "--dry-run=client", "--namespace", reporter, "--set", "namespaces={" + tenant + "}"}, args...)
+		//nolint:gosec // G204: constant binary, the test's own arguments.
+		helm := exec.CommandContext(t.Context(), "helm", args...)
+		helm.Env = append(os.Environ(), "KUBECONFIG="+os.DevNull)
+		out, err := helm.CombinedOutput()
+		require.NoError(t, err, string(out))
+		return string(out)
+	}
+
+	assert.NotContains(t, notes(t), warning)
+	assert.NotContains(t, notes(t, "--set", "image.repository=registry.example.com/oom", "--set", "image.digest="+other), warning)
+
+	stale := notes(t, "--set", "image.digest="+other)
+	assert.Contains(t, stale, warning)
+	assert.Contains(t, stale, "image.digest is "+other)
+	assert.Contains(t, stale, "this chart's own: "+own)
+	assert.Contains(t, stale, "--set image.digest=null")
+}

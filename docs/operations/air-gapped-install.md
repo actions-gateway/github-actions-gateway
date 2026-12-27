@@ -35,6 +35,7 @@ Only the GMC image is pulled by the chart itself; the AGC, proxy, wrapper, and w
 > See [release.md § The worker images](release.md#the-worker-images-wrapper-worker-build-runner-and-cache-runner).
 
 Copy the four chart-referenced image digests (`gmc`, `agc`, `proxy`, `wrapper`) from the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases) for the version you are installing; that is the count the mirror loop below uses.
+A published chart from `v2.3.0` carries the same four, so there the install in step 4 needs only the `repository` overrides.
 The worker image is the fifth row of the table above and is chosen per tenant rather than by the chart, so mirror whichever ref your tenants set.
 Throughout this guide, replace `registry.internal/gag` with your private registry path.
 
@@ -142,7 +143,8 @@ helm install gag oci://registry.internal/gag/charts/actions-gateway \
 - `imagePullSecrets` is attached to the **GMC pod only** — that is the one workload this chart runs.
 - `agc.image.*` / `proxy.image.*` / `wrapper.image.*` set the references the GMC **injects** into the gateways it provisions — the AGC and proxy pods, and the wrapper init container in every worker pod; relocating the repository here is enough for the GMC to pull them from the mirror.
   Their *pull Secret* is wired separately in [step 5](#5-wire-pull-secrets-for-the-runtime-workloads-agc--proxy--worker).
-- Digest pinning is unchanged — `gmc.image.digest` is still mandatory (rendering fails without it) and the GMC still rejects floating AGC/proxy/wrapper tags at startup.
+- **From `v2.3.0`, leave the four `digest` lines out.** The chart carries them, and one you set stays in force over later releases' digests.
+- Digest pinning is unchanged: rendering fails while any of the four digests is empty, and the GMC still rejects floating AGC/proxy/wrapper tags at startup.
   Do **not** reach for `allowFloatingImageTags`; relocation keeps the digest.
 
 > Many `--set` flags are easier to manage in a values file.

@@ -3,7 +3,7 @@
 > **Audience:** Platform engineer
 
 This page shows how to install the Gateway Manager Controller (GMC) **declaratively** from a Git repository using either [Argo CD](https://argo-cd.readthedocs.io) or [Flux](https://fluxcd.io), instead of running `helm install` by hand.
-It builds on the imperative [install.md](install.md) reference — the prerequisites, the required image-digest pinning, and the healthy-install verification all apply unchanged here.
+It builds on the imperative [install.md](install.md) reference — the prerequisites, image-digest pinning, and the healthy-install verification all apply unchanged here.
 
 Two things move into Git:
 
@@ -39,7 +39,8 @@ The examples below add the controller-native guardrails anyway (`Prune=false`, `
 ## Argo CD
 
 The chart is an OCI artifact, so the Argo CD `Application` points its Helm source at the GHCR registry path.
-The four image digests in them are the ones in the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0) — the chart ships **no** baked-in digests (an unconfigured render is rejected, fail-closed).
+The four image digests in them are the ones in the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0).
+Charts from 2.3 on carry their own, so delete the four from your manifest in the change that moves to one: a digest left there keeps the old image ([upgrade note](upgrade.md#action-required-if-your-helm-release-stores-image-digests-clear-them-once)).
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
