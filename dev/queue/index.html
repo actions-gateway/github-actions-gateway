@@ -3340,14 +3340,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>The timeout this row rests on did not appear on a scale set: measured on dogfood on 2026-11-27 with <code>pendingPodDeadline: 60m</code>, GitHub …</td>
 </tr>
 <tr>
-<td><a href="Q1478/">Q1478</a></td>
-<td><a href="../design/04-operational-flows/#the-jobs-a-killed-job-took-with-it-q1401">An abandoned run's force-cancelled jobs stay cancelled beside a failure</a></td>
-<td><code>bug</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>When a run's worker is abandoned beside a job that failed on its own, the jobs GAG's force-cancel ended stay cancelled unless they need the …</td>
-</tr>
-<tr>
 <td><a href="Q1432/">Q1432</a></td>
 <td><a href="../operations/troubleshooting/#which-disruptions-auto-re-run-a-job-and-which-never-do">No workflow or job can opt out of the automatic re-run</a></td>
 <td><code>feature</code> <code>open-question</code></td>
@@ -5114,6 +5106,22 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>💤</td>
 <td>S</td>
 <td><strong>Event:</strong> the release after the first one to carry Q1384 (planned as <code>v2.3.0</code>) opens for work, so an AGC one release behind the GMC reads …</td>
+</tr>
+<tr>
+<td><a href="Q1531/">Q1531</a></td>
+<td><a href="../design/04-operational-flows/#the-jobs-gags-own-force-cancel-ended-q1478">A person's cancel is undone after the AGC stops mid force-cancel</a></td>
+<td><code>bug</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>A person cancels a run, and the AGC re-runs a job of it that it had lost earlier.</td>
+</tr>
+<tr>
+<td><a href="Q1532/">Q1532</a></td>
+<td><a href="../design/04-operational-flows/#the-jobs-gags-own-force-cancel-ended-q1478">Tell a person's cancel from GAG's own force-cancel by its annotation</a></td>
+<td><code>bug</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>A person's cancel that lands between the AGC's read of a run and its force-cancel reads as GAG's, so the AGC re-runs jobs the person had …</td>
 </tr>
 </tbody>
 </table>

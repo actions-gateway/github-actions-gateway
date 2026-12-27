@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1478/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1532/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>An abandoned run's force-cancelled jobs stay cancelled beside a failure - GitHub Actions Gateway</title>
+        <title>Tell a person's cancel from GAG's own force-cancel by its annotation - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#an-abandoned-runs-force-cancelled-jobs-stay-cancelled-beside-a-failure" class="md-skip">
+        <a href="#tell-a-persons-cancel-from-gags-own-force-cancel-by-its-annotation" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              An abandoned run's force-cancelled jobs stay cancelled beside a failure
+              Tell a person's cancel from GAG's own force-cancel by its annotation
             
           </span>
         </div>
@@ -2779,18 +2779,45 @@
   
 
 
-<h1 id="an-abandoned-runs-force-cancelled-jobs-stay-cancelled-beside-a-failure">An abandoned run's force-cancelled jobs stay cancelled beside a failure<a class="headerlink" href="#an-abandoned-runs-force-cancelled-jobs-stay-cancelled-beside-a-failure" title="Permanent link">&para;</a></h1>
-<p>When a run's worker is abandoned beside a job that failed on its own, the jobs GAG's force-cancel ended stay cancelled unless they need the abandoned job.
-The force-cancel ends every unfinished job of the run (Q1246), and the abandoned arm's re-run parks and re-runs the abandoned job alone beside a genuine failure (Q1429).
-GitHub re-runs that job's <code>needs:</code> dependents with it, and nothing else.
-The siblings' turn that follows is dropped wherever another job failed on its own, the rule that keeps a fail-fast matrix's cancelled legs from re-running a genuine failure.
-Here the cancel was GAG's own, so a healthy job GAG ended is left for a person to re-run.</p>
-<p>Read from source on 2026-12-13, not run on dogfood.
-The single-job release is pinned by <code>TestDisruptionArms_AnAbandonedRunReRunsItsOwnJob</code>.
-The dropped siblings' turn is the existing <code>onlyCancelledLeft</code> check in <code>pending_rerun.go</code>.
-How often an abandoned run holds both a genuine failure and a queued job outside the abandoned job's <code>needs:</code> is not measured.
-Q1426 keeps the force-cancel off a run with a job running, so the jobs it ends are queued ones.</p>
-<p><strong>A fix:</strong> let the siblings' turn re-run the jobs an attempt GAG force-cancelled itself (<code>selfCancelledAttempt</code>) with a single-job call each, rather than dropping them beside another failure.</p>
+<h1 id="tell-a-persons-cancel-from-gags-own-force-cancel-by-its-annotation">Tell a person's cancel from GAG's own force-cancel by its annotation<a class="headerlink" href="#tell-a-persons-cancel-from-gags-own-force-cancel-by-its-annotation" title="Permanent link">&para;</a></h1>
+<p>A person's cancel that lands between the AGC's read of a run and its force-cancel reads as GAG's, so the AGC re-runs jobs the person had cancelled.
+Reproduced in review of Q1478 against a fake GitHub: the abandoned job is re-run, and since Q1478 so are the other jobs the cancel ended.
+The gap is normally one ledger write wide; its width is not measured.</p>
+<p>GitHub does say who cancelled, in an annotation on each cancelled job's check run.
+Read 2026-12-27 from this repository's own runs:</p>
+<table>
+<thead>
+<tr>
+<th>Who cancelled</th>
+<th>Annotation</th>
+<th>Read on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GAG's App, by force-cancel</td>
+<td><code>The run was canceled forcefully by @actions-gateway-test[bot].</code></td>
+<td>all 7 jobs cancelled that way in attempt 1 of runs 46053212506, 51166539776, 51166569405, 51167136441 and 51167153797</td>
+</tr>
+<tr>
+<td>A person, by a plain cancel</td>
+<td><code>The run was canceled by @&lt;login&gt;.</code></td>
+<td>runs 46054293456 and 45053166409, one job each</td>
+</tr>
+</tbody>
+</table>
+<p><code>cancelCauseOf</code> in <code>cmd/agc/internal/provisioner/timed_out_jobs.go</code> already reads these annotations and matches neither message.</p>
+<p><strong>A fix to weigh:</strong> count a job as GAG's only where its annotation names the App, or at least leave it alone where the annotation names somebody else.
+The second is the smaller change and keeps working where there is no annotation.</p>
+<p>Not known, and worth settling first:</p>
+<ul>
+<li>Whether every job of a large run carries it.
+  A concurrency group's cancel of a whole run annotated 2 of its 14 cancelled jobs (<a href="https://github.com/apache/airflow/actions/runs/51939632825">apache/airflow 51939632825</a>); the largest force-cancel read here ended three.</li>
+<li>Which message a job gets where a person's cancel and GAG's force-cancel both land on it.</li>
+<li>What a person's own force-cancel says, and how the AGC learns its App's name.</li>
+</ul>
+<p>The App needs <code>Checks: Read</code>, which is optional, so without it the gap stays.
+Q1531 is another way a person's cancel reads as GAG's, and the same annotation would settle it.</p>
 
 
 
