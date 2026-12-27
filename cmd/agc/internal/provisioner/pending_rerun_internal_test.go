@@ -3,6 +3,7 @@ package provisioner
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -519,6 +520,9 @@ type heldRead struct {
 	client.Reader
 	once           sync.Once
 	taken, release chan struct{}
+	// failSecond refuses the second read made under that context.
+	failSecond bool
+	reads      atomic.Int64
 }
 
 type heldReadKey struct{}
@@ -535,13 +539,17 @@ func holdRead(p *Provisioner) *heldRead {
 }
 
 func (h *heldRead) Get(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
-	err := h.Reader.Get(ctx, key, obj, opts...)
-	if ctx.Value(heldReadKey{}) != nil {
-		h.once.Do(func() {
-			close(h.taken)
-			<-h.release
-		})
+	if ctx.Value(heldReadKey{}) == nil {
+		return h.Reader.Get(ctx, key, obj, opts...)
 	}
+	if h.reads.Add(1) == 2 && h.failSecond {
+		return errors.New("the API server is unavailable")
+	}
+	err := h.Reader.Get(ctx, key, obj, opts...)
+	h.once.Do(func() {
+		close(h.taken)
+		<-h.release
+	})
 	return err
 }
 
@@ -583,4 +591,68 @@ func TestPendingRerun_ASweepThatReadBeforeARelease(t *testing.T) {
 
 	assert.Equal(t, int64(1), api.reruns.Load())
 	assert.Empty(t, readLedger(t, p, target).Pending)
+}
+
+// TestPendingRerun_ASweepThatReadBeforeAReleaseEndsNoWait: the turns that end a wait
+// rather than release it leave an entry a release has finished since to that release, and
+// report no failed re-run for it.
+func TestPendingRerun_ASweepThatReadBeforeAReleaseEndsNoWait(t *testing.T) {
+	for name, tc := range map[string]struct {
+		reason  string
+		between func(*ledgerRunAPI, *pendingFaults, *testClock)
+	}{
+		"the run is gone": {rerunFailureReasonAPIError, func(_ *ledgerRunAPI, f *pendingFaults, _ *testClock) {
+			f.failReads(http.StatusNotFound, 1)
+		}},
+		"the wait ends on a run that cannot be read": {rerunFailureReasonNeverConcluded, func(_ *ledgerRunAPI, f *pendingFaults, c *testClock) {
+			c.advance(pendingRerunMaxWait + pendingRerunFinalReadWindow)
+			f.failReads(http.StatusBadGateway, 1)
+		}},
+		"the wait ends on a run still running": {rerunFailureReasonNeverConcluded, func(a *ledgerRunAPI, _ *pendingFaults, c *testClock) {
+			c.advance(pendingRerunMaxWait)
+			a.mu.Lock()
+			a.attempt, a.inProgress = 1, true
+			a.mu.Unlock()
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, api, target, concluded, clock, _, faults := pendingFixtureWith(t)
+			parkOOM(p, target, "pod-a")
+			gate := make(chan struct{})
+			faults.mu.Lock()
+			faults.rerunGate = gate
+			faults.mu.Unlock()
+			held := holdRead(p)
+
+			concluded.Store(true)
+			clock.advance(time.Minute)
+			released := p.sweepPendingReruns(context.Background())
+			require.Len(t, released, 1)
+
+			sweepAfterRelease(p, held, released[0], gate, func() { tc.between(api, faults, clock) })
+
+			assert.Equal(t, int64(1), api.reruns.Load())
+			assert.Zero(t, testutil.ToFloat64(p.Metrics.EvictionRerunFailures.WithLabelValues(
+				"team-a", "gpu", recoveryCauseOOM, tc.reason)), "the re-run was made, so none failed")
+		})
+	}
+}
+
+// TestPendingRerun_ALedgerThatCannotBeReadAgainWaits: a turn that cannot read the ledger
+// again releases nothing and gives its claim back, so a later poll releases the entry.
+func TestPendingRerun_ALedgerThatCannotBeReadAgainWaits(t *testing.T) {
+	p, api, target, concluded, clock, _ := pendingFixture(t)
+	parkOOM(p, target, "pod-a")
+	held := holdRead(p)
+	held.failSecond = true
+	close(held.release)
+
+	concluded.Store(true)
+	clock.advance(time.Minute)
+	sweepPendingAndWait(t, p, held.held(context.Background()), 0)
+	require.Zero(t, api.reruns.Load())
+
+	clock.advance(time.Minute)
+	sweepPendingAndWait(t, p, context.Background(), 1)
+	assert.Equal(t, int64(1), api.reruns.Load())
 }

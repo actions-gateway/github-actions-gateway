@@ -262,7 +262,7 @@ func (s *pendingSets) claimRelease(run string) bool {
 
 // claimCurrent claims the release of e's run where the ledger still holds e at key as this
 // turn read it. A release that finished since that read has changed or removed the entry,
-// and what it left is the next sweep's to read.
+// and what it left waits for the entry's next due poll.
 func (p *Provisioner) claimCurrent(ctx context.Context, target Target, key string, e pendingRerun) bool {
 	entry, run := pendingEntryKey(target.Key(), key), pendingEntryKey(target.Key(), e.RunID)
 	if !p.pendingSets.claimRelease(run) {
