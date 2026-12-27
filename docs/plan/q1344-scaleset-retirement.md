@@ -245,12 +245,19 @@ It is the default because `Cancel` cannot be undone, and it ends the whole run, 
 
 The two are separate fields because they answer separate questions, and any deadline works with either action.
 `"0s"` with `Cancel` cancels the queue at once.
-There is no value for holding: a long timeout does that.
+**The action field exists only for `Cancel`.** The timeout alone already covers the other choices: `"0s"` releases now, and a long value holds.
+It could therefore be left out and added in a later minor.
 Like the deadline, unset is resolved in the controller, and the action can be changed while a drain runs.
+
+**There is no choice of action when the namespace or the gateway is deleted.**
+
+- **A set deleted with its namespace or gateway** is released at once, with no drain and no cancel.
+- **A set that outlives its gateway** has its live name freed at once.
+  An old name it was already draining stays claimed until the deadline, but nothing drains or cancels it unless the gateway comes back.
 
 ### How `Cancel` empties the queue
 
-Only an assignment names a job's run, so the AGC has to be given each job before it can cancel it.
+Only an assignment names a job's run, so the AGC has to be given each job before it can cancel it, one at a time where the set has one slot.
 Past the deadline the draining listener starts no more workers.
 It keeps offering slots, whether or not the set could run a pod, and force-cancels the run of each job it is assigned, as it does for a refused fork pull request ([`fork_refusal.go`](../../cmd/agc/internal/provisioner/fork_refusal.go)).
 A force-cancel gives the slot back in under half a second for a job with no runner attached ([Investigation E3](../development/testing.md#the-credential-gated-probe-scenarios)), so one slot can work through a queue.
