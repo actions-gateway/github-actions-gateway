@@ -81,8 +81,7 @@ So make the node hold as little as possible:
    A toleration only permits, though, so the workers also need a `nodeSelector` or required node affinity for the pool, or they can schedule beside the controllers on an untainted node.
    The template ships with neither, so add both with a JSON 6902 patch ([why not a strategic merge](#a-strategic-merge-patch-against-a-custom-resource-deletes-list-entries)).
    A tenant can set `spec.scheduling` on its own `ActionsGateway` and `EgressProxy`, and a toleration naming the pool's taint lets those pods onto it.
-   Denying a keyless `operator: Exists` toleration does not stop that.
-   [The taint bypass](admission-policies.md#the-taint-bypass--and-why-validation-alone-is-not-enough) explains why, and the mutating pin it recommends instead.
+   The [placement policy samples](admission-policies.md#governing-where-gag-pods-schedule) stop that at admission: they pin the AGC and proxy to other pools and, once their reporting-only rule is enforced, deny them the worker pool's toleration.
    A DaemonSet that tolerates every taint still lands on the pool, so check what its service account can do.
 4. **Use one pool per tenant.** Another tenant's worker on the same node is one more pod the escape reaches.
 

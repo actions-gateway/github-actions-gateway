@@ -614,8 +614,7 @@ The cache and registry mirrors you install from `deploy/` also carry their own a
 
 A tenant can set `spec.scheduling` on its own `ActionsGateway` and `EgressProxy` ([why it is tenant-settable](#pinning-a-tenants-proxy-pool-to-its-egress-ip-specscheduling)), so a tenant can move its own AGC onto the worker pool or off the system pool.
 If tenants author those objects, enforce the placement at admission rather than trusting it.
-The [placement policy samples](admission-policies.md#governing-where-gag-pods-schedule) pin *every* pod in a tenant namespace to one pool, which puts the tenant's AGC and proxy on the same nodes as its workers.
-Do not use them as written with separate pools; splitting them into per-component pins is [Q1345](../queue/Q1345.md).
+The [placement policy samples](admission-policies.md#governing-where-gag-pods-schedule) do that: they pin each kind of pod to its own pool and, once their reporting-only rule is enforced, deny the worker toleration on any pod that is not a worker.
 
 This matters most for the `privileged-dind` template, where an escape lands directly on the host ([choosing a template](runner-template-library.md)).
 Kata narrows the risk without removing it, because a guest-to-host escape lands on the same node.

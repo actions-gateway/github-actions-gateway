@@ -28,6 +28,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: `maxEvictionRetries: 0` no longer force-cancels the run of a worker that never started](#non-breaking-maxevictionretries-0-no-longer-force-cancels-the-run-of-a-worker-that-never-started)
   - [Action required if you alert on or count exhausted retries for a set at `maxEvictionRetries: 0`: those disruptions move to the withheld counter](#action-required-if-you-alert-on-or-count-exhausted-retries-for-a-set-at-maxevictionretries-0-those-disruptions-move-to-the-withheld-counter)
   - [Action required if you run a copy of the reference PrometheusRule: re-apply it](#action-required-if-you-run-a-copy-of-the-reference-prometheusrule-re-apply-it)
+  - [Action required if you applied a placement policy sample: replace it](#action-required-if-you-applied-a-placement-policy-sample-replace-it)
   - [Non-breaking: a GMC rollout no longer refuses admission requests](#non-breaking-a-gmc-rollout-no-longer-refuses-admission-requests)
   - [Action required if worker pods are meshed: set allowProjectedTokens](#action-required-if-worker-pods-are-meshed-set-allowprojectedtokens)
   - [Action required if a ServiceAccount of your own ends in -agc: its pod and Secret writes are now confined](#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined)
@@ -508,6 +509,19 @@ The others are `ActionsGatewayRetryCauseMisclassified`, `ActionsGatewayScaleSetP
 **What to do.** Re-apply the file, or carry the new expressions into your copy.
 Until then those alerts keep missing a first event.
 [Alerting](observability-alerting.md) explains the longer expression, when it can fire once after a scrape gap of more than an hour, and the 7d1h of retention `ActionsGatewayRetryCauseMisclassified` needs.
+
+### Action required if you applied a placement policy sample: replace it
+
+**Who is affected:** anyone who applied `restrict-gag-placement.yaml` for Kyverno or Gatekeeper, or copied its rules.
+The chart does not install those files, so upgrading the chart does not update them.
+
+**What changed.** The old samples pinned every pod in a tenant namespace to one node pool, so the AGC, which holds the tenant's GitHub App private key, ran in the same pool as the workers.
+The new ones pin the AGC, the egress proxies and the workers to a pool each, and deny the worker pool's toleration on any other pod.
+The Kyverno sample now needs Kyverno 1.18 or later, and is written for 1.20 too, which no longer enforces the old one; the Gatekeeper sample needs 3.23 or later.
+
+**What to do.** Follow [Apply the placement samples](admission-policies.md#apply-the-placement-samples), which removes the old copy first.
+On Kyverno 1.17 or earlier, upgrade Kyverno to 1.18 or 1.19 before you remove it: 1.17 accepts the new sample and pins nothing, and the 1.20 Helm chart refuses to install while the old one exists.
+On Kyverno, the namespace label `actions-gateway.com/node-pool` is replaced by three labels, one per pool.
 
 ### Non-breaking: a GMC rollout no longer refuses admission requests
 
