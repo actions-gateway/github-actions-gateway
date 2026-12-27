@@ -216,7 +216,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum(increase(actions_gateway_ip_range_updates_total[24h]))",
+          "expr": "sum((((last_over_time(actions_gateway_ip_range_updates_total[24h]) unless (last_over_time(actions_gateway_ip_range_updates_total[1h] offset 24h) <= last_over_time(actions_gateway_ip_range_updates_total[24h]) or resets(actions_gateway_ip_range_updates_total[24h]) > 0)) and on() last_over_time(actions_gateway_build_info{component=\"gmc\"}[1h] offset 24h)) or increase(actions_gateway_ip_range_updates_total[24h])))",
           "legendFormat": "refreshes",
           "refId": "A"
         }

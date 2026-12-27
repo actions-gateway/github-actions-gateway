@@ -110,7 +110,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum(increase(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range])) / 3600 * $rate",
+          "expr": "sum((((last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) unless (last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h] offset $__range) <= last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) or resets(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) > 0)) and on(namespace) last_over_time(actions_gateway_build_info{component=\"agc\"}[1h] offset $__range)) or increase(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]))) / 3600 * $rate",
           "legendFormat": "spend",
           "refId": "A"
         }
@@ -128,7 +128,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum(increase(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range])) / 3600",
+          "expr": "sum((((last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) unless (last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h] offset $__range) <= last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) or resets(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) > 0)) and on(namespace) last_over_time(actions_gateway_build_info{component=\"agc\"}[1h] offset $__range)) or increase(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]))) / 3600",
           "legendFormat": "pod-hours",
           "refId": "A"
         }
@@ -146,7 +146,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum(increase(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]))",
+          "expr": "sum((((last_over_time(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) unless (last_over_time(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h] offset $__range) <= last_over_time(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) or resets(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) > 0)) and on(namespace) last_over_time(actions_gateway_build_info{component=\"agc\"}[1h] offset $__range)) or increase(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range])))",
           "legendFormat": "jobs",
           "refId": "A"
         }
@@ -164,7 +164,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum(increase(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range])) / sum(increase(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]))",
+          "expr": "sum((((last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) unless (last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h] offset $__range) <= last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) or resets(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) > 0)) and on(namespace) last_over_time(actions_gateway_build_info{component=\"agc\"}[1h] offset $__range)) or increase(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]))) / sum((((last_over_time(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) unless (last_over_time(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h] offset $__range) <= last_over_time(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) or resets(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) > 0)) and on(namespace) last_over_time(actions_gateway_build_info{component=\"agc\"}[1h] offset $__range)) or increase(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range])))",
           "legendFormat": "mean",
           "refId": "A"
         }
@@ -189,7 +189,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum by (namespace) (increase(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range])) / 3600 * $rate",
+          "expr": "sum by (namespace) ((((last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) unless (last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h] offset $__range) <= last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) or resets(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) > 0)) and on(namespace) last_over_time(actions_gateway_build_info{component=\"agc\"}[1h] offset $__range)) or increase(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]))) / 3600 * $rate",
           "instant": true,
           "legendFormat": "{{namespace}}",
           "refId": "A"
@@ -225,7 +225,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "100 * sum by (namespace) (increase(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range])) / scalar(sum(increase(actions_gateway_job_duration_seconds_sum[$__range])))",
+          "expr": "100 * sum by (namespace) ((((last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) unless (last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h] offset $__range) <= last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) or resets(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) > 0)) and on(namespace) last_over_time(actions_gateway_build_info{component=\"agc\"}[1h] offset $__range)) or increase(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]))) / scalar(sum((((last_over_time(actions_gateway_job_duration_seconds_sum[$__range]) unless (last_over_time(actions_gateway_job_duration_seconds_sum[1h] offset $__range) <= last_over_time(actions_gateway_job_duration_seconds_sum[$__range]) or resets(actions_gateway_job_duration_seconds_sum[$__range]) > 0)) and on(namespace) last_over_time(actions_gateway_build_info{component=\"agc\"}[1h] offset $__range)) or increase(actions_gateway_job_duration_seconds_sum[$__range]))))",
           "instant": true,
           "legendFormat": "{{namespace}}",
           "refId": "A"
@@ -251,7 +251,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum by (namespace, runner_group) (increase(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range])) / 3600",
+          "expr": "sum by (namespace, runner_group) ((((last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) unless (last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h] offset $__range) <= last_over_time(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) or resets(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) > 0)) and on(namespace) last_over_time(actions_gateway_build_info{component=\"agc\"}[1h] offset $__range)) or increase(actions_gateway_job_duration_seconds_sum{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]))) / 3600",
           "instant": true,
           "legendFormat": "{{namespace}}/{{runner_group}}",
           "refId": "A"
@@ -269,7 +269,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum by (namespace, runner_group) (increase(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]))",
+          "expr": "sum by (namespace, runner_group) ((((last_over_time(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) unless (last_over_time(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h] offset $__range) <= last_over_time(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) or resets(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range]) > 0)) and on(namespace) last_over_time(actions_gateway_build_info{component=\"agc\"}[1h] offset $__range)) or increase(actions_gateway_job_duration_seconds_count{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[$__range])))",
           "instant": true,
           "legendFormat": "{{namespace}}/{{runner_group}}",
           "refId": "A"

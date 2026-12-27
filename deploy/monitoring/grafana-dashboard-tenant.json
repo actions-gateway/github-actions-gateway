@@ -296,7 +296,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum by (namespace, runner_group, cause) (increase(actions_gateway_eviction_retries_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]))",
+          "expr": "sum by (namespace, runner_group, cause) (((last_over_time(actions_gateway_eviction_retries_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]) unless (last_over_time(actions_gateway_eviction_retries_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h] offset 1h) <= last_over_time(actions_gateway_eviction_retries_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]) or resets(actions_gateway_eviction_retries_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]) > 0)) or increase(actions_gateway_eviction_retries_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h])))",
           "legendFormat": "{{namespace}}/{{runner_group}} ({{cause}})",
           "refId": "A"
         }
@@ -330,7 +330,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum by (namespace, runner_group) (increase(actions_gateway_eviction_retries_exhausted_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]))",
+          "expr": "sum by (namespace, runner_group) (((last_over_time(actions_gateway_eviction_retries_exhausted_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]) unless (last_over_time(actions_gateway_eviction_retries_exhausted_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h] offset 1h) <= last_over_time(actions_gateway_eviction_retries_exhausted_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]) or resets(actions_gateway_eviction_retries_exhausted_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]) > 0)) or increase(actions_gateway_eviction_retries_exhausted_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h])))",
           "legendFormat": "{{namespace}}/{{runner_group}}",
           "refId": "A"
         }
@@ -347,7 +347,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum by (namespace, runner_group, outcome) (increase(actions_gateway_abandoned_run_rerun_waits_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]))",
+          "expr": "sum by (namespace, runner_group, outcome) (((last_over_time(actions_gateway_abandoned_run_rerun_waits_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]) unless (last_over_time(actions_gateway_abandoned_run_rerun_waits_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h] offset 1h) <= last_over_time(actions_gateway_abandoned_run_rerun_waits_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]) or resets(actions_gateway_abandoned_run_rerun_waits_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]) > 0)) or increase(actions_gateway_abandoned_run_rerun_waits_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h])))",
           "legendFormat": "{{namespace}}/{{runner_group}} ({{outcome}})",
           "refId": "A"
         }
@@ -387,7 +387,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum by (namespace, runner_group) (increase(actions_gateway_quota_retries_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]))",
+          "expr": "sum by (namespace, runner_group) (((last_over_time(actions_gateway_quota_retries_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]) unless (last_over_time(actions_gateway_quota_retries_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h] offset 1h) <= last_over_time(actions_gateway_quota_retries_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]) or resets(actions_gateway_quota_retries_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]) > 0)) or increase(actions_gateway_quota_retries_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h])))",
           "legendFormat": "{{namespace}}/{{runner_group}}",
           "refId": "A"
         }
@@ -422,7 +422,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum by (namespace, runner_group) (increase(actions_gateway_quota_retries_exhausted_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]))",
+          "expr": "sum by (namespace, runner_group) (((last_over_time(actions_gateway_quota_retries_exhausted_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]) unless (last_over_time(actions_gateway_quota_retries_exhausted_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h] offset 1h) <= last_over_time(actions_gateway_quota_retries_exhausted_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]) or resets(actions_gateway_quota_retries_exhausted_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h]) > 0)) or increase(actions_gateway_quota_retries_exhausted_total{namespace=~\"$namespace\", runner_group=~\"$runner_group\"}[1h])))",
           "legendFormat": "{{namespace}}/{{runner_group}}",
           "refId": "A"
         }
@@ -528,7 +528,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum by (result) (increase(actions_gateway_scaleset_jobs_completed_total{namespace=~\"$namespace\"}[1h]))",
+          "expr": "sum by (result) (((last_over_time(actions_gateway_scaleset_jobs_completed_total{namespace=~\"$namespace\"}[1h]) unless (last_over_time(actions_gateway_scaleset_jobs_completed_total{namespace=~\"$namespace\"}[1h] offset 1h) <= last_over_time(actions_gateway_scaleset_jobs_completed_total{namespace=~\"$namespace\"}[1h]) or resets(actions_gateway_scaleset_jobs_completed_total{namespace=~\"$namespace\"}[1h]) > 0)) or increase(actions_gateway_scaleset_jobs_completed_total{namespace=~\"$namespace\"}[1h])))",
           "legendFormat": "{{result}}",
           "refId": "A"
         }
