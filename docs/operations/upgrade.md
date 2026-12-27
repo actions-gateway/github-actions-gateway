@@ -745,6 +745,7 @@ Nothing to do.
 **What changed.** The AGC force-cancels such a run, which ends every job of it still queued, and re-runs the abandoned job once capacity returns.
 Beside a job that failed on its own, the other queued jobs stayed `cancelled` with only a log line.
 They are now re-run after it, one attempt at a time, and the job that failed is still left alone (Q1478).
+Also, where GitHub refused that force-cancel and somebody then cancelled the run, the AGC took their cancel for its own and re-ran a job it had lost to memory or a disruption; it now leaves the run cancelled.
 
 **What you will see.** It depends on `maxEvictionRetries`, since each job takes a slot:
 
