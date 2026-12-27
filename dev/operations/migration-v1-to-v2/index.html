@@ -3309,6 +3309,7 @@ Multi-label matching is not a reason to stay on Classic: <code>v2</code> registe
 <li><strong>Per-gateway managed right-sizing.</strong> <code>ActionsGateway.spec.agcAutoscaling</code> has the GMC stamp a <code>VerticalPodAutoscaler</code> next to the AGC <code>Deployment</code> so an autoscaler sizes its requests instead of you tuning <code>agcResources</code> by hand.
   Opt-in, recommendation-only by default, and it composes with <code>agcResources</code> rather than overriding it. v1 has no equivalent field (<a href="../tenant-onboarding/#letting-an-autoscaler-size-the-agc-agcautoscaling">tenant-onboarding</a>).</li>
 <li><strong>DNS-aware egress policy.</strong> <code>EgressProxy.egressPolicyMode</code> adds an <code>FQDN</code> intent (default <code>CIDR</code>) to allowlist GitHub by hostname; the operator picks the enforcement mechanism with the GMC <code>--fqdn-policy-backend</code> flag (<code>none</code>|<code>cilium</code>|<code>calico</code>|<code>gke</code>).
+  Open-source Calico cannot use <code>calico</code>.
   The earlier per-CNI <code>CiliumFQDN</code> / <code>CalicoFQDN</code> values are removed at <code>v2.0.0</code>, along with the versions that define them (<a href="../v1alpha1-deprecation/#the-ciliumfqdn--calicofqdn-aliases-ride-the-v200-clock">why</a>).
   Migrate any <code>EgressProxy</code> naming one before upgrading to <code>v2.0.0</code>: the GA <code>v2</code> version cannot represent it, so <code>v2.0.0</code> stores it as plain <code>FQDN</code>.</li>
 </ul>

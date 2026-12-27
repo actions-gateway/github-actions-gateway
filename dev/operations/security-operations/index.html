@@ -5218,7 +5218,7 @@ What the project commits to instead is a stable <strong>integration surface</str
 </ul>
 <p>For anything beyond a handful of static CIDRs, prefer the ecosystem over hand-written <code>NetworkPolicy</code>:</p>
 <ul>
-<li><strong>Your CNI's richer egress</strong> — <code>CiliumNetworkPolicy</code> <code>toFQDNs</code> (DNS-aware, hostname allowlists), Calico <code>NetworkSet</code> (reusable CIDR groups) / DNS policy, and policy tiers.
+<li><strong>Your CNI's richer egress</strong> — <code>CiliumNetworkPolicy</code> <code>toFQDNs</code> (DNS-aware, hostname allowlists), Calico <code>NetworkSet</code> (reusable CIDR groups) and policy tiers, or Calico Enterprise DNS policy.
   This is the right tool for "let <code>gpu-builders</code> reach <code>*.internal.corp</code> and a database."
   It pairs with the <code>spec.managedNetworkPolicy: false</code> hand-off above.</li>
 <li><strong><code>AdminNetworkPolicy</code></strong> (<a href="https://network-policy-api.sigs.k8s.io/">sig-network <code>network-policy-api</code></a>) — cluster-admin-level, cross-namespace egress baselines (<code>AdminNetworkPolicy</code> / <code>BaselineAdminNetworkPolicy</code>), implemented by Cilium/Calico/OVN-Kubernetes.
@@ -5249,7 +5249,7 @@ If your cluster enforces DNS-based egress, you can instead have the GMC express 
 <a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="w">  </span><span class="nt">egressPolicyMode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">FQDN</span><span class="w">   </span><span class="c1"># intent only; default is CIDR</span>
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># values.yaml — the platform operator picks how FQDN intent is enforced, cluster-wide.</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="nt">fqdnPolicyBackend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cilium</span><span class="w">   </span><span class="c1"># none (default) | cilium | calico | gke</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="nt">fqdnPolicyBackend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cilium</span><span class="w">   </span><span class="c1"># none (default) | cilium | calico (Calico Enterprise) | gke</span>
 </code></pre></div>
 <p><strong>Operator backend selector (<code>--fqdn-policy-backend</code>):</strong></p>
 <table>
@@ -5274,7 +5274,7 @@ If your cluster enforces DNS-based egress, you can instead have the GMC express 
 <tr>
 <td><code>calico</code></td>
 <td>Calico <code>NetworkPolicy</code> (<code>projectcalico.org/v3</code>) with destination <code>domains</code></td>
-<td>Calico with DNS-based policy enabled, and the <code>projectcalico.org/v3 NetworkPolicy</code> CRD installed</td>
+<td>Calico Enterprise, whose <code>NetworkPolicy</code> documents <code>domains</code>; <strong>not open-source Calico</strong>, which has no such field. Not tested on Calico Enterprise</td>
 </tr>
 <tr>
 <td><code>gke</code></td>
@@ -5306,11 +5306,15 @@ Reasoning and the pre-upgrade check: <a href="../v1alpha1-deprecation/#the-ciliu
 <strong>GKE Dataplane V2's managed Cilium does not install it</strong> (dropped since GKE 1.21.5-gke.1300) — use <code>--fqdn-policy-backend=gke</code> there, not <code>cilium</code>.
 If a selected backend's CRD is absent, the GMC's apply fails loudly and the <code>EgressProxy</code> goes <code>Degraded</code>; GitHub egress stays <strong>denied</strong> (the base NetworkPolicy default-denies it), never silently opened.
 The still-deferred cluster-scoped backends (AKS <code>CiliumClusterwideNetworkPolicy</code>, EKS <code>ClusterNetworkPolicy</code>) and OpenShift OVN <code>EgressFirewall</code> are tracked in the <a href="../../plan/q245-fqdn-intent-backend-split/">Q245 plan</a>.</p>
+<p><strong>Open-source Calico cannot use the <code>calico</code> backend.</strong> Its <code>NetworkPolicy</code> has no <code>domains</code> field, so it cannot limit egress by hostname.
+The GMC refuses to keep a policy without its hostnames: the pool goes <code>Degraded</code> with reason <code>FQDNPolicyUnenforceable</code>, no Calico policy is stored, and GitHub egress stays <strong>denied</strong>.
+Use <code>egressPolicyMode: CIDR</code> there (<a href="../troubleshooting/#egressproxy-degraded-with-fqdnpolicyunenforceable">recovery</a>).</p>
 <p><strong>The <code>gke</code> backend is additive-allow, so the base NetworkPolicy is load-bearing.</strong> Unlike Cilium/Calico policies (which are self-default-denying), a GKE <code>FQDNNetworkPolicy</code> only <em>adds</em> an allow — it is a union with any NetworkPolicy on the same pod, not a default-deny.
 GAG's fail-closed guarantee therefore depends on the base standard NetworkPolicy (always emitted, GitHub-CIDR rule dropped in FQDN mode) staying present: the FQDN object widens the union to permit GitHub, and if it is absent or unenforced, GitHub egress stays denied by the base NP.
 <strong><code>gke</code>-backend enforcement is not yet live-validated on a real GKE cluster</strong> (see the Q245 plan's live-validation follow-up); also note GKE's ~50-IP-per-FQDN resolution ceiling can intermittently drop egress for a wide wildcard like <code>*.blob.core.windows.net</code> under load — reserve FQDN egress for what an in-cluster caching mirror can't proxy.</p>
 </blockquote>
 <p><strong>Secure-by-default guarantee.</strong> Selecting an FQDN mode can never weaken egress: the standard NetworkPolicy still default-denies GitHub egress, so if the CNI-native policy is absent or unenforced, GitHub egress is denied rather than wide-open.
+The GMC also removes a Calico policy the cluster stored without its hostnames, which would admit every address on TCP 443.
 Confirm your CNI actually enforces DNS-based egress before relying on it (see the <a href="../../design/network-architecture/#how-to-validate-network-isolation">network isolation validation</a> procedure).
 <code>egressPolicyMode</code> has no effect when <code>managedNetworkPolicy: false</code>.</p>
 <blockquote>

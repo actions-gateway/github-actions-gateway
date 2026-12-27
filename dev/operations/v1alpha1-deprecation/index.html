@@ -3054,6 +3054,7 @@ Both versions that defined them are removed at <code>v2.0.0</code>, and the GA <
 The <code>v2</code> CRD accepts only <code>CIDR</code> and <code>FQDN</code>.</p>
 <p><strong>What to do before upgrading to <code>v2.0.0</code>:</strong> if any <code>EgressProxy</code> still names <code>CiliumFQDN</code> or <code>CalicoFQDN</code>, migrate it.
 Set <code>egressPolicyMode: FQDN</code> on the <code>EgressProxy</code> and have the platform operator set the matching GMC <code>--fqdn-policy-backend</code> (<code>cilium</code> or <code>calico</code>).
+On open-source Calico set <code>egressPolicyMode: CIDR</code> instead: it <a href="../troubleshooting/#egressproxy-degraded-with-fqdnpolicyunenforceable">cannot limit egress by hostname</a>.
 The enforced policy is identical either way: each alias pinned its namesake backend, and <code>FQDN</code> plus the matching selector resolves to the same emitter, so this is a re-label, not a change in what is enforced.</p>
 <p>This is not optional, and the reason is mechanical.
 A <code>v2</code> read of a 1.x cluster shows a stored alias as <code>FQDN</code> and carries the alias in the annotation <code>conversion.actions-gateway.com/egress-policy-mode</code>, and a 1.10 GMC, which reads pools at <code>v2alpha1</code>, still sees the alias, so the pool keeps its pinned backend.
