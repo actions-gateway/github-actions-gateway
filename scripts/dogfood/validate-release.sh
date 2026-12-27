@@ -170,7 +170,7 @@ CAPACITY_DRIVEN=""
 # the poll interval and not by anything the gate controls.
 CAPACITY_POLL_TIMEOUT="${CAPACITY_POLL_TIMEOUT:-300}"
 
-# Poll interval for the in-flight waits.
+# Poll interval for the capacity wait (capacity_wait_quota_slots).
 E2E_POLL_INTERVAL=15
 
 # The mirror back end e2e-start.sh applies. Pinned rather than inherited: the
