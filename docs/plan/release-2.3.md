@@ -34,7 +34,7 @@ The ledger takes a row for each other item that merges onto the released surface
 | [Q1344](../queue/Q1344.md) | Drain, then delete, the scale set a rename or a delete leaves behind | `2.3-gate` | 🔲 open; a design doc comes before code |
 | [Q1369](../queue/Q1369.md) | Ship a CI-validated `kata-plain` template | rides | 🔲 open; whether the runner starts under it is unmeasured |
 | [Q1370](../queue/Q1370.md) | Ship a CI-validated rootless BuildKit template | rides | 🔲 open; the seccomp profile it needs is unmeasured |
-| [Q1134](../queue/Q1134.md) | Keep GitHub's `latest` on the highest stable version | rides | 🔲 open |
+| Q1134 | Keep GitHub's `latest` on the highest stable version | rides | ✅ landed (#2733) |
 | [Q1439](../queue/Q1439.md) | Deprecate the four condition reasons nothing sets | rides | 🔲 open |
 | [Q1493](../queue/Q1493.md) | Take deleted backlog IDs out of the operator docs | rides | 🔲 open |
 | Q1424 | Hold a sizing profile's requests to the template's pod-level resources | rides | ✅ landed (#2683) |
