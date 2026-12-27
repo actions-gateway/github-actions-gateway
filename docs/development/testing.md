@@ -851,9 +851,12 @@ They are separate for one reason: these bodies shell out to `helm`, `cosign`, `y
 `acting_registry()` in the Q1006 suite now classifies `publish.yml` as `driven-elsewhere` and names this one, so the whole-workflow assertion still reaches it.
 
 Publish triggers only on a `v*` tag push and a dispatch, so no pull request executes any of these bodies: the first run of each is the release it is publishing.
-[`check-publish-digest.sh`](../../scripts/ci/check-publish-digest.sh), `cosign-pin-check` and `semver-floor-sources-check` read the workflow's YAML and none of them enters a step's shell, so three decisions were unread before a release:
+[`check-publish-digest.sh`](../../scripts/ci/check-publish-digest.sh), `cosign-pin-check` and `semver-floor-sources-check` read the workflow's YAML and none of them enters a step's shell, so four decisions were unread before a release:
 
 - **A chart push whose digest did not parse must sign nothing.** `helm push` prints `Digest: sha256:…` and the body awks it back out so the signature binds to the pushed bytes rather than the floating tag; signing `…/charts/actions-gateway@` with an empty digest would produce a signature that verifies today and stops matching the moment anything re-pushes.
+- **The packaged chart must carry the digest each image leg pushed, and a missing one must stop the job before `helm push`.** The case runs the real [`bake-chart-digests.sh`](../../scripts/release/bake-chart-digests.sh) on the tracked `values.yaml` and reads the values out of the package, for this chart and the oom-reporter's.
+  `check-publish-digest.sh` holds the wiring this suite cannot see: that each leg's output reaches the variable of its own name, since a crossed pair is two valid digests in the wrong places.
+  `make manifest-validate` renders the baked chart with no digest passed, and `TestChart_BakedDigests` runs the upgrades on it, and it and the oom-reporter's `TestChart_WarnsOfStaleDigest` read the warning each chart prints for another digest beside its own repository.
 - **`gh release create` must leave a curated Release alone, and must refuse a digest that is not a `sha256:`.** Those digests are what operators pin to.
 - **`gh release edit --draft=false` claims `latest` only for the highest stable version**, the rule `pages.yml`'s `mike` step applies to the docs site's `stable` alias.
   A stable backport passes `--latest=false` rather than omitting the flag, because GitHub's [release API](https://docs.github.com/en/rest/releases/releases#update-a-release) defaults `make_latest` to `true` for a newly published release and `gh` sends the field only when the flag is given (read in gh 2.103.3).
@@ -4277,7 +4280,7 @@ That step selects on the first attempt's **outcome**, never on whichever output 
 A first attempt that pushed and then failed leaves its index in GHCR untagged, referenced by nothing and signed by nothing.
 
 Publish runs only on a `v*` tag, so no PR ever executes that job and a bad edit would surface during a release.
-[`check-publish-digest.sh`](../../scripts/ci/check-publish-digest.sh) (`make publish-digest-check`, CI job `publish-digest`) is therefore the only reading available beforehand: it fails when a step outside the resolver reads an attempt's digest, when the retry is ungated or masked, or when the two attempts' `with:` blocks drift apart, and refuses with rc 2 rather than reporting green when a subject it compares is absent.
+[`check-publish-digest.sh`](../../scripts/ci/check-publish-digest.sh) (`make publish-digest-check`, CI job `publish-digest`) is therefore the only reading available beforehand: it fails when a step outside the resolver reads an attempt's digest, when the retry is ungated or masked, when the two attempts' `with:` blocks drift apart, or when an image's digest is not handed to the chart under its own name, and refuses with rc 2 rather than reporting green when a subject it compares is absent.
 A retry that ran unconditionally would republish every release, and a second `continue-on-error` would let a wholly failed build reach the sign steps.
 The `with:` blocks are hand-kept copies, so a build-arg or a `no-cache: true` changed on one side alone means the retry publishes something the first attempt was not allowed to build.
 Keeping every consumer on the resolver also means a superseded digest has nowhere to reach, and a new consumer copied from a sibling step copies the resolved output, because no other example remains in the file.

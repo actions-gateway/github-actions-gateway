@@ -29,9 +29,6 @@ No pill means no release is decided for that item yet.
   Detection counts flaky jobs per runner set, and a [node reporter](operations/oom-reporter.md) names which memory limit killed a runner.
   Next, a job killed at the limit all pods share, through no fault of its tenant, is re-run.
 
-- **[Install without copying image digests](operations/install.md)** <!-- q:Q1354 --> The install command carries four image digests that an operator copies from the docs, and a version bump that misses them installs the previous release's images.
-  The published chart will carry its own.
-
 - **[Retire a renamed runner set's scale set automatically](operations/security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted)** <!-- q:Q1344 --> Renaming or deleting a runner set leaves its scale set at GitHub, where the next tenant to claim the name receives its queued jobs.
   Today an operator drains and deletes it by hand; the controller will do both.
 

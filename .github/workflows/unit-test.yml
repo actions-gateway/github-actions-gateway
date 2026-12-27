@@ -110,6 +110,7 @@ jobs:
               - 'charts/actions-gateway/files/**'
               - 'charts/actions-gateway/templates/**'
               - 'charts/oom-reporter/**'
+              - 'scripts/release/bake-chart-digests.sh'
               - 'deploy/templates/**'
               # cmd/gmc's worker_separation_test.go reads these manifests.
               - 'deploy/athens/base/**'

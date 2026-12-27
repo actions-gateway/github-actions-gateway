@@ -237,6 +237,32 @@ for img in gmc agc proxy wrapper; do
 	fi
 done
 
+# What publish.yml's chart step does to the chart it packages. The render takes
+# no digest, so it proves the published chart installs without one, and it fails
+# if the chart gains an image the release does not bake.
+echo "==> helm template: the charts with their digests baked must render with none passed"
+baked_dir="$crds_v2_render_dir/baked"
+mkdir "$baked_dir" && cp -R "$chart" "$baked_dir/chart"
+pins=()
+for img in gmc agc proxy wrapper; do
+	pins+=("$img.image.digest=$POLARIS_RENDER_DIGEST")
+done
+scripts/release/bake-chart-digests.sh "$baked_dir/chart" "${pins[@]}"
+baked="$(helm template ag "$baked_dir/chart")"
+for img in gmc agc proxy wrapper; do
+	if ! grep -qF "ghcr.io/actions-gateway/$img@$POLARIS_RENDER_DIGEST" <<<"$baked"; then
+		echo "ERROR: the baked chart does not render $img at the digest written into it" >&2
+		exit 1
+	fi
+done
+cp -R "$oom_chart" "$baked_dir/oom-chart"
+scripts/release/bake-chart-digests.sh "$baked_dir/oom-chart" "image.digest=$POLARIS_RENDER_DIGEST"
+baked="$(helm template oom "$baked_dir/oom-chart" --set "namespaces={team-a}")"
+if ! grep -qF "ghcr.io/actions-gateway/oomreporter@$POLARIS_RENDER_DIGEST" <<<"$baked"; then
+	echo "ERROR: the baked oom-reporter chart does not render its image at the digest written into it" >&2
+	exit 1
+fi
+
 echo "==> kubeconform: Helm chart render (digest-pinned defaults)"
 # shellcheck disable=SC2086
 helm template ag "$chart" "${RENDER_DIGEST_ARGS[@]}" \

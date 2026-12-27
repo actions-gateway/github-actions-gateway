@@ -65,9 +65,25 @@ app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 {{- end -}}
 
 {{/*
+"true" where floating tags are allowed, the digest is the one this published
+chart carries, and the operator set a tag or another repository, whose image that
+digest does not name. Pass (dict "root" $ "image" <image values> "path" "gmc.image").
+*/}}
+{{- define "actions-gateway.tagReplacesOwnDigest" -}}
+{{- if and .root.Values.allowFloatingImageTags .image.digest -}}
+{{- $tagged := .image.tag -}}
+{{- $own := printf "%s.digest=%s@%s" .path .image.repository .image.digest -}}
+{{- range splitList "\n" (.root.Files.Get "image-digests.txt") -}}
+{{- if and (hasPrefix (printf "%s.digest=" $.path) .) (hasSuffix (printf "@%s" $.image.digest) .) (or $tagged (ne . $own)) -}}true{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 Resolve a container image reference from a {repository, tag, digest} dict, with
 digest pinning enforced at RENDER time (Q307). When .digest is set the ref is
-`repository@sha256:…` and the tag is ignored. When it is empty, rendering FAILS
+`repository@sha256:…` and the tag is ignored, except as tagReplacesOwnDigest
+says. When it is empty, rendering FAILS
 with a per-image message naming which value to set, rather than silently falling
 back to a mutable :latest tag (secure by default).
 
@@ -79,15 +95,16 @@ surface later as a GMC crash-loop, a poor operator experience. Failing closed at
 render catches all four up front. The one escape hatch is the explicit
 allowFloatingImageTags=true dev/test opt-out — the same knob that relaxes the
 GMC's runtime AGC/proxy/wrapper check. `make manifest-validate` asserts each
-image fails closed. Pass a dict of the image sub-map, its values-path prefix
-(for the error message), and the flag:
-  {{ include "actions-gateway.image" (dict "image" .Values.agc.image "name" "agc" "allowFloating" .Values.allowFloatingImageTags) }}
+image fails closed. Pass a dict of the root context, the image sub-map and its
+values-path prefix:
+  {{ include "actions-gateway.image" (dict "root" $ "image" .Values.agc.image "name" "agc") }}
 */}}
 {{- define "actions-gateway.image" -}}
 {{- $img := .image -}}
-{{- if $img.digest -}}
+{{- $useTag := include "actions-gateway.tagReplacesOwnDigest" (dict "root" .root "image" $img "path" (printf "%s.image" .name)) -}}
+{{- if and $img.digest (not $useTag) -}}
 {{- printf "%s@%s" $img.repository $img.digest -}}
-{{- else if .allowFloating -}}
+{{- else if .root.Values.allowFloatingImageTags -}}
 {{- printf "%s:%s" $img.repository ($img.tag | default "latest") -}}
 {{- else -}}
 {{- fail (printf "%s.image must be pinned by digest: set %s.image.digest=sha256:<64 hex digits> (see docs/operations/install.md, \"Pin images by digest\"). DEV/TEST ONLY: set allowFloatingImageTags=true to allow a floating tag." .name .name) -}}

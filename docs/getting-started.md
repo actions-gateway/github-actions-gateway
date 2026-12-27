@@ -37,7 +37,8 @@ helm install gag charts/actions-gateway \
 
 All four images must be **pinned by digest**.
 The chart refuses to render while any of the four digests (`gmc`/`agc`/`proxy`/`wrapper`) is empty, naming the one to set (the worker-wrapper image is on by default, so it is required too).
-Pin them as above, or pass `--set allowFloatingImageTags=true` for dev/test only.
+A published chart from `v2.3.0` carries its own release's four digests, so it needs none of these flags.
+For any other chart, pin them as above, or pass `--set allowFloatingImageTags=true` for dev/test only.
 See the [chart README](../charts/actions-gateway/README.md) for the full values reference and the cert-manager toggle.
 
 > **Dev/CI.** The Helm chart is the single install path.

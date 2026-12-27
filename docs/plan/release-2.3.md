@@ -30,7 +30,8 @@ The ledger takes a row for each other item that merges onto the released surface
 
 | Q-ID | Item | Gates? | Status |
 |---|---|---|---|
-| [Q1354](../queue/Q1354.md) | Bake the image digests into the published chart | `2.3-gate` | 🔲 open |
+| Q1354 | Bake the image digests into the published charts | `2.3-gate` | ✅ landed (#2738) |
+| [Q1547](../queue/Q1547.md) | Delete the image digests from the install commands, in the pin bump | `2.3-gate` | 🔲 open; waits for the bump |
 | [Q1344](../queue/Q1344.md) | Drain, then delete, the scale set a rename or a delete leaves behind | `2.3-gate` | 🔲 open; a design doc comes before code |
 | [Q1369](../queue/Q1369.md) | Ship a CI-validated `kata-plain` template | rides | 🔲 open; whether the runner starts under it is unmeasured |
 | [Q1370](../queue/Q1370.md) | Ship a CI-validated rootless BuildKit template | rides | 🔲 open; the seccomp profile it needs is unmeasured |
@@ -59,8 +60,9 @@ The ledger takes a row for each other item that merges onto the released surface
 ### Q1354
 
 The failure it removes is silent: the chart checks that a digest is set, and not that it belongs to the chart's version.
-`publish.yml` already runs `chart-publish` only after every image leg succeeds, and each leg resolves the index digest it pushed; handing those digests to the chart job is still to be built.
-The first upgrade is the part to get right: the documented `--reset-then-reuse-values` replays an operator's stored digests over the baked ones, which is the same silent mismatch, so the upgrade note has to clear them ([measured](../queue/Q1354.md)).
+`publish.yml` hands each image leg's own digest to `chart-publish`, which writes the four into the chart before signing it, and the oom-reporter's one into its chart.
+Another digest beside the chart's own repository draws a warning in Helm's output and is not refused, since refusing would stop upgrades that replay stored digests and installs that run a custom image or hold one back.
+The first upgrade is the part to get right: the documented `--reset-then-reuse-values` replays an operator's stored digests over the baked ones, which is the same silent mismatch, so [the upgrade note](../operations/upgrade.md#action-required-if-your-helm-release-stores-image-digests-clear-them-once) clears them.
 
 ### Q1344
 

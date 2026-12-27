@@ -391,6 +391,21 @@ For the four first-party images the chart resolves (`gmc`, and the `AGC_IMAGE`/`
 Render-time enforcement is the primary layer because the GMC's own image has no runtime guard at all (nothing validates the image the GMC runs from), and because catching an unpinned AGC/proxy/wrapper ref at render surfaces it as one clear error rather than a later GMC crash-loop.
 The AGC/proxy/wrapper images are *additionally* re-checked by the GMC at startup — it rejects any injected reference not in `image@sha256:<digest>` form (the same `--allow-floating-image-tags` opt-out) — a second layer that also covers deployments that bypass the chart.
 
+**A published chart arrives already pinned, and the check stays.** `publish.yml` writes the digest each image job pushed into the chart before packaging and signing it, taking each from the job that built the image and never from a tag, which could have moved.
+So the chart's signature also covers which four images it runs, and an operator copies no digest by hand.
+The check still fails closed where it has to: `values.yaml` in the source tree keeps all four empty, so a chart rendered from a checkout does not render unpinned, and a release that lost a digest stops before the chart is pushed.
+
+**What baking does not cover: a digest in the operator's own values outranks the chart's.** Helm stores one that was passed and replays it on later upgrades, so an operator who upgrades from a release older than `v2.3.0` without [clearing the stored digests](../operations/upgrade.md#action-required-if-your-helm-release-stores-image-digests-clear-them-once) runs the old release's images under the new chart.
+Those images are still immutable and signed, so this is a stale version, not an unpinned one.
+The chart warns and does not refuse: each baked image is also listed in a file inside the signed chart, and the notes Helm prints name every image whose repository is still the chart's and whose digest is not.
+An image from another repository is an operator's own build or mirror, which the chart cannot tell apart, so a stale mirrored image draws no warning.
+Refusing would stop an upgrade that replays stored digests, and an operator who runs a custom image or holds one back on purpose.
+A GitOps controller shows no notes, so there the upgrade note is the only prompt.
+
+**The dev/test opt-out keeps its meaning.** With `allowFloatingImageTags=true`, the chart's own digest gives way to a `tag` or `repository` the operator set, since that digest names no image there; a digest the operator set still wins.
+
+The oom-reporter chart carries its one image's digest, and warns, in the same way.
+
 #### Released images are signed, SBOM'd, and provenance-attested
 
 All eight first-party images additionally carry `org.opencontainers.image.*` provenance labels (`source`/`revision`/`version`/`title`/`description`, with `revision`/`version` stamped from the build's git SHA via `docker-bake.hcl`) so SBOM scanners can trace an image back to its commit, and their Go binaries are compiled with `-trimpath -ldflags=-buildid=` for path-free, reproducible output (a reproducible-build input).

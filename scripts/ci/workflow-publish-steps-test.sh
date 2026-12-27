@@ -43,7 +43,7 @@ REPORTS="$WORK/reports"
 fails=0
 
 # The cases plus registry-complete. Bump it with the case you add.
-EXPECTED_REPORTS=25
+EXPECTED_REPORTS=29
 
 fail() {
 	printf 'FAIL %-38s %s\n' "$1" "$2" >&2
@@ -171,6 +171,10 @@ write_release_stubs() {
 set -uo pipefail
 printf 'helm %s\n' "$*" >>"${STUB_CALLS}"
 case "$1" in
+package)
+	# Keep what went into the package, so a case can read the values it carries.
+	[[ ! -f "$2/values.yaml" ]] || cp "$2/values.yaml" "${RUNNER_TEMP}/packaged-values.yaml"
+	;;
 push)
 	# helm prints "Digest: sha256:…" on its own line among others, and the body
 	# awks for it. An empty HELM_STUB_DIGEST models a push whose output carried
@@ -328,14 +332,26 @@ INDEX_DIGEST='sha256:22222222222222222222222222222222222222222222222222222222222
 # empty: signing `…/charts/actions-gateway@` with no digest is a signature over
 # the tag, which verifies today and stops matching the moment anything re-pushes.
 
-# run_chart CASE BODY DIGEST — echoes the sandbox.
+# image_digest HEXDIGIT — a well-formed digest made of that digit.
+image_digest() { printf 'sha256:%s\n' "$(printf "%064d" 0 | tr 0 "$1")"; }
+
+# run_chart CASE BODY DIGEST [WANT_RC] [AGC_DIGEST] [OOMREPORTER_DIGEST] — echoes
+# the sandbox.
 run_chart() {
-	local case="$1" body="$2" digest="$3" want="${4:-0}"
+	local case="$1" body="$2" digest="$3" want="${4:-0}" agc="${5-$(image_digest b)}" oom="${6-$(image_digest e)}"
 	local dir got
 	dir="$(new_sandbox "$case")"
 	write_release_stubs "$dir"
+	# The real script on the real values, so a value the chart gains and the
+	# release does not set shows up here.
+	cp "$REPO_ROOT/scripts/release/bake-chart-digests.sh" "$dir/scripts/release/"
+	cp "$REPO_ROOT/charts/actions-gateway/values.yaml" "$dir/charts/actions-gateway/"
+	cp "$REPO_ROOT/charts/oom-reporter/values.yaml" "$dir/charts/oom-reporter/"
 	got="$(drive "$dir" "$body" \
 		"TAG=v1.6.0" "OWNER=actions-gateway" "PRERELEASE=false" "REGISTRY=ghcr.io" \
+		"GMC_DIGEST=$(image_digest a)" "AGC_DIGEST=$agc" \
+		"PROXY_DIGEST=$(image_digest c)" "WRAPPER_DIGEST=$(image_digest d)" \
+		"OOMREPORTER_DIGEST=$oom" \
 		"HELM_STUB_DIGEST=$digest")"
 	expect_rc "$case" "$want" "$got" "$dir" || return 0
 	printf '%s\n' "$dir"
@@ -359,6 +375,30 @@ if [[ -n "$dir" ]]; then
 		expect_stdout chart-unparsed-digest-signs-nothing "$dir" \
 			'could not parse pushed chart digest' &&
 		pass chart-unparsed-digest-signs-nothing 'an unparsed digest fails the step before it signs'
+fi
+
+# The published chart must carry each image's own digest and leave none empty.
+dir="$(run_chart chart-bakes-image-digests "$CHART_BODY" "$CHART_DIGEST")"
+if [[ -n "$dir" ]]; then
+	packaged="$dir/runner-temp/packaged-values.yaml"
+	want=""
+	for pair in gmc:a agc:b proxy:c wrapper:d; do
+		want+="${pair%%:*} $(image_digest "${pair##*:}")"$'\n'
+	done
+	got="$(awk '/^[a-z]+:/ { top = substr($1, 1, length($1) - 1) }
+		/^    digest:/ { gsub(/"/, "", $2); print top, $2 }' "$packaged")"$'\n'
+	if [[ "$got" == "$want" ]]; then
+		pass chart-bakes-image-digests 'the packaged chart carries the four digests the image legs pushed'
+	else
+		fail chart-bakes-image-digests "the packaged values carry: $got"
+	fi
+fi
+
+dir="$(run_chart chart-missing-digest-pushes-nothing "$CHART_BODY" "$CHART_DIGEST" 1 '')"
+if [[ -n "$dir" ]]; then
+	expect_no_call chart-missing-digest-pushes-nothing "$dir" 'helm push' &&
+		expect_stdout chart-missing-digest-pushes-nothing "$dir" "'agc.image.digest=' is not" &&
+		pass chart-missing-digest-pushes-nothing 'an image leg that handed over no digest stops the chart before it is pushed'
 fi
 
 dir="$(run_chart chart-crds-signs-pushed-digest "$CHART_CRDS_BODY" "$CHART_DIGEST")"
@@ -397,6 +437,22 @@ if [[ -n "$dir" ]]; then
 		pass chart-oom-unparsed-signs-nothing 'the oom-reporter chart also signs nothing on an unparsed digest'
 fi
 
+dir="$(run_chart chart-oom-bakes-image-digest "$CHART_OOM_BODY" "$CHART_DIGEST")"
+if [[ -n "$dir" ]]; then
+	if grep -qxF "  digest: \"$(image_digest e)\"" "$dir/runner-temp/packaged-values.yaml"; then
+		pass chart-oom-bakes-image-digest 'the packaged oom-reporter chart carries the digest its image leg pushed'
+	else
+		fail chart-oom-bakes-image-digest 'the packaged values lack the oomreporter digest'
+	fi
+fi
+
+dir="$(run_chart chart-oom-missing-digest-pushes-nothing "$CHART_OOM_BODY" "$CHART_DIGEST" 1 "$(image_digest b)" '')"
+if [[ -n "$dir" ]]; then
+	expect_no_call chart-oom-missing-digest-pushes-nothing "$dir" 'helm push' &&
+		expect_stdout chart-oom-missing-digest-pushes-nothing "$dir" "'image.digest=' is not" &&
+		pass chart-oom-missing-digest-pushes-nothing 'the oom-reporter chart is not pushed without its image digest'
+fi
+
 # --- the guard, deleted -----------------------------------------------------
 #
 # Drop the empty-digest refusal and require the unparsed case to go the other
@@ -412,16 +468,11 @@ if cmp -s "$CHART_BODY" "$WORK/chart-no-guard.sh" ||
 	grep -q 'could not parse pushed chart digest' "$WORK/chart-no-guard.sh"; then
 	fail chart-regression-no-guard 'the empty-digest refusal did not come out of the body, so this control mutates nothing'
 else
-	dir="$(new_sandbox chart-regression-no-guard)"
-	write_release_stubs "$dir"
-	got="$(drive "$dir" "$WORK/chart-no-guard.sh" \
-		"TAG=v1.6.0" "OWNER=actions-gateway" "PRERELEASE=false" "REGISTRY=ghcr.io" \
-		"HELM_STUB_DIGEST=")"
-	die_if_killed chart-regression-no-guard "$got"
-	if [[ "$got" == 0 ]] && grep -qF 'cosign sign --yes --new-bundle-format=false --use-signing-config=false ghcr.io/actions-gateway/charts/actions-gateway@' "$dir/calls"; then
-		pass chart-regression-no-guard 'without the refusal an empty digest is signed, so these cases can fail'
-	else
-		fail chart-regression-no-guard "the unguarded body did not reproduce the defect (rc=$got)"
+	dir="$(run_chart chart-regression-no-guard "$WORK/chart-no-guard.sh" '')"
+	if [[ -n "$dir" ]]; then
+		expect_call chart-regression-no-guard "$dir" \
+			'cosign sign --yes --new-bundle-format=false --use-signing-config=false ghcr.io/actions-gateway/charts/actions-gateway@' &&
+			pass chart-regression-no-guard 'without the refusal an empty digest is signed, so these cases can fail'
 	fi
 fi
 

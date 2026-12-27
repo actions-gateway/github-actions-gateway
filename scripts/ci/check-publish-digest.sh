@@ -12,6 +12,8 @@
 #   3. No step outside the resolver reads an attempt's digest.
 #   4. The resolver reads both attempts, and something downstream reads the
 #      resolver.
+#   5. Each image a chart runs reaches chart-publish as its own leg's output,
+#      so a crossed pair cannot bake one image's digest into another's value.
 #
 # Usage:
 #   check-publish-digest.sh [path/to/publish.yml]
@@ -30,6 +32,9 @@ WORKFLOW="${1:-.github/workflows/publish.yml}"
 FIRST_ID="build"
 RETRY_ID="rebuild"
 RESOLVER_ID="image"
+
+# The images the published charts pin, by matrix name.
+CHART_IMAGES=(gmc agc proxy wrapper oomreporter)
 
 if [[ ! -f "$WORKFLOW" ]]; then
 	printf 'publish-digest: %s does not exist, so this gate would compare nothing\n' "$WORKFLOW" >&2
@@ -144,6 +149,27 @@ if ((consumers == 0)); then
 	printf 'publish-digest: nothing reads steps.%s.outputs.digest, so this gate would be checking an unused step\n' "$RESOLVER_ID" >&2
 	exit 2
 fi
+
+# --- 5. the digests handed to the chart ---------------------------------------
+# The resolver's own line, or every leg's output is empty or the superseded one.
+# The workflow's own text, matched literally.
+# shellcheck disable=SC2016
+want='          echo "${NAME}=${digest}" >> "${GITHUB_OUTPUT}"'
+if ! step_body "$RESOLVER_ID" | grep -xF -- "$want" >/dev/null; then
+	printf 'publish-digest: the resolver does not output the digest it resolved under the image name; expected the line:\n%s\n' "$want" >&2
+	fail=1
+fi
+# `grep -x` on the whole line: a crossed pair differs only in one name.
+for image in "${CHART_IMAGES[@]}"; do
+	for want in \
+		"      ${image}: \${{ steps.${RESOLVER_ID}.outputs.${image} }}" \
+		"          ${image^^}_DIGEST: \${{ needs.publish.outputs.${image} }}"; do
+		if ! grep -qxF -- "$want" "$WORKFLOW"; then
+			printf 'publish-digest: the %s digest is not handed to the chart; expected the line:\n%s\n' "$image" "$want" >&2
+			fail=1
+		fi
+	done
+done
 
 if ((fail)); then
 	exit 1

@@ -42,25 +42,27 @@ imagePullSecrets: []
 gmc:
   image:
     repository: ghcr.io/actions-gateway/gmc
-    # tag is used only when digest is empty AND allowFloatingImageTags=true.
+    # tag is used only when allowFloatingImageTags=true and you set no digest.
     # appVersion in Chart.yaml is the release this tag should track.
     tag: ""
-    # digest (e.g. "sha256:abc123…") pins the image immutably. REQUIRED:
-    # rendering fails when this is empty, so the GMC's own image can never
-    # silently fall back to a mutable :latest tag (secure by default). The
-    # only escape hatch is the explicit allowFloatingImageTags=true dev/test
+    # digest (e.g. "sha256:abc123…") pins the image immutably. A published
+    # chart carries the digest its release pushed, so leave it alone there: one
+    # you set replaces it, and stays set in later upgrades. It is empty in the
+    # source tree, where rendering fails until you set it, so the image can
+    # never silently fall back to a mutable :latest tag (secure by default).
+    # The only escape hatch is the explicit allowFloatingImageTags=true dev/test
     # opt-out below, which falls back to tag (default "latest").
     digest: ""
   imagePullPolicy: IfNotPresent
 
 # -- Images the GMC injects into the gateways it provisions. --
-# These are NOT run by this chart. Like gmc.image, each REQUIRES a sha256 digest:
-# rendering fails (naming the image) when agc/proxy/wrapper.image.digest is empty,
-# unless allowFloatingImageTags=true below. That is the secure default: an
-# unconfigured install fails closed at render, rather than silently running a
-# mutable tag inside tenant gateways or only crash-looping the GMC later. The GMC
-# ALSO re-checks these at startup (validateImageDigest in cmd/gmc/cmd/main.go) as
-# a second layer. Set agc.image.digest and proxy.image.digest before installing.
+# These are NOT run by this chart. Like gmc.image, each REQUIRES a sha256 digest,
+# which a published chart carries: rendering fails (naming the image) when
+# agc/proxy/wrapper.image.digest is empty, unless allowFloatingImageTags=true
+# below. That is the secure default: an unpinned render fails closed, rather than
+# silently running a mutable tag inside tenant gateways or only crash-looping the
+# GMC later. The GMC ALSO re-checks these at startup (validateImageDigest in
+# cmd/gmc/cmd/main.go) as a second layer.
 agc:
   image:
     repository: ghcr.io/actions-gateway/agc

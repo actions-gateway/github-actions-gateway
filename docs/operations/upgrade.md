@@ -18,6 +18,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Before upgrading to v2.0.0: no v1alpha1 object is left](#before-upgrading-to-v200-no-v1alpha1-object-is-left)
   - [Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels](#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels)
 - [Migration Notes](#migration-notes)
+  - [Action required if your Helm release stores image digests: clear them once](#action-required-if-your-helm-release-stores-image-digests-clear-them-once)
   - [Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress](#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress)
   - [Action required if an EgressProxy filters by hostname: Azure storage narrows to GitHub's own accounts](#action-required-if-an-egressproxy-filters-by-hostname-azure-storage-narrows-to-githubs-own-accounts)
   - [Non-breaking: a one-replica egress proxy no longer blocks a node drain](#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain)
@@ -324,6 +325,57 @@ Also check the release notes for the new version before upgrading, particularly:
 ## Migration Notes
 
 Each note is written as of its release, so one older than `v2.0.0` can name a version or a kind that has since been removed.
+
+### Action required if your Helm release stores image digests: clear them once
+
+**Who is affected:** every install upgraded to 2.3 or later from an older release.
+Those charts did not render without the digests of the four images (`gmc`, `agc`, `proxy` and `wrapper`), so your Helm release, values file or GitOps manifest holds them.
+The same goes for the [oom-reporter](oom-reporter.md) chart and its one image.
+A dev or test install that sets `allowFloatingImageTags=true` and stores no digest has nothing to clear: an image whose `tag` or `repository` it sets keeps running from that tag.
+
+**What changed.** The published chart now carries the digests of its own release's images, so an install or upgrade passes none.
+A digest you set still replaces the chart's.
+
+**What goes wrong if you skip this.** `--reset-then-reuse-values` replays the digests stored in your release over the new chart's.
+The upgrade succeeds, and the new chart runs the previous release's images.
+The chart does not refuse this: Helm prints a warning after the upgrade that names each image and the flag that clears it, and nothing prints one under Argo CD or Flux.
+It also stays quiet for an image whose `repository` you have changed, since the chart cannot tell an old mirrored image from a build of your own.
+
+**What to do.** In this one upgrade, clear the four:
+
+```bash
+helm upgrade gag oci://ghcr.io/actions-gateway/charts/actions-gateway \
+  --version <new-chart-version> --namespace gmc-system --reset-then-reuse-values \
+  --set gmc.image.digest=null \
+  --set agc.image.digest=null \
+  --set proxy.image.digest=null \
+  --set wrapper.image.digest=null
+```
+
+For the oom-reporter chart, clear its one:
+
+```bash
+helm upgrade oom-reporter oci://ghcr.io/actions-gateway/charts/oom-reporter \
+  --version <new-chart-version> --namespace oom-reporter --reset-then-reuse-values \
+  --rollback-on-failure --set image.digest=null
+```
+
+- **If you pass a values file with `-f`,** delete the `digest` keys from it as well, or the next upgrade sets them again.
+- **If you deploy with Argo CD or Flux,** delete the digests from the manifest in the change that moves the chart version, instead of setting them to `null`.
+- **If you run from a private registry,** clear only the digests and keep your `repository` values.
+  Mirror the new release's images first, as [the air-gapped guide](air-gapped-install.md) describes.
+
+**Do this once.** With no digest stored, the same command clears the chart's own, and the upgrade stops with `gmc.image must be pinned by digest` (`image must be pinned by digest` for the oom-reporter) and changes nothing.
+Later upgrades pass no digest.
+
+**Check it.** For a release Helm manages, this prints four `null`s once nothing is stored:
+
+```bash
+helm get values gag --namespace gmc-system -o json \
+  | jq '.gmc, .agc, .proxy, .wrapper | .image.digest'
+```
+
+**Rolling back** with `helm rollback` brings back the old chart and the digests stored with it, so clear them again when you next upgrade.
 
 ### Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress
 
@@ -3028,9 +3080,10 @@ helm show crds gag-chart-<new-chart-version>/actions-gateway | kubectl apply -f 
 
 # Upgrade in place to a newer published chart version (carries CRD field changes — see below)
 # --reset-then-reuse-values, NOT --reuse-values: see the values-reuse note below
+# From a release older than 2.3, clear the stored image digests in this command, once:
+# see "Action required if your Helm release stores image digests: clear them once"
 helm upgrade gag oci://ghcr.io/actions-gateway/charts/actions-gateway \
-  --version <new-chart-version> --namespace gmc-system --reset-then-reuse-values \
-  --set gmc.image.digest=sha256:<new-gmc>
+  --version <new-chart-version> --namespace gmc-system --reset-then-reuse-values
 
 # Roll back to the previous release (from v2.0.0 to 1.x, see "GMC rollback")
 helm rollback gag --namespace gmc-system
@@ -3054,8 +3107,12 @@ The following upgrade-time behaviors are specific to this chart:
     Failing the render loudly is the safe direction; reaching for the right flag is the fix.
     See the [troubleshooting runbook](troubleshooting.md#helm-upgrade-fails-with-nil-pointer-evaluating-interface-field).
 
-- **All four image digests are required at render time.** Both `helm install` and `helm upgrade` fail with `<image>.image must be pinned by digest …` (naming `gmc`/`agc`/`proxy`/`wrapper`) when the release values carry no digest for one of the four — e.g. a values file that omits it, or `--reset-values`.
-  `--reset-then-reuse-values` and `--reuse-values` both carry the previously pinned digests forward; pass `--set <image>.image.digest=sha256:<new>` for each image you are moving to the new release's build.
+- **A digest you set outlives the upgrade you set it for.** The published chart carries its own release's four digests from 2.3 on, and a digest in your release's values replaces the chart's.
+  `--reset-then-reuse-values` carries it into every later upgrade, so that image stays where it is while the others move.
+  Nothing fails, but the notes Helm prints after the upgrade name each one, unless you have changed its `repository`.
+  Clear it with `--set <image>.image.digest=null` ([the first upgrade](#action-required-if-your-helm-release-stores-image-digests-clear-them-once) clears all four).
+  `--reuse-values` keeps the old chart's digests even if you never set one, a second reason not to use it.
+- **All four image digests are required at render time.** Both `helm install` and `helm upgrade` fail with `<image>.image must be pinned by digest …` (naming `gmc`/`agc`/`proxy`/`wrapper`) when one of the four is empty: a chart rendered from a source checkout, or a `null` set where no digest was stored.
   See the [troubleshooting runbook](troubleshooting.md#helm-render-fails-gmcimage-must-be-pinned-by-digest).
   Dev/test only: `allowFloatingImageTags=true` opts out.
 - **Helm never upgrades this chart's one CRD, so apply the chart's CRDs every time.** The `PriorityClassAllowlist` CRD cannot ship as a template: the same release *creates* a `PriorityClassAllowlist` object, and Helm resolves REST mappings for the whole manifest before applying any of it, so a CR whose CRD is a template in the same release fails outright.
@@ -3404,6 +3461,9 @@ kubectl rollout status deploy/<gateway>-agc -n <namespace>
 
 Then confirm sessions are re-established and job acquisition resumes.
 
+Your release now stores that digest, and later upgrades keep it.
+When you move the AGC forward again, add `--set agc.image.digest=null` to that upgrade.
+
 ---
 
 ## Proxy Upgrade
@@ -3470,6 +3530,8 @@ helm upgrade gag oci://ghcr.io/actions-gateway/charts/actions-gateway \
   --set proxy.image.digest=sha256:<previous-proxy>
 kubectl rollout status deploy/<proxy>-proxy -n <namespace>
 ```
+
+As with the AGC, add `--set proxy.image.digest=null` to the upgrade that moves the proxy forward again.
 
 ---
 

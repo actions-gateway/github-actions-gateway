@@ -4,11 +4,11 @@
 
 How a maintainer cuts a release: tag → publish (build, push, sign, attest, and package + push + sign the chart) → verify → record digests.
 This is the **maintainer** runbook for *producing* a release.
-Operators *consuming* a release pin the published digests at install time — see [tenant-onboarding.md](tenant-onboarding.md) and the [chart README](../../charts/actions-gateway/README.md).
+Operators *consuming* a release install the chart, which carries its images' digests — see [tenant-onboarding.md](tenant-onboarding.md) and the [chart README](../../charts/actions-gateway/README.md).
 
 ## What a release produces
 
-> Operators *installing* a release pin the published digests at install time — see [install.md § Pin images by digest](install.md#pin-images-by-digest).
+> Operators *installing* a release get its image digests from the chart — see [install.md § Pin images by digest](install.md#pin-images-by-digest).
 
 A release is a `vX.Y.Z` git tag plus its outputs:
 
@@ -22,12 +22,14 @@ A release is a `vX.Y.Z` git tag plus its outputs:
   This reaches **SLSA Build L2**; buildx's own *unsigned* default provenance is disabled in favour of it.
   Consumers verify it with `gh attestation verify` or `cosign verify-attestation` (see step 3).
 - The **Helm chart**, packaged and pushed as an OCI artifact to `oci://ghcr.io/actions-gateway/charts/actions-gateway`, with its `version` and `appVersion` set to the release tag and a keyless **cosign signature** from the same Fulcio/Rekor flow as the images.
-  Operators install it straight from the registry (`helm install … oci://…`) with the published image **digests** pinned — no `git clone` of the chart.
+  Operators install it straight from the registry (`helm install … oci://…`), with no `git clone` of the chart and no digest to pass: `chart-publish` writes the `gmc`, `agc`, `proxy` and `wrapper` digests into `values.yaml` before it packages and signs.
+  Each is the digest that image's own job pushed, never one read back from the tag, and a missing one fails the job before the chart is pushed.
   OCI (over a `gh-pages` chart repo) is chosen so the chart reuses the images' registry, login, and keyless-signing path; Artifact Hub (see [`Chart.yaml`](../../charts/actions-gateway/Chart.yaml) annotations) indexes the OCI ref for discoverability.
 - The **v2 CRD chart**, packaged and pushed alongside the main chart to `oci://ghcr.io/actions-gateway/charts/actions-gateway-crds-v2`, with the same version derivation and keyless signature.
   It ships only the `actions-gateway.com` CRDs — separated from the main chart because the large pod-template CRDs would otherwise push the main chart's Helm release Secret past its 1 MiB limit (Q149).
   Every install needs it, because `v2` is the only API served.
 - The **oom-reporter chart**, which runs the `oomreporter` image and stands alone, packaged and pushed to `oci://ghcr.io/actions-gateway/charts/oom-reporter` with the same version derivation and keyless signature.
+  It carries its image's digest, written in the same way.
   The same `chart-publish` job produces all three chart packages.
 - The **signed v2 CRD manifest** (Q276), a pre-rendered `actions-gateway-crds-v2.yaml` (rendered for the default `gmc-system` namespace) attached to the tag's **GitHub Release** with a keyless **cosign blob signature** (`sign-blob` → a Sigstore bundle, `actions-gateway-crds-v2.yaml.cosign.bundle`).
   This is the helm-free manual install path — the v2 CRD chart is too large to `helm install`, so operators `kubectl apply --server-side -f …/releases/download/<tag>/actions-gateway-crds-v2.yaml`.
@@ -929,6 +931,13 @@ The second line runs the same checks with the cosign v2 verifier that `COSIGN_CO
 The signer is cosign v3, and a check run with the signer's own version passes signatures that cosign v2 cannot read (Q1218).
 A compat failure is the same stop-ship as a signature failure.
 
+Then read the digests the chart carries, which must be the `gmc`, `agc`, `proxy` and `wrapper` ones in the run summary, in that order, and then `oomreporter`:
+
+```bash
+helm show values oci://ghcr.io/actions-gateway/charts/actions-gateway --version X.Y.Z | grep 'digest: "'
+helm show values oci://ghcr.io/actions-gateway/charts/oom-reporter --version X.Y.Z | grep 'digest: "'
+```
+
 > **A broken or missing chart publish now reddens PR CI, not just operators.** CI's released-chart upgrade gate ([testing.md § The released-chart upgrade gate](../development/testing.md#the-released-chart-upgrade-gate-q507)) discovers the highest stable `vX.Y.Z` tag on the repo and `helm pull`s that chart version from GHCR on every e2e run.
 > Pushing a stable tag whose `chart-publish` job failed therefore fails e2e on **every subsequent PR** until the publish is repaired (re-run the `publish.yml` run for the tag) or the tag is removed.
 > Prerelease (`-rc`) tags are ignored by the gate.
@@ -992,7 +1001,7 @@ docker buildx imagetools inspect ghcr.io/actions-gateway/gmc:vX.Y.Z \
   --format '{{json .Manifest.Digest}}'
 ```
 
-**Reconcile what you transcribed against what published.** The `Container images` section is the only part of a note that cannot be written before the tag, so it is copied in by hand after the release is already sealed, into the document operators take their `--set …image.digest=` pins from:
+**Reconcile what you transcribed against what published.** The `Container images` section is the only part of a note that cannot be written before the tag, so it is copied in by hand after the release is already sealed, into the document operators mirror and verify images from:
 
 ```bash
 scripts/release/check-release-digests.sh vX.Y.Z
@@ -1386,10 +1395,9 @@ The remaining items below are one-time setup or guardrails, not per-release step
 
     4. Trigger a refresh in the control panel; the listing then verifies as owned.
 
-- **Empty `values.yaml` digests.** **Do not** commit real `sha256:…` digests into [`values.yaml`](../../charts/actions-gateway/values.yaml).
-  The empty `digest` fields are the *secure default*: an unconfigured install fails closed (the GMC rejects floating AGC/proxy tags at startup) until the operator pins a real digest at install time.
-  Baking a digest into the shipped chart would defeat that fail-closed posture and immediately go stale.
-  The published digests belong in the **release notes** (step 5), which is where the operator copies them from.
+- **Empty `values.yaml` digests in the source tree.** **Do not** commit real `sha256:…` digests into [`values.yaml`](../../charts/actions-gateway/values.yaml).
+  A committed digest goes stale at the next merge, while the empty fields make a render from a checkout fail closed.
+  The published chart differs from its source by those four values, which [`bake-chart-digests.sh`](../../scripts/release/bake-chart-digests.sh) writes during `chart-publish`; it refuses a field that is not empty.
 
 ### 7. Bump the pinned release in the docs
 
@@ -1404,16 +1412,13 @@ make release-pins-check
 It resolves the newest stable `vX.Y.Z` tag and fails with the file and line of every pin that still names an older one, across the five pages that tell a reader which version to install — `README.md`, `docs/index.md`, and `docs/operations/`'s `install.md`, `upgrade.md`, and `gitops.md`.
 Bump each site it reports (charts drop the leading `v`; `gitops.md` carries the Argo `targetRevision` and both Flux forms) and re-run until it is green.
 
-**Reset the image digests in the same change.** The install commands on those pages, and on `docs/oom-reporter.md`, carry the current release's digests, and nothing checks them before `make pre-tag-check` does ([Q1354](../queue/Q1354.md)).
-A bumped version beside the old digests installs the new chart with the previous release's images, and nothing fails.
-Put each back to its placeholder, `sha256:<gmc>` and so on, and list what is left, which must be nothing:
+**The `v2.3.0` bump also deletes the image digests ([Q1547](../queue/Q1547.md)).** The install commands on those pages, and on `docs/oom-reporter.md`, name a chart from before `2.3.0`, which carries none, so they pass them by hand.
+Both charts carry their own from `2.3.0`, and an old digest left beside the new version installs the previous release's images with only a warning in Helm's output.
+`make pre-tag-check` fails the tag while one is left; this lists them, and must print nothing:
 
 ```bash
 git grep -nE 'sha256:[0-9a-f]{64}' -- README.md docs/index.md docs/oom-reporter.md docs/operations/install.md docs/operations/upgrade.md docs/operations/gitops.md
 ```
-
-Once the release has published and [step 4](#4-record-the-published-digests) has its digests, write them into the same commands on `main`.
-The tag's own tree holds the placeholders, so carry that one commit to `release-X.Y` and republish the site from it, as [below](#the-bump-on-main-does-not-reach-the-published-release).
 
 Two things it deliberately leaves alone, both documented alongside the extractor it shares with the published-site check in [`scripts/lib/common.sh`](../../scripts/lib/common.sh): a line beginning `Measured on kind`, whose version records what was actually installed for a measurement — bumping it would falsify the record — and `v2.0.0`, the announced `v1alpha1`/`v2alpha1` removal release.
 A page that yields *no* pin at all is a failure rather than a pass, so a pin that moves out of the scan's reach is reported instead of silently going unchecked.
@@ -1471,7 +1476,7 @@ gh workflow run pages --ref main \
   -f version=X.Y.Z -f alias=stable -f set_default=true -f docs_ref=release-X.Y
 ```
 
-`release-X.Y` is the tag plus the pin bump and the image digests, and nothing else — verify with `git diff --stat vX.Y.Z..release-X.Y` before pushing, because anything else on it publishes as documentation of a release that never shipped it.
+`release-X.Y` is the tag plus the pin bump, and nothing else — verify with `git diff --stat vX.Y.Z..release-X.Y` before pushing, because anything else on it publishes as documentation of a release that never shipped it.
 Keep the branch: it is the backport line [patch releases](#patch-releases-and-backports) already want, and `GAG_DOCS_SOURCE_REF` points the published version's source links at it.
 A release that bumped early still wants that branch for the backport line, cut from the tag with nothing cherry-picked onto it.
 
@@ -1493,14 +1498,11 @@ Do not spot-check it with `curl … | grep`: the theme wraps the leading digit o
 
 ### 8. Hand off to operators
 
-Operators install/upgrade straight from the **published OCI chart** with the digests pinned via `--set`, exactly as [install.md § Pin images by digest](install.md#pin-images-by-digest) and [upgrade.md](upgrade.md) document (`X.Y.Z` is the release tag without the `v`):
+Operators install and upgrade straight from the **published OCI chart**, as [install.md](install.md#install) and [upgrade.md](upgrade.md) document (`X.Y.Z` is the release tag without the `v`):
 
 ```bash
 helm install gag oci://ghcr.io/actions-gateway/charts/actions-gateway --version X.Y.Z \
-  --set gmc.image.digest=sha256:<gmc> \
-  --set agc.image.digest=sha256:<agc> \
-  --set proxy.image.digest=sha256:<proxy> \
-  --set wrapper.image.digest=sha256:<wrapper>
+  --namespace gmc-system --create-namespace
 ```
 
 ## Checks that stay human, and why

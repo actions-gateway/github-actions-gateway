@@ -106,7 +106,7 @@ The <span class="gag-v2-badge">v2</span> badge marks a capability available only
 
 ## Install and day-2 operations
 
-- **[Helm install](operations/install.md)**: the OCI chart, digest pinning, healthy-install verification, and a `scripts/e2e/validate-cluster.sh` pre-flight that fails loudly on a network-policy-less CNI.
+- **[Helm install](operations/install.md)**: the OCI chart carrying its own image digests, healthy-install verification, and a `scripts/e2e/validate-cluster.sh` pre-flight that fails loudly on a network-policy-less CNI.
 - **[Highly available manager](operations/install.md#verify-a-healthy-install)**: the GMC installs as two replicas with leader election, a `PodDisruptionBudget`, and anti-co-location spread by default, releasing its lease on shutdown so failover takes seconds rather than a lease timeout.
 - **[Air-gapped install](operations/air-gapped-install.md)**: relocate images and the OCI chart to a private registry with digests preserved, including pull Secrets for the runtime pods.
 - **[GitOps install](operations/gitops.md)**: declarative Argo CD `Application` and Flux `HelmRelease` examples, with the CustomResourceDefinition (CRD) pruning gotcha handled.

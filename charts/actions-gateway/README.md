@@ -48,9 +48,18 @@ Per-tenant Actions Gateway Controller (AGC) instances and egress proxy pools are
   `kindnet` does not enforce egress.
 - **cert-manager** *if* `certManager.enabled=true` (the default).
   Not required when you set `certManager.enabled=false`.
-- **Image digests** for the GMC, AGC, proxy, and worker-wrapper images (see below).
+- **Image digests** for the GMC, AGC, proxy, and worker-wrapper images, only to install from a source checkout: a published chart carries its own (see below).
 
 ## Install
+
+A published chart carries the digests of the four images its release pushed, so it needs none passed:
+
+```sh
+helm install gag oci://ghcr.io/actions-gateway/charts/actions-gateway --version <version> \
+  --namespace gmc-system --create-namespace
+```
+
+From a source checkout the four are empty, so set them:
 
 ```sh
 helm install gag charts/actions-gateway \
@@ -66,7 +75,12 @@ The chart **fails to render** with `<image>.image must be pinned by digest …` 
 Failing at render catches all four up front rather than letting an unpinned `AGC_IMAGE`/`PROXY_IMAGE`/`WRAPPER_IMAGE` surface later as a GMC crash-loop (the GMC does *also* re-check those three at startup as a second layer).
 The worker-wrapper (Q235) is on by default — the chart always sets `WRAPPER_IMAGE`, so `wrapper.image.digest` is required like the rest.
 
-Pin `gmc.image.digest`, `agc.image.digest`, `proxy.image.digest`, and `wrapper.image.digest` before installing, or pass `--set allowFloatingImageTags=true` — the one explicit opt-out covering both layers — for **dev/test only**.
+**Leave the digests of a published chart alone.** One you set replaces the chart's, and Helm keeps it through later upgrades, so that image stays behind while the others move.
+The notes Helm prints after an install or upgrade warn of each such image, unless its `repository` is changed too.
+An upgrade from a chart older than 2.3.0 has to [clear the stored ones once](https://github.com/actions-gateway/github-actions-gateway/blob/main/docs/operations/upgrade.md#action-required-if-your-helm-release-stores-image-digests-clear-them-once).
+
+`--set allowFloatingImageTags=true`, the one explicit opt-out covering both layers, is for **dev/test only**.
+With it on, an image whose `tag` or `repository` you set runs from that tag, and the digest the published chart carries does not apply to it; a digest you set still does.
 
 ### Without cert-manager
 
@@ -104,12 +118,12 @@ Relabel before upgrading, as [upgrade](../../docs/operations/upgrade.md#before-u
 | `replicaCount` | `2` | GMC controller-manager replicas (HA). |
 | `imagePullSecrets` | `[]` | Image-pull Secret references (`[{name: …}]`) for the GMC pod, to pull from a private/mirrored registry. The AGC/proxy/worker images are pulled by runtime-provisioned pods — attach their pull Secret to the tenant ServiceAccount instead (see [air-gapped-install.md](../../docs/operations/air-gapped-install.md)). |
 | `gmc.image.repository` | `ghcr.io/actions-gateway/gmc` | GMC image repo. Override (with `agc`/`proxy`) to relocate to a private mirror; keep the digest. |
-| `gmc.image.tag` | `""` | GMC tag (used only when digest is empty **and** `allowFloatingImageTags=true`). |
-| `gmc.image.digest` | `""` | GMC image digest (`sha256:…`). **Required** — rendering fails when empty unless `allowFloatingImageTags=true`. |
+| `gmc.image.tag` | `""` | GMC tag. Used only with `allowFloatingImageTags=true`, and only where you set no digest. |
+| `gmc.image.digest` | the release's; `""` in the source tree | GMC image digest (`sha256:…`). **Required**: rendering fails when empty unless `allowFloatingImageTags=true`. |
 | `gmc.imagePullPolicy` | `IfNotPresent` | GMC image pull policy. |
-| `agc.image.{repository,tag,digest}` | `ghcr.io/actions-gateway/agc`, `""`, `""` | Image the GMC **injects** into provisioned AGCs. **Required** — rendering fails when the digest is empty (unless `allowFloatingImageTags=true`). |
-| `proxy.image.{repository,tag,digest}` | `ghcr.io/actions-gateway/proxy`, `""`, `""` | Image the GMC **injects** into provisioned proxy pools. **Required** — rendering fails when the digest is empty (unless `allowFloatingImageTags=true`). |
-| `wrapper.image.{repository,tag,digest}` | `ghcr.io/actions-gateway/wrapper`, `""`, `""` | Worker-wrapper image (Q235) the GMC forwards to every AGC, which injects it into each worker pod. On by default — the chart always sets `WRAPPER_IMAGE`. **Required** — rendering fails when the digest is empty (unless `allowFloatingImageTags=true`). |
+| `agc.image.{repository,tag,digest}` | `ghcr.io/actions-gateway/agc`, `""`, as `gmc.image.digest` | Image the GMC **injects** into provisioned AGCs. **Required** — rendering fails when the digest is empty (unless `allowFloatingImageTags=true`). |
+| `proxy.image.{repository,tag,digest}` | `ghcr.io/actions-gateway/proxy`, `""`, as `gmc.image.digest` | Image the GMC **injects** into provisioned proxy pools. **Required** — rendering fails when the digest is empty (unless `allowFloatingImageTags=true`). |
+| `wrapper.image.{repository,tag,digest}` | `ghcr.io/actions-gateway/wrapper`, `""`, as `gmc.image.digest` | Worker-wrapper image (Q235) the GMC forwards to every AGC, which injects it into each worker pod. On by default — the chart always sets `WRAPPER_IMAGE`. **Required** — rendering fails when the digest is empty (unless `allowFloatingImageTags=true`). |
 | `allowFloatingImageTags` | `false` | Dev/test opt-out of digest pinning: lets the chart render all four images (`gmc`/`agc`/`proxy`/`wrapper`) from floating tags and disables the GMC's AGC/proxy/wrapper startup pin check. **Do not enable in production.** |
 | `allowUncheckedRunnerTemplatePodShape` | `false` | Opt-out for a platform that decides tenant pod shape with its own admission policy: the GMC webhook stops holding a namespaced `RunnerTemplate` to Pod Security `baseline` and to the `restricted` volume types. The API-credential and privileged-container rules stay. Without such a policy it reopens two things: a host-reaching pod shape in a `privileged`-profile namespace, and a node-mounted `nfs` or `iscsi` volume in any namespace below `restricted`. Leave `false` unless such a policy is in place. |
 | `leaderElection.enabled` | `true` | Pass `--leader-elect`. Keep on when `replicaCount > 1`. |
@@ -150,7 +164,7 @@ A `values.schema.json` validates these at install/lint time (image digest format
 
 ## Offline validation
 
-Rendering requires all four image digests (`gmc`/`agc`/`proxy`/`wrapper`, see above); any well-formed digest works for offline validation:
+Rendering the source tree requires all four image digests (`gmc`/`agc`/`proxy`/`wrapper`, see above); any well-formed digest works for offline validation:
 
 ```sh
 DIGEST=sha256:1111111111111111111111111111111111111111111111111111111111111111
