@@ -513,6 +513,36 @@ No restore was tried.
 **Proposed: status.** It is the only one that needs neither a new admission policy nor a conversation between the two controllers, and it shows up where an operator already looks.
 If breaking the API rule is the greater worry, the next choice is a ConfigMap beside the set together with that policy.
 
+#### Is there only one reader and one writer?
+
+A ConfigMap has no separate `spec` and `status`, which matters less if one component does all the reading and writing.
+**Here there is one writer or two, depending on [the other choice](#who-clears-a-stuck-runnerset), and always two readers.**
+
+| Component | Writes the record | Reads the record |
+|---|---|---|
+| The AGC | Always: the name before it registers a scale set, then the `id`, the two times, and the removal | To resume after a restart, and before it drains, cancels or deletes |
+| The GMC's admission check | Never | On each write that takes a name, to a `RunnerSet` or an `ActionsGateway` |
+| The GMC's controller | Only if the GMC is given the grant: the two times, when no AGC has written them | Only with the grant |
+
+So with option C alone the AGC is the only writer, and the GMC only reads.
+
+**What the missing split costs is small, because nothing in the record is a request.** Everything an operator asks for, the label, the timeout and the action at the deadline, is already in `RunnerSet.spec`.
+The record holds only what the controllers did and when, so a ConfigMap would not mix the two.
+The split also gives `status` its own write permission, and losing that is the real cost: it is the tampering problem above.
+
+**A second writer needs care in either place.** Kubernetes refuses an update made from an out-of-date copy, so neither writer can silently overwrite the other if both read the record again and change only their own fields.
+The AGC's existing ledger code would not do: `Save` ([`scaleset_guards.go`](../../cmd/agc/internal/controller/scaleset_guards.go)) replaces the whole content from memory, so it would erase a time the GMC had written.
+
+**No design found here has one component doing both.** The GMC has to read the record to refuse a name, and only the AGC knows when the scale set is registered, empty and deleted.
+The GMC could be the only writer, and the only reader:
+
+- **It would write from its controller, not at admission.** Its webhooks are declared to have no side effects, and a request they allow can still be refused later, which would leave a record of a name nobody took.
+- **The AGC would still need to hear and answer.** It has to learn that its name is recorded and when the deadline falls, and to report that a drain has finished.
+  Those messages need a place of their own, most likely `RunnerSet.status`, so the ledger gets simpler and the two controllers get a protocol between them.
+
+This test does not rule out a ConfigMap beside the set, least of all with option C alone.
+Who else can edit it stays the reason to prefer `status`.
+
 ## The build
 
 Each step can merge on its own, and nothing is deleted before the last.
