@@ -52,6 +52,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Action required if you alert on or chart the classic acquisition series: they are no longer exported](#action-required-if-you-alert-on-or-chart-the-classic-acquisition-series-they-are-no-longer-exported)
   - [Action required if a RunnerSet runs fork pull request jobs: they are now refused](#action-required-if-a-runnerset-runs-fork-pull-request-jobs-they-are-now-refused)
   - [Action required if controllers and workers share nodes: the controllers now keep off worker nodes](#action-required-if-controllers-and-workers-share-nodes-the-controllers-now-keep-off-worker-nodes)
+  - [Action required if the cache or mirrors from deploy/ share nodes with workers: they now keep off worker nodes](#action-required-if-the-cache-or-mirrors-from-deploy-share-nodes-with-workers-they-now-keep-off-worker-nodes)
   - [Action required if a RunnerSet's priorityTiers do not ascend: the list is now rejected](#action-required-if-a-runnersets-prioritytiers-do-not-ascend-the-list-is-now-rejected)
   - [Action required if a query reads tier on a disruption series: the label is gone](#action-required-if-a-query-reads-tier-on-a-disruption-series-the-label-is-gone)
   - [Action required if spec.tracing.endpoint does not parse as a URL: the value is now rejected](#action-required-if-spectracingendpoint-does-not-parse-as-a-url-the-value-is-now-rejected)
@@ -1083,6 +1084,19 @@ A `helm upgrade --wait` on such a cluster times out on the GMC rollout.
 
 `ActionsGateway.spec.scheduling` and `EgressProxy.spec.scheduling` cannot remove the term: it is appended after them.
 The chart's `affinity` value cannot remove it either, for the same reason.
+
+### Action required if the cache or mirrors from `deploy/` share nodes with workers: they now keep off worker nodes
+
+**Who is affected:** anyone who applies the `actions/cache` server, the registry mirrors, Athens or the Dragonfly scheduler and seed peer from `deploy/`, on a cluster where those pods can share a node with workers.
+A `helm upgrade` does not touch them; the change arrives when you next apply the manifests from this release.
+
+**What changed.** Each of those Deployments now carries a required pod anti-affinity against worker pods in every namespace.
+A new pod that finds no node free of workers stays `Pending`, and each placed pod closes its node to new workers.
+The `actions/cache` server uses the `Recreate` strategy, so its old pod is already gone while the new one waits.
+The persistent mirror and Athens overlays keep the default rolling update on a `ReadWriteOnce` volume, so a replacement moved to another node may not attach it until you delete the old pod (inferred from the manifests, not tested).
+
+**Before you apply,** run workers on their own pool ([procedure](security-operations.md#recommended-separate-pools-for-the-control-plane-egress-and-workers)), or, on a cluster with one schedulable node, remove the term with the [kustomize patch](https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/registry-mirror/README.md#keeping-off-worker-nodes).
+`controllerWorkerSeparation=none` does not remove it.
 
 ### Action required if a `RunnerSet`'s `priorityTiers` do not ascend: the list is now rejected
 

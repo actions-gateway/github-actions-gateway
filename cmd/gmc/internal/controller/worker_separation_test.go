@@ -1,7 +1,11 @@
 package controller
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"io"
+	"os"
 	"testing"
 
 	"github.com/actions-gateway/github-actions-gateway/api/apilabels"
@@ -13,6 +17,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
+	utilyaml "k8s.io/apimachinery/pkg/util/yaml"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
@@ -151,5 +156,36 @@ func TestEgressProxyReconcile_WorkerSeparation(t *testing.T) {
 			assert.Equal(t, tc.wantTerm, hasWorkerSeparationTerm(&dep))
 			assert.Len(t, requiredAntiAffinity(&dep), tc.wantTerms)
 		})
+	}
+}
+
+// The kustomize bases an operator applies are not built by the GMC, so each
+// copies the term by hand. testdata/shipped links to them.
+func TestShippedCacheDeploymentsCarryWorkerSeparation(t *testing.T) {
+	for file, want := range map[string]int{
+		"gha-cache.yaml":                  1,
+		"registry-mirror.yaml":            5,
+		"athens.yaml":                     1,
+		"dragonfly-core-scheduler.yaml":   1,
+		"dragonfly-core-seed-client.yaml": 1,
+	} {
+		raw, err := os.ReadFile("testdata/shipped/" + file)
+		require.NoError(t, err)
+		dec := utilyaml.NewYAMLOrJSONDecoder(bytes.NewReader(raw), 4096)
+		got := 0
+		for {
+			var dep appsv1.Deployment
+			if err := dec.Decode(&dep); errors.Is(err, io.EOF) {
+				break
+			} else {
+				require.NoError(t, err, file)
+			}
+			if dep.Kind != "Deployment" {
+				continue
+			}
+			got++
+			assert.Equal(t, []corev1.PodAffinityTerm{workerSeparationTerm()}, requiredAntiAffinity(&dep), "%s: %s", file, dep.Name)
+		}
+		assert.Equal(t, want, got, "%s: Deployment count", file)
 	}
 }

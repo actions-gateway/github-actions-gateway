@@ -36,6 +36,24 @@ A worker on any other image ignores the server and keeps using GitHub's cache.
   The server's own egress is open, because it verifies every token against GitHub's keys and forwards non-cache calls, artifacts among them, to GitHub.
 - **Security:** token validation is on, the management API is off, and the pod runs non-root with a read-only root filesystem.
 
+## Keeping off worker nodes
+
+The server carries a required pod anti-affinity against worker pods in every namespace, so a worker that escapes its container cannot rewrite the artifacts other jobs pull ([why](../../docs/operations/security-operations.md#keep-gags-control-plane-off-worker-nodes)).
+The scheduler enforces it from both sides: the pod is not placed on a node running a worker, and a new worker is not placed on the pod's node.
+
+On a cluster with one schedulable node, one side would stay `Pending`.
+There, and only there, drop the term: add this to your copy of `example/kustomization.yaml`.
+This gives up the protection.
+
+```yaml
+patches:
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/affinity
+```
+
 ## What CI checks
 
 [`scripts/manifest/check-gha-cache-render.sh`](../../scripts/manifest/check-gha-cache-render.sh) renders `example/` as shipped and with its `components` entry uncommented, on every change to this tree.

@@ -26,6 +26,14 @@ kind: Kustomization
 # catches a THIRD image, which is the other way this file goes out of date.
 resources:
   - ../../../../../../deploy/registry-mirror/overlays/shared-tenants
+# The kind lane has two schedulable nodes that the suite's own workers and
+# controllers share, so the mirrors drop their worker anti-affinity here.
+patches:
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/affinity
 images:
   - name: registry
     newName: 127.0.0.1:5000/library/registry

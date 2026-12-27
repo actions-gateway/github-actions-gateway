@@ -26,3 +26,21 @@ It is created rather than applied, so the key is not copied into a `last-applied
 `scripts/dogfood/e2e-start.sh` does that under `E2E_MIRROR_BACKEND=dragonfly`.
 To rotate, delete the Secret and re-run it.
 Why this shape and not Dragonfly as the mirror: [q539-dragonfly-mirror-backend.md](../../docs/plan/q539-dragonfly-mirror-backend.md).
+
+## Keeping off worker nodes
+
+The scheduler and seed peer each carry a required pod anti-affinity against worker pods in every namespace, so a worker that escapes its container cannot rewrite the artifacts other jobs pull ([why](../../docs/operations/security-operations.md#keep-gags-control-plane-off-worker-nodes)).
+The scheduler enforces it from both sides: the pod is not placed on a node running a worker, and a new worker is not placed on the pod's node.
+
+On a cluster with one schedulable node, one side would stay `Pending`.
+There, and only there, drop the term: apply your own kustomization that names `deploy/dragonfly-core` as its `resources` entry and adds this.
+This gives up the protection.
+
+```yaml
+patches:
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/affinity
+```

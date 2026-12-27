@@ -40,6 +40,16 @@ spec:
         app: registry-mirror
         upstream: docker-io
     spec:
+      # Keeps this pod and worker pods off each other's nodes. One node: see ../README.md.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  actions-gateway/component: workload
+                  app.kubernetes.io/component: runner
+              namespaceSelector: {}
+              topologyKey: kubernetes.io/hostname
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -176,6 +186,16 @@ spec:
         app: registry-mirror
         upstream: ghcr-io
     spec:
+      # Keeps this pod and worker pods off each other's nodes. One node: see ../README.md.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  actions-gateway/component: workload
+                  app.kubernetes.io/component: runner
+              namespaceSelector: {}
+              topologyKey: kubernetes.io/hostname
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -308,6 +328,16 @@ spec:
         app: registry-mirror
         upstream: quay-io
     spec:
+      # Keeps this pod and worker pods off each other's nodes. One node: see ../README.md.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  actions-gateway/component: workload
+                  app.kubernetes.io/component: runner
+              namespaceSelector: {}
+              topologyKey: kubernetes.io/hostname
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -440,6 +470,16 @@ spec:
         app: registry-mirror
         upstream: registry-k8s-io
     spec:
+      # Keeps this pod and worker pods off each other's nodes. One node: see ../README.md.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  actions-gateway/component: workload
+                  app.kubernetes.io/component: runner
+              namespaceSelector: {}
+              topologyKey: kubernetes.io/hostname
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -572,6 +612,16 @@ spec:
         app: registry-mirror
         upstream: gcr-io
     spec:
+      # Keeps this pod and worker pods off each other's nodes. One node: see ../README.md.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  actions-gateway/component: workload
+                  app.kubernetes.io/component: runner
+              namespaceSelector: {}
+              topologyKey: kubernetes.io/hostname
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true

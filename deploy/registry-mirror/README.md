@@ -206,6 +206,24 @@ That was taken from a laptop over the public internet, not from inside a Kata gu
 [`mirror-timing.sh`](../../scripts/e2e/mirror-timing.sh) takes it from that position, in the job on the Kata lane, and reports whether the two arms overlap rather than how far apart their medians sit.
 With the catalog closed, this timing is the whole of what a shared set gives away rather than the smaller half of it.
 
+## Keeping off worker nodes
+
+Each mirror carries a required pod anti-affinity against worker pods in every namespace, so a worker that escapes its container cannot rewrite the artifacts other jobs pull ([why](../../docs/operations/security-operations.md#keep-gags-control-plane-off-worker-nodes)).
+The scheduler enforces it from both sides: the pod is not placed on a node running a worker, and a new worker is not placed on the pod's node.
+
+On a cluster with one schedulable node, one side would stay `Pending`.
+There, and only there, drop the term: apply your own kustomization that names the target you use as its `resources` entry and adds this.
+This gives up the protection.
+
+```yaml
+patches:
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/affinity
+```
+
 ## Adopting this outside the dogfood cluster
 
 Three values are specific to this cluster, all of them in [`base/networkpolicy.yaml`](base/networkpolicy.yaml), [`base/namespace.yaml`](base/namespace.yaml) and the persistent overlay:

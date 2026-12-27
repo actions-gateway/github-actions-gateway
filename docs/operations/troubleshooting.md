@@ -1717,6 +1717,7 @@ kubectl logs -n <namespace> deploy/<gateway>-agc | grep -i "rejected worker pod"
 ## GMC, AGC or Proxy Pod Stuck Pending Beside Workers
 
 **Symptoms.** A GMC, AGC or egress proxy pod stays `Pending`, often straight after an upgrade, while the pod it replaces keeps running.
+So does a cache or registry mirror pod you applied from `deploy/`, though the `actions/cache` server's old pod is already gone.
 `kubectl describe pod` shows a `FailedScheduling` event with `node(s) didn't match pod anti-affinity rules`.
 
 **Cause.** These pods carry a required pod anti-affinity against worker pods in every namespace, so they cannot be placed on a node that runs a worker.
@@ -1736,6 +1737,8 @@ kubectl get pods -A -l actions-gateway/component=workload,app.kubernetes.io/comp
 - Give workers a pool of their own, tainted, with workers pinned to it ([procedure](security-operations.md#keep-gags-control-plane-off-worker-nodes)), so other nodes stay free for the controllers.
 - On a cluster with one schedulable node, set the chart value `controllerWorkerSeparation: none`.
   This gives up the separation; [upgrade notes](upgrade.md#action-required-if-controllers-and-workers-share-nodes-the-controllers-now-keep-off-worker-nodes) say what it costs.
+- That chart value does not reach the cache or mirror pods.
+  On a cluster with one schedulable node, remove their term with the [kustomize patch](https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/registry-mirror/README.md#keeping-off-worker-nodes).
 
 ---
 
@@ -1749,7 +1752,7 @@ kubectl get pods -A -l actions-gateway/component=workload,app.kubernetes.io/comp
 - Namespace `ResourceQuota` is exhausted — no pod slot, CPU request, or memory request available.
 - No node has enough capacity for the pod's requested resources (GPU nodes may be at capacity).
 - `PriorityClass` referenced in `priorityTiers` does not exist.
-- Every node that fits the pod runs a GMC, AGC or egress proxy pod, which keep workers off their nodes (the event says `node(s) didn't satisfy existing pods anti-affinity rules`).
+- Every node that fits the pod runs a GMC, AGC, egress proxy, cache or registry mirror pod, which keep workers off their nodes (the event says `node(s) didn't satisfy existing pods anti-affinity rules`).
   Pin workers to their own pool, or see [the controller-side runbook](#gmc-agc-or-proxy-pod-stuck-pending-beside-workers).
 - Image pull is slow due to a large image on a cold node (expected; see SLO targets in [Appendix A](../design/appendix-a-capacity-slos.md)).
 
