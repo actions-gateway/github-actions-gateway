@@ -156,6 +156,9 @@ func TestPlacementSamples(t *testing.T) {
 	t.Run("gatekeeper pins", func(t *testing.T) { checkGatekeeperPins(t, pods) })
 
 	for _, doc := range readSampleDocs(t, kyvernoPlacementSample) {
+		matchPolicy, _, err := unstructured.NestedString(doc.Object, "spec", "matchConstraints", "matchPolicy")
+		require.NoError(t, err)
+		assert.Equal(t, "Exact", matchPolicy, "%s must not share a Kyverno webhook with other policies", doc.GetName())
 		installAsAdmissionPolicy(t, doc)
 	}
 	keyless := pods["worker"].DeepCopy()

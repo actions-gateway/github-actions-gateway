@@ -29,6 +29,10 @@ spec:
     podControllers:
       controllers: []
   matchConstraints:
+    # Not redundant: Exact gives this policy a webhook of its own. Without it,
+    # Kyverno 1.17 and 1.18 share one webhook between policies, and another policy's
+    # namespaceSelector can silently replace this one (read from 1.17.2 and 1.18.2).
+    matchPolicy: Exact
     namespaceSelector:
       matchLabels:
         actions-gateway.com/tenant: managed
@@ -99,6 +103,7 @@ spec:
     podControllers:
       controllers: []
   matchConstraints:
+    matchPolicy: Exact # its own webhook, as above
     namespaceSelector:
       matchLabels:
         actions-gateway.com/tenant: managed
