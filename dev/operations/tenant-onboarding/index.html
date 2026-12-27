@@ -3803,7 +3803,7 @@ Read it before setting the numbers for a real tenant — the three things it exi
 <h2 id="step-2-create-the-gateway-and-its-runner-set">Step 2: Create the gateway and its runner set<a class="headerlink" href="#step-2-create-the-gateway-and-its-runner-set" title="Permanent link">&para;</a></h2>
 <p>Apply these four objects in the tenant's namespace, adjusting the <code>EgressProxy</code> and the <code>RunnerSet</code> for the tenant's workload.
 The namespace quota is set separately on the namespace (Step 1b), not on any of them.</p>
-<p><strong>Keep unrelated Secrets out of the gateway's namespace.</strong> The AGC can read every Secret in it, since it manages its runners' credential Secrets and creates pods that could mount any of them, so the namespace is the boundary that keeps it from the rest.</p>
+<p><strong>Keep unrelated Secrets out of the gateway's namespace.</strong> The AGC can read any Secret in it by name, since it manages its runners' credential Secrets, and creates pods that could mount any of them, so the namespace is the boundary that keeps it from the rest.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions-gateway.com/v2</span>
 <a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">EgressProxy</span>
 <a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="nt">metadata</span><span class="p">:</span>

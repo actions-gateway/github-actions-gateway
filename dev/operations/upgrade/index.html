@@ -1866,6 +1866,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-the-agc-can-no-longer-list-or-update-secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: the AGC can no longer list or update Secrets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-the-kubelet-restarts-an-agc-or-gmc-whose-loop-has-stopped" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4655,6 +4666,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-the-agc-can-no-longer-list-or-update-secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: the AGC can no longer list or update Secrets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-the-kubelet-restarts-an-agc-or-gmc-whose-loop-has-stopped" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6264,6 +6286,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress">Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress</a></li>
 <li><a href="#action-required-if-an-egressproxy-filters-by-hostname-azure-storage-narrows-to-githubs-own-accounts">Action required if an EgressProxy filters by hostname: Azure storage narrows to GitHub's own accounts</a></li>
 <li><a href="#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain">Non-breaking: a one-replica egress proxy no longer blocks a node drain</a></li>
+<li><a href="#non-breaking-the-agc-can-no-longer-list-or-update-secrets">Non-breaking: the AGC can no longer list or update Secrets</a></li>
 <li><a href="#non-breaking-the-kubelet-restarts-an-agc-or-gmc-whose-loop-has-stopped">Non-breaking: the kubelet restarts an AGC or GMC whose loop has stopped</a></li>
 <li><a href="#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it">Action required if an action or script needs Node 20: the default worker image no longer bundles it</a></li>
 <li><a href="#action-required-if-a-stored-gateway-sets-insecure-true-with-an-https-tracing-endpoint-it-now-exports-over-tls">Action required if a stored gateway sets <code>insecure: true</code> with an <code>https://</code> tracing endpoint: it now exports over TLS</a></li>
@@ -6608,6 +6631,17 @@ A pool of one now gets <code>maxUnavailable: 1</code> instead, and the drain evi
 A pool of two or more keeps <code>minAvailable: 1</code>.</p>
 <p><strong>What you see.</strong> Node drains and upgrades finish, and the tenant has no egress through that pool until the replacement pod is ready.
 If that gap matters, set <code>spec.minReplicas: 2</code>.</p>
+<h3 id="non-breaking-the-agc-can-no-longer-list-or-update-secrets">Non-breaking: the AGC can no longer list or update Secrets<a class="headerlink" href="#non-breaking-the-agc-can-no-longer-list-or-update-secrets" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> every install, with nothing to do unless you alert on the AGC's Secret reads or bind <code>agc-tenant-role</code> to something of your own.</p>
+<p><strong>What changed.</strong> The <code>agc-tenant-role</code> ClusterRole drops <code>list</code> and <code>update</code> on <code>secrets</code> and keeps <code>get</code>, <code>create</code>, <code>patch</code> and <code>delete</code> (Q1294).
+No 2.x AGC calls either verb; they served the classic agent pool that <code>v2.0.0</code> removed.
+A compromised AGC can no longer enumerate a tenant namespace's Secrets, though it can still read one whose name it knows.</p>
+<p><strong>What you will see.</strong> Nothing from the AGC.
+In the API-server audit log, a Secret <code>list</code> by an AGC ServiceAccount is now refused with a <code>403</code>, and is a signal of compromise.</p>
+<p><strong>What to do.</strong> If you copied the AGC alerts from <a href="../security-operations/#audit-log-abuse-detections">Audit-log abuse detections</a>, take the new predicates.
+If you installed the <a href="../examples/apiserver-audit-policy.yaml">sample audit policy</a>, add <code>patch</code> to the verbs of its AGC rule, because a <code>patch</code> response also returns the Secret.
+If you bound <code>agc-tenant-role</code> to a ServiceAccount of your own that lists or updates Secrets, grant it those verbs in a Role of yours.</p>
+<p>Upgrading from 1.10 straight to this release, an AGC serving a <code>Classic</code> set lists and updates its agent Secrets, so it can log <code>secrets is forbidden</code> between the chart upgrade and the GMC replacing it.</p>
 <h3 id="non-breaking-the-kubelet-restarts-an-agc-or-gmc-whose-loop-has-stopped">Non-breaking: the kubelet restarts an AGC or GMC whose loop has stopped<a class="headerlink" href="#non-breaking-the-kubelet-restarts-an-agc-or-gmc-whose-loop-has-stopped" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> every install, and only when an AGC or GMC loop gets stuck.</p>
 <p><strong>What changed.</strong> <code>/healthz</code> used to pass for as long as the process answered HTTP, so an AGC with a stuck listener stayed Ready while its jobs queued.

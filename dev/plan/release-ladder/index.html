@@ -2994,7 +2994,7 @@ What Q727 decided was the release's <em>theme</em>, not whether there was one �
 <a href="../archive/release-1.6/">release-1.6.md</a> carries the measurement and the scope.</p>
 <h2 id="why-18-exists-rather-than-cutting-20-next">Why 1.8 exists rather than cutting 2.0 next<a class="headerlink" href="#why-18-exists-rather-than-cutting-20-next" title="Permanent link">&para;</a></h2>
 <p><strong>Added 2026-09-07, when 1.7 had tagged and the ladder read straight to 2.0.</strong> The GA rung is parked on <a href="../v2-ga/">v2-ga.md</a>'s Phase 1 soak, and on that day the soak had one criterion elapsed and two unmeasured: criterion 1 held across <code>v1.4.0</code> to <code>v1.7.0</code>, criterion 2 was unmet on one kind, <code>EgressProxy</code>, which the dogfood setup deliberately does not create while the other four are applied, and criterion 3 had no round-trip reading across the served versions.
-Labelling <code>2.0-gate</code> rows then would have published a commitment on evidence nobody had, which is the dishonesty this page exists to remove.</p>
+Labelling <code>2.0-gate</code> rows then would have published a target on evidence nobody had, which is the dishonesty this page exists to remove.</p>
 <p><code>semver-floor.sh v1.7.0</code> read <strong>FLOOR: NONE</strong> the same day, so nothing forced a release either; what the ladder needed was a rung whose deliverable is the evidence.
 <a href="../archive/release-1.8/">release-1.8.md</a> is that rung: Q1029, a measured drain-recovery defect closed 2026-09-07, is the one gating row and the reason an operator upgrades, and the two soak readings ride because a measurement that may come back negative cannot be scheduled against a tag.
 A negative reading is the rung working: it names the <code>v2beta1</code> shape fix GA is gated on finding first.</p>
@@ -3074,17 +3074,17 @@ A theme with no demand is a theme, not a release.</p>
 Parking an item moves the row to Deferred, which moves the bullet, which the gate checks.</p>
 <p><strong>Narrowed 2026-08-18.</strong> This rule originally read <em>"committed to a named release"</em>, which is a stronger claim than the gate makes and than the ladder can keep.
 The two coincide only while every ungated item is also parked, and a revive trigger firing breaks that: Q408 and Q564 came back to the Queue on 2026-08-13 with their triggers fired, so rule 4 moved both bullets into near-term with no release to name (Q564 has since shipped, taking its bullet off the roadmap).
-Restoring the stronger reading needs either an invented gate label, which publishes a commitment nobody made, or a re-parked row whose trigger has fired, which is the dishonesty this page exists to remove, pointed the other way.
-The release commitment is the narrower claim the <code>X.Y-gate</code> label carries on its own, so near-term holds both gated and ungated work (Q843).</p>
+Restoring the stronger reading needs either an invented gate label, which publishes a target nobody chose, or a re-parked row whose trigger has fired, which is the dishonesty this page exists to remove, pointed the other way.
+Naming a release is the narrower claim the <code>X.Y-gate</code> label carries on its own, so near-term holds both gated and ungated work (Q843).</p>
 <p>The failure mode to watch is the comfortable one: leaving an item in the Queue because parking it feels like giving up.
 Deferred is not a graveyard here, it is a trigger list, and every row in it names the event that revives it.</p>
 <h2 id="what-this-does-not-decide">What this does not decide<a class="headerlink" href="#what-this-does-not-decide" title="Permanent link">&para;</a></h2>
-<p><strong>Applied 2026-08-09.</strong> The seven punted items moved to Deferred with the triggers this page names (two of them still are), and Q719 and Q727 took the <code>1.6-gate</code> label, which is what publishes the commitment where an adopter reads it.</p>
+<p><strong>Applied 2026-08-09.</strong> The seven punted items moved to Deferred with the triggers this page names (two of them still are), and Q719 and Q727 took the <code>1.6-gate</code> label, which is what shows the target where an adopter reads it.</p>
 <p>That does not make 1.6 a decided release.
 The labels encode the target, and the reading above still governs: if both items slip on demand, the labels come off rather than an empty tag being cut.
 <a href="../archive/release-1.6/">release-1.6.md</a> was written on 2026-08-25, when 1.5 had tagged, on the same evidence the other release plans use.</p>
 <p><strong>1.7 was added on the same day, and it is a re-theme rather than a new rung.</strong> Untrusted-PR CI on Kata (Q408, <a href="../secure-multi-tenant-oss-ci/">secure-multi-tenant-oss-ci.md</a>) was weighed for 1.6 and moved out: it is a threat-model deliverable, where the ARC ports are migration blockers, and Kata already makes Docker-in-Docker unprivileged, so neither axis advances the other.
-Q408 takes the <code>1.7-gate</code> label, which publishes that commitment the same way the 1.6 labels did.</p>
+Q408 takes the <code>1.7-gate</code> label, which shows that target the same way the 1.6 labels did.</p>
 <p>The one hard constraint the ladder encoded — Q726 landing before <code>v2.0.0</code>, since 2.0 removes the <code>v2alpha1</code> escape hatch its godoc pointed at — is satisfied: it landed in 1.5.
 Its <code>1.5-gate</code> label is what enforces that, a release earlier than strictly required.</p>
 

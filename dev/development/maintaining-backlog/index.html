@@ -3756,7 +3756,7 @@ Introduce a release label only once that release is <em>concretely scoped</em> �
 Post-release estimates are guesses that move (churn without signal), position already encodes priority, and an undefined version anchors nothing.
 The right pattern is the one <code>1.0-gate</code> followed: scope the release in a plan doc first, then add the label.</p>
 <p><strong>What that release may contain is a SemVer question, not a priority one.</strong> A patch is bugfix-only, so labelling a <code>feature</code> row for one is wrong however badly the release wants it, and the way out is a backport branch rather than a relabel: <a href="../../operations/release/#patch-releases-and-backports">release.md § Patch releases and backports</a> is the rule and the mechanism both.
-Check it before adding a label, because the label is a public promise as much as an internal one (below).</p>
+Check it before adding a label, because the label is published as well as read here (below).</p>
 <p><strong>The corollary: once a release <em>is</em> scoped, only what blocks the tag gets a label.</strong> An item that is planned for the release but does not gate it belongs in that release's scope ledger (below), never in a second, softer label class.
 A soft <code>1.4-plan</code> label would be a guess nothing enforces — it goes stale silently, needs relabeling on every slip, and blurs the <code>-gate</code> label's one crisp meaning, <em>the tag waits for this</em>.
 The ledger can carry "planned" honestly because its lifecycle matches the release's: written when the release is scoped, archived when the tag is cut.</p>
@@ -3832,18 +3832,19 @@ The gate can ask only that the reading was recorded; whether a sentence is still
   Leaving the label on <em>is</em> the decision to delay — there is no separate marker for it.</li>
 </ul>
 <p>Both are reversible and both are cheap, which is the point: the expensive failure is a release whose scope quietly drifts because nothing recorded what it was.</p>
-<p><strong>A <code>-gate</code> label is also a public promise.</strong> <a href="../../roadmap/"><code>docs/roadmap.md</code></a> is where an adopter reads it, so adding or removing one is an edit to both files and a punt that skips the second leaves the promise standing.
+<p><strong>Release plans and gate labels are published intent.</strong> Either can change, in a pull request that says why; who reviews and merges it follows the same rules as any other.
+<strong>A <code>-gate</code> label also shows on the public roadmap.</strong> <a href="../../roadmap/"><code>docs/roadmap.md</code></a> is where an adopter reads it, so adding or removing one is an edit to both files, and a punt that skips the second leaves the page naming a release the row has left.
 <code>make roadmap-check</code> reconciles them in both directions: every <code>X.Y-gate</code> row that also carries <code>feature</code> or <code>security</code> must be named by a roadmap bullet's <code>&lt;!-- q:QN --&gt;</code> annotation, and a bullet that writes a version into its prose must name a row carrying that gate.
 Only the second reads the prose, and only it goes quiet once the version is a derived chip rather than a sentence; the coverage half reads the annotation and the label alone, so it holds whatever the bullet looks like.
-Naming a version without claiming to gate it stays free, which is how Q273's bullet names <code>v2.0.0</code> without the page promising that tag.
+Naming a version without claiming to gate it stays free, which is how Q273's bullet names <code>v2.0.0</code> without the page tying that bullet to the tag.
 That is separate from the row's own <code>2.0-gate</code> label, which obliges no bullet because Q273 is a <code>docs</code> row.</p>
 <p><strong>A near-term roadmap bullet means "not waiting on an outside signal".</strong> An item that waits on demand, on an unbuilt prerequisite, or on hardware belongs in Deferred with a revive trigger, which puts its bullet under <em>Exploring / longer-term</em>.
 The <a href="../../plan/release-ladder/">release ladder</a> is where that rule and the current 1.5 → 1.6 → 2.0 shape are argued; what enforces it is rule 3, since a bullet naming only Deferred rows fails the gate.
 The failure mode it exists to catch is the comfortable one: leaving an item in the Queue because parking it feels like giving up.
 That is how the section came to advertise nine things as <em>actively being built</em> while they waited on demand, a prerequisite, or hardware nobody has.</p>
-<p><strong>A release commitment is the narrower claim, and the <code>X.Y-gate</code> label alone carries it.</strong> The rule above read <em>"committed to a named release"</em> until 2026-08-18, which held only while every ungated item was also parked.
+<p><strong>Naming a release is the narrower claim, and the <code>X.Y-gate</code> label alone carries it.</strong> The rule above read <em>"committed to a named release"</em> until 2026-08-18, which held only while every ungated item was also parked.
 Reviving Q408 and Q564 broke that: both revive triggers had fired, so rule 4 moved their bullets into near-term, and neither had a release to name.
-Both ways of restoring the stronger wording are worse than dropping it: invent a gate label, which publishes a promise nobody decided, or re-park a row whose trigger has fired, which misstates why it is parked (Q843).
+Both ways of restoring the stronger wording are worse than dropping it: invent a gate label, which publishes a target nobody chose, or re-park a row whose trigger has fired, which misstates why it is parked (Q843).
 So near-term holds some items with a pill and some without, and the pill is the only place a release is claimed.</p>
 <h2 id="archiving-completed-plan-docs">Archiving completed plan docs<a class="headerlink" href="#archiving-completed-plan-docs" title="Permanent link">&para;</a></h2>
 <p>When a plan's work fully lands and no backlog item references it, move the doc under <code>docs/plan/archive/</code> rather than deleting it.

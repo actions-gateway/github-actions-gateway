@@ -4475,8 +4475,8 @@ Each row of <a href="../../design/05-security/#51-gmc-level-threats-cluster-scop
 <td>Page</td>
 </tr>
 <tr>
-<td><strong>AGC overpermissioned Secret access</strong> (<a href="../../design/05-security/#52-agc--proxy-level-threats-namespace-scoped">§5.2</a>, H-2 residual) — compromised AGC binary issuing a full-body Secret <code>list</code></td>
-<td>AGC ServiceAccount <code>list secrets</code> in audit log (legit code path is metadata-only — see <a href="../../plan/security/">security.md H-2</a>)</td>
+<td><strong>AGC overpermissioned Secret access</strong> (<a href="../../design/05-security/#52-agc--proxy-level-threats-namespace-scoped">§5.2</a>, H-2) — compromised AGC binary enumerating or reading Secrets</td>
+<td>AGC ServiceAccount <code>list</code> or <code>watch</code> on <code>secrets</code> in the audit log, which RBAC refuses, or a <code>get</code> or <code>patch</code> on a Secret <a href="#audit-log-abuse-detections">its source never touches</a></td>
 <td>Audit log</td>
 <td>Page</td>
 </tr>
@@ -4662,7 +4662,7 @@ If your scrape config does not add it, drop the interpolation.</p>
 <hr />
 <h2 id="audit-log-abuse-detections">Audit-log abuse detections<a class="headerlink" href="#audit-log-abuse-detections" title="Permanent link">&para;</a></h2>
 <p>The most dangerous abuse signals — a compromised AGC or GMC issuing RBAC calls that are <em>permitted</em> but <em>anomalous</em> — are invisible to Prometheus.
-The legitimate code paths avoid them (the AGC enumerates its Secrets metadata-only per <a href="../../plan/security/">H-2</a>, and reads a tenant's Secret body only to present a pull secret to the registry read behind <code>RunnerVersionTooOld</code>; the GMC reads Secret bodies only during a reconcile via a cache-bypassing <code>Get</code>, and lists and watches Secret metadata only in tenant namespaces), so any of the calls below originating from a controller ServiceAccount indicates the binary is doing something its source does not.</p>
+The legitimate code paths avoid them (the AGC never lists Secrets, and reads by name only the per-job Secrets it staged, a pull secret for the registry read behind <code>RunnerVersionTooOld</code>, and the client certificate the GMC projects for proxy failure attribution; the GMC reads Secret bodies only during a reconcile via a cache-bypassing <code>Get</code>, and lists and watches Secret metadata only in tenant namespaces), so any of the calls below originating from a controller ServiceAccount indicates the binary is doing something its source does not.</p>
 <p>Detecting these requires an <strong>API-server audit policy</strong> that logs the relevant verbs at <code>Metadata</code> level or higher, shipped to a security information and event management (SIEM) system or log-based alerting backend.
 A ready-to-adapt sample policy ships at <a href="../examples/apiserver-audit-policy.yaml"><code>examples/apiserver-audit-policy.yaml</code></a>; <a href="#api-server-audit-policy-sample">§ API server audit policy (sample)</a> below covers installing it and reading the events.
 The table specifies <em>what to alert on</em> once that policy is in place.</p>
@@ -4677,16 +4677,22 @@ The table specifies <em>what to alert on</em> once that policy is in place.</p>
 </thead>
 <tbody>
 <tr>
-<td><strong>AGC full-body Secret list</strong></td>
-<td><code>verb=list resource=secrets</code> by the AGC ServiceAccount (<code>system:serviceaccount:&lt;tenant-ns&gt;:&lt;gateway&gt;-agc</code>) returning object bodies</td>
-<td>Legit AGC code lists Secret <em>metadata</em> only (<a href="../../plan/security/">H-2 residual</a>). A body <code>list</code> means out-of-band enumeration of user-managed Secrets.</td>
-<td>Treat the AGC as compromised: cordon the tenant namespace, rotate the GitHub App key (runbook.md § GitHub App Key Compromise), inspect the AGC image.</td>
+<td><strong>AGC Secret list</strong></td>
+<td><code>verb</code> <code>list</code>/<code>watch</code> on <code>secrets</code> by the AGC ServiceAccount (<code>system:serviceaccount:&lt;tenant-ns&gt;:&lt;gateway&gt;-agc</code>), normally with <code>responseStatus.code=403</code></td>
+<td>The AGC's source never lists or watches Secrets and <code>agc-tenant-role</code> grants neither (Q1294), so RBAC refuses the call. An attempt means code holding the AGC's token tried to enumerate the namespace's Secrets. A <code>200</code> means something else grants that ServiceAccount the verb.</td>
+<td>A refusal is a successful block but a <em>signal</em> of compromise. Treat the AGC as compromised: cordon the tenant namespace, rotate the GitHub App key (runbook.md § GitHub App Key Compromise), inspect the AGC image.</td>
 </tr>
 <tr>
-<td><strong>AGC Secret access outside its label scope</strong></td>
-<td><code>verb=get resource=secrets</code> by the AGC SA for Secret names not matching <code>actions-gateway.com/runner-set=*</code> or the AGC's <code>spec.credentials.githubApp</code> Secret</td>
-<td>The AGC only needs its worker JIT-config and credential Secrets. A <code>get</code> on a developer's <code>ghcr-pull-token</code> is exfiltration.</td>
+<td><strong>AGC Secret read outside its own names</strong></td>
+<td><code>verb=get resource=secrets</code> by the AGC SA where <code>objectRef.name</code> is not <code>job-ss-*</code> (a job's staged JIT config), <code>proxy-attribution*</code> (the projected client certificate), or a pull secret the worker pod template or worker ServiceAccount names</td>
+<td>Those are the only Secrets the AGC <code>get</code>s through the API. RBAC cannot narrow the verb to them, so this alert is what shows a read of any other. The <code>spec.credentials.githubApp</code> Secret is mounted into the AGC pod by the kubelet, so a <code>get</code> on it by the AGC is out of pattern too.</td>
 <td>As above.</td>
+</tr>
+<tr>
+<td><strong>AGC Secret patch outside its own names</strong></td>
+<td><code>verb=patch resource=secrets</code> by the AGC SA where <code>objectRef.name</code> is not <code>job-ss-*</code></td>
+<td>The AGC patches only a job's staged Secret, to hand it to its worker pod. A <code>patch</code> is also a read: its response carries the stored object, so an empty one returns a Secret's <code>.data</code> with no <code>get</code> in the log (<a href="../../design/05-security/#51-gmc-level-threats-cluster-scoped">§5.1</a>).</td>
+<td>As above, and compare the Secret with its source, since a <code>patch</code> can also have changed it.</td>
 </tr>
 <tr>
 <td><strong>GMC Secret reads beyond reconcile cadence</strong></td>
@@ -4736,7 +4742,8 @@ Inside a tenant namespace the audit policy is the only detective control for the
 <ol>
 <li><strong>GMC Secret reads</strong> (<code>get</code>/<code>list</code>/<code>watch secrets</code>) by the GMC ServiceAccount, cluster-wide — surfaces credential harvesting and any read outside the GMC's tenant namespaces.</li>
 <li><strong>GMC out-of-tenant write attempts</strong> (<code>create</code>/<code>update</code>/<code>patch</code>/<code>delete</code>) on the kinds the <code>gmc-tenant-resource-guard</code> and <code>namespace-psa-guard</code> VAPs confine — a <code>403</code> <code>responseStatus</code> is a successful block but a signal the binary tried.</li>
-<li><strong>AGC Secret reads</strong> (<code>get</code>/<code>list</code>/<code>watch secrets</code>) by each AGC ServiceAccount — surfaces the full-body <code>list</code> and out-of-scope <code>get</code> the legitimate metadata-only code path never makes.</li>
+<li><strong>AGC Secret reads</strong> (<code>get</code>/<code>list</code>/<code>watch</code>/<code>patch secrets</code>) by each AGC ServiceAccount — surfaces a refused <code>list</code> or <code>watch</code>, and a <code>get</code> or <code>patch</code> on a Secret the AGC's source never touches.
+   <code>patch</code> is here because its response returns the Secret.</li>
 </ol>
 <p><strong>Why <code>Metadata</code>, not <code>RequestResponse</code>.</strong> A Secret <code>get</code>/<code>list</code> <em>response</em> body contains <code>.data</code> — the GitHub App private keys this control protects.
 Logging at <code>RequestResponse</code> would copy that key material into the audit backend, creating a second exfiltration surface.
@@ -4799,7 +4806,8 @@ The provider's default policy is broader than this sample (it logs more than the
 <a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">user</span><span class="p">.</span><span class="n">username</span><span class="w"> </span><span class="p">==</span><span class="w"> </span><span class="s">"system:serviceaccount:gmc-system:gmc-controller-manager"</span>
 <a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="p">|</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">responseStatus</span><span class="p">.</span><span class="n">code</span><span class="w"> </span><span class="p">==</span><span class="w"> </span><span class="mi">403</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">isempty</span><span class="p">(</span><span class="n">e</span><span class="p">.</span><span class="n">objectRef</span><span class="p">.</span><span class="n">namespace</span><span class="p">)</span>
 </code></pre></div>
-<p>Repeat the per-provider queries for each AGC ServiceAccount (<code>system:serviceaccount:&lt;tenant-ns&gt;:&lt;gateway&gt;-agc</code>), alerting on <code>verb == "list"</code> or a <code>get</code> on a Secret the AGC does not own.</p>
+<p>Repeat the per-provider queries for each AGC ServiceAccount (<code>system:serviceaccount:&lt;tenant-ns&gt;:&lt;gateway&gt;-agc</code>), alerting on <code>verb</code> <code>list</code> or <code>watch</code>, or a <code>get</code> or <code>patch</code> on a Secret outside <a href="#audit-log-abuse-detections">the names the AGC uses</a>.
+On GKE, add <code>patch</code> to the verbs in the <code>methodName</code> pattern.</p>
 </li>
 </ul>
 <p><strong>Read the events.</strong> Audit events are one JSON object per line.
@@ -4813,7 +4821,7 @@ To see GMC Secret reads (substitute your GMC user string):</p>
 <p>A baseline is one <code>get</code> per <code>spec.credentials.githubApp</code> Secret per reconcile, plus one <code>list</code> and a long-lived <code>watch</code> per tenant namespace from its metadata-only informer, issued when the GMC starts and whenever a watch is re-established, all in tenant namespaces.</p>
 <p>Alert on: any <code>403</code> (RBAC refused a read outside the tenant namespaces); a <code>list</code>/<code>watch</code> with no namespace, which is a cluster-wide read the GMC no longer holds; or a <code>get</code> rate well above the reconcile cadence.
 For the GMC write rule, a <code>responseStatus.code</code> of <code>403</code> is a VAP block — investigate the binary that attempted it.</p>
-<p>For AGC reads, filter by each AGC user string and alert on <code>verb == "list"</code> (the legit path is metadata-only) or a <code>get</code> on a Secret name the AGC does not own, other than a pull secret.
+<p>For AGC reads, filter by each AGC user string and alert on any <code>list</code> or <code>watch</code>, which RBAC refuses, a <code>get</code> on a name other than <code>job-ss-*</code>, <code>proxy-attribution*</code> or a pull secret, or a <code>patch</code> on a name other than <code>job-ss-*</code>.
 The registry read <code>get</code>s each <code>imagePullSecrets</code> entry the worker pod template names, or, when it names none, those on the worker ServiceAccount, which it reads with one <code>get</code> on <code>serviceaccounts</code>; it repeats on a failure's backoff (one minute doubling to an hour) and on each hourly re-check of a tag-addressed image.
 A <code>get</code> on a ServiceAccount other than the worker ServiceAccount, or on a Secret that neither names, is outside it.</p>
 <hr />
@@ -4870,7 +4878,7 @@ Delete those pods as well if their jobs must stop.</p>
 <li>
 <p><strong>Rotate.</strong> Rotate the tenant's GitHub App key (<a href="../runbook/#github-app-key-compromise">runbook.md § GitHub App Key Compromise</a>) — the AGC held it in memory.</p>
 </li>
-<li><strong>Scope.</strong> Check the API-server audit log for Secret <code>get</code>/<code>list</code> calls by the AGC ServiceAccount; enumerate which tenant Secrets may have been read.</li>
+<li><strong>Scope.</strong> Check the API-server audit log for Secret <code>get</code>/<code>list</code>/<code>patch</code> calls by the AGC ServiceAccount; enumerate which tenant Secrets may have been read.</li>
 <li><strong>Verify the image.</strong> Confirm the running AGC image digest matches the GMC-pinned <code>AGC_IMAGE</code> (digest pinning is enforced — see <a href="../../design/05-security/#52-agc--proxy-level-threats-namespace-scoped">§5.2 Supply-Chain</a>).</li>
 </ol>
 <h3 id="suspected-compromised-gmc-cluster-scoped-tier-0">Suspected compromised GMC (cluster-scoped, Tier-0)<a class="headerlink" href="#suspected-compromised-gmc-cluster-scoped-tier-0" title="Permanent link">&para;</a></h3>
@@ -4882,7 +4890,7 @@ Delete those pods as well if their jobs must stop.</p>
 <li><strong>Scope.</strong> Audit GMC ServiceAccount <code>get secrets</code> and <code>create</code>/<code>patch</code> calls; reconcile provisioned resources against live <code>ActionsGateway</code> CRs to find anything created off-CR.
    On a release before the guard refused them, look in each tenant namespace for a Deployment the GMC created that runs as a ServiceAccount it did not provision, since its pods hold that ServiceAccount's tokens, and for GMC-created Secrets of type <code>kubernetes.io/service-account-token</code>; delete both to revoke the tokens.
    From <code>v2.2.0</code> the GMC is refused both directly, and code running as an AGC's ServiceAccount is refused both by <code>agc-workload-guard</code>.
-   A GMC Deployment named <code>&lt;gateway&gt;-agc</code> can still run an image of its choosing with the AGC's own permissions, which read every Secret in the namespace, so check the image of each <code>*-agc</code> Deployment against the GMC's pinned <code>AGC_IMAGE</code>, and look for pods running as a <code>*-worker</code> ServiceAccount that is not a gateway's, which hold its token where <code>allowProjectedTokens</code> is set; on an earlier release also look for pods and <code>kubernetes.io/service-account-token</code> Secrets the AGC's ServiceAccount created that are not worker pods or job Secrets.</li>
+   A GMC Deployment named <code>&lt;gateway&gt;-agc</code> can still run an image of its choosing with the AGC's own permissions, which read any Secret in the namespace by name, so check the image of each <code>*-agc</code> Deployment against the GMC's pinned <code>AGC_IMAGE</code>, and look for pods running as a <code>*-worker</code> ServiceAccount that is not a gateway's, which hold its token where <code>allowProjectedTokens</code> is set; on an earlier release also look for pods and <code>kubernetes.io/service-account-token</code> Secrets the AGC's ServiceAccount created that are not worker pods or job Secrets.</li>
 <li><strong>Verify the image.</strong> Confirm the GMC image digest against the deployed manifest before scaling back up.</li>
 </ol>
 <h3 id="proxy-saturation--slowloris">Proxy saturation / slowloris<a class="headerlink" href="#proxy-saturation--slowloris" title="Permanent link">&para;</a></h3>

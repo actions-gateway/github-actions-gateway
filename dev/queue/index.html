@@ -2836,7 +2836,7 @@ That is the answer to <em>what is left before the next minor</em>, and to how mu
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python3<span class="w"> </span>scripts/docs/queue.py<span class="w"> </span>render<span class="w"> </span>--group<span class="w"> </span>release
 </code></pre></div>
 <p><code>--capacity W</code> slices the ungated remainder into consecutive releases of at most <code>W</code> session-equivalents, in rank order.
-Gate-labelled rows are commitments, so they ride above the line and do not consume it.</p>
+Gate-labelled rows are already planned for a release, so they ride above the line and do not consume it.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python3<span class="w"> </span>scripts/docs/queue.py<span class="w"> </span>render<span class="w"> </span>--group<span class="w"> </span>release<span class="w"> </span>--capacity<span class="w"> </span><span class="m">80</span>
 </code></pre></div>
 <p>Nothing is assigned to a release by hand: a slice is a window over the rank order, so re-ranking a row re-plans every release below it and there is no second priority axis to drift out of step with <code>rank</code>.
@@ -3932,14 +3932,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>Q1273 kept these claims while rewriting the sections around them, and nobody has measured them against the scale-set path, so each is one …</td>
 </tr>
 <tr>
-<td><a href="Q1294/">Q1294</a></td>
-<td>Drop the AGC's Secret list and update grants the agent pool justified</td>
-<td><code>debt</code> <code>security</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>The AGC's tenant Role grants Secret <code>list</code> and <code>update</code>, and the comment on the grant says neither has a caller in the AGC …</td>
-</tr>
-<tr>
 <td><a href="Q1295/">Q1295</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/devtools/docs/metricreference/main.go">metric-reference-check does not read the reference's rows</a></td>
 <td><code>ci</code> <code>debt</code></td>
@@ -4340,14 +4332,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>A green assertion means the suite ran, not that the assertion could have failed.</td>
 </tr>
 <tr>
-<td><a href="Q1425/">Q1425</a></td>
-<td>Dogfood heartbeat relay reads nothing from a log with escape sequences</td>
-<td><code>bug</code> <code>dogfood</code></td>
-<td>🔲</td>
-<td>S</td>
-<td><code>collect_heartbeats</code> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/e2e-run-watch.sh"><code>scripts/dogfood/e2e-run-watch.sh</code></a> fetches job logs with `gh api …</td>
-</tr>
-<tr>
 <td><a href="Q1135/">Q1135</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/e2e-reusable.yml">Nothing keeps the shell egress banner in step with the Go one</a></td>
 <td><code>ci</code> <code>tests</code></td>
@@ -4362,6 +4346,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>S</td>
 <td><code>check-release-pins.sh</code> asserts that every release-version literal on the five pin-bearing pages names the current release, so a …</td>
+</tr>
+<tr>
+<td><a href="Q1528/">Q1528</a></td>
+<td>Read an in-progress dogfood job log, which the e2e relay depends on</td>
+<td><code>dogfood</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/e2e-run-watch.sh"><code>scripts/dogfood/e2e-run-watch.sh</code></a> relays spec heartbeats from the running job's log, and nobody …</td>
 </tr>
 <tr>
 <td><a href="Q1137/">Q1137</a></td>

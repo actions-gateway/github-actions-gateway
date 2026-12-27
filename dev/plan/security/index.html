@@ -3615,7 +3615,7 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
 <td>High</td>
 <td>W4</td>
 <td>⚠️ Partial</td>
-<td><code>list</code> retained (needed by agentpool) but now metadata-only at the app level (Q57); <code>watch</code> removed (Q26 — no informer registered); Secret cache disabled; residual RBAC <code>list</code> capability accepted per D-3. See §GMC-1 for GMC's separate credential watch design.</td>
+<td><code>list</code> and <code>update</code> removed (Q1294, once the agent pool was gone); <code>watch</code> removed (Q26: no informer registered); Secret cache disabled; residual <code>get</code> and <code>patch</code> on any Secret by name accepted per D-3. See §GMC-1 for GMC's separate credential watch design.</td>
 </tr>
 <tr>
 <td><strong>M-1</strong></td>
@@ -3996,7 +3996,12 @@ Status legend: ✅ done, ⚠️ partial (residual accepted), ❌ open, ⓘ infor
      Asserted by <code>TestPool_EnumeratesSecretsAsMetadataOnly</code>.</p>
 </li>
 <li>
-<p><strong>Residual risk (accepted):</strong> The AGC Role still grants the <code>list</code> <em>verb</em> on all Secrets in the tenant namespace, so a compromised AGC binary could issue a full-body <code>list</code> out-of-band to enumerate user-managed Secrets (e.g.
+<p><strong>Update (Q1294): <code>list</code> and <code>update</code> are gone.</strong> The agent pool that needed them left with the classic acquisition tier (Q264), so controls 1 and 4 and the <code>list</code> decision below describe a code path that no longer exists.
+  <code>agc-tenant-role</code> now grants Secrets <code>get</code>, <code>create</code>, <code>patch</code> and <code>delete</code>, and <code>TestV2_AGCRole_ScopedToItsOwnNamespace</code> asserts that <code>list</code> and <code>update</code> are refused.
+  What remains is <code>get</code> and <code>patch</code> on any Secret in the namespace whose name is known: <code>patch</code> can change one, and its response also returns it, so an empty patch reads without a <code>get</code>.</p>
+</li>
+<li>
+<p><strong>Residual risk (accepted before Q1294):</strong> The AGC Role still grants the <code>list</code> <em>verb</em> on all Secrets in the tenant namespace, so a compromised AGC binary could issue a full-body <code>list</code> out-of-band to enumerate user-managed Secrets (e.g.
   <code>ghcr-pull-token</code>, <code>slack-webhook</code>) — RBAC cannot scope <code>list</code> by name or label (see below).
   The legitimate code path no longer does this (control 4), and any such read still hits the API server in the audit log.
   The <code>watch</code> verb was removed from the AGC Role (Q26), so only <code>list</code> remains as residual.
@@ -4619,7 +4624,7 @@ W4 is the only Phase 1 workstream still carrying residual risk; see the inline s
     Its header comment explains why <code>list</code>/<code>watch</code> on <code>secrets</code> are required and points to the cache-disable as the substitute control.</p>
 </li>
 </ul>
-<p><code>list</code>/<code>watch</code> on all Secrets in the tenant namespace remain in the ClusterRole.
+<p><code>list</code>/<code>watch</code> on all Secrets in the tenant namespace remained in the ClusterRole; both are now gone (<code>watch</code> in Q26, <code>list</code> in Q1294).
   <code>resourceNames</code> restriction is not viable (dynamic names, no glob support).
   KEP-4601 (GA in k8s 1.34) does not extend <code>rbacv1.PolicyRule</code> — it helps webhook authorizers, not standard RBAC.
   Split-SA was evaluated and declined (D-3 reasoning: AGC compromise already implies access to credentials it minted).
@@ -4820,7 +4825,7 @@ Status reflects whether the <em>implementation</em> is in place; live validation
 <li><strong>W3, H-1</strong> — The AGC pod has no <code>GITHUB_APP_*</code> env vars; credentials are mounted at <code>/etc/actions-gateway/github-app/</code> mode <code>0o400</code>.
    Code: ✅ volume mount in <code>buildAGCDeployment</code>; AGC reads from files.</li>
 <li><strong>W4, H-2</strong> — A pod running with the AGC's SA cannot list or get an unrelated Secret in the tenant namespace.
-   Code: ⚠ partial; broad <code>list</code>/<code>watch</code> retained with Secret cache disabled as compensating control.
+   Code: ⚠ partial; <code>list</code> and <code>watch</code> are no longer granted (Q1294, Q26), and <code>get</code> and <code>patch</code> by name are.
    Residual risk accepted per D-3.</li>
 <li><strong>W5, M-14</strong> — The <code>AGC_EXTRA_*</code> mechanism is flag-gated and off in production.
    Code: ✅ <code>--allow-agc-extra-env</code>, default <code>false</code>.</li>
@@ -4894,7 +4899,7 @@ No cluster required.</p>
 <tr>
 <td>W4 — RBAC verbs</td>
 <td><code>cmd/gmc/internal/controller/rbac_test.go</code></td>
-<td>GMC ClusterRole has no wildcard verbs and no wildcard on sensitive resources. AGC Role includes <code>list</code>/<code>watch</code> on secrets (required by agent pool; see H-2 residual risk note).</td>
+<td>GMC ClusterRole has no wildcard verbs and no wildcard on sensitive resources. The AGC Role's Secret <code>list</code> and <code>update</code> denials are asserted in <code>integration/v2_agc_rbac_scope_test.go</code> (Q1294).</td>
 <td>✓ done</td>
 </tr>
 <tr>
@@ -4953,10 +4958,10 @@ No cluster required.</p>
 </tr>
 </tbody>
 </table>
-<p><strong>W4 residual risk (H-2 accepted):</strong> The AGC Role grants <code>get</code>, <code>list</code>, <code>watch</code>, <code>create</code>, and <code>delete</code> on all Secrets in the tenant namespace.
-<code>list</code> is required by the agent pool's Secret enumeration (<code>agentpool.Pool.listSecretMeta</code>); narrowing it by label is not possible through standard <code>rbacv1.PolicyRule</code> (no <code>LabelSelector</code> field even in k8s.io/api v0.35 / KEP-4601 GA).
-The substitute controls are <code>Client.Cache.DisableFor[*corev1.Secret]</code> in the AGC manager (Secret bodies are never held in-process) and the metadata-only bulk list (Q57) so the legitimate <code>list</code> path returns no bodies; bodies are read per-name via <code>get</code>.
-Do not write a test asserting that <code>list</code> or <code>get</code> on an unrelated Secret is denied; both are currently allowed and the design knowingly accepts this.
+<p><strong>W4 residual risk (H-2 accepted):</strong> The AGC Role grants <code>get</code>, <code>create</code>, <code>patch</code> and <code>delete</code> on all Secrets in the tenant namespace; <code>watch</code> went in Q26, and <code>list</code> and <code>update</code> in Q1294.
+Narrowing <code>get</code> by label is not possible through standard <code>rbacv1.PolicyRule</code> (no <code>LabelSelector</code> field even in k8s.io/api v0.35 / KEP-4601 GA).
+The substitute control is <code>Client.Cache.DisableFor[*corev1.Secret]</code> in the AGC manager, so Secret bodies are never held in-process.
+Do not write a test asserting that <code>get</code> on an unrelated Secret is denied; it is allowed and the design knowingly accepts this.
 See H-2 for full rationale.</p>
 <h4 id="integration-tests">Integration tests<a class="headerlink" href="#integration-tests" title="Permanent link">&para;</a></h4>
 <p>Use <code>envtest</code> (real Kubernetes API server, no CNI).

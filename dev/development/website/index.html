@@ -3383,13 +3383,13 @@ Rules 9-11 of <a href="https://github.com/actions-gateway/github-actions-gateway
 A field that is young on a GA API is not that: say so with <code>gag-new-badge</code>, or in the bullet's own words.
 The class stays defined for the graduation of a later API version, which would be the next time the sentence in the table is true of something.</p>
 <h3 id="the-release-chip">The release chip<a class="headerlink" href="#the-release-chip" title="Permanent link">&para;</a></h3>
-<p>A roadmap bullet's release commitment is <strong>derived, never typed</strong>.
+<p>The release a roadmap bullet names is <strong>derived, never typed</strong>.
 <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/hooks/release_gates.py"><code>hooks/release_gates.py</code></a> reads the <code>X.Y-gate</code> labels out of each item's frontmatter in <code>docs/queue/</code>, follows each bullet's existing <code>&lt;!-- q:QN --&gt;</code> annotation, and injects the pill:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">-</span><span class="w"> </span><span class="gs">**[Bind each runner set to a GitHub runner group](plan/archive/release-1.5.md)**</span> &lt;!-- q:Q712 --&gt;
 </code></pre></div>
 <p>renders with a <code>1.5</code> pill beside the title, and loses it the day the label comes off.
 The page states no version anywhere, so no version on it can be stale.
-That was the failure of the prose form, where three of twenty-three bullets said <em>"Gating the 1.5 release"</em> and a punt that dropped the label left the promise standing (Q770).</p>
+That was the failure of the prose form, where three of twenty-three bullets said <em>"Gating the 1.5 release"</em> and a punt that dropped the label left the page naming that release (Q770).</p>
 <p>To see what the chips will read without building the site:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python3<span class="w"> </span>hooks/release_gates.py<span class="w"> </span>docs
 </code></pre></div>
