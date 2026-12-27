@@ -22,8 +22,8 @@ import (
 // These tests exercise the FQDN intent/backend split end-to-end against the real
 // apiserver: the tenant expresses egressPolicyMode: FQDN (intent only) and the operator's
 // --fqdn-policy-backend picks the mechanism. With backend=gke the GMC emits a managed GKE
-// FQDNNetworkPolicy (asserted as an unstructured object — the suite installs a stub
-// networking.gke.io CRD). The security-critical assertion is that the base default-deny
+// FQDNNetworkPolicy (asserted as an unstructured object — the suite installs GKE's
+// own networking.gke.io CRD). The security-critical assertion is that the base default-deny
 // NetworkPolicy PERSISTS alongside the additive-allow GKE object, so a wide-open egress
 // hole cannot open even though the GKE FQDNNetworkPolicy is a union, not a default-deny.
 

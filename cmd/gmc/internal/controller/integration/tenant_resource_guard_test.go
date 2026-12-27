@@ -213,9 +213,9 @@ func newConfigMap(ns, name string, labels map[string]string) *corev1.ConfigMap {
 }
 
 // newAddOnObject is a minimal object of an optional add-on kind the GMC writes
-// (a CNI-native policy, a ServiceMonitor), against the suite's stub CRDs.
-func newAddOnObject(gvk schema.GroupVersionKind, ns, name string) *unstructured.Unstructured {
-	u := &unstructured.Unstructured{}
+// (a CNI-native policy, a ServiceMonitor), against the suite's CRDs.
+func newAddOnObject(gvk schema.GroupVersionKind, ns, name string, spec map[string]any) *unstructured.Unstructured {
+	u := &unstructured.Unstructured{Object: map[string]any{"spec": spec}}
 	u.SetGroupVersionKind(gvk)
 	u.SetNamespace(ns)
 	u.SetName(name)
@@ -334,16 +334,26 @@ func TestGMC_TenantResourceGuard_ConfinesConfigMapAndAddOnWrites(t *testing.T) {
 		requireTenantDenial(t, gmc.Delete(ctx, adminCreated(t, newConfigMap(unmarkedNS, "not-a-share", labels))))
 	})
 
-	addOns := map[string]schema.GroupVersionKind{
-		"CiliumNetworkPolicy": {Group: "cilium.io", Version: "v2", Kind: "CiliumNetworkPolicy"},
-		"ServiceMonitor":      {Group: "monitoring.coreos.com", Version: "v1", Kind: "ServiceMonitor"},
+	addOns := []struct {
+		gvk  schema.GroupVersionKind
+		spec map[string]any
+	}{
+		{
+			gvk:  schema.GroupVersionKind{Group: "cilium.io", Version: "v2", Kind: "CiliumNetworkPolicy"},
+			spec: map[string]any{"endpointSelector": map[string]any{}, "egress": []any{map[string]any{}}},
+		},
+		{
+			gvk:  schema.GroupVersionKind{Group: "monitoring.coreos.com", Version: "v1", Kind: "ServiceMonitor"},
+			spec: map[string]any{},
+		},
 	}
-	for kind, gvk := range addOns {
+	for _, addOn := range addOns {
+		kind := addOn.gvk.Kind
 		t.Run(kind+" write denied in unmarked namespace", func(t *testing.T) {
-			requireTenantDenial(t, gmc.Create(ctx, newAddOnObject(gvk, unmarkedNS, "rogue")))
+			requireTenantDenial(t, gmc.Create(ctx, newAddOnObject(addOn.gvk, unmarkedNS, "rogue", addOn.spec)))
 		})
 		t.Run(kind+" write allowed in marked namespace", func(t *testing.T) {
-			require.NoError(t, gmc.Create(ctx, newAddOnObject(gvk, markedNS, "tenant")))
+			require.NoError(t, gmc.Create(ctx, newAddOnObject(addOn.gvk, markedNS, "tenant", addOn.spec)))
 		})
 	}
 }
