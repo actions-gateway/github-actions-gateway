@@ -11,7 +11,7 @@ allNamespaces: false
 # image is the one image both modes run, pinned by digest.
 image:
   repository: ghcr.io/actions-gateway/oomreporter
-  # Ignored when digest is set.
+  # Used only with allowFloatingImageTags, and where you set no digest.
   tag: ""
   # Required: sha256:<64 hex digits>. A published chart carries its own release's
   # here, and one you set replaces it. Empty in the source tree.

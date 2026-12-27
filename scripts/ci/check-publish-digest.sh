@@ -151,6 +151,14 @@ if ((consumers == 0)); then
 fi
 
 # --- 5. the digests handed to the chart ---------------------------------------
+# The resolver's own line, or every leg's output is empty or the superseded one.
+# The workflow's own text, matched literally.
+# shellcheck disable=SC2016
+want='          echo "${NAME}=${digest}" >> "${GITHUB_OUTPUT}"'
+if ! step_body "$RESOLVER_ID" | grep -xF -- "$want" >/dev/null; then
+	printf 'publish-digest: the resolver does not output the digest it resolved under the image name; expected the line:\n%s\n' "$want" >&2
+	fail=1
+fi
 # `grep -x` on the whole line: a crossed pair differs only in one name.
 for image in "${CHART_IMAGES[@]}"; do
 	for want in \

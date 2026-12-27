@@ -331,6 +331,7 @@ Each note is written as of its release, so one older than `v2.0.0` can name a ve
 **Who is affected:** every install upgraded to 2.3 or later from an older release.
 Those charts did not render without the digests of the four images (`gmc`, `agc`, `proxy` and `wrapper`), so your Helm release, values file or GitOps manifest holds them.
 The same goes for the [oom-reporter](oom-reporter.md) chart and its one image.
+A dev or test install that sets `allowFloatingImageTags=true` and stores no digest has nothing to clear: an image whose `tag` or `repository` it sets keeps running from that tag.
 
 **What changed.** The published chart now carries the digests of its own release's images, so an install or upgrade passes none.
 A digest you set still replaces the chart's.

@@ -402,6 +402,8 @@ An image from another repository is an operator's own build or mirror, which the
 Refusing would stop an upgrade that replays stored digests, and an operator who runs a custom image or holds one back on purpose.
 A GitOps controller shows no notes, so there the upgrade note is the only prompt.
 
+**The dev/test opt-out keeps its meaning.** With `allowFloatingImageTags=true`, the chart's own digest gives way to a `tag` or `repository` the operator set, since that digest names no image there; a digest the operator set still wins.
+
 The oom-reporter chart carries its one image's digest, and warns, in the same way.
 
 #### Released images are signed, SBOM'd, and provenance-attested

@@ -132,6 +132,29 @@ func TestChart_BakedDigests(t *testing.T) {
 			"--set", "gmc.image.repository=registry.example.com/gmc", "--set", "gmc.image.digest="+old["gmc"]))
 	})
 
+	t.Run("a dev install that runs its images by tag keeps them", func(t *testing.T) {
+		start(t, up.chart, "--set", "allowFloatingImageTags=true",
+			"--set", "gmc.image.repository=registry.example.com/gmc", "--set", "gmc.image.tag=dev",
+			"--set", "agc.image.tag=dev",
+			"--set", "proxy.image.repository=registry.example.com/proxy")
+		// The wrapper is left at its defaults, so it takes the chart's own digest.
+		for range 2 {
+			warnsOf(t, upgradesTo(t, map[string]string{"wrapper": current["wrapper"]}, currentChart, "--reset-then-reuse-values"))
+			manifest, err := up.helm(t, "get", "manifest", upgradeCheckRelease)
+			require.NoError(t, err, manifest)
+			assert.Contains(t, manifest, "registry.example.com/gmc:dev")
+			assert.Contains(t, manifest, "ghcr.io/actions-gateway/agc:dev")
+			assert.Contains(t, manifest, "registry.example.com/proxy:latest")
+		}
+	})
+
+	t.Run("a digest the operator set outranks a tag", func(t *testing.T) {
+		start(t, currentChart)
+		mixed := map[string]string{"gmc": current["gmc"], "agc": old["agc"], "proxy": current["proxy"], "wrapper": current["wrapper"]}
+		upgradesTo(t, mixed, currentChart, "--reset-then-reuse-values", "--set", "allowFloatingImageTags=true",
+			"--set", "agc.image.tag=dev", "--set", "agc.image.digest="+old["agc"])
+	})
+
 	t.Run("reusing the old chart's values keeps its digests, and says so", func(t *testing.T) {
 		start(t, currentChart)
 		warnsOf(t, upgradesTo(t, current, nextChart, "--reuse-values"), chartImages...)

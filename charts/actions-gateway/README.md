@@ -80,6 +80,7 @@ The notes Helm prints after an install or upgrade warn of each such image, unles
 An upgrade from a chart older than 2.3.0 has to [clear the stored ones once](https://github.com/actions-gateway/github-actions-gateway/blob/main/docs/operations/upgrade.md#action-required-if-your-helm-release-stores-image-digests-clear-them-once).
 
 `--set allowFloatingImageTags=true`, the one explicit opt-out covering both layers, is for **dev/test only**.
+With it on, an image whose `tag` or `repository` you set runs from that tag, and the digest the published chart carries does not apply to it; a digest you set still does.
 
 ### Without cert-manager
 
@@ -117,7 +118,7 @@ Relabel before upgrading, as [upgrade](../../docs/operations/upgrade.md#before-u
 | `replicaCount` | `2` | GMC controller-manager replicas (HA). |
 | `imagePullSecrets` | `[]` | Image-pull Secret references (`[{name: …}]`) for the GMC pod, to pull from a private/mirrored registry. The AGC/proxy/worker images are pulled by runtime-provisioned pods — attach their pull Secret to the tenant ServiceAccount instead (see [air-gapped-install.md](../../docs/operations/air-gapped-install.md)). |
 | `gmc.image.repository` | `ghcr.io/actions-gateway/gmc` | GMC image repo. Override (with `agc`/`proxy`) to relocate to a private mirror; keep the digest. |
-| `gmc.image.tag` | `""` | GMC tag (used only when digest is empty **and** `allowFloatingImageTags=true`). |
+| `gmc.image.tag` | `""` | GMC tag. Used only with `allowFloatingImageTags=true`, and only where you set no digest. |
 | `gmc.image.digest` | the release's; `""` in the source tree | GMC image digest (`sha256:…`). **Required**: rendering fails when empty unless `allowFloatingImageTags=true`. |
 | `gmc.imagePullPolicy` | `IfNotPresent` | GMC image pull policy. |
 | `agc.image.{repository,tag,digest}` | `ghcr.io/actions-gateway/agc`, `""`, as `gmc.image.digest` | Image the GMC **injects** into provisioned AGCs. **Required** — rendering fails when the digest is empty (unless `allowFloatingImageTags=true`). |

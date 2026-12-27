@@ -148,7 +148,7 @@ That namespace already admits `privileged` pods, so it is one tenants must not b
 | `image.{repository,tag,digest}` | `ghcr.io/actions-gateway/oomreporter`, `""`, the release's (`""` in the source tree) | The one image both run. Rendering fails without the digest, unless `allowFloatingImageTags=true`. |
 | `imagePullPolicy` | `IfNotPresent` | Pull policy of both. |
 | `imagePullSecrets` | `[]` | Pull Secrets in the release's namespace. |
-| `allowFloatingImageTags` | `false` | Dev and test only: render `image.tag` where no digest is set. |
+| `allowFloatingImageTags` | `false` | Dev and test only: render `image.tag` where you set no digest. Setting `image.tag` or `image.repository` with it leaves out the digest the published chart carries. |
 | `agent.podsRoot` | `kubepods.slice` | The kubelet's cgroup of all pods, below `/sys/fs/cgroup`. `kubepods.slice` for the systemd driver, `kubepods` for cgroupfs, `kubelet.slice/kubelet-kubepods.slice` on kind. Fixed and not found, because a job with the host's view of the cgroup tree can make a second one. |
 | `agent.nodeSelector`, `agent.affinity` | `{}` | Where the agent runs, on Linux nodes alone. A node without it gets no answer. |
 | `agent.tolerations` | every taint | As above. |

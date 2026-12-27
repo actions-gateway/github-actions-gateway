@@ -144,6 +144,7 @@ helm install gag charts/actions-gateway \
   --set proxy.image.tag=<tag> --set wrapper.image.tag=<tag>
 ```
 
+A published chart's own digest does not apply to an image whose `tag` or `repository` you set this way.
 Do **not** set `allowFloatingImageTags=true` in production.
 
 ### Air-gapped / private registry

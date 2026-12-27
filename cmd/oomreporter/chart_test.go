@@ -300,6 +300,10 @@ func TestChart_WarnsOfStaleDigest(t *testing.T) {
 	assert.NotContains(t, notes(t), warning)
 	assert.NotContains(t, notes(t, "--set", "image.repository=registry.example.com/oom", "--set", "image.digest="+other), warning)
 
+	// A dev install's own tag is not replaced by the digest the chart carries.
+	assert.Contains(t, notes(t, "--set", "allowFloatingImageTags=true", "--set", "image.repository=registry.example.com/oom", "--set", "image.tag=dev"),
+		"registry.example.com/oom:dev")
+
 	stale := notes(t, "--set", "image.digest="+other)
 	assert.Contains(t, stale, warning)
 	assert.Contains(t, stale, "image.digest is "+other)

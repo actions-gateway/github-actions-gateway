@@ -42,7 +42,7 @@ imagePullSecrets: []
 gmc:
   image:
     repository: ghcr.io/actions-gateway/gmc
-    # tag is used only when digest is empty AND allowFloatingImageTags=true.
+    # tag is used only when allowFloatingImageTags=true and you set no digest.
     # appVersion in Chart.yaml is the release this tag should track.
     tag: ""
     # digest (e.g. "sha256:abc123…") pins the image immutably. A published

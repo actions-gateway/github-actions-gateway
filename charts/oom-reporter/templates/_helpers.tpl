@@ -52,8 +52,24 @@ app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 {{- end }}
 {{- end -}}
 
+{{/*
+"true" where floating tags are allowed, the digest is the one this published
+chart carries, and the operator set a tag or another repository, whose image that
+digest does not name. Pass (dict "root" $ "image" <image values> "path" "image").
+*/}}
+{{- define "oom-reporter.tagReplacesOwnDigest" -}}
+{{- if and .root.Values.allowFloatingImageTags .image.digest -}}
+{{- $tagged := .image.tag -}}
+{{- $own := printf "%s.digest=%s@%s" .path .image.repository .image.digest -}}
+{{- range splitList "\n" (.root.Files.Get "image-digests.txt") -}}
+{{- if and (hasPrefix (printf "%s.digest=" $.path) .) (hasSuffix (printf "@%s" $.image.digest) .) (or $tagged (ne . $own)) -}}true{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "oom-reporter.image" -}}
-{{- if .Values.image.digest -}}
+{{- $useTag := include "oom-reporter.tagReplacesOwnDigest" (dict "root" $ "image" .Values.image "path" "image") -}}
+{{- if and .Values.image.digest (not $useTag) -}}
 {{- printf "%s@%s" .Values.image.repository .Values.image.digest -}}
 {{- else if .Values.allowFloatingImageTags -}}
 {{- printf "%s:%s" .Values.image.repository (.Values.image.tag | default "latest") -}}
