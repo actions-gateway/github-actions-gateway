@@ -205,7 +205,7 @@ Both files name GKE's pool label, a `dedicated=gag-workers` taint on the worker 
 Edit those first; the header of each file lists them.
 
 **The Kyverno sample needs Kyverno 1.18 or later, and the Gatekeeper one 3.23 or later.** Kyverno 1.17 accepts the sample and then pins nothing: every pod is admitted where its author put it, with no error to whoever created it (read from the 1.17.2 source).
-Upgrade Kyverno before you start.
+Upgrade Kyverno before you start, to 1.18 or 1.19 if you still run an earlier copy of the sample, because the 1.20 Helm chart refuses to install while one exists.
 
 1. **Give every worker template the worker pool's toleration** ([example](security-operations.md#recommended-separate-pools-for-the-control-plane-egress-and-workers)).
    The samples do not add it, so a worker without it stays `Pending`.

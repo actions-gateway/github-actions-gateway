@@ -424,7 +424,7 @@ The new ones pin the AGC, the egress proxies and the workers to a pool each, and
 The Kyverno sample now needs Kyverno 1.18 or later, and is written for 1.20 too, which no longer enforces the old one; the Gatekeeper sample needs 3.23 or later.
 
 **What to do.** Follow [Apply the placement samples](admission-policies.md#apply-the-placement-samples), which removes the old copy first.
-On Kyverno 1.17 or earlier, upgrade Kyverno before you remove it: 1.17 accepts the new sample and pins nothing.
+On Kyverno 1.17 or earlier, upgrade Kyverno to 1.18 or 1.19 before you remove it: 1.17 accepts the new sample and pins nothing, and the 1.20 Helm chart refuses to install while the old one exists.
 On Kyverno, the namespace label `actions-gateway.com/node-pool` is replaced by three labels, one per pool.
 
 ### Non-breaking: a GMC rollout no longer refuses admission requests
