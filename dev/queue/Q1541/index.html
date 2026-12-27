@@ -2780,20 +2780,36 @@
 
 
 <h1 id="fqdnextradestinations-test-reads-the-deployment-before-it-exists">FQDNExtraDestinations test reads the Deployment before it exists<a class="headerlink" href="#fqdnextradestinations-test-reads-the-deployment-before-it-exists" title="Permanent link">&para;</a></h1>
-<p><strong>Top of queue per <a href="../../development/maintaining-backlog/#flake-fixes-go-first">flakes-first rule</a>.</strong></p>
-<p><code>TestV2_EgressProxy_FQDNExtraDestinations</code> waits for the CiliumNetworkPolicy, then reads the proxy Deployment once with no wait, and fails with <code>deployments.apps "shared-proxy" not found</code>.
+<p><strong>Event:</strong> a test in <code>cmd/gmc/internal/controller/integration/v2_egressproxy_fqdn_test.go</code> fails on <code>main</code> or in the merge queue with a <code>not found</code> read of a proxy child (<code>&lt;name&gt;-proxy</code> Deployment, Service, HPA or PDB).</p>
+<p><code>TestV2_EgressProxy_FQDNExtraDestinations</code> waited for the CiliumNetworkPolicy, then read the proxy Deployment once with no wait, and failed with <code>deployments.apps "shared-proxy" not found</code>.
 It evicted <a href="https://github.com/actions-gateway/github-actions-gateway/pull/2696">#2696</a>, which touches neither the test nor the reconciler, from the merge queue on 2026-12-27 (<a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52142508727">run 52142508727</a>).</p>
 <p><strong>Cause.</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/pull/2709">#2709</a> moved <code>reconcileFQDNPolicy</code> ahead of the step that creates the Deployment, so the policy existing no longer means the Deployment does.
-Measured in envtest 1.35.0 at <code>cf489a2e0</code>, running this test alone:</p>
-<ul>
-<li>With a 500 ms sleep before the Deployment is applied, it failed 5 of 5 with the same error.</li>
-<li>With the same sleep and the FQDN policy moved back after the pool, it passed 5 of 5.</li>
-<li>Unmodified, it failed 1 of 24, with up to five test processes at once and the host load average reaching about 105.</li>
-</ul>
-<p>In CI it is the one failure in nine <code>integration-test (gmc)</code> jobs from the merge queue and <code>main</code> on 2026-12-27 whose tree holds the reorder.</p>
-<p><strong>Fix.</strong> Wait for the Deployment in the test, and leave the reconciler's order alone: it is deliberate, so that no later failure keeps an unwanted FQDN policy in force.
-Prove it with the same sleep, which must be red without the wait and green with it.
-No other test in that file reads a Deployment without waiting for it; the rest of the package was not swept.</p>
+<a href="../Q1270/">Q1270</a> is the same defect in <code>v2_egressproxy_test.go</code>, from an earlier reorder.</p>
+<p><strong>The fix.</strong> The test waits through <code>waitForProxyPass</code>, on the PodDisruptionBudget, before it reads the Deployment.
+Measured in envtest 1.35.0 on 2026-12-27, running this test alone:</p>
+<table>
+<thead>
+<tr>
+<th>500 ms sleep before the Deployment</th>
+<th>Failed without the wait</th>
+<th>Failed with it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>yes</td>
+<td>5 of 5</td>
+<td>0 of 5</td>
+</tr>
+<tr>
+<td>no</td>
+<td>1 of 24</td>
+<td>0 of 24</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The sweep.</strong> With a 300 ms sleep before the GMC creates any child object, the whole package ran and this was the only test to fail on a missing child.
+A test that skips its assertion when a child is missing would not show up that way.</p>
 
 
 
