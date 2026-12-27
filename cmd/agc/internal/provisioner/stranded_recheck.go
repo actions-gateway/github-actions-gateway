@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"time"
 
-	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
@@ -148,19 +147,18 @@ func (p *Provisioner) forceCancelStranded(ctx context.Context, target Target, po
 		log.Warn("the job left without a runner has no complete run identity; not force-cancelling", "jobID", job.JobID)
 		return closedChan()
 	}
-	return p.forceCancelInBackground(ctx, target, podName, job.Owner, job.Repository, job.RunID, "", nil, log)
+	return p.forceCancelInBackground(ctx, target, job.Owner, job.Repository, job.RunID, log, rerunDisruption{key: podName})
 }
 
 // forceCancelInBackground runs forceCancelAbandonedRun on a context detached from ctx,
 // since a reconcile's context ends when Reconcile returns and the POST must outlive it.
 // The returned channel closes once the force-cancel has finished.
-func (p *Provisioner) forceCancelInBackground(ctx context.Context, target Target, podName, owner, repo, runID, job string, needs corev1.ResourceList, log *slog.Logger) <-chan struct{} {
+func (p *Provisioner) forceCancelInBackground(ctx context.Context, target Target, owner, repo, runID string, log *slog.Logger, d rerunDisruption) <-chan struct{} {
 	done := make(chan struct{})
 	fctx := context.WithoutCancel(ctx)
 	go func() {
 		defer close(done)
-		p.forceCancelAbandonedRun(fctx, target, owner, repo, runID, evictionTierScaleSet, log,
-			rerunDisruption{key: podName, job: job, needs: needs})
+		p.forceCancelAbandonedRun(fctx, target, owner, repo, runID, evictionTierScaleSet, log, d)
 	}()
 	return done
 }

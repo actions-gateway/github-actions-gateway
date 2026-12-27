@@ -989,7 +989,7 @@ So the AGC notes the names already listed `cancelled` before its force-cancel, s
 The stored names need no `Checks: Read`; the annotations cover a concurrency group's cancel of one job that landed between the list and the force-cancel, and miss most jobs of a run it cancels whole.
 A force-cancel GitHub refuses stores no names and takes back `selfCancelledAttempt`, so whoever cancels the run next is not read as GAG.
 Two gaps are left.
-A cancel that lands between the list and the force-cancel reads as GAG's where it was a person's, where no annotation explains it, or where the App lacks `Checks: Read` ([Q1532](../queue/Q1532.md)).
+A cancel that lands between the list and the force-cancel, normally a ledger write apart and after [a repeated read](#a-run-github-did-not-answer-for-q1488) a pod list and an in-flight read more, reads as GAG's where it was a person's, where no annotation explains it, or where the App lacks `Checks: Read` ([Q1532](../queue/Q1532.md)).
 And an AGC that stops between recording the attempt and hearing the answer, or cannot write the refusal, leaves `selfCancelledAttempt` behind with no names.
 Its force-cancelled jobs then stay cancelled, but a killed job already parked on that attempt is still re-run though somebody else cancelled the run, as it was before Q1478 ([Q1531](../queue/Q1531.md)).
 
@@ -1303,7 +1303,7 @@ It follows the runners: the worker that took the reaped worker's job was created
 A force-cancel ends the whole run, so a job it names whose run has a job a live worker has started, such as another leg of one matrix, is not recovered: cancelling it would end that running job (Q1235).
 The lost worker's own run takes the same check, and a second one the set's workers cannot answer: before recording the cancel, the AGC lists the run's jobs for the current attempt and stands down where one is `in_progress` on a runner, which covers a job on another `RunnerSet` or a GitHub-hosted runner (Q1426).
 Either withholds as `reason="job_running"` under `cause="abandoned"`, with no cancel, no re-run and no slot spent, and the lost job stays queued at GitHub.
-Where the run or its jobs list cannot be read, the AGC cannot rule such a job out, so it withholds too, as `reason="run_unread"`, and the lost job stays queued at GitHub with nothing in the AGC to end the wait (Q1481).
+Where the run or its jobs list cannot be read, the AGC cannot rule such a job out, so it does not cancel (Q1481): it [reads again for two minutes](#a-run-github-did-not-answer-for-q1488), then withholds as `reason="run_unread"`, and the lost job stays queued at GitHub with nothing in the AGC to end the wait.
 A set whose `maxEvictionRetries` is 0 is withheld before either read, as `reason="retries_disabled"` under `cause="abandoned"`: a force-cancel there ends the run's unfinished jobs and nothing re-runs them, so the lost job stays queued at GitHub (Q1428).
 A worker's name is a hash of the job it was created for and the started stamp has replaced its run identity (Q1152), so that job and its run come from the listener's in-flight record (Q844).
 The recovery names no job while any worker is `Running` with no start recorded, because that runner may hold the job already with its `JobStarted` still in flight.
@@ -1336,6 +1336,35 @@ Two reaps are deliberately **not** recovered.
 A `completed_pending` reap (Q575) has no open run — its job already went terminal at GitHub, which is what reclaimed the Secret the pod never mounted, so there is nothing to cancel and a re-run would re-run finished work.
 A gateway-teardown reap is dropped because the owner is being deleted: no later worker pod will ever bind to satisfy the wait.
 And one residual is inherent, the same one preemption and drain recovery carry on this tier: a never-started worker that vanishes without publishing that transient `Failed` leaves no evidence, so its run needs a manual re-run.
+
+##### A run GitHub did not answer for (Q1488)
+
+Before it force-cancels an abandoned job's run, the AGC reads the run and its jobs.
+Where GitHub answers a 5xx or the request never completes, it reads both again, up to four more times and 30 seconds apart, in the goroutine that holds the recovery, so no reconcile waits on it.
+It does not retry any other failure: a refusal, a rate limit, or a token it could not get.
+
+A retry must not end work that began while it waited, so every read starts from the run itself, and once one succeeds the AGC checks again what it knew when the worker was lost.
+It leaves the run alone, logging why, where any of these holds:
+
+- The run has concluded, or an attempt of it started more than a minute after the lost worker was created.
+- The job is no longer `queued`, or has a runner.
+- A worker of the set started the job, one was created for it again, or, where the lost worker had been placed, an idle one could take it.
+
+A job of the run now running, a run somebody cancelled, and `maxEvictionRetries` now 0 are withheld under their own reasons, as on a first read.
+It withholds as `run_unread` where it cannot tell: the set cannot be read, as after its deletion, or its workers cannot be listed, attempt 2 or later has no start time or the worker no creation time, or the run does not list exactly one job of the name.
+A run GAG itself cancelled in the meantime, for another lost worker, is cancelled and recorded again like any second abandonment of a run.
+
+The retry is kept in memory rather than in the ledger, because how often GitHub fails these reads is not measured and a parked record would need a schema, an expiry and a sweep of its own.
+It gives up five things:
+
+- **An outage longer than two minutes** ends as `run_unread`, as every failed read did before.
+- **A restart inside the two minutes** drops the retry of a worker the pending-pod reaper removed, with no Event or count.
+  A worker lost any other way holds a recovery claim, which the next AGC resumes; where its pod is gone by then, it is recovered as [one that vanished](#orphaned-running-worker-pod-scaleset-tier), with no wait for capacity.
+- **A job with no recorded name** is not retried, since nothing then tells it from the run's other jobs.
+  That includes a job left without a runner by another worker taking it (Q1195).
+- **A job GitHub offered again that has no new pod yet**, held at the set's worker ceiling or until its old pod is gone, is an offer the AGC cannot see, so it cancels the run.
+  The job is still re-run once capacity returns.
+- **The job of a worker that took the lost one's** during the wait is not looked for, as a first read would (Q1195), and stays queued with only the log line to show for it.
 
 ---
 

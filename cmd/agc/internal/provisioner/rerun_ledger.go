@@ -407,6 +407,9 @@ type rerunDisruption struct {
 	// assignedAt is when the job's worker was provisioned, zero where that is not known.
 	// An attempt that started after it is not the one the job failed in.
 	assignedAt time.Time
+	// placed reports a worker that was bound to a node when it was lost, so an idle one of
+	// its set could take its job. Only the abandoned arm reads it.
+	placed bool
 	// runner is the GitHub runner that took the job, "" where no start was recorded.
 	runner string
 	// workerRunner is the runner registered for the worker, whether or not it started the
@@ -630,20 +633,20 @@ func (p *Provisioner) settleSelfCancel(ctx context.Context, target Target, runID
 	return p.updateRerunLedger(ctx, target, func(l *rerunLedger, now time.Time) bool {
 		r := l.Reruns[runID]
 		if !accepted {
-			if r == nil || r.SelfCancelledAttempt != a.attempt || r.CancelledBeforeAttempt == a.attempt {
+			if r == nil || r.SelfCancelledAttempt != a.run.attempt || r.CancelledBeforeAttempt == a.run.attempt {
 				return false
 			}
 			r.SelfCancelledAttempt = a.earlier
-			return a.earlier != a.attempt
+			return a.earlier != a.run.attempt
 		}
 		if r == nil {
 			r = &rerunRecord{}
 			l.Reruns[runID] = r
 		}
-		r.SelfCancelledAttempt = a.attempt
+		r.SelfCancelledAttempt = a.run.attempt
 		r.ExpiresAt = now.Add(rerunRecordTTL)
-		if names := cancelledNames(a.jobs); r.CancelledBeforeAttempt != a.attempt && len(a.jobs) > 0 && len(names) <= maxMergedPerAttempt {
-			r.CancelledBefore, r.CancelledBeforeAttempt = names, a.attempt
+		if names := cancelledNames(a.jobs); r.CancelledBeforeAttempt != a.run.attempt && len(a.jobs) > 0 && len(names) <= maxMergedPerAttempt {
+			r.CancelledBefore, r.CancelledBeforeAttempt = names, a.run.attempt
 		}
 		return true
 	})

@@ -55,7 +55,7 @@ func (p *Provisioner) RecoverAbandonedScaleSetWorker(ctx context.Context, target
 // may block on it (tests) or ignore it (the reconciler and the reaper, neither of which
 // may stall on GitHub). The call runs on a context detached from ctx — a reconcile's
 // context is cancelled the moment Reconcile returns, and the POST must outlive it —
-// bounded by forceCancelAbandonedRun's own timeout.
+// bounded by forceCancelAbandonedRun's own timeouts and re-reads.
 //
 // A no-op for a pod that is not a scale-set worker: the classic tier recovers the same
 // shape from the goroutine that owns the pod, and recovering it twice would spend a
@@ -118,7 +118,8 @@ func (p *Provisioner) recoverAbandoned(ctx context.Context, target Target, pod *
 	if job != "" {
 		p.reportUnplacedRaise(ctx, target, pod, runID, job, log)
 	}
-	return p.forceCancelInBackground(ctx, target, pod.Name, owner, repo, runID, job, needs, log)
+	return p.forceCancelInBackground(ctx, target, owner, repo, runID, log, rerunDisruption{key: pod.Name, job: job, needs: needs,
+		assignedAt: pod.CreationTimestamp.Time, placed: placedBeforeLoss(detection)})
 }
 
 // reportUnplacedRaise events a worker removed unschedulable while it requested the

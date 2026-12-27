@@ -42,6 +42,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Non-breaking: a direct-egress gateway's GitHub rule moves to its own NetworkPolicy](#non-breaking-a-direct-egress-gateways-github-rule-moves-to-its-own-networkpolicy)
   - [Non-breaking: what a deleted EgressProxy left in consumer namespaces is removed](#non-breaking-what-a-deleted-egressproxy-left-in-consumer-namespaces-is-removed)
   - [Non-breaking: the jobs an abandoned run's force-cancel ended are re-run beside a failed job](#non-breaking-the-jobs-an-abandoned-runs-force-cancel-ended-are-re-run-beside-a-failed-job)
+  - [Non-breaking: a never-started worker's run is read again where GitHub does not answer](#non-breaking-a-never-started-workers-run-is-read-again-where-github-does-not-answer)
   - [Non-breaking: a recovery the AGC stopped in the middle of is finished by the next AGC](#non-breaking-a-recovery-the-agc-stopped-in-the-middle-of-is-finished-by-the-next-agc)
   - [Non-breaking: an abandoned run's capacity wait survives an AGC restart](#non-breaking-an-abandoned-runs-capacity-wait-survives-an-agc-restart)
   - [Non-breaking: a worker preempted or evicted before it started has its run cancelled, then re-run](#non-breaking-a-worker-preempted-or-evicted-before-it-started-has-its-run-cancelled-then-re-run)
@@ -758,6 +759,20 @@ Also, where GitHub refused that force-cancel and somebody then cancelled the run
 A job that was already `cancelled` before the AGC's force-cancel is left alone; the [troubleshooting runbook](troubleshooting.md#worker-pod-reaped-while-pending-workerpodstuckpending) lists the others that stay `cancelled`.
 
 **Rolling back** to the 2.2 release leaves these jobs `cancelled` again; that version ignores what this one recorded about them.
+
+### Non-breaking: a never-started worker's run is read again where GitHub does not answer
+
+**Who is affected:** scale-set `RunnerSet`s whose workers are lost before they start, while GitHub's API is failing the AGC's reads.
+Nothing to do.
+
+**What changed.** The AGC reads such a worker's run before force-cancelling it.
+One failed read used to leave the job queued at GitHub for a person to cancel and re-run.
+The AGC now reads again every 30 seconds for two minutes, and force-cancels and re-runs the job once GitHub answers, if nothing else has taken it (Q1488).
+
+**What you will see.** `actions_gateway_eviction_rerun_withheld_total{cause="abandoned", reason="run_unread"}` and its `EvictionRerunWithheld` Event come up to two minutes later, and only where every read failed or the answer left it unclear.
+`actions_gateway_abandoned_run_force_cancels_total` and `actions_gateway_eviction_retries_total{cause="abandoned"}` rise for the runs a later read recovered, and each such re-run takes a slot of `maxEvictionRetries`.
+
+**Rolling back** returns to one read.
 
 ### Non-breaking: a recovery the AGC stopped in the middle of is finished by the next AGC
 

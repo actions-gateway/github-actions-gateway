@@ -30,8 +30,9 @@ const abandonedForceCancelTimeout = 30 * time.Second
 // remains the backstop, so every outcome is logged and counted, none returned.
 //
 // On the scale-set tier the run and its attempt's jobs are read, and the attempt recorded
-// in the owner's failure ledger as GAG's own cancel, before cancelling. A failed read
-// withholds the cancel as run_unread, since an unseen job of the run may be running. A
+// in the owner's failure ledger as GAG's own cancel, before cancelling. A failed read is
+// tried again for abandonedRereads ticks, which this call blocks for, then withholds the
+// cancel as run_unread, since an unseen job of the run may be running. A
 // failed ledger write does not: every later scale-set check, this arm's own re-run
 // included, then reads the cancel as a user's and withholds the re-run, the safe
 // direction. A run the read finds already cancelled on an attempt the ledger does not
@@ -53,12 +54,13 @@ func (p *Provisioner) forceCancelAbandonedRun(ctx context.Context, target Target
 		}
 		var recorded *abandonedAttempt
 		if tier == evictionTierScaleSet {
-			// Its own deadline, so a slow ledger write cannot spend the cancel's.
-			rctx, rcancel := context.WithTimeout(ctx, abandonedForceCancelTimeout)
-			a, err := p.recordAbandonedAttempt(rctx, target, owner, repo, runID, log)
-			rcancel()
+			a, reread, err := p.readAbandonedRun(ctx, target, owner, repo, runID, d.job, log)
 			if err != nil {
 				p.withholdForUnreadRun(target, runID, err, log)
+				return
+			}
+			if reread && a.pickedUp(d.job) {
+				leaveMovedOn(log, runID, a, d, "the job is no longer queued")
 				return
 			}
 			if a.running != "" {
@@ -72,10 +74,20 @@ func (p *Provisioner) forceCancelAbandonedRun(ctx context.Context, target Target
 				p.recordRerunWithheld(target, runID, recoveryCauseAbandoned, rerunWithheldReasonRunCancelled,
 					runCancelledMessage(runID, recoveryCauseAbandoned))
 				log.Info("the abandoned job's run was already cancelled, and not by GAG; not force-cancelling or re-running it",
-					"runID", runID, "runAttempt", a.attempt)
+					"runID", runID, "runAttempt", a.run.attempt)
 				return
 			}
-			d.failedAttempt = a.attempt
+			if reread && !p.stillAbandoned(ctx, target, runID, a, d, log) {
+				return
+			}
+			// Its own deadline, so a slow ledger write cannot spend the cancel's.
+			lctx, lcancel := context.WithTimeout(ctx, abandonedForceCancelTimeout)
+			if err := p.recordSelfCancel(lctx, target, runID, a.run.attempt); err != nil {
+				log.Warn("could not record GAG's own force-cancel in the failure ledger; force-cancelling anyway, so the cancel may read as a user's",
+					"runID", runID, "runAttempt", a.run.attempt, "error", err)
+			}
+			lcancel()
+			d.failedAttempt = a.run.attempt
 			recorded = &a
 		}
 		cctx, cancel := context.WithTimeout(ctx, abandonedForceCancelTimeout)
@@ -85,7 +97,7 @@ func (p *Provisioner) forceCancelAbandonedRun(ctx context.Context, target Target
 			lctx, lcancel := context.WithTimeout(ctx, abandonedForceCancelTimeout)
 			if lerr := p.settleSelfCancel(lctx, target, runID, *recorded, err == nil); lerr != nil {
 				log.Warn("could not record in the failure ledger whether GitHub accepted GAG's force-cancel; the jobs it ended may be left for a manual re-run, and where it was refused a later cancel by somebody else may read as GAG's",
-					"runID", runID, "runAttempt", recorded.attempt, "accepted", err == nil, "error", lerr)
+					"runID", runID, "runAttempt", recorded.run.attempt, "accepted", err == nil, "error", lerr)
 			}
 			lcancel()
 		}
@@ -108,28 +120,32 @@ func (p *Provisioner) forceCancelAbandonedRun(ctx context.Context, target Target
 	}
 }
 
-// abandonedAttempt is what recordAbandonedAttempt read of an abandoned job's run.
+// abandonedAttempt is what readAbandonedAttempt read of an abandoned job's run.
 type abandonedAttempt struct {
-	attempt int
+	run runState
 	// cancelledElsewhere reports a run already concluded cancelled on an attempt the ledger
 	// does not hold as GAG's: a user's cancel, a concurrency group's, or GitHub's
-	// unstarted-job timeout. Nothing is recorded.
+	// unstarted-job timeout.
 	cancelledElsewhere bool
 	// running names a job of the attempt that is running on a runner, "" where none is.
-	// Nothing is recorded where one is, because the caller does not cancel.
 	running string
 	// jobs is the attempt's jobs as listed before the force-cancel, nil where the run had
 	// concluded.
 	jobs []workflowJobSummary
-	// earlier is the attempt the ledger held as GAG's before this one was recorded.
+	// earlier is the attempt the ledger held as GAG's when the run was read.
 	earlier int
 }
 
-// recordAbandonedAttempt reads the run's attempt and records it in target's failure
-// ledger as the one GAG is about to force-cancel. The error reports a read of the run or of
-// its jobs that failed, and nothing is recorded. A cancel GAG made itself, for another
-// abandoned job of the run, is recorded again and force-cancelled as before.
-func (p *Provisioner) recordAbandonedAttempt(ctx context.Context, target Target, owner, repo, runID string, log *slog.Logger) (abandonedAttempt, error) {
+// cancelledByGAG reports a run that concluded cancelled by GAG's own force-cancel, made for
+// another abandoned job of it.
+func (a abandonedAttempt) cancelledByGAG() bool {
+	return a.run.status == runStatusCompleted && a.run.conclusion == runConclusionCancelled && a.earlier == a.run.attempt
+}
+
+// readAbandonedAttempt reads the run's latest attempt and, where it has not concluded, its
+// jobs. The error reports a read that failed, and wraps errRunConclusionUnreadable where a
+// later one could answer.
+func (p *Provisioner) readAbandonedAttempt(ctx context.Context, target Target, owner, repo, runID string) (abandonedAttempt, error) {
 	run, err := p.runConclusion(ctx, owner, repo, runID)
 	if err != nil {
 		return abandonedAttempt{}, fmt.Errorf("read the run: %w", err)
@@ -137,23 +153,15 @@ func (p *Provisioner) recordAbandonedAttempt(ctx context.Context, target Target,
 	if run.attempt == 0 {
 		return abandonedAttempt{}, errors.New("read the run: no run_attempt in the answer")
 	}
-	a := abandonedAttempt{attempt: run.attempt, earlier: p.selfCancelledAttempt(ctx, target, runID)}
-	if run.status == runStatusCompleted && run.conclusion == runConclusionCancelled && a.earlier != run.attempt {
-		a.cancelledElsewhere = true
+	a := abandonedAttempt{run: run, earlier: p.selfCancelledAttempt(ctx, target, runID)}
+	if run.status == runStatusCompleted {
+		a.cancelledElsewhere = run.conclusion == runConclusionCancelled && !a.cancelledByGAG()
 		return a, nil
 	}
-	if run.status != runStatusCompleted {
-		if a.jobs, err = p.attemptJobs(ctx, owner, repo, runID, run.attempt); err != nil {
-			return a, fmt.Errorf("list the jobs of run attempt %d: %w", run.attempt, err)
-		}
-		if a.running = runningJob(a.jobs); a.running != "" {
-			return a, nil
-		}
+	if a.jobs, err = p.attemptJobs(ctx, owner, repo, runID, run.attempt); err != nil {
+		return a, fmt.Errorf("list the jobs of run attempt %d: %w", run.attempt, err)
 	}
-	if err := p.recordSelfCancel(ctx, target, runID, run.attempt); err != nil {
-		log.Warn("could not record GAG's own force-cancel in the failure ledger; force-cancelling anyway, so the cancel may read as a user's",
-			"runID", runID, "runAttempt", run.attempt, "error", err)
-	}
+	a.running = runningJob(a.jobs)
 	return a, nil
 }
 
