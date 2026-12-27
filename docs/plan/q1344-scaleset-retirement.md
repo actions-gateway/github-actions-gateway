@@ -525,7 +525,7 @@ A ConfigMap has no separate `spec` and `status`, which matters less if one compo
 |---|---|---|
 | The AGC | Always: the name before it registers a scale set, then the `id`, the two times, and the removal | To resume after a restart, and before it drains, cancels or deletes |
 | The GMC's admission check | Never | On each write that takes a name, to a `RunnerSet` or an `ActionsGateway` |
-| The GMC's controller | Only if the GMC is given the grant: the two times, when no AGC has written them | Only with the grant |
+| The GMC's controller | Only if the GMC is given the grant: the two times, when no AGC has written them | Always: its name-collision report uses the same inventory, and has to leave retiring entries out |
 
 So with option C alone the AGC is the only writer, and the GMC only reads.
 
@@ -534,6 +534,8 @@ The record holds only what the controllers did and when, so a ConfigMap would no
 The split also gives `status` its own write permission, which keeps out only the narrower role described above.
 
 **A second writer needs care in either place.** Kubernetes refuses an update made from an out-of-date copy, so neither writer can silently overwrite the other if both read the record again and change only their own fields.
+That protects an update, but not every patch: a merge patch replaces a whole list, and is checked against a stale copy only if it carries the `resourceVersion`.
+The GMC's `patch` therefore has to carry it, or use server-side apply.
 The AGC's existing ledger code would not do: `Save` ([`scaleset_guards.go`](../../cmd/agc/internal/controller/scaleset_guards.go)) replaces the whole content from memory, so it would erase a time the GMC had written.
 
 **No design found here has one component doing both.** The GMC has to read the record to refuse a name, and only the AGC knows when the scale set is registered, empty and deleted.
