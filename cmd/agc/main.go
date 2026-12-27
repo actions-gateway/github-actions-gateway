@@ -45,6 +45,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/tracing"
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/transport"
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/usage"
+	"github.com/actions-gateway/github-actions-gateway/api/eventnote"
 	agcv2 "github.com/actions-gateway/github-actions-gateway/api/v2"
 	"github.com/actions-gateway/github-actions-gateway/githubapp"
 	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
@@ -507,7 +508,7 @@ func registerReconcilers(mgr ctrl.Manager, deps reconcilerDeps) error {
 		Liveness:        deps.live,
 		ImageResolver:   deps.imageResolver,
 		GatewayName:     deps.gatewayName,
-		Recorder:        mgr.GetEventRecorder("runnerset-controller"),
+		Recorder:        eventnote.Wrap(mgr.GetEventRecorder("runnerset-controller")),
 		EventReader:     mgr.GetAPIReader(),
 		Sizing:          deps.usageSampler,
 		// Empty unless the stub env is set, so production always derives the
@@ -736,7 +737,7 @@ func setupProxyAttribution(mgr ctrl.Manager, namespace, gateway string) error {
 		return nil
 	}
 	poller := proxyattribution.NewPoller(mgr.GetClient(), mgr.GetAPIReader(), mgr.GetCache(), namespace, gateway,
-		proxyattribution.NewMetrics(ctrlmetrics.Registry), mgr.GetEventRecorder("proxy-failure-attribution"),
+		proxyattribution.NewMetrics(ctrlmetrics.Registry), eventnote.Wrap(mgr.GetEventRecorder("proxy-failure-attribution")),
 		slog.New(logr.ToSlogHandler(ctrl.Log.WithName("proxyattribution"))))
 	if err := mgr.Add(poller); err != nil {
 		return fmt.Errorf("add proxy failure attribution reader: %w", err)

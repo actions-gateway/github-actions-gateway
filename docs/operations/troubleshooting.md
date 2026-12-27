@@ -1699,7 +1699,7 @@ kubectl get events -n <namespace> --field-selector reason=WorkerPodCreateFailed
 ```
 
 ```sh
-# The same rejection in the AGC log, with the pod name it tried to create.
+# The same rejection in the AGC log, uncut, with the pod name it tried to create.
 kubectl logs -n <namespace> deploy/<gateway>-agc | grep -i "rejected worker pod"
 ```
 
@@ -2589,6 +2589,8 @@ Each `Reason` mirrors the corresponding metric name so you can correlate the two
 Events are recorded **on a transition / terminal outcome**, not on every reconcile or every requeue, so they do not spam.
 (The cluster's event recorder additionally aggregates repeats of the same reason+message into one event with a count.)
 An event is recorded on the owner's next reconcile, so it can trail the underlying metric by a few seconds; the metric is the real-time signal.
+
+The API server refuses an Event whose note is over 1,024 bytes, so the Actions Gateway Controller (AGC) and the Gateway Manager Controller (GMC) cut a longer one, such as a long admission webhook denial, and end it in `…(truncated)`.
 
 | Reason | Type | Meaning | Where to look next |
 |---|---|---|---|

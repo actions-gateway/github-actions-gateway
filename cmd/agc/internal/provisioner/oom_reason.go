@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/actions-gateway/github-actions-gateway/api/eventnote"
 	corev1 "k8s.io/api/core/v1"
 )
 
@@ -43,8 +44,8 @@ var oomReasonWords = map[string]string{
 	"LogAbovePodsLimit": "by the kernel's log alone, memory ran out above the pods, at a cgroup's limit, the node's, or some of its memory nodes'",
 }
 
-// maxEventNote is the longest note, in characters, the API server takes in an Event.
-const maxEventNote = 1024
+// maxEventNote is the longest note, in bytes, the API server takes in an Event.
+const maxEventNote = eventnote.Limit
 
 // oomReason returns the container a reporter's condition is about and its reason, ok only
 // for a reason the record has words for.
