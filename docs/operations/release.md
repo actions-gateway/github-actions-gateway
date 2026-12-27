@@ -1582,6 +1582,51 @@ The **docs site follows automatically**: `mike` builds each version from its own
 And the site's `stable` alias + default root redirect move **only to the highest released version**, so a backport patch released *after* a newer minor updates its own version's docs without demoting the site (see [website.md § Versioned deploy](../development/website.md#versioned-deploy-mike)).
 No docs-specific branch is ever required beyond what the release itself needs.
 
+### Ship a security fix developed in private
+
+Use this when a vulnerability can't be discussed in public until a fix is out.
+A draft GitHub security advisory comes with a temporary private fork, a separate repository where the fix is written and reviewed.
+
+That fork differs from this repository in four ways that decide the order below:
+
+- **It runs no CI.** GitHub [keeps integrations out of it](https://docs.github.com/en/code-security/tutorials/fix-reported-vulnerabilities/collaborate-in-a-fork), so every gate is one you run by hand.
+- **Its pull requests take no comments.** Posting one fails with `This action is forbidden on workspace repositories` (measured 2026-12-26), so agree on another private channel for the review.
+- **It merges all or nothing.** The advisory page merges every open pull request in the fork at once, and refuses while any of them can't merge.
+  A pull request into `main` never can, because `main` requires checks that never run there ([Q1533](../queue/Q1533.md)).
+- **Publishing the advisory deletes it**, by GitHub's documentation, so copy out anything worth keeping first.
+
+So the release branch gets the fix from the fork, and `main` gets it from an ordinary public pull request afterwards.
+
+1. **Keep it out of public view.** Until the merge in step 4, that means no backlog row, public pull request, pushed branch or commit message that mentions the problem.
+   Work in a separate clone whose public remote can't be pushed to:
+
+    ```bash
+    git remote set-url --push origin DISABLED
+    git remote add advisory git@github.com:actions-gateway/<fork-name>.git
+    ```
+
+2. **Write the fix for `main`, then cherry-pick it onto `release-X.Y`.** Have both trees reviewed: a cherry-pick that needed conflicts resolved is a different change.
+   Before merging, leave only the `release-X.Y` pull request open in the fork.
+3. **Run CI's gates yourself on the `release-X.Y` tree.** At least `make check`, `make test-integration`, and the e2e lanes the change can reach.
+4. **Merge from the advisory page.** The fix is public from this moment, so have steps 5 to 7 ready to follow at once.
+   The merge is a push, which starts no CI on a release branch.
+5. **Dispatch the gates that can be dispatched**, and read their results before tagging:
+
+    ```bash
+    for wf in security-scan unit-test integration-test e2e-test e2e-calico; do
+      gh workflow run "$wf.yml" --ref release-X.Y
+    done
+    ```
+
+    The other required workflows have no dispatch trigger, so their local run in step 3 is the only one ([Q1533](../queue/Q1533.md)).
+
+6. **Open the same commits against `main`** as a public pull request.
+   Its text says no more than the merged commits already do, and leaves the advisory out until it is published.
+7. **Cut, validate and tag the patch** [as above](#patch-releases-and-backports).
+8. **Publish the advisory once the patched images and chart are out**, with the fixed version filled in.
+   Published without one, it alerts users and offers them nothing to upgrade to.
+   Then update the release notes' [Security section](#the-section-skeleton) to link it.
+
 ## Rollback
 
 A release is just a tag and a set of immutable, digest-addressed images — nothing is destructive.
