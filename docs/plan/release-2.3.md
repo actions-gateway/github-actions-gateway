@@ -40,6 +40,18 @@ The ledger takes a row for each other item that merges onto the released surface
 | Q1424 | Hold a sizing profile's requests to the template's pod-level resources | rides | ✅ landed (#2683) |
 | Q1479 | Honour `maxEvictionRetries: 0` while a set's references do not resolve | rides | ✅ landed (#2682) |
 | Q1520 | Keep the PriorityClass allowlist current while a terminating GMC pod serves | rides | ✅ landed (#2685) |
+| Q1350 | Admit only GitHub's published storage accounts in FQDN mode | rides | ✅ landed (#2686) |
+| Q1502 | Stop handing out a token in the last 30 seconds before it expires | rides | ✅ landed (#2692) |
+| Q1500 | Stop one hung ledger call stalling every set's recovery | rides | ✅ landed (#2703) |
+| [Q1530](../queue/Q1530.md) | Read a parked re-run again before a sweep acts on it | rides | ✅ landed (#2715); watched as a flake |
+| Q1346 | Keep the shipped cache and mirror Deployments off worker nodes | rides | ✅ landed (#2695) |
+| Q1423 | Cut an Event note the API server would refuse | rides | ✅ landed (#2698) |
+| Q1470 | Drop the removed allowlist ConfigMap from rejection remedies | rides | ✅ landed (#2699) |
+| Q1294 | Stop granting the AGC Secret `list` and `update` | rides | ✅ landed (#2700) |
+| Q1384 | Give every shared egress proxy its own projection name | rides | ✅ landed (#2707) |
+| Q1509 | Warn when an `EgressProxy`'s CPU target is below what an autoscaler accepts | rides | ✅ landed (#2696) |
+| Q1494 | Report no expiry for an abandoned wait already re-run | rides | ✅ landed (#2704) |
+| Q1478 | Re-run the jobs GAG force-cancelled beside a failed job | rides | ✅ landed (#2728) |
 | - | RC validated on dogfood | gates | 🔲 no candidate cut |
 
 ## Why the gating rows gate
