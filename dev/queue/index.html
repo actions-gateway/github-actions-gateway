@@ -2884,6 +2884,22 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 </thead>
 <tbody>
 <tr>
+<td><a href="Q1535/">Q1535</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/test/e2e/tracing_collector_test.go">Trace-collector e2e enqueues before its scale set is registered</a></td>
+<td><code>flake</code> <code>tests</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>The trace-collector spec in <code>tracing_collector_test.go</code> failed once with `enqueue a scale-set job on e2e-oteltls ...</td>
+</tr>
+<tr>
+<td><a href="Q1536/">Q1536</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/oomreporter/e2e_test.go">oomreporter e2e: pod Failed with no reason, DeadlineExceeded expected</a></td>
+<td><code>flake</code> <code>tests</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>TestE2E_SaysWhichLimitRanOut/above</code> failed once in <code>kubeletKeeps</code> (<code>cmd/oomreporter/e2e_test.go:136</code>): the pod's <code>status.reason</code> was …</td>
+</tr>
+<tr>
 <td><a href="Q1534/">Q1534</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/integration/storage_version_sweep_test.go">TestStorageVersionSweep_V2OnlyCRDs flakes: v2beta1 still served</a></td>
 <td><code>flake</code> <code>tests</code></td>
@@ -2903,9 +2919,9 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><a href="Q1518/">Q1518</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/release/check-release-digests-test.sh">check-release-digests-test fails under load: stub killed before it logs</a></td>
 <td><code>flake</code> <code>tests</code></td>
-<td>🔲</td>
+<td>💤</td>
 <td>S</td>
-<td>**Top of queue per <a href="../development/maintaining-backlog/#flake-fixes-go-first">flakes-first</a>: it fails <code>make check</code> on a busy workstation …</td>
+<td><strong>Event:</strong> <code>scripts/release/check-release-digests-test.sh</code> fails on <code>main</code>, or fails any <code>make check</code> that passes when rerun, on a …</td>
 </tr>
 <tr>
 <td><a href="Q1519/">Q1519</a></td>
@@ -3010,6 +3026,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>💤</td>
 <td>S</td>
 <td><strong>Event:</strong> <code>lease-test</code> fails <code>a renewer that finds another holder TERMs its gate</code>, or <code>a waiter does not break a live holder's lock</code>, on …</td>
+</tr>
+<tr>
+<td><a href="Q1537/">Q1537</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/fetch/pull-image-with-retry-test.sh">Four script tests give a stub one second to act before a kill</a></td>
+<td><code>tests</code> <code>debt</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>**Four script tests fail when a stub takes longer than its one-second bound to start, the mode <a href="Q1518/">Q1518</a> was sighted in, and none …</td>
 </tr>
 <tr>
 <td><a href="Q1242/">Q1242</a></td>
