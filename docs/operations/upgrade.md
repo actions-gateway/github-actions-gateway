@@ -21,6 +21,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress](#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress)
   - [Action required if an EgressProxy filters by hostname: Azure storage narrows to GitHub's own accounts](#action-required-if-an-egressproxy-filters-by-hostname-azure-storage-narrows-to-githubs-own-accounts)
   - [Non-breaking: a one-replica egress proxy no longer blocks a node drain](#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain)
+  - [Non-breaking: the AGC can no longer list or update Secrets](#non-breaking-the-agc-can-no-longer-list-or-update-secrets)
   - [Non-breaking: the kubelet restarts an AGC or GMC whose loop has stopped](#non-breaking-the-kubelet-restarts-an-agc-or-gmc-whose-loop-has-stopped)
   - [Action required if an action or script needs Node 20: the default worker image no longer bundles it](#action-required-if-an-action-or-script-needs-node-20-the-default-worker-image-no-longer-bundles-it)
   - [Action required if a stored gateway sets `insecure: true` with an `https://` tracing endpoint: it now exports over TLS](#action-required-if-a-stored-gateway-sets-insecure-true-with-an-https-tracing-endpoint-it-now-exports-over-tls)
@@ -404,6 +405,23 @@ A pool of two or more keeps `minAvailable: 1`.
 
 **What you see.** Node drains and upgrades finish, and the tenant has no egress through that pool until the replacement pod is ready.
 If that gap matters, set `spec.minReplicas: 2`.
+
+### Non-breaking: the AGC can no longer list or update Secrets
+
+**Who is affected:** every install, with nothing to do unless you alert on the AGC's Secret reads or bind `agc-tenant-role` to something of your own.
+
+**What changed.** The `agc-tenant-role` ClusterRole drops `list` and `update` on `secrets` and keeps `get`, `create`, `patch` and `delete` (Q1294).
+No 2.x AGC calls either verb; they served the classic agent pool that `v2.0.0` removed.
+A compromised AGC can no longer enumerate a tenant namespace's Secrets, though it can still read one whose name it knows.
+
+**What you will see.** Nothing from the AGC.
+In the API-server audit log, a Secret `list` by an AGC ServiceAccount is now refused with a `403`, and is a signal of compromise.
+
+**What to do.** If you copied the AGC alerts from [Audit-log abuse detections](security-operations.md#audit-log-abuse-detections), take the new predicates.
+If you installed the [sample audit policy](examples/apiserver-audit-policy.yaml), add `patch` to the verbs of its AGC rule, because a `patch` response also returns the Secret.
+If you bound `agc-tenant-role` to a ServiceAccount of your own that lists or updates Secrets, grant it those verbs in a Role of yours.
+
+Upgrading from 1.10 straight to this release, an AGC serving a `Classic` set lists and updates its agent Secrets, so it can log `secrets is forbidden` between the chart upgrade and the GMC replacing it.
 
 ### Non-breaking: the kubelet restarts an AGC or GMC whose loop has stopped
 

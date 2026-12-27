@@ -20,9 +20,10 @@ import (
 
 // TestV2_AGCRole_ScopedToItsOwnNamespace asks the apiserver what a v2 gateway's AGC
 // ServiceAccount may do, by impersonating it: the per-gateway RoleBinding to
-// agc-tenant-role grants its own namespace and nothing else, and the serviceaccounts
-// grant is get-only. TestV2_ActionsGateway_ProvisionsAGCControlPlane asserts
-// the RoleBinding exists; this asserts what it permits.
+// agc-tenant-role grants its own namespace and nothing else, the serviceaccounts
+// grant is get-only, and a Secret is readable by name but not listed or updated.
+// TestV2_ActionsGateway_ProvisionsAGCControlPlane asserts the RoleBinding exists;
+// this asserts what it permits.
 func TestV2_AGCRole_ScopedToItsOwnNamespace(t *testing.T) {
 	const (
 		nsA = "v2-rbac-a"
@@ -55,10 +56,18 @@ func TestV2_AGCRole_ScopedToItsOwnNamespace(t *testing.T) {
 	require.Eventually(t, func() bool {
 		return agc.Get(ctx, types.NamespacedName{Namespace: nsA, Name: gw + "-worker"}, &corev1.ServiceAccount{}) == nil
 	}, 15*time.Second, 100*time.Millisecond, "the AGC reads its own worker ServiceAccount")
-	assert.NoError(t, agc.List(ctx, &corev1.SecretList{}, client.InNamespace(nsA)),
-		"the AGC lists Secrets in its own namespace")
 
-	err := agc.List(ctx, &corev1.SecretList{}, client.InNamespace(nsB))
+	var secret corev1.Secret
+	require.NoError(t, agc.Get(ctx, types.NamespacedName{Namespace: nsA, Name: "github-app"}, &secret),
+		"the AGC reads a Secret in its own namespace by name")
+
+	err := agc.List(ctx, &corev1.SecretList{}, client.InNamespace(nsA))
+	assert.True(t, apierrors.IsForbidden(err), "listing Secrets must be forbidden even in its own namespace; got: %v", err)
+
+	err = agc.Update(ctx, &secret)
+	assert.True(t, apierrors.IsForbidden(err), "updating a Secret must be forbidden even in its own namespace; got: %v", err)
+
+	err = agc.List(ctx, &corev1.SecretList{}, client.InNamespace(nsB))
 	assert.True(t, apierrors.IsForbidden(err), "listing another tenant's Secrets must be forbidden; got: %v", err)
 
 	err = agc.Get(ctx, types.NamespacedName{Namespace: nsB, Name: gw + "-worker"}, &corev1.ServiceAccount{})

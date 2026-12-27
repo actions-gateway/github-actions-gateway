@@ -318,15 +318,9 @@ func run() error {
 		// Must match the probe port the GMC stamps on the AGC Deployment (see
 		// healthProbeBindAddress).
 		HealthProbeBindAddress: healthProbeBindAddress,
-		// Three-part Secret isolation (see plan/security.md §H-2):
-		// 1. DisableFor here — all r.Get() and r.List() calls on Secrets bypass
-		//    the controller-runtime cache and hit the API server directly, so
-		//    Secret bodies never buffer in-process beyond the duration of a call.
-		// 2. SetupWithManager registers no Watches or WatchesMetadata for Secrets
-		//    — no Secret informer (full or metadata-only) is ever established, so
-		//    nothing caches Secret data or metadata in the background.
-		// 3. The AGC Role grants no watch on Secrets: no Secret informer is
-		//    established, so granting it would be dead privilege.
+		// Secret reads bypass the cache, so no Secret body stays in this process. A
+		// cached read would start a Secret informer, and the AGC Role grants neither
+		// the list nor the watch one needs (docs/design/05-security.md).
 		Client: client.Options{
 			Cache: &client.CacheOptions{
 				DisableFor: []client.Object{&corev1.Secret{}},

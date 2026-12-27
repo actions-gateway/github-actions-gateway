@@ -106,7 +106,7 @@ It CANNOT exec into pods, create new namespaces, write a provisioning resource i
   Checking the token's audience would not close it: the pod's author chooses the audience, and a tenant's token is useful at audiences other than the API server's, such as a cloud provider's token exchange.
   Either way, a pod running as a tenant's `x-worker` gets whatever a cluster grants that ServiceAccount without a token in the pod, such as GKE Workload Identity (not measured here).
   Matching on the name also binds a ServiceAccount the platform did not create whose name ends in `-agc`, which the [upgrade guide](../operations/upgrade.md#action-required-if-a-serviceaccount-of-your-own-ends-in--agc-its-pod-and-secret-writes-are-now-confined) covers.
-  The AGC's token still reads every Secret in its namespace, a token Secret someone else created included, as the GMC's reader binding does.
+  The AGC's token can still `get` any Secret in its namespace by name, a token Secret someone else created included; the GMC's reader binding can list them too.
 
 **Secret-read compensating controls**, inside the tenant namespaces where reads are granted:
 
@@ -318,6 +318,7 @@ The reason for each narrow one:
 
 | Kind | Verbs | Why it is that narrow |
 |---|---|---|
+| `secrets` | `get`, `create`, `patch`, `delete` | The provisioner stages each job's JIT config in a Secret, hands it to its worker pod with a `patch` of the owner reference, and deletes it when the job is over. `get` also serves the worker-image pull-secret read and the proxy client-certificate read. `list` and `watch` are withheld, so a compromised AGC cannot enumerate the namespace's Secrets, though it can still read one whose name it knows, by `get` or by an empty `patch`, whose response returns the Secret ([§5.1](#gmc-privilege-escalation-blast-radius-and-compensating-controls)). `update` is withheld because nothing calls it; `patch` can still change a Secret's data, so that removes an unused verb and not the ability to write. |
 | `serviceaccounts` | `get` | The worker-image registry read presents the worker ServiceAccount's `imagePullSecrets` when the pod template names none ([below](#the-registry-read-behind-runnerversiontooold)). |
 | `configmaps` | `get`, `create`, `update` | The per-`RunnerSet` guard ConfigMap that persists a scale-set listener's concluded-job state across a hard kill. Reads are uncached, with no informer, so there is no `list` or `watch`; the ConfigMap is owner-referenced to its `RunnerSet`, so deletion is the garbage collector's. |
 | `pods` | `get`, `list`, `watch`, `create`, `patch`, `delete`; `pods/status` `get` | `patch` writes metadata-only annotation stamps: the reaper's deletion-reason mark, the scale-set eviction-recovery claim, and the job-completed-at reap deadline. Never a spec or status write. |
