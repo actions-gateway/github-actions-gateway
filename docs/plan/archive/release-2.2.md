@@ -199,7 +199,7 @@ Q1378, Q1437, Q1373 and Q1334 gate [for the reasons above](#q1378-q1437-q1373-an
 - [Q1384](../../queue/Q1384.md): make projection names injective; the cost is renaming objects operators may already see.
 - [Q1344](../../queue/Q1344.md): drain-then-delete for a renamed set, or the documented residual; an open choice.
 - Q1373 and Q1437: a GMC Deployment's ServiceAccount, and the projections an EgressProxy delete left behind (both have landed).
-- Q1334, [Q1350](../../queue/Q1350.md), [Q1396](../../queue/Q1396.md): an admission warning for an unlisted GHES host, narrower FQDN blob egress, and the `privileged-dind` memory limit that does not bound a job's containers.
+- Q1334, Q1350, [Q1396](../../queue/Q1396.md): an admission warning for an unlisted GHES host, narrower FQDN blob egress, and the `privileged-dind` memory limit that does not bound a job's containers.
 
 Every confirmed finding is low severity.
 Q1379 and Q1344 cannot be built until their design choice is made, Q1384's fix renames objects operators may see, and Q1350 and Q1396 start with a measurement, so none of them gates.

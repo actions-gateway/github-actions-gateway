@@ -131,25 +131,49 @@ func TestEvalEgressProxyEgressRulesStale(t *testing.T) {
 		assert.Equal(t, gmcv2.ReasonRefreshCurrent, es.reason)
 	})
 
-	t.Run("no alarm for FQDN egress mode before any refresh", func(t *testing.T) {
-		r := &EgressProxyReconciler{IPCache: &IPRangeCache{}, EgressStaleThreshold: 49 * time.Hour}
-		ep := egressProxy("team-a")
-		ep.Spec.EgressPolicyMode = gmcv2.EgressPolicyModeFQDN
-		es := r.evalEgressProxyEgressRulesStale(ep, now)
-		assert.False(t, es.stale, "FQDN mode carries no CIDR rule, so an empty cache costs it nothing")
-		assert.Equal(t, gmcv2.ReasonRefreshPending, es.reason)
-	})
-
-	t.Run("pending for FQDN egress mode", func(t *testing.T) {
-		cache := &IPRangeCache{}
-		cache.MarkRefreshed(now.Add(-50 * time.Hour))
-		r := &EgressProxyReconciler{IPCache: cache, EgressStaleThreshold: 49 * time.Hour}
-		ep := egressProxy("team-a")
-		ep.Spec.EgressPolicyMode = gmcv2.EgressPolicyModeFQDN
-		es := r.evalEgressProxyEgressRulesStale(ep, now)
-		assert.False(t, es.stale, "FQDN mode carries no refreshed CIDR rule, so it cannot go stale")
-		assert.Equal(t, gmcv2.ReasonRefreshPending, es.reason)
-	})
+	fqdn := egressProxy("team-a")
+	fqdn.Spec.EgressPolicyMode = gmcv2.EgressPolicyModeFQDN
+	connect := egressProxy("team-a")
+	connect.Spec.DestinationCIDRs = []string{"10.0.0.0/8"}
+	for _, tc := range []struct {
+		name       string
+		ep         *gmcv2.EgressProxy
+		blobEgress GitHubBlobEgress
+		refreshed  time.Duration // age of the last refresh; zero is never
+		blobHosts  []string
+		namedAgo   time.Duration // age of blobHosts; zero is with the last refresh
+		wantStale  bool
+		wantReason string
+		wantIn     string
+	}{
+		{"FQDN mode before any refresh", fqdn, "", 0, nil, 0, true, gmcv2.ReasonRefreshNeverSucceeded, "no GitHub storage account names"},
+		{"FQDN mode refreshed without account names", fqdn, "", time.Hour, nil, 0, true, gmcv2.ReasonRefreshNeverSucceeded, "no GitHub storage account names"},
+		{"FQDN mode refreshed", fqdn, "", time.Hour, []string{blobHostA}, 0, false, gmcv2.ReasonRefreshCurrent, "refreshed 1h"},
+		{"FQDN mode past the threshold", fqdn, "", 50 * time.Hour, []string{blobHostA}, 0, true, gmcv2.ReasonRefreshStalled, "storage accounts 50h"},
+		{"FQDN mode with the wildcard refreshes nothing", fqdn, GitHubBlobEgressWildcard, 0, nil, 0, false, gmcv2.ReasonRefreshPending, "nothing refreshed"},
+		{"CIDR mode with a CONNECT allowlist needs the names", connect, "", time.Hour, nil, 0, true, gmcv2.ReasonRefreshNeverSucceeded, "no GitHub storage account names"},
+		{"CIDR mode with a CONNECT allowlist before any refresh names the ranges", connect, "", 0, nil, 0, true, gmcv2.ReasonRefreshNeverSucceeded, "GitHub egress is denied"},
+		{"CIDR mode without one does not", egressProxy("team-a"), "", time.Hour, nil, 0, false, gmcv2.ReasonRefreshCurrent, "refreshed 1h"},
+		{"FQDN mode with frozen names and fresh ranges", fqdn, "", time.Hour, []string{blobHostA}, 50 * time.Hour, true, gmcv2.ReasonRefreshStalled, "storage accounts 50h"},
+		{"CIDR mode with a CONNECT allowlist, frozen names and fresh ranges", connect, "", time.Hour, []string{blobHostA}, 50 * time.Hour, true, gmcv2.ReasonRefreshStalled, "storage accounts 50h"},
+		{"CIDR mode without one ignores frozen names", egressProxy("team-a"), "", time.Hour, []string{blobHostA}, 50 * time.Hour, false, gmcv2.ReasonRefreshCurrent, "refreshed 1h"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cache := &IPRangeCache{}
+			if tc.refreshed > 0 {
+				cache.MarkRefreshed(now.Add(-tc.refreshed))
+			}
+			if tc.namedAgo == 0 {
+				tc.namedAgo = tc.refreshed
+			}
+			cache.SetBlobHosts(tc.blobHosts, now.Add(-tc.namedAgo))
+			r := &EgressProxyReconciler{IPCache: cache, EgressStaleThreshold: 49 * time.Hour, GitHubBlobEgress: tc.blobEgress}
+			es := r.evalEgressProxyEgressRulesStale(tc.ep, now)
+			assert.Equal(t, tc.wantStale, es.stale)
+			assert.Equal(t, tc.wantReason, es.reason)
+			assert.Contains(t, es.message, tc.wantIn)
+		})
+	}
 
 	t.Run("pending for unmanaged NetworkPolicy", func(t *testing.T) {
 		cache := &IPRangeCache{}
@@ -208,6 +232,13 @@ func TestEgressProxyEgressRecheckRequeue(t *testing.T) {
 	fqdn.Spec.EgressPolicyMode = gmcv2.EgressPolicyModeFQDN
 	assert.Equal(t, 6*time.Hour, noCache.egressProxyEgressRecheckRequeue(fqdn),
 		"an FQDN-mode proxy re-checks CNI-policy drift on the same cadence, IP cache or not (Q326)")
+
+	unfetched := &EgressProxyReconciler{IPCache: &IPRangeCache{}, EgressStaleThreshold: 48 * time.Hour}
+	assert.Equal(t, time.Minute, unfetched.egressProxyEgressRecheckRequeue(fqdn),
+		"an FQDN-mode proxy waits on the first refresh for its storage account names")
+	unfetched.GitHubBlobEgress = GitHubBlobEgressWildcard
+	assert.Equal(t, 6*time.Hour, unfetched.egressProxyEgressRecheckRequeue(fqdn),
+		"with the wildcard it waits on nothing")
 
 	unmanaged := egressProxy("team-a")
 	unmanaged.Spec.EgressPolicyMode = gmcv2.EgressPolicyModeFQDN

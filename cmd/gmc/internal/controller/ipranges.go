@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,8 +25,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// IPRangeCache holds the most recently fetched GitHub IP CIDRs. Reconcilers read
-// it in memory on every reconcile while IPRangeReconciler refreshes it, so a slow
+// IPRangeCache holds the most recently fetched GitHub IP CIDRs and storage account
+// names. Reconcilers read it in memory on every reconcile while IPRangeReconciler refreshes it, so a slow
 // or unreachable api.github.com/meta cannot stall the reconciler queue.
 //
 // Reconcile paths must tolerate an empty Snapshot. At startup the cache holds
@@ -44,8 +45,67 @@ type IPRangeCache struct {
 	// seedExpiry is when a set restored by Seed stops being served. Zero for
 	// a set a fetch returned. Guarded by mu.
 	seedExpiry time.Time
+	// blobHosts is the last storage account list a fetch or the persisted copy named.
+	// Guarded by mu.
+	blobHosts []string
+	// blobHostsAt is when GitHub last named blobHosts; zero while it is empty. It falls
+	// behind lastRefresh when a response carries ranges but no accounts. Guarded by mu.
+	blobHostsAt time.Time
+	// blobHostsChanged is closed, and replaced, when blobHosts changes. Nil until
+	// someone waits. Guarded by mu.
+	blobHostsChanged chan struct{}
 	// now reads the clock for seedExpiry; nil uses time.Now.
 	now func() time.Time
+}
+
+// BlobHosts returns a copy of GitHub's published storage account hostnames, sorted;
+// empty until a list has loaded. Unlike Snapshot it outlives a seed's expiry: a
+// standby seeded at its own start would otherwise drop every account from FQDN-mode
+// policies on taking over, until its first fetch.
+func (c *IPRangeCache) BlobHosts() []string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return slices.Clone(c.blobHosts)
+}
+
+// SetBlobHosts replaces the storage account list with one GitHub named at namedAt, and
+// reports whether the accounts changed. It ignores an empty list, so a response without
+// the key keeps the last known one, and a list older than the one held.
+func (c *IPRangeCache) SetBlobHosts(hosts []string, namedAt time.Time) bool {
+	hosts = normalizeBlobHosts(hosts)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(hosts) == 0 || namedAt.Before(c.blobHostsAt) {
+		return false
+	}
+	c.blobHostsAt = namedAt
+	if slices.Equal(hosts, c.blobHosts) {
+		return false
+	}
+	c.blobHosts = hosts
+	if c.blobHostsChanged != nil {
+		close(c.blobHostsChanged)
+		c.blobHostsChanged = nil
+	}
+	return true
+}
+
+// BlobHostsNamedAt returns when GitHub last named the storage accounts held, and
+// whether any are.
+func (c *IPRangeCache) BlobHostsNamedAt() (time.Time, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.blobHostsAt, len(c.blobHosts) > 0
+}
+
+// BlobHostsChanged returns a channel closed at the next change to BlobHosts.
+func (c *IPRangeCache) BlobHostsChanged() <-chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.blobHostsChanged == nil {
+		c.blobHostsChanged = make(chan struct{})
+	}
+	return c.blobHostsChanged
 }
 
 // Snapshot returns a copy of the currently cached CIDRs. Safe to call
@@ -73,17 +133,16 @@ func (c *IPRangeCache) Set(cidrs []net.IPNet) {
 	c.seedExpiry = time.Time{}
 }
 
-// Seed fills a cache no fetch has filled yet with a set restored from IPRangeStore,
-// stamping fetchedAt as its last refresh so EgressRulesStale measures the age of
-// the ranges in force rather than of the restart. Snapshot serves the set until
-// expires or until Set replaces it. It reports false, changing nothing, when a
-// refresh has already completed.
+// Seed fills the cache with a set restored from IPRangeStore, stamping fetchedAt as
+// its last refresh so EgressRulesStale measures the age of the ranges in force rather
+// than of the restart. Snapshot serves the set until expires or until Set replaces it.
+// It reports false, changing nothing, when the cache already holds a set as recent.
 func (c *IPRangeCache) Seed(cidrs []net.IPNet, fetchedAt, expires time.Time) bool {
 	out := make([]net.IPNet, len(cidrs))
 	copy(out, cidrs)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !c.lastRefresh.IsZero() {
+	if !fetchedAt.After(c.lastRefresh) {
 		return false
 	}
 	c.cidrs = out
@@ -118,11 +177,22 @@ func (c *IPRangeCache) LastRefresh() (time.Time, bool) {
 	return c.lastRefresh, !c.lastRefresh.IsZero()
 }
 
-// GitHubIPRangeFetcher fetches the current GitHub IP ranges.
+// GitHubMeta is what the GMC reads from a GitHub /meta response.
+type GitHubMeta struct {
+	// CIDRs is the merged api, actions and web ranges.
+	CIDRs []net.IPNet
+	// BlobHosts is the storage account hostnames under domains.actions. Empty means
+	// the response named none, which is not a statement that GitHub uses none.
+	BlobHosts []string
+	// BlobHostsAt is when GitHub named BlobHosts. Zero means with CIDRs.
+	BlobHostsAt time.Time
+}
+
+// GitHubIPRangeFetcher fetches the current GitHub IP ranges and storage accounts.
 // The default implementation calls https://api.github.com/meta.
-// Tests inject a stub that returns a fixed set of CIDRs.
+// Tests inject a stub that returns a fixed set.
 type GitHubIPRangeFetcher interface {
-	FetchIPRanges(ctx context.Context) ([]net.IPNet, error)
+	FetchIPRanges(ctx context.Context) (GitHubMeta, error)
 }
 
 // HTTPGitHubIPRangeFetcher is the production fetcher that calls api.github.com/meta.
@@ -164,10 +234,13 @@ type githubMetaResponse struct {
 	// Web includes codeload/objects.githubusercontent.com, used by checkout
 	// and any actions/cache I/O.
 	Web []string `json:"web"`
+	// Domains is decoded on its own by publishedBlobHosts.
+	Domains json.RawMessage `json:"domains"`
 }
 
-// FetchIPRanges fetches GitHub Actions IP ranges from the GitHub meta API.
-func (f *HTTPGitHubIPRangeFetcher) FetchIPRanges(ctx context.Context) ([]net.IPNet, error) {
+// FetchIPRanges fetches GitHub Actions IP ranges and storage accounts from the GitHub
+// meta API.
+func (f *HTTPGitHubIPRangeFetcher) FetchIPRanges(ctx context.Context) (GitHubMeta, error) {
 	apiURL := f.APIURL
 	if apiURL == "" {
 		apiURL = "https://api.github.com"
@@ -190,13 +263,13 @@ func (f *HTTPGitHubIPRangeFetcher) FetchIPRanges(ctx context.Context) ([]net.IPN
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiURL+"/meta", nil)
 	if err != nil {
-		return nil, fmt.Errorf("build request: %w", err)
+		return GitHubMeta{}, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := hc.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("fetch GitHub meta: %w", err)
+		return GitHubMeta{}, fmt.Errorf("fetch GitHub meta: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -205,21 +278,21 @@ func (f *HTTPGitHubIPRangeFetcher) FetchIPRanges(ctx context.Context) ([]net.IPN
 		if f.now != nil {
 			now = f.now
 		}
-		return nil, fmt.Errorf("GitHub meta returned %d: %w", resp.StatusCode, metaRateLimitError(resp.Header, now()))
+		return GitHubMeta{}, fmt.Errorf("GitHub meta returned %d: %w", resp.StatusCode, metaRateLimitError(resp.Header, now()))
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GitHub meta returned %d", resp.StatusCode)
+		return GitHubMeta{}, fmt.Errorf("GitHub meta returned %d", resp.StatusCode)
 	}
 
 	return ParseGitHubMeta(resp.Body)
 }
 
-// ParseGitHubMeta reads a GitHub /meta response body into the merged CIDR set the
-// GMC allowlists. Malformed entries are skipped.
-func ParseGitHubMeta(r io.Reader) ([]net.IPNet, error) {
+// ParseGitHubMeta reads a GitHub /meta response body into the merged CIDR set and the
+// storage accounts the GMC allowlists. Malformed entries are skipped.
+func ParseGitHubMeta(r io.Reader) (GitHubMeta, error) {
 	var meta githubMetaResponse
 	if err := json.NewDecoder(r).Decode(&meta); err != nil {
-		return nil, fmt.Errorf("decode response: %w", err)
+		return GitHubMeta{}, fmt.Errorf("decode response: %w", err)
 	}
 
 	// Merge the api, actions, and web ranges. Each covers a distinct GitHub
@@ -239,7 +312,7 @@ func ParseGitHubMeta(r io.Reader) ([]net.IPNet, error) {
 		}
 		cidrs = append(cidrs, *cidr)
 	}
-	return cidrs, nil
+	return GitHubMeta{CIDRs: cidrs, BlobHosts: publishedBlobHosts(meta.Domains)}, nil
 }
 
 // isMetaRateLimit reports whether a /meta response is a GitHub rate limit. A 429
@@ -448,7 +521,9 @@ func (r *IPRangeReconciler) ReconcileNow(ctx context.Context) {
 // and one bad CR must not block the retry loop from completing.
 func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) error {
 	heartbeat.Stamp(ctx)
-	cidrs, err := r.Fetcher.FetchIPRanges(ctx)
+	r.seedWhatIsMissing(ctx, log)
+	meta, err := r.Fetcher.FetchIPRanges(ctx)
+	cidrs := meta.CIDRs
 	if err == nil && len(cidrs) == 0 {
 		// Treated as a bad response (/meta published 8,418 api/actions/web ranges when
 		// measured 2026-11-01): taking it would blank the cache while EgressRulesStale
@@ -459,17 +534,25 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 		log.Error("failed to fetch GitHub IP ranges", "error", err)
 		return err
 	}
+	if len(meta.BlobHosts) == 0 {
+		log.Warn("GitHub meta named no storage accounts under domains.actions; keeping the last known list")
+	}
 	fetchedAt := time.Now()
 	if r.Cache != nil {
-		r.Cache.Set(cidrs)
-		// Stamp the successful fetch so the ActionsGateway reconciler can report
-		// EgressRulesStale if this loop later stalls.
+		if r.Cache.SetBlobHosts(meta.BlobHosts, fetchedAt) {
+			log.Info("GitHub's published storage accounts changed", "accounts", len(meta.BlobHosts))
+		}
+		// The held list, not the response's: a save replaces the whole persisted copy.
+		meta.BlobHosts = r.Cache.BlobHosts()
+		meta.BlobHostsAt, _ = r.Cache.BlobHostsNamedAt()
+		// Stamped before Set: until the stamp, a concurrent Seed would replace the ranges.
 		r.Cache.MarkRefreshed(fetchedAt)
+		r.Cache.Set(cidrs)
 	}
 	// A failed write costs only the next restart's head start, so it does not fail
 	// the refresh.
 	if r.Store != nil {
-		if err := r.Store.Save(ctx, cidrs, fetchedAt); err != nil {
+		if err := r.Store.Save(ctx, meta, fetchedAt); err != nil {
 			log.Error("failed to persist GitHub IP ranges", "error", err)
 		}
 	}
@@ -502,7 +585,7 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 			continue
 		}
 		if !egressUsesCIDR(ep.Spec) {
-			continue // FQDN mode: the CNI-native policy carries no CIDRs to refresh
+			continue // FQDN mode: no CIDRs here; requeueOnBlobHostChange carries the names
 		}
 		if err := r.patchEgressProxyNetworkPolicy(ctx, ep, cidrs); err != nil {
 			log.Error("failed to patch EgressProxy NetworkPolicy", "namespace", ep.Namespace, "name", ep.Name, "error", err)
@@ -531,6 +614,25 @@ func (r *IPRangeReconciler) reconcileAll(ctx context.Context, log *slog.Logger) 
 		}
 	}
 	return nil
+}
+
+// seedWhatIsMissing reads the persisted copy while the cache lacks ranges or storage
+// accounts, so a replica whose read on taking the lead failed gets another before each
+// fetch attempt.
+func (r *IPRangeReconciler) seedWhatIsMissing(ctx context.Context, log *slog.Logger) {
+	if r.Store == nil || r.Cache == nil {
+		return
+	}
+	_, ranges := r.Cache.LastRefresh()
+	_, hosts := r.Cache.BlobHostsNamedAt()
+	if ranges && hosts {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, seedReadTimeout)
+	defer cancel()
+	if _, err := r.Store.SeedCache(ctx, r.Cache, time.Now()); err != nil {
+		log.Warn("not seeding GitHub IP ranges from the persisted copy", "error", err)
+	}
 }
 
 // patchDirectEgressNetworkPolicies refreshes a direct-egress v2 ActionsGateway's AGC,

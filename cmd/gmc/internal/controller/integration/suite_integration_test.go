@@ -434,6 +434,7 @@ func startEgressProxyReconcilerAllowlisted(t *testing.T, ipCache *controller.IPR
 		APIReader:            mgr.GetAPIReader(),
 		Scheme:               mgr.GetScheme(),
 		IPCache:              ipCache,
+		IPStore:              emptyIPStore(mgr),
 		ProxyImage:           "proxy:test",
 		FQDNBackend:          backend,
 		EnableServiceMonitor: enableServiceMonitor,
@@ -446,15 +447,30 @@ func startEgressProxyReconcilerAllowlisted(t *testing.T, ipCache *controller.IPR
 	return counter
 }
 
-type stubIPFetcher struct {
-	mu    sync.Mutex
-	cidrs []net.IPNet
+// emptyIPStore returns a store with nothing persisted, for a test that fills the cache
+// itself.
+func emptyIPStore(mgr ctrl.Manager) *controller.IPRangeStore {
+	return &controller.IPRangeStore{
+		Reader: mgr.GetAPIReader(), Namespace: metav1.NamespaceDefault, Name: controller.IPRangeStoreName, MaxAge: time.Hour,
+	}
 }
 
-func (f *stubIPFetcher) FetchIPRanges(_ context.Context) ([]net.IPNet, error) {
+type stubIPFetcher struct {
+	mu        sync.Mutex
+	cidrs     []net.IPNet
+	blobHosts []string
+}
+
+func (f *stubIPFetcher) FetchIPRanges(_ context.Context) (controller.GitHubMeta, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.cidrs, nil
+	return controller.GitHubMeta{CIDRs: f.cidrs, BlobHosts: f.blobHosts}, nil
+}
+
+func (f *stubIPFetcher) SetBlobHosts(hosts []string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.blobHosts = hosts
 }
 
 func (f *stubIPFetcher) SetCIDRs(cidrs []net.IPNet) {

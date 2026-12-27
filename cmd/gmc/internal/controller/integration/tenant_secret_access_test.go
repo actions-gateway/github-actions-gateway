@@ -121,6 +121,7 @@ func startGMCAsServiceAccount(t *testing.T, tweaks ...func(*controller.ActionsGa
 		APIReader:       mgr.GetAPIReader(),
 		Scheme:          mgr.GetScheme(),
 		IPCache:         &controller.IPRangeCache{},
+		IPStore:         emptyIPStore(mgr),
 		ProxyImage:      "proxy:test",
 		EgressAllowlist: egressTestAllowlist,
 		Recorder:        mgr.GetEventRecorder("egressproxy-controller"),

@@ -320,9 +320,9 @@ func seedGitHubIPRanges() {
 	f, err := os.Open(path)
 	Expect(err).NotTo(HaveOccurred(), "open E2E_GITHUB_META_FILE")
 	defer func() { _ = f.Close() }()
-	cidrs, err := controller.ParseGitHubMeta(f)
+	meta, err := controller.ParseGitHubMeta(f)
 	Expect(err).NotTo(HaveOccurred(), "parse E2E_GITHUB_META_FILE")
-	Expect(cidrs).NotTo(BeEmpty(), "E2E_GITHUB_META_FILE holds no CIDRs")
+	Expect(meta.CIDRs).NotTo(BeEmpty(), "E2E_GITHUB_META_FILE holds no CIDRs")
 
 	cm, err := json.Marshal(map[string]any{
 		"apiVersion": "v1",
@@ -331,7 +331,7 @@ func seedGitHubIPRanges() {
 			"name":      controller.IPRangeStoreName,
 			"namespace": gmcNamespace,
 		},
-		"data": controller.IPRangeStoreData(cidrs, time.Now()),
+		"data": controller.IPRangeStoreData(meta, time.Now()),
 	})
 	Expect(err).NotTo(HaveOccurred())
 	cmd := exec.Command("kubectl", "apply", "-f", "-")

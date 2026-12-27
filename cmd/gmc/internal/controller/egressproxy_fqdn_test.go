@@ -262,11 +262,11 @@ func TestBuildEgressProxyCalicoNetworkPolicy(t *testing.T) {
 }
 
 // TestGithubEgressFQDNs_CoversEndpointFamilies is a lightweight guard that the FQDN
-// set keeps the api/git/checkout/blob endpoint families the CIDR feed covers, so an
+// set keeps the api/git/checkout/broker endpoint families the CIDR feed covers, so an
 // accidental deletion that would silently break GitHub egress fails CI.
 func TestGithubEgressFQDNs_CoversEndpointFamilies(t *testing.T) {
 	joined := strings.Join(githubEgressFQDNs, ",")
-	for _, must := range []string{"api.github.com", "github.com", "actions.githubusercontent.com", "blob.core.windows.net"} {
+	for _, must := range []string{"api.github.com", "github.com", "actions.githubusercontent.com"} {
 		assert.Contains(t, joined, must)
 	}
 }

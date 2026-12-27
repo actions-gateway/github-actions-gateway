@@ -55,6 +55,9 @@ func TestAddFlags(t *testing.T) {
 		if f.fqdnPolicyBackend != string(controller.FQDNBackendNone) {
 			t.Errorf("fqdnPolicyBackend default = %q, want %q", f.fqdnPolicyBackend, controller.FQDNBackendNone)
 		}
+		if f.githubBlobEgress != string(controller.GitHubBlobEgressPublished) || f.additionalGitHubBlobHosts != "" {
+			t.Errorf("blob egress defaults = %q/%q, want Published and none", f.githubBlobEgress, f.additionalGitHubBlobHosts)
+		}
 		if f.webhookCertName != "tls.crt" || f.webhookCertKey != "tls.key" {
 			t.Errorf("webhook cert name/key defaults = %q/%q, want tls.crt/tls.key",
 				f.webhookCertName, f.webhookCertKey)
@@ -173,6 +176,28 @@ func TestResolveConfig(t *testing.T) {
 		}
 		if _, err := resolveConfig(cfg, fakeGetenv(nil)); err == nil {
 			t.Error("a malformed --allowed-egress-cidrs must fail startup")
+		}
+	})
+
+	t.Run("GitHub blob egress", func(t *testing.T) {
+		const host = "productionresultssa999.blob.core.windows.net"
+		rc, err := resolveConfig(&gmcFlags{additionalGitHubBlobHosts: host}, fakeGetenv(nil))
+		if err != nil {
+			t.Fatalf("resolveConfig: %v", err)
+		}
+		if rc.githubBlobEgress != controller.GitHubBlobEgressPublished {
+			t.Errorf("githubBlobEgress = %q, want Published for an unset flag", rc.githubBlobEgress)
+		}
+		if len(rc.additionalGitHubBlobHosts) != 1 || rc.additionalGitHubBlobHosts[0] != host {
+			t.Errorf("additionalGitHubBlobHosts = %q, want [%s]", rc.additionalGitHubBlobHosts, host)
+		}
+		for _, bad := range []*gmcFlags{
+			{githubBlobEgress: "all"},
+			{additionalGitHubBlobHosts: "*.blob.core.windows.net"},
+		} {
+			if _, err := resolveConfig(bad, fakeGetenv(nil)); err == nil {
+				t.Errorf("%q / %q must fail startup", bad.githubBlobEgress, bad.additionalGitHubBlobHosts)
+			}
 		}
 	})
 

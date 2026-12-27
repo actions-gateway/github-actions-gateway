@@ -61,6 +61,7 @@ func startEgressProxyAsServiceAccount(t *testing.T) (cancel context.CancelFunc, 
 		APIReader:  mgr.GetAPIReader(),
 		Scheme:     mgr.GetScheme(),
 		IPCache:    &controller.IPRangeCache{},
+		IPStore:    emptyIPStore(mgr),
 		ProxyImage: "proxy:test",
 		Recorder:   mgr.GetEventRecorder("egressproxy-controller"),
 	}).SetupWithManager(mgr))

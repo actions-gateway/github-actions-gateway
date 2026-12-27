@@ -375,7 +375,6 @@ func TestProxyAllowlistEnv_FQDNsOnly(t *testing.T) {
 	assert.Contains(t, suffixes, "objects.githubusercontent.com")
 	// Wildcard GitHub entries must be normalized (leading "*." stripped).
 	assert.Contains(t, suffixes, "actions.githubusercontent.com")
-	assert.Contains(t, suffixes, "blob.core.windows.net")
 	assert.NotContains(t, suffixes, "*.actions.githubusercontent.com")
 	// Operator's extra FQDN is appended verbatim.
 	assert.Contains(t, suffixes, "npm.pkg.example.com")

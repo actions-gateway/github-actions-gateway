@@ -11,7 +11,7 @@ Design for decoupling the **tenant-facing egress intent** (`CIDR` vs `FQDN`) fro
 It closes the fragmentation the Q242 turn-on surfaced: today `egressPolicyMode` bakes a **per-CNI object kind** directly into the tenant API, so the same intent ("allow GitHub egress by hostname") is spelled differently on every CNI and cannot scale past the enum.
 
 **Scope of this document: design + phased implementation plan.** The `gke` backend interacts with GKE Dataplane V2's in-kernel FQDN enforcement, which can only be confirmed on a real GKE cluster; that live validation was originally deferred and has since been **completed** (see the Live-validation section below).
-Guarantees previously marked **(to be validated)** are now validated, except the wildcard-blob 50-IP ceiling, which remains unstressed.
+Guarantees previously marked **(to be validated)** are now validated, the 50-address limit included ([measured 2026-12-25](#the-50-address-limit-measured-2026-12-25)).
 
 Tracks Q245 (shipped + validated).
 A v2beta1 (Q74) input alongside [Q242](archive/q242-g1-proxy-destination-allowlist.md) / [Q243](q243-egress-ip-reference-arch.md).
@@ -208,7 +208,7 @@ Reconcile/GC reuse `applyCNIPolicy` / `deleteCNIPolicy` unchanged.
 
 Cilium's backend needs a **DNS-visibility** rule so its DNS proxy learns the resolved IPs, plus (Q229 — see [network-architecture.md](../design/network-architecture.md)) a `node-local-dns` DNS peer on GKE Dataplane V2, where NodeLocal DNSCache redirects the kube-dns ClusterIP to the per-node `node-local-dns` pod.
 
-The `gke` `FQDNNetworkPolicy` needs **neither** inside the FQDN object: the GKE docs state an active `FQDNNetworkPolicy` "does not affect the ability of workloads to make DNS requests" — DNS bypasses FQDN enforcement, and GKE resolves the names itself.
+The `gke` `FQDNNetworkPolicy` needs **neither** inside the FQDN object: the GKE docs state an active `FQDNNetworkPolicy` "does not affect the ability of workloads to make DNS requests" — DNS bypasses FQDN enforcement, and GKE learns a name's addresses when a pod looks it up ([measured](#the-50-address-limit-measured-2026-12-25)).
 **But** DNS still has to be allowed by the **base `NetworkPolicy`**, and that base NP already carries the Q229 `node-local-dns` peer (`dnsEgressRule`, shared with the Cilium/Calico builders).
 So the Q229 DPv2-DNS fix is inherited for free by the `gke` backend — no new DNS rule, and no risk of the Q229 regression, precisely because DNS lives in the base NP that `gke` composes with (see [Secure by default](#secure-by-default-the-composition-crux)).
 
@@ -225,9 +225,9 @@ No Q242 code changes; the split only renames the intent the CEL rule keys on (`F
 
 ### `gke` caveats (to document in operator docs)
 
-- **50-IP resolution ceiling per FQDN, 100-IP quota per hostname.** A wildcard like `*.blob.core.windows.net` (Azure-blob-backed Actions cache/artifacts) can resolve to many IPs; if enforcement caps at 50 resolved IPs, some blob egress may be dropped intermittently.
-  This is the same "DNS-based allowlisting is inherently leaky" fragility Q242 documented — reinforce the **in-cluster caching mirror** as the robust path and reserve FQDN egress for what a mirror can't proxy.
-  **(to be validated on a real GKE cluster.)**
+- **GKE documents a maximum of 50 addresses per `FQDNNetworkPolicy` and 100 per hostname** ([GKE's limits](https://cloud.google.com/kubernetes-engine/docs/how-to/fqdn-network-policies), re-read 2026-12-25; this plan first read the 50 as per FQDN).
+  GKE 1.36.6 did not enforce the 50: [one policy held 119 addresses open](#the-50-address-limit-measured-2026-12-25).
+  Another version may, and the policy naming GitHub's published storage accounts resolves to more than 50.
 - **`v1alpha1`, managed, GKE-version-gated** (1.26.4-gke.500+ / 1.27.1-gke.400+, Dataplane V2, `--enable-fqdn-network-policy`, kube-dns or Cloud DNS).
   Absence → `NoMatch`, which the reconcile tolerates on delete and surfaces as `Degraded` on apply (fail-closed by the base NP).
 
@@ -237,7 +237,7 @@ No Q242 code changes; the split only renames the intent the CEL rule keys on (`F
 |---|---|---|---|---|
 | `cilium` | `cilium.io/v2 CiliumNetworkPolicy` | namespaced | per-`EgressProxy` owner ref (today) | **shipped** (was `CiliumFQDN`) |
 | `calico` | `projectcalico.org/v3 NetworkPolicy` | namespaced | per-`EgressProxy` owner ref (today) | **shipped** (was `CalicoFQDN`) |
-| `gke` | `networking.gke.io/v1alpha1 FQDNNetworkPolicy` | namespaced | per-`EgressProxy` owner ref (reuse) | **this plan** (Phase 2; enforcement to-be-validated) |
+| `gke` | `networking.gke.io/v1alpha1 FQDNNetworkPolicy` | namespaced | per-`EgressProxy` owner ref (reuse) | **this plan** (Phase 2; enforcement validated) |
 | `aks` | `cilium.io/v2 CiliumClusterwideNetworkPolicy` | **cluster** | needs cluster-scoped own/merge — different GC | **deferred** (Phase 3) |
 | `eks` | EKS `ClusterNetworkPolicy` | **cluster** | needs cluster-scoped own/merge — different GC | **deferred** (Phase 3) |
 | `ovn` | `k8s.ovn.org EgressFirewall` `dnsName` | namespaced | per-`EgressProxy` owner ref | **deferred** (30-min TTL TOCTOU caveat) |
@@ -316,8 +316,38 @@ Full setup + evidence: [the campaign plan](q243-q245-q230-live-validation-campai
    Restoring the GMC re-emitted the policy and GitHub returned to HTTP 200.
 5. ✅ **DNS unaffected** under the FQDN policy (see Q230 in the campaign — DNS resolves through the base NP's `node-local-dns` peer).
 
-**Still (to be validated):** the wildcard-blob **50-IP resolution ceiling** on `*.blob.core.windows.net` under real Actions cache/artifact load was *not* stressed (no workers/jobs in this control-plane-only validation).
-That caveat (§ `gke` caveats) stands; reserve it for a run that drives real artifact traffic.
+## The 50-address limit, measured (2026-12-25)
+
+**GKE did not enforce its documented limit of 50 addresses per policy.** A single policy kept 119 addresses open, and still refused the unlisted hosts it was tried against.
+
+The cluster was a throwaway: GKE `1.36.6-gke.1146000`, regular channel, one `e2-standard-2` node, created with `--enable-dataplane-v2 --enable-fqdn-network-policy --enable-ip-alias`.
+There was no GMC.
+The policies were written in the shape `buildEgressProxyGKEFQDNNetworkPolicy` emits, beside a base `NetworkPolicy` that allows only DNS.
+A probe pod looked up each name, then opened an HTTPS connection to every address it got.
+
+| Policies on the pod | Names | Distinct addresses | Connections open | Refused |
+| --- | --- | --- | --- | --- |
+| One, GitHub's 140 published storage accounts and four fixed hosts | 144 | 52 | 427 of 427 | 0 |
+| One, the same and 72 more exact names from `/meta` | 216 | 119 | 515 of 515 | 0 |
+| One, `*.blob.core.windows.net` and the four fixed hosts | 144 probed | 55 | 427 of 427 | 0 |
+| 15, the 144 names in parts of ten | 144 | 52 | 427 of 427 | 0 |
+| 22, the 216 names in parts of ten | 216 | 122 | 515 of 515 | 0 |
+
+- **Nothing was evicted.** After each run, GitHub's four fixed hosts and then every address from the run were tried again without a new lookup of the storage names, and all were open.
+- **The policy was still enforced past 50.** With each set but the first loaded, `www.wikipedia.org`, `gitlab.com`, `www.google.com` and `1.1.1.1` were refused.
+  A pod no policy selects reached all of them, and `azurecliprod.blob.core.windows.net` as well.
+  The single 144-name policy was not tried against them; the same names in 15 policies were.
+- **The published list does what it is for.** `azurecliprod.blob.core.windows.net`, an Azure account GitHub does not publish, was open under the wildcard and refused under the three lists of exact names it was tried against.
+- **A name counts only once a pod looks it up.** Six storage addresses stayed refused for five minutes with all 144 names in the policy, and opened when the pod looked their names up.
+  An idle pool therefore holds no addresses, however many names its policy carries.
+- **Several policies on one pod combine.** With one policy naming `api.github.com` and another `github.com`, both were open and `codeload.github.com` was refused.
+- **The probe can fail.** With no FQDN policy, all 19 connections to eight listed names were refused.
+
+**So the GMC keeps one policy per pool.** Splitting the names works, but there is no refusal for it to fix.
+It would also cost a guess at addresses per name, because the GMC never resolves them; parts that stay stable when GitHub's list changes; and cleanup of the parts left over when it shrinks.
+
+Not measured: other GKE versions, more than 122 addresses, more than one node, and real Actions traffic.
+If a later version enforces the limit, the sign is a refused connection to a listed name just after a lookup.
 
 ## Docs to update when this lands
 
