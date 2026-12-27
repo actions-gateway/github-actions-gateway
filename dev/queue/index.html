@@ -4940,14 +4940,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>**Three messages a tenant or platform admin acts on send them to a "watched ConfigMap" for the egress allowlist, which <code>v2.0.0</code> removed …</td>
 </tr>
 <tr>
-<td><a href="Q1471/">Q1471</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/monitoring/grafana-dashboard-tenant.json">Count a lazily created counter's first increment in the dashboards</a></td>
-<td><code>debt</code> <code>bug</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>The shipped dashboards read counters through a bare <code>increase(X[w])</code>, and the AGC creates a counter's label set on its first increment, so …</td>
-</tr>
-<tr>
 <td><a href="Q1472/">Q1472</a></td>
 <td>Drop the oom-reporter's old flag names v2.2.0 keeps as aliases</td>
 <td><code>debt</code></td>
@@ -4994,6 +4986,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>M</td>
 <td><a href="../operations/observability-metrics/">observability-metrics.md</a>'s reference table holds descriptions several hundred words long in a …</td>
+</tr>
+<tr>
+<td><a href="Q1527/">Q1527</a></td>
+<td><a href="../operations/security-operations/">The long-tunnel alert and panel miss a proxy pod's first scraped tunnels</a></td>
+<td><code>debt</code> <code>bug</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>ActionsGatewayProxyLongLivedTunnels</code> and the security dashboard's panel for it subtract two <code>increase()</code> readings of …</td>
 </tr>
 <tr>
 <td><a href="Q1493/">Q1493</a></td>

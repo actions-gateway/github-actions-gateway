@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1471/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1527/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Count a lazily created counter's first increment in the dashboards - GitHub Actions Gateway</title>
+        <title>The long-tunnel alert and panel miss a proxy pod's first scraped tunnels - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#count-a-lazily-created-counters-first-increment-in-the-dashboards" class="md-skip">
+        <a href="#the-long-tunnel-alert-and-panel-miss-a-proxy-pods-first-scraped-tunnels" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Count a lazily created counter's first increment in the dashboards
+              The long-tunnel alert and panel miss a proxy pod's first scraped tunnels
             
           </span>
         </div>
@@ -2779,12 +2779,14 @@
   
 
 
-<h1 id="count-a-lazily-created-counters-first-increment-in-the-dashboards">Count a lazily created counter's first increment in the dashboards<a class="headerlink" href="#count-a-lazily-created-counters-first-increment-in-the-dashboards" title="Permanent link">&para;</a></h1>
-<p>The shipped dashboards read counters through a bare <code>increase(X[w])</code>, and the AGC creates a counter's label set on its first increment, so a series' first scraped sample is already 1 and that count never shows.
-A set's first exhausted eviction or quota budget reads 0 on the <code>increase(actions_gateway_eviction_retries_exhausted_total{…}[1h])</code> and <code>increase(actions_gateway_quota_retries_exhausted_total{…}[1h])</code> panels, and the job-duration and completed-job panels undercount by one per new series.
-Q1255 fixed the same defect in the rule file, with promtool 3.17.0 measuring six rules missing the first count: they now read a series new within the window as its whole value, <code>(X unless last_over_time(X[1h] offset W)) or increase(X[W])</code>, and <code>deploy/monitoring/tests/</code> pins it.
-The dashboard half is unmeasured: no render or promtool case has shown a panel reading 0, and the panel list comes from grepping the JSON for <code>increase(</code>.
-Fix the panels whose count an operator reads directly, where <code>[$__range]</code> panels need <code>offset $__range</code> in the presence check, then re-render the screenshots <code>make dashboard-render-check</code> asks for.</p>
+<h1 id="the-long-tunnel-alert-and-panel-miss-a-proxy-pods-first-scraped-tunnels">The long-tunnel alert and panel miss a proxy pod's first scraped tunnels<a class="headerlink" href="#the-long-tunnel-alert-and-panel-miss-a-proxy-pods-first-scraped-tunnels" title="Permanent link">&para;</a></h1>
+<p><code>ActionsGatewayProxyLongLivedTunnels</code> and the security dashboard's panel for it subtract two <code>increase()</code> readings of <code>actions_gateway_proxy_tunnel_duration_seconds_bucket</code>.
+The proxy creates that histogram when its first tunnel closes, so tunnels counted by the first scrape never show as a rise.
+Measured with promtool 3.17.0: one 30m–1h tunnel in a new series reads 0 on the panel's query.</p>
+<p>The alert needs more than 20 such tunnels in an hour, so one lost scrape rarely decides it; the panel is where the wrong number shows.
+Fix both together, since the panel plots what its alert reads: either count a new series at its whole value, as the shipped alert rules and the other dashboards do, or have the proxy create the histogram at startup, which needs no query change.
+The second is smaller, and covers a restart in place too.
+It is unmeasured.</p>
 
 
 

@@ -3008,6 +3008,9 @@ A budget owner is asking what each tenant consumed and what it cost, which is on
 <blockquote>
 <p>The screenshots below are rendered against a real Prometheus with synthetic data by the reproducible harness in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/monitoring/preview/README.md"><code>deploy/monitoring/preview/</code></a>; regenerate them there whenever a dashboard changes.</p>
 </blockquote>
+<p><strong>Counts are shortened in the tables below.</strong> A panel listed as <code>increase(X[W])</code> ships the longer form the <a href="../observability-alerting/#recommended-alert-rules">alert rules</a> use, which also counts a series' first event: a bare <code>increase()</code> shows a set's first exhausted retry budget as 0.
+The panels read the counter's last value in the window rather than its current one, so a count outlives the pod that recorded it.
+The long-lived-tunnel panel is the exception, because it plots exactly what its alert reads.</p>
 <h2 id="tenant-dashboard">Tenant dashboard<a class="headerlink" href="#tenant-dashboard" title="Permanent link">&para;</a></h2>
 <p><img alt="The per-tenant Grafana dashboard rendered against a live Prometheus: gateway-health, pod-creation-latency SLO, job-throughput, job-acquisition, tenant-health-conditions, egress-proxy, kube-state-metrics proxy/quota, and reliability-signal rows." src="../../assets/grafana-dashboard-tenant.png" /></p>
 <p>Filtered by the <code>$namespace</code>, <code>$runner_group</code>, and <code>$runner_set</code> template variables.
@@ -3426,6 +3429,10 @@ It ships with auto-refresh <strong>off</strong>, where the other two use <code>3
 <p>Every spend panel reads one metric: <code>actions_gateway_job_duration_seconds</code>.
 That series is worker pod wall time (creation to the last container finishing), which is the span <a href="../../design/appendix-f-cost-model/#worker-pod-dominant-cost">Appendix F §F.1</a> bills against.
 A pod that never started a container is not observed, because it occupied no node time.
+The range panels count a series' first job only if that tenant's AGC was already being scraped when the range began (its <code>actions_gateway_build_info</code>).
+Without that evidence they fall back to <code>increase()</code>, so a range reaching back past your retention, or past the day you started scraping a tenant, is not billed for jobs that ran before it.
+The cost is that a brand-new tenant's first job of each kind stays uncounted until the range starts after its onboarding.
+The check matches on the <code>namespace</code> label your scrape adds; without it the panels always use <code>increase()</code>.
 Row 5 is the exception, and reads the admission ladder instead: spend a throttle is holding down leaves no duration to bill, so the metric that answers what was spent cannot answer what was suppressed.</p>
 <p><strong>The rate is the operator's, not ours.</strong> Appendix F's formula is <code>(job_duration_seconds / 3600) × hourly_node_rate × resource_fraction</code>, and <code>$rate</code> is that trailing pair collapsed into one number: the effective hourly cost of <strong>one worker slot</strong>. The shipped default, <code>0.096</code>, is §F.1's own CPU example: an <code>m6i.4xlarge</code> at $0.768/hr with the pod requesting an eighth of it.
 Its GPU example works out at $4.10/hr, so the two differ by more than 40×.</p>

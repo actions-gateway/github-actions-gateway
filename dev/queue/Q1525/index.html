@@ -2783,6 +2783,9 @@
 <p>An AGC container restarted in place resets its counters, and the shipped rules notice only when the counter comes back lower than before.
 A set that exhausted one retry budget before the restart and one after it reads 1, a gap, then 1: <code>ActionsGatewayEvictionRetriesExhausted</code> and its quota twin page for the first and not the second.
 Measured on promtool 3.17.0 with <code>3x30 _x25 3x5</code>, which records 0: Prometheus cannot tell that input from missed scrapes, and the rules treat it as missed scrapes on purpose.</p>
+<p>The same blind spot can also file a false ticket.
+<code>ActionsGatewayRetryCauseMisclassified</code> divides failed re-runs by all of them, so when the failed counter shows its reset and the successful one is back at its old value, the successes vanish from the total.
+Measured on promtool 3.17.0 at a 10m interval: successes <code>8x3 _x1004 8x12</code> with failures <code>9x3 _x1004 5x12</code> fires at 7d1h20m, though 8 of 13 re-runs succeeded.</p>
 <p>A second signal has to say the process restarted.
 <code>process_start_time_seconds</code>, which controller-runtime's metrics registry exports, is the candidate: a value inside the window means the counters were reset in it.
 It carries no <code>namespace</code> or <code>runner_set</code> label from the AGC, so the join is on the scrape's own target labels, which differ between operators' setups; that is unmeasured and may rule it out for a rule file operators apply unchanged.</p>

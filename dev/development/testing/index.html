@@ -9096,7 +9096,8 @@ That makes it an <code>extended</code>-tier tool (<code>scripts/ci/check-tools.s
 Run it whenever you change a rule's expression.
 These tests are promtool rather than Go beside <code>promqlcheck</code> because Prometheus's rule-test harness (<code>promql/promqltest</code>) needs the whole query engine and TSDB: vendoring it grew <code>devtools/vendor</code> from 16 MB to 40 MB and pulled in the AWS, Azure and GCP SDKs, measured against Prometheus v0.313.2.
 The first cases pin the counter-creation trap: the controllers create a counter's label set on its first increment, so a rule built on a bare <code>increase()</code> never sees that series' first count (promtool 3.17.0 showed six rules missing it).
-The rest pin the same count after a container restarts in place: the old samples end before the rule's window, and the counter comes back lower.</p>
+Others pin the same count after a container restarts in place: the old samples end before the rule's window, and the counter comes back lower.
+<code>dashboards-test.yaml</code> pins both for the dashboards: the script turns each panel that uses <code>increase()</code> into a recording rule promtool can evaluate, named by dashboard and panel id.</p>
 
 
 
