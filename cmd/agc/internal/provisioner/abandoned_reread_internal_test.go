@@ -74,7 +74,21 @@ type rereadFixture struct {
 	assigned time.Time
 	lostTo   string
 	inFlight *inFlightTarget
+	deleted  bool
 	waits    int
+}
+
+// rereadTarget is the fixture's set, whose settings cannot be read once it is deleted.
+type rereadTarget struct {
+	*inFlightTarget
+	f *rereadFixture
+}
+
+func (t rereadTarget) EvictionRetries(ctx context.Context) (int, time.Duration, bool) {
+	if t.f.deleted {
+		return 0, 0, false
+	}
+	return t.inFlightTarget.EvictionRetries(ctx)
 }
 
 // newRereadFixture fails the first read. meanwhile, where set, changes GitHub or the
@@ -91,6 +105,7 @@ func newRereadFixture(t *testing.T, meanwhile func(*rereadFixture), pods ...*cor
 	f.pod.CreationTimestamp = metav1.NewTime(f.assigned)
 	f.pod.Annotations[annotationJobName] = "stuck"
 	f.inFlight = &inFlightTarget{stubTarget: f.target}
+	f.p.MaxEvictionRetries = 2
 	srv := httptest.NewServer(f.api)
 	t.Cleanup(srv.Close)
 	f.p.GitHubAPIURL, f.p.HTTPClient = srv.URL, srv.Client()
@@ -107,7 +122,7 @@ func newRereadFixture(t *testing.T, meanwhile func(*rereadFixture), pods ...*cor
 }
 
 func (f *rereadFixture) recover() {
-	<-f.p.recoverAbandoned(context.Background(), f.inFlight, f.pod, f.lostTo)
+	<-f.p.recoverAbandoned(context.Background(), rereadTarget{f.inFlight, f}, f.pod, f.lostTo)
 }
 
 func (f *rereadFixture) waitsToReRun() bool {
@@ -225,17 +240,26 @@ func TestAbandonedReread_ChecksAgainBeforeCancelling(t *testing.T) {
 		{name: "attempt 2, and the worker's creation time is not known", wantReason: rerunWithheldReasonRunUnread,
 			meanwhile: func(f *rereadFixture) { attempt2(-time.Minute)(f) }},
 
-		{name: "the job was picked up", meanwhile: stuck(`"status":"in_progress"`)},
+		{name: "the job is running", meanwhile: stuck(`"status":"in_progress","runner_name":"gpu-new"`)},
+		{name: "the job is starting", meanwhile: stuck(`"status":"in_progress"`)},
 		{name: "the job has a runner", meanwhile: stuck(`"status":"queued","runner_name":"gpu-new"`)},
 		{name: "two jobs share the job's name", wantReason: rerunWithheldReasonRunUnread,
 			meanwhile: jobs(`{"total_count":2,"jobs":[{"id":1,"name":"stuck","status":"queued"},{"id":2,"name":"stuck","status":"queued"}]}`)},
+		{name: "one of two jobs of the name is running", wantReason: rerunWithheldReasonJobRunning,
+			meanwhile: jobs(`{"total_count":2,"jobs":[{"id":1,"name":"stuck","status":"queued"},{"id":2,"name":"stuck","status":"in_progress","runner_name":"gpu-new"}]}`)},
 		{name: "the job is not listed", wantReason: rerunWithheldReasonRunUnread,
 			meanwhile: jobs(`{"total_count":1,"jobs":[{"id":2,"name":"quick","status":"queued"}]}`)},
 
 		{name: "GitHub offered the job again", meanwhile: create(pending("job-a", "111"))},
-		{name: "the job's new worker started a job", meanwhile: create(startedOn(mintedWorker("job-a", "myorg/repo-a", "111"), "job-z"))},
+		{name: "the job's new worker started it", meanwhile: func(f *rereadFixture) {
+			f.inFlight.jobs = []OrphanedWorker{inFlight("job-a", "myorg/repo-a", "111")}
+			create(startedOn(mintedWorker("job-a", "myorg/repo-a", "111"), "job-a"))(f)
+		}},
 		{name: "the lost worker's pod is still listed", pods: []*corev1.Pod{leftover}, wantCancel: true},
-		{name: "another worker started the job", meanwhile: create(startedOn(mintedWorker("job-b", "myorg/repo-b", "222"), "job-a"))},
+		{name: "another worker started the job", meanwhile: func(f *rereadFixture) {
+			f.inFlight.jobs = []OrphanedWorker{inFlight("job-a", "myorg/repo-a", "111"), inFlight("job-b", "myorg/repo-b", "222")}
+			create(startedOn(mintedWorker("job-b", "myorg/repo-b", "222"), "job-a"))(f)
+		}},
 		{name: "a placed worker's set has an idle worker", evicted: true, meanwhile: create(pending("job-b", "222"))},
 		{name: "a placed worker's set has none", evicted: true, wantCancel: true},
 		{name: "an unplaced worker's set has another waiting", meanwhile: create(pending("job-b", "222")), wantCancel: true},
@@ -252,6 +276,8 @@ func TestAbandonedReread_ChecksAgainBeforeCancelling(t *testing.T) {
 		}},
 		{name: "automatic re-runs were turned off", wantReason: rerunWithheldReasonRetriesDisabled,
 			meanwhile: func(f *rereadFixture) { f.target.spec.MaxEvictionRetries = 0 }},
+		{name: "the set was deleted", wantReason: rerunWithheldReasonRunUnread,
+			meanwhile: func(f *rereadFixture) { f.deleted = true }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newRereadFixture(t, tc.meanwhile, tc.pods...)
@@ -276,6 +302,17 @@ func TestAbandonedReread_ChecksAgainBeforeCancelling(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestAbandonedReread_AFirstReadIsActedOnAsItWas: the checks after a failed read are not
+// asked of a run the first read answered for.
+func TestAbandonedReread_AFirstReadIsActedOnAsItWas(t *testing.T) {
+	f := newRereadFixture(t, nil)
+	f.api.failRuns = 0
+	f.api.jobs = `{"total_count":1,"jobs":[{"id":1,"name":"stuck","status":"in_progress","runner_name":"gpu-new"}]}`
+	f.recover()
+	assert.Zero(t, f.api.posts)
+	assert.Equal(t, []string{rerunWithheldReasonJobRunning}, f.withheld())
 }
 
 // TestAbandonedReread_DoesNotHoldTheReconcile: the caller has its channel back while the

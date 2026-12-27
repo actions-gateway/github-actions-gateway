@@ -1815,7 +1815,8 @@ The AGC looks for one on its own set's workers and then in the run's jobs at Git
 The reaped pod's job stays queued at GitHub and gets a new worker if GitHub offers it to the set again.
 If it is still queued once the run's other jobs finish, cancel the run and re-run its failed jobs.
 Where GitHub does not answer for the run or its jobs, the AGC cannot tell whether a job of it is running, so it cancels nothing yet and reads again every 30 seconds for two minutes, logging `will read them again before deciding whether to force-cancel` (Q1488).
-Once it can read them it goes on as above, unless the job has found a runner or the run has moved on, which it logs as `no longer waits for the worker it lost`.
+Once it can read them it goes on as above, unless the job has found a runner or the run has moved on, which it logs as `no longer waits for the worker it lost` with the `reason`.
+Where that reason is `another worker of the set started it`, the job that worker was created for can be left queued without a runner: cancel and re-run its run by hand if nothing takes it.
 Where it still cannot, it counts `reason="run_unread"`, with the same Event and the same remedy (Q1481).
 An AGC that restarts inside those two minutes can drop the retry of a worker removed for passing `pendingPodDeadline`, with no Event: if the retry line is the last one logged for a run whose job is still queued, apply that remedy.
 

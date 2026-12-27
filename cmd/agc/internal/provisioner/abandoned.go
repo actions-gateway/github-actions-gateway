@@ -59,6 +59,10 @@ func (p *Provisioner) forceCancelAbandonedRun(ctx context.Context, target Target
 				p.withholdForUnreadRun(target, runID, err, log)
 				return
 			}
+			if reread && a.pickedUp(d.job) {
+				leaveMovedOn(log, runID, a, d, "the job is no longer queued")
+				return
+			}
 			if a.running != "" {
 				p.withholdForRunningJob(target, runID, a.running, log)
 				return
