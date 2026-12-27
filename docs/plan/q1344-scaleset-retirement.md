@@ -59,7 +59,7 @@ The second half covers a set that keeps its label and moves to a gateway on anot
 Scopes are compared the way admission compares them (`GitHubScope`), so a different spelling of one URL retires nothing.
 While the gateway is not stored, only the name is compared, and an entry already marked `retiringSince` stays retiring.
 That is derived from the spec on every reconcile, so a restart needs no other state.
-`retiringSince` only starts the clock.
+`retiringSince` starts the clock, and keeps an entry retiring while the gateway is not stored.
 On a delete, every entry is retiring and the clock starts at `deletionTimestamp`.
 
 ### What admission does with an entry
@@ -73,6 +73,9 @@ Four rules differ from a claim in the spec:
   [Handing a name over](#a-name-its-own-gateway-wants-again-stops-retiring) covers what follows.
 - **It does not raise `ScaleSetNameCollision`.** A retiring claim ends without anyone acting on it.
 - **It lapses 15 minutes after its deadline.** Admission then ignores it, so a claim ends even if nothing is running to remove it.
+  **A lapse is final.** The webhook refuses to raise `scaleSetDrainTimeout` while the set holds a lapsed entry, on a set being deleted too.
+  Otherwise the entry would revive, and a returning AGC could cancel jobs on, or delete, a scale set the next tenant now uses.
+  The refusal ends when an AGC removes the entry.
 
 The refusal says the name is being retired and when the deadline falls.
 It withholds a holder in another namespace, as [the existing message does](../../cmd/gmc/internal/webhook/v2/scaleset_scope.go).
@@ -113,21 +116,21 @@ A poll that offers a slot and gets nothing is therefore evidence of an empty que
 The poll waits for the first zero reading so that a set with no room does not claim a job it cannot run.
 A claimed job would then sit assigned to a set that cannot start it.
 
+Two things this signal cannot see:
+
+- **A job the runner group does not admit.** GitHub reported `totalAvailableJobs: 0` for one ([Investigation E](archive/q264-scale-set-protocol-phases.md)).
+  The retiring tenant could never have run it, and a successor in a wider group may.
+- **A job queued between the last reading and the delete.** It goes to whoever claims the label next, like any job queued after the delete.
+
 ### A re-run waiting in the AGC counts as queued
 
-When a worker is lost, the AGC can wait up to 24 hours for the run to conclude, or longer for capacity, before it re-runs the job (`pendingRerunMaxWait`, [`pending_rerun.go`](../../cmd/agc/internal/provisioner/pending_rerun.go)).
+When a worker is lost, the AGC can wait up to 24 hours for the run to conclude, or 30 minutes for capacity, before it re-runs the job (`pendingRerunMaxWait`, [`pending_rerun.go`](../../cmd/agc/internal/provisioner/pending_rerun.go)).
 GitHub counts nothing for that job meanwhile, so without condition 5 the AGC could release the name and then queue a job onto it.
 
 - Each ledger entry records the scale-set name its job ran under.
   One written by an older AGC has none, and holds every name its set is retiring.
 - At the deadline the AGC drops the old name's entries, and an Event names each run so that someone can re-run it.
 - Once a name is released, a worker of that name lost later is not re-run either.
-
-Two things this signal cannot see:
-
-- **A job the runner group does not admit.** GitHub reported `totalAvailableJobs: 0` for one ([Investigation E](archive/q264-scale-set-protocol-phases.md)).
-  The retiring tenant could never have run it, and a successor in a wider group may.
-- **A job queued between the last reading and the delete.** It goes to whoever claims the label next, like any job queued after the delete.
 
 ## The old name keeps its own listener while it drains
 
@@ -187,7 +190,7 @@ A runner group that does not admit the repository did keep a job from being rout
 `RunnerSet.spec` gains an optional `scaleSetDrainTimeout`, a duration.
 Unset means 24 hours, applied in the controller so that it can change later.
 `"0s"` means do not wait.
-It can be changed while a drain runs, on a set that is already `Terminating` too.
+It can be changed while a drain runs, on a set that is already `Terminating` too, until the claim [lapses](#what-admission-does-with-an-entry).
 
 Why 24 hours: GitHub documents [24 hours as the longest a job can stay queued](https://docs.github.com/en/actions/reference/limits) for self-hosted runners, so whatever was queued at the rename should have run or ended.
 **That page does not mention scale sets, and the limit is not measured here for them.** It is also above the 12-hour default of `maxWorkerLifetime`, so a job running at the rename can finish.
@@ -384,6 +387,7 @@ The ones easy to miss:
 - a collision on one set of a gateway does not release another set's old name early
 - a set moved to another organization with its label unchanged keeps the old claim
 - a set renamed while no AGC runs gives its old name up after the deadline
+- raising the timeout after a claim has lapsed is refused
 - a waiting re-run holds the name, and none is made after the release
 
 ### Docs that change with the build
