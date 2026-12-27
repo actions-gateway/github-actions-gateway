@@ -86,7 +86,8 @@ No later change can make it held again:
 - **A drain in progress when its gateway is deleted** carries on, because the GMC marks every held entry that is already retiring before it lets the gateway go.
   It can, because it holds a finalizer on the gateway.
   An entry it missed counts as broken, so a mistake there leaves a scale set behind and deletes nothing.
-- **A set restored from a backup** is a new object with a new UID, so any entry restored with it is broken.
+- **A set restored by a tool that re-creates objects**, such as Velero, has a new UID, so any entry restored with it is broken.
+  Restoring etcd keeps UIDs and status, so a drain resumes from the snapshot, but every other set's claims go back to the same moment with it.
 - **A live name wanted again** is a new claim.
   Admission checks it against everyone else's, and the AGC writes a new entry for it.
 - **A lapsed entry** stays lapsed, because its `deadline` is never rewritten.
@@ -320,7 +321,8 @@ The scale set stays at GitHub in all three cases, so the GMC logs its name and c
 A set that was renamed is not being deleted, so none of those cases reach it.
 Its claim [lapses](#the-agc-acts-only-on-a-claim-held-without-a-break) 15 minutes after the deadline, which needs a start time.
 The AGC writes `retiringSince` and `deadline`, and if it has not done so within five minutes of the GMC seeing the entry retire, the GMC writes them.
-It moves the deadline by [the same rules](#the-deadline-is-recorded-not-worked-out) after the same wait, so `"0s"` also ends a retirement whose AGC is gone.
+After the same wait it also moves a deadline earlier, by [the same rules](#the-deadline-is-recorded-not-worked-out), so `"0s"` also ends a retirement whose AGC is gone.
+It never moves one later, so a longer timeout waits for an AGC.
 The scale set stays at GitHub.
 An AGC that comes back after that removes the entry and deletes nothing, because the name may be another tenant's by then.
 
@@ -330,7 +332,7 @@ This grant is [not decided](#who-clears-a-stuck-runnerset).
 The GMC only reads `RunnerSet`s today.
 It needs `patch` on them for the finalizer, and on `runnersets/status` for the start time and deadline.
 Both are cluster-wide grants, and `tenant-resource-guard` narrows them: it already refuses a GMC write to a `RunnerSet` outside a namespace marked as a tenant.
-The build adds `runnersets/status` to that policy, and a rule that the GMC may change nothing else on a `RunnerSet`.
+The build adds `runnersets/status` to that policy, and a rule that the GMC may change nothing else on a `RunnerSet`, may set the two times only where there are none, and may afterwards only move `deadline` earlier.
 Inside a tenant namespace this adds no reach, because the GMC may already bind `agc-tenant-role`, which can update them, to a service account there.
 A set stuck in a namespace that has lost its marker still has to be cleared by hand.
 
@@ -364,7 +366,7 @@ A set in another gateway is refused even in the same namespace, because a differ
 | New GMC, old AGC | A delete releases at once, as today. The new GMC rules never fire early. |
 | AGC rollback mid-drain | The old AGC does not know the field and its next status write erases it. A set being deleted is released at once. The old scale set stays, and the operator step applies. |
 | GMC rollback mid-drain | Admission frees a renamed set's old name early, and the AGC still drains and deletes. **This breaks the [held-claim rule](#the-agc-acts-only-on-a-claim-held-without-a-break)**: another tenant can take the name while the AGC acts on it. |
-| Restore from a backup | A drain in progress is lost: the old scale set stays, and the operator step applies. The live name is recorded again on the first reconcile. |
+| Restore with Velero | A drain in progress is lost: the old scale set stays, and the operator step applies. The live name is recorded again on the first reconcile. |
 | Two AGCs during a rollout | The old one can erase entries until it exits, which frees the name. The new one does not write a retiring entry back, since the name may have been taken. That scale set stays, and the operator step applies. |
 
 The rollback rows belong in the `v2.3.0` upgrade notes: finish or shorten drains before rolling back, the GMC above all.
@@ -443,9 +445,10 @@ Kubernetes removes the AGC's role and pod at the same time as everything else th
 |---|---|
 | Today | Anything, in a tenant namespace, by starting a pod as the AGC. The pod and its Deployment are visible |
 | The grant alone | The same, in one API call and with no pod: rename a set, or let it accept fork pull requests |
-| The grant with the admission rule | Remove this finalizer from a set already being deleted, and write the two times. The worst result is a name freed early, or a drain cut short |
+| The grant with the admission rule | Remove this finalizer from a set already being deleted, set the two times once, and move `deadline` earlier. It could free a name early with jobs still queued, cut a drain short, or, by setting a far-off first deadline, hold an old name too long. It could not revive a lapsed claim, since that needs a later deadline |
 
 The admission rule is what makes the grant narrow, and it is not written yet.
+Without its limits on the two times, a compromised GMC could revive a lapsed claim, and an AGC would then act on a scale set the next tenant uses.
 An install that turns the chart's policies off (`admissionPolicy.enabled=false`) would have the bare grant, in every namespace.
 
 | | Security | Cost to ship |
@@ -476,10 +479,11 @@ Neither option below has a user-facing object called a claim.
 | When the set is deleted | It goes with the set | It can stay until the drain ends, so the set itself need not wait |
 | When the namespace is deleted | It goes too, and the name is freed | A cluster-wide record survives and holds the name |
 | What an operator may have to clean up | Nothing beyond the set | A record left behind by a controller that stopped, which blocks the name until someone deletes it |
-| After a restore from a backup | Lost for a drain in progress, rebuilt for a live name | The same: a restored record names a gateway and a set that no longer exist |
-| What it adds | One status field | A CRD, permission to write it, and cleanup code |
+| After a Velero restore | Lost for a drain in progress, rebuilt for a live name | The same: a restored record names a gateway and a set that no longer exist |
+| New permissions | None for the AGC, which already writes its sets' status | For a cluster-wide record, either every AGC may write records outside its own namespace, so one compromised AGC could free or block other tenants' names, or the GMC gets another write grant |
+| What it adds | One status field | A CRD and cleanup code |
 
-The restore row is reasoned from two facts.
+The restore row is about Velero, and is reasoned from two facts.
 [Velero drops `status` unless told otherwise](https://velero.io/docs/main/restore-reference/), and [a restored object gets a new UID](../operations/velero-backup-restore.md).
 No restore was tried.
 
@@ -496,7 +500,9 @@ Each step can merge on its own, and nothing is deleted before the last.
 1. The listener re-creates a scale set that has gone missing.
 2. The probe arm, and its readings recorded here.
 3. The status list, written by the AGC, and the admission claims that read it.
-4. The gateway teardown that removes finalizers, and, if the grant is approved, the GMC's finalizer release, start time and deadline, with its two `patch` grants in both role files and the narrowed guard policy.
+4. The gateway teardown that removes finalizers.
+   Today the AGC adds a missing finalizer before it checks whether the gateway is terminating, so those two have to swap or it would put each one back.
+   Also, if the grant is approved, the GMC's finalizer release, start time and deadline, with its two `patch` grants in both role files and the narrowed guard policy.
 5. The draining listener, the empty-queue signal, the two spec fields, and the delete.
    `Cancel` can follow separately.
 
@@ -512,6 +518,7 @@ The ones easy to miss:
 - a collision on one set of a gateway does not release another set's old name early
 - a set moved to another organization with its label unchanged keeps the old claim
 - a set renamed while no AGC runs gives its old name up after the deadline
+- the guard policy refuses a GMC write that moves a deadline later, or changes anything else on a `RunnerSet`
 - raising the timeout, or removing a short one, does not revive a lapsed claim
 - `"0s"` set mid-drain keeps the name claimed until the AGC has cancelled or deleted
 - `"0s"` set on a stuck set with no AGC releases it within about 20 minutes
@@ -519,7 +526,7 @@ The ones easy to miss:
 - deleting a set does not restart the clock of an entry already retiring
 - a gateway deleted, its set renamed, and the gateway re-created: the AGC leaves the old name alone, claimed by another tenant or not
 - the same with the gateway re-created on another organization, and no rename
-- a set restored from a backup with its status does not resume an old drain
+- a set re-created by a restore, with its status, does not resume an old drain
 - a drain in progress resumes when its gateway is deleted and re-applied before the deadline
 - a waiting re-run holds the name, and none is made after the release
 
