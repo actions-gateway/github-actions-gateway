@@ -50,7 +50,7 @@ What Q727 decided was the release's *theme*, not whether there was one — and i
 ## Why 1.8 exists rather than cutting 2.0 next
 
 **Added 2026-09-07, when 1.7 had tagged and the ladder read straight to 2.0.** The GA rung is parked on [v2-ga.md](v2-ga.md)'s Phase 1 soak, and on that day the soak had one criterion elapsed and two unmeasured: criterion 1 held across `v1.4.0` to `v1.7.0`, criterion 2 was unmet on one kind, `EgressProxy`, which the dogfood setup deliberately does not create while the other four are applied, and criterion 3 had no round-trip reading across the served versions.
-Labelling `2.0-gate` rows then would have published a commitment on evidence nobody had, which is the dishonesty this page exists to remove.
+Labelling `2.0-gate` rows then would have published a target on evidence nobody had, which is the dishonesty this page exists to remove.
 
 `semver-floor.sh v1.7.0` read **FLOOR: NONE** the same day, so nothing forced a release either; what the ladder needed was a rung whose deliverable is the evidence.
 [release-1.8.md](archive/release-1.8.md) is that rung: Q1029, a measured drain-recovery defect closed 2026-09-07, is the one gating row and the reason an operator upgrades, and the two soak readings ride because a measurement that may come back negative cannot be scheduled against a tag.
@@ -141,22 +141,22 @@ Parking an item moves the row to Deferred, which moves the bullet, which the gat
 
 **Narrowed 2026-08-18.** This rule originally read *"committed to a named release"*, which is a stronger claim than the gate makes and than the ladder can keep.
 The two coincide only while every ungated item is also parked, and a revive trigger firing breaks that: Q408 and Q564 came back to the Queue on 2026-08-13 with their triggers fired, so rule 4 moved both bullets into near-term with no release to name (Q564 has since shipped, taking its bullet off the roadmap).
-Restoring the stronger reading needs either an invented gate label, which publishes a commitment nobody made, or a re-parked row whose trigger has fired, which is the dishonesty this page exists to remove, pointed the other way.
-The release commitment is the narrower claim the `X.Y-gate` label carries on its own, so near-term holds both gated and ungated work (Q843).
+Restoring the stronger reading needs either an invented gate label, which publishes a target nobody chose, or a re-parked row whose trigger has fired, which is the dishonesty this page exists to remove, pointed the other way.
+Naming a release is the narrower claim the `X.Y-gate` label carries on its own, so near-term holds both gated and ungated work (Q843).
 
 The failure mode to watch is the comfortable one: leaving an item in the Queue because parking it feels like giving up.
 Deferred is not a graveyard here, it is a trigger list, and every row in it names the event that revives it.
 
 ## What this does not decide
 
-**Applied 2026-08-09.** The seven punted items moved to Deferred with the triggers this page names (two of them still are), and Q719 and Q727 took the `1.6-gate` label, which is what publishes the commitment where an adopter reads it.
+**Applied 2026-08-09.** The seven punted items moved to Deferred with the triggers this page names (two of them still are), and Q719 and Q727 took the `1.6-gate` label, which is what shows the target where an adopter reads it.
 
 That does not make 1.6 a decided release.
 The labels encode the target, and the reading above still governs: if both items slip on demand, the labels come off rather than an empty tag being cut.
 [release-1.6.md](archive/release-1.6.md) was written on 2026-08-25, when 1.5 had tagged, on the same evidence the other release plans use.
 
 **1.7 was added on the same day, and it is a re-theme rather than a new rung.** Untrusted-PR CI on Kata (Q408, [secure-multi-tenant-oss-ci.md](secure-multi-tenant-oss-ci.md)) was weighed for 1.6 and moved out: it is a threat-model deliverable, where the ARC ports are migration blockers, and Kata already makes Docker-in-Docker unprivileged, so neither axis advances the other.
-Q408 takes the `1.7-gate` label, which publishes that commitment the same way the 1.6 labels did.
+Q408 takes the `1.7-gate` label, which shows that target the same way the 1.6 labels did.
 
 The one hard constraint the ladder encoded — Q726 landing before `v2.0.0`, since 2.0 removes the `v2alpha1` escape hatch its godoc pointed at — is satisfied: it landed in 1.5.
 Its `1.5-gate` label is what enforces that, a release earlier than strictly required.

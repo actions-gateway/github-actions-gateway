@@ -1198,16 +1198,16 @@ The two capped pages use no multi-paragraph bullets; the grid cards on `index.md
 **The word caps keep the feature index from regrowing into prose.** Every top-level bullet in `docs/features.md` carries a Markdown link and stays under `maxFeatureWords`, because a capability with no doc to link is a documentation gap to file rather than a longer bullet.
 The roadmap's gated bullets get a looser cap, `maxRoadmapWords`, because a roadmap bullet also has to name the gate it waits on.
 Each bullet's source lines hold one sentence apiece, which `make md-reflow` cannot enforce on a paragraph carrying the `<!-- q: -->` annotation.
-And a backlog ID is named by one roadmap bullet only: two bullets binding the same row promise one piece of work twice, and a merge of two edits can leave them that way without a conflict.
+And a backlog ID is named by one roadmap bullet only: two bullets binding the same row list one piece of work twice, and a merge of two edits can leave them that way without a conflict.
 
-**Rules 7 and 8 reconcile the one promise the roadmap makes with a date attached.** A release gate lives on an item as an `X.Y-gate` label, meaning the item blocks that tag, and the roadmap is where an adopter reads it.
-Rule 7 requires every row labelled `X.Y-gate` to be named by a roadmap bullet, and it is the load-bearing half: it reads nothing but the `<!-- q:QN -->` binding and the label, both machine-readable, so it is indifferent to how the bullet renders the commitment, as prose, a version chip, or anything else.
+**Rules 7 and 8 reconcile the releases the roadmap names with the backlog's gate labels.** A release gate lives on an item as an `X.Y-gate` label, meaning the item blocks that tag, and the roadmap is where an adopter reads it.
+Rule 7 requires every row labelled `X.Y-gate` to be named by a roadmap bullet, and it is the load-bearing half: it reads nothing but the `<!-- q:QN -->` binding and the label, both machine-readable, so it is indifferent to how the bullet renders the release, as prose, a version chip, or anything else.
 A rule that instead matched the sentence "Gating the 1.5 release" would go quiet the moment that sentence became a pill, and a gate that stops matching fails exactly as silently as one that matches everything.
 Rule 8 is the narrower guard: a bullet that writes a release version into its prose must name a row labelled with that gate.
 A chip that is derived and never hand-typed leaves rule 8 nothing to check, which is the intended end state rather than a blind spot, because rule 7 never depended on it.
 
 A hand-typed version means a gating verb followed by a numbered release: "Gating the 1.5 release", "so it gates the 1.5 release".
-Naming a version without one is context rather than a commitment: a bullet saying `v2.0.0` "removes all four" describes where the removal lands and does not claim the page publishes that gate.
+Naming a version without one is context rather than a claim to gate it: a bullet saying `v2.0.0` "removes all four" describes where the removal lands and does not claim the page publishes that gate.
 That exemption is about the verb alone and says nothing about the row's labels.
 A `docs` row can carry `2.0-gate` with both rules green, because rule 8 never fires without the verb and rule 7 obliges a bullet only from a row also carrying `feature` or `security` ([maintaining-backlog.md](maintaining-backlog.md#a-gate-label-and-its-roadmap-bullet-are-two-commits-and-the-first-one-is-red)).
 

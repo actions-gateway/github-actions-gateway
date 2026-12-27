@@ -20,7 +20,8 @@ Every open item, in priority order, is in the [working backlog](https://actions-
 
 What lands here is scoped work, none of it waiting on an outside signal.
 Anything that waits on demand, on an unbuilt prerequisite, or on hardware sits under [Exploring / longer-term](#exploring--longer-term) with the event that revives it.
-Some of it is committed to a named release, and a pill beside the title says which; the pill is read from the backlog rather than typed here, so it cannot outlive the commitment.
+Some of it is planned for a named release, and a pill beside the title says which.
+That is what we intend, and it can change; the pill is read from the backlog rather than typed here, so it changes with the plan.
 No pill means no release is decided for that item yet.
 
 
