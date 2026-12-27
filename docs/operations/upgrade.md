@@ -421,9 +421,10 @@ The chart does not install those files, so upgrading the chart does not update t
 
 **What changed.** The old samples pinned every pod in a tenant namespace to one node pool, so the AGC, which holds the tenant's GitHub App private key, ran in the same pool as the workers.
 The new ones pin the AGC, the egress proxies and the workers to a pool each, and deny the worker pool's toleration on any other pod.
-The Kyverno sample now needs Kyverno 1.17 or later and works on 1.20, which no longer enforces the old one; the Gatekeeper sample needs 3.23 or later.
+The Kyverno sample now needs Kyverno 1.18 or later, and is written for 1.20 too, which no longer enforces the old one; the Gatekeeper sample needs 3.23 or later.
 
 **What to do.** Follow [Apply the placement samples](admission-policies.md#apply-the-placement-samples), which removes the old copy first.
+On Kyverno 1.17 or earlier, upgrade Kyverno before you remove it: 1.17 accepts the new sample and pins nothing.
 On Kyverno, the namespace label `actions-gateway.com/node-pool` is replaced by three labels, one per pool.
 
 ### Non-breaking: a GMC rollout no longer refuses admission requests

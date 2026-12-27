@@ -204,6 +204,9 @@ Its jobs then leave by the worker pool's IP, and the objects report [`EgressUnat
 Both files name GKE's pool label, a `dedicated=gag-workers` taint on the worker pool, and example pool names.
 Edit those first; the header of each file lists them.
 
+**The Kyverno sample needs Kyverno 1.18 or later, and the Gatekeeper one 3.23 or later.** Kyverno 1.17 accepts the sample and then pins nothing: every pod is admitted where its author put it, with no error to whoever created it (read from the 1.17.2 source).
+Upgrade Kyverno before you start.
+
 1. **Give every worker template the worker pool's toleration** ([example](security-operations.md#recommended-separate-pools-for-the-control-plane-egress-and-workers)).
    The samples do not add it, so a worker without it stays `Pending`.
 
@@ -231,7 +234,7 @@ Edit those first; the header of each file lists them.
 4. **Apply the sample for your engine.** If Gatekeeper reports `no matches for kind "GAGRestrictTolerations"`, apply it again once its template is ready.
 
     ```bash
-    # Kyverno 1.17 or later
+    # Kyverno 1.18 or later
     kubectl apply -f docs/operations/examples/policies/kyverno/restrict-gag-placement.yaml
 
     # Gatekeeper 3.23 or later

@@ -1,5 +1,8 @@
 # Kyverno — pin a tenant's GAG controllers, egress proxies, and workers to separate
-# node pools. Needs policies.kyverno.io/v1 (Kyverno 1.17 or later).
+# node pools. Needs Kyverno 1.18 or later.
+#
+# Kyverno 1.17 accepts this file and pins nothing: it gives a policy's variables no
+# namespaceObject, and admits the pod despite the error (read from 1.17.2).
 #
 #   kubectl label namespace tenant-a \
 #     actions-gateway.com/controller-node-pool=gag-system \
@@ -30,8 +33,8 @@ spec:
       controllers: []
   matchConstraints:
     # Not redundant: Exact gives this policy a webhook of its own. Without it,
-    # Kyverno 1.17 and 1.18 share one webhook between policies, and another policy's
-    # namespaceSelector can silently replace this one (read from 1.17.2 and 1.18.2).
+    # Kyverno 1.18 shares one webhook between policies, and another policy's
+    # namespaceSelector can silently replace this one (read from 1.18.2).
     matchPolicy: Exact
     namespaceSelector:
       matchLabels:
