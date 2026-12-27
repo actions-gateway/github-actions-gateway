@@ -4,7 +4,7 @@
 #   scripts/release/render-release-body.sh docs/releases/vX.Y.Z.md > tmp/body.md
 #
 # Writes to stdout; exit 2 on a usage or read error. Paragraphs, list-item
-# continuations and blockquote bodies are joined onto one line. Structure is
+# continuations are joined onto one line, inside a blockquote too. Structure is
 # never touched: fences, tables, headings, HTML and the bullets themselves
 # survive byte for byte, and a `> [!WARNING]` marker stays on its own line.
 # Why, and how to verify a rendered body against GitHub's own renderer:
@@ -16,8 +16,8 @@ usage() {
 	cat >&2 <<-EOF
 		usage: $(basename "$0") <release-note.md>
 
-		  Joins prose paragraphs onto one line, leaving lists, tables, headings,
-		  quotes, fenced code and HTML blocks untouched. Writes to stdout.
+		  Joins paragraphs and list items onto one line, inside quotes too, leaving
+		  tables, headings, fenced code and HTML blocks untouched. Writes to stdout.
 	EOF
 	exit 2
 }
@@ -50,6 +50,8 @@ awk '
 	/^[ \t]*(```|~~~)/ { flush(); infence = !infence; print; next }
 	infence { print; next }
 
+	!/^[ \t]*>/ { inquotefence = 0 }
+
 	/^[ \t]*$/ { flush(); print; next }
 
 	# Structure, always verbatim: headings, tables, HTML, thematic breaks, link
@@ -57,13 +59,17 @@ awk '
 	/^[ \t]*(#|\||<|\[[^]]*\]:)/ { emit($0); next }
 	/^[ \t]*([-*_][ \t]*){3,}$/  { emit($0); next }
 
-	# Blockquotes. An alert marker must stay alone on its line; the rest of the
-	# quote is one paragraph and joins, keeping the "> " prefix.
+	# Blockquotes. The body follows the same rules as the rest of the file, with
+	# the "> " prefix kept; an alert marker must stay alone on its line.
 	/^[ \t]*>/ {
 		body = $0
 		sub(/^[ \t]*>[ \t]?/, "", body)
-		if (body ~ /^\[!/) { emit($0); mode = "quote"; next }
-		if (mode == "quote" && pending != "") { pending = pending " " body; next }
+		if (body ~ /^[ \t]*(```|~~~)/) { emit($0); inquotefence = !inquotefence; next }
+		if (inquotefence || body ~ /^[ \t]*$/) { emit($0); next }
+		if (body ~ /^\[!/ || body ~ /^[ \t]*(#|\||<|>|\[[^]]*\]:)/) { emit($0); next }
+		bullet = body ~ /^[ \t]*([-*+][ \t]|[0-9]+[.)][ \t])/
+		if (!bullet && mode == "quote") { pending = pending " " strip(body); next }
+		if (!bullet && body ~ /^(    |\t)/) { emit($0); next }
 		flush()
 		pending = "> " body
 		mode = "quote"
