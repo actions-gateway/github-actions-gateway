@@ -44,16 +44,18 @@ status:
     - name: ci-large                       # the live name
       gitHubURL: https://github.com/acme
       gatewayUID: 5b1f…                    # the gateway object it was served under
+      runnerSetUID: 91c0…                  # this RunnerSet object
       id: 31
     - name: ci                             # given up, still draining
       gitHubURL: https://github.com/acme
       gatewayUID: 5b1f…
+      runnerSetUID: 91c0…
       id: 29
       retiringSince: "2026-12-27T20:26:00Z"
       deadline: "2026-12-28T20:26:00Z"
 ```
 
-The AGC writes `name`, `gitHubURL` and `gatewayUID` **before** it registers a scale set, and `id` as soon as GitHub has returned it, before opening a session.
+The AGC writes the name, URL and both UIDs **before** it registers a scale set, and `id` as soon as GitHub has returned it, before opening a session.
 The old name is therefore already recorded when an operator edits the label, and stays claimed whether or not an AGC or GMC is running at that moment.
 Recording it in reaction to the rename would leave a gap between the stored edit and the AGC's next write.
 
@@ -69,7 +71,8 @@ An entry that already has `retiringSince` keeps that clock, and the others are m
 
 **The rule: the AGC drains, cancels or deletes a retiring name only if the claim on it has never lapsed or been freed.** Once a name has been free, even briefly, the scale set may be another tenant's, and nothing at GitHub says so.
 
-An entry is *held* in exactly two cases, and admission, the AGC and the GMC all apply the same test:
+An entry is *held* only if its `runnerSetUID` is the set's own and one of these is true.
+Admission, the AGC and the GMC all apply the same test:
 
 | Entry | Held while |
 |---|---|
@@ -83,6 +86,7 @@ No later change can make it held again:
 - **A drain in progress when its gateway is deleted** carries on, because the GMC marks every held entry that is already retiring before it lets the gateway go.
   It can, because it holds a finalizer on the gateway.
   An entry it missed counts as broken, so a mistake there leaves a scale set behind and deletes nothing.
+- **A set restored from a backup** is a new object with a new UID, so any entry restored with it is broken.
 - **A live name wanted again** is a new claim.
   Admission checks it against everyone else's, and the AGC writes a new entry for it.
 - **A lapsed entry** stays lapsed, because its `deadline` is never rewritten.
@@ -128,7 +132,7 @@ And losing it fails to today's behaviour, where the name is freed and the scale 
 |---|---|
 | An annotation | A tenant who can edit the set can remove it and free the name early, and `kubectl replace` drops it. |
 | A ConfigMap in the tenant namespace | The GMC would need to read ConfigMaps in every tenant namespace to answer an admission request. |
-| A new cluster-scoped claim kind | It survives the namespace, which nothing else does. It also adds a CRD, a cluster-wide write grant for each AGC, and objects that need their own cleanup. |
+| A separate record object | Still open: [compared below](#where-the-record-of-a-name-lives) |
 | Forbidding the rename | It tightens validation on a shipped field, which a minor may not do, and does nothing for a delete. |
 
 ## Two zero readings and an unanswered poll say the queue is empty
@@ -322,6 +326,7 @@ An AGC that comes back after that removes the entry and deletes nothing, because
 
 ### What the GMC is newly allowed to write
 
+This grant is [not decided](#who-clears-a-stuck-runnerset).
 The GMC only reads `RunnerSet`s today.
 It needs `patch` on them for the finalizer, and on `runnersets/status` for the start time and deadline.
 Both are cluster-wide grants, and `tenant-resource-guard` narrows them: it already refuses a GMC write to a `RunnerSet` outside a namespace marked as a tenant.
@@ -350,7 +355,7 @@ The jobs belong to the same tenant, so nothing needs protecting, and refusing th
 
 A set in another gateway is refused even in the same namespace, because a different AGC serves it.
 
-## An upgrade or rollback mid-drain falls back to today's behaviour
+## An upgrade, rollback or restore mid-drain falls back to today's behaviour
 
 | Event | Result |
 |---|---|
@@ -359,13 +364,14 @@ A set in another gateway is refused even in the same namespace, because a differ
 | New GMC, old AGC | A delete releases at once, as today. The new GMC rules never fire early. |
 | AGC rollback mid-drain | The old AGC does not know the field and its next status write erases it. A set being deleted is released at once. The old scale set stays, and the operator step applies. |
 | GMC rollback mid-drain | Admission frees a renamed set's old name early, and the AGC still drains and deletes. **This breaks the [held-claim rule](#the-agc-acts-only-on-a-claim-held-without-a-break)**: another tenant can take the name while the AGC acts on it. |
+| Restore from a backup | A drain in progress is lost: the old scale set stays, and the operator step applies. The live name is recorded again on the first reconcile. |
 | Two AGCs during a rollout | The old one can erase entries until it exits, which frees the name. The new one does not write a retiring entry back, since the name may have been taken. That scale set stays, and the operator step applies. |
 
 The rollback rows belong in the `v2.3.0` upgrade notes: finish or shorten drains before rolling back, the GMC above all.
 
 ## What an operator sees
 
-- **`ScaleSetRetiring`**, a `RunnerSet` condition that is `True` while anything is retiring.
+- **`ScaleSetRetiring`**, a `RunnerSet` condition that is `True` while anything is retiring, shown as a `Retiring` column in `kubectl get runnersets`.
   Its reason says whether the drain is progressing, refused the session, or failing on credentials, and its message gives each name, its last counts and its deadline.
 - **Events** when a retirement starts and when it ends.
 - **`actions_gateway_scaleset_retiring`**, a gauge of entries being retired, and **`actions_gateway_scaleset_retired_total`**, a counter by `outcome`: `drained`, `cancelled`, `deadline`, `served_elsewhere`, `not_held`, `delete_failed`, `handed_over`.
@@ -404,12 +410,84 @@ Every reading above is unmeasured there.
 
 ## Two choices wait for the maintainer
 
-Both are proposed here and neither is needed before the third build step.
+Neither is needed before the third build step.
+Everything here was read from the charts and the code, and none of it was built or tried on a cluster.
 
-| Choice | Proposed | If not |
+### Who clears a stuck `RunnerSet`
+
+A deleted `RunnerSet` hangs when the AGC that should remove its finalizer is gone.
+There are three ways to clear one without a person:
+
+- **A.
+  The GMC**, with the grant [described above](#what-the-gmc-is-newly-allowed-to-write).
+- **B.
+  A standalone cleanup controller**, with its own service account holding only that grant.
+- **C.
+  No new writer.** While a gateway is being deleted, its AGC removes the finalizer from every set of that gateway, and the GMC waits for that as it already waits for worker pods.
+
+| What happened | Today | A or B | C |
+|---|---|---|---|
+| The gateway was deleted along with its sets | Can hang | Cleared | Cleared |
+| A set was deleted after its gateway was gone | Hangs | Cleared | Cleared, since its finalizer went with the gateway |
+| The namespace was deleted first | Hangs | Cleared | **By hand** |
+| The AGC cannot start | Hangs | Cleared after the deadline | **By hand** |
+| A set was renamed while its AGC was down | No claim is kept | Name freed after the deadline | Name held until the AGC returns or the gateway is deleted |
+
+C cannot cover a deleted namespace.
+Kubernetes removes the AGC's role and pod at the same time as everything else there, and the GMC cannot make it wait.
+
+**What the grant would add for an attacker who controls the GMC: very little in a tenant namespace, because the GMC can already become the AGC there.** It may create a Deployment that runs as the AGC's service account with an image of its choosing, and bind that account to `agc-tenant-role`, which can already edit every `RunnerSet` in the namespace.
+[05-security.md](../design/05-security.md#gmc-privilege-escalation-blast-radius-and-compensating-controls) already records this.
+
+| | What a compromised GMC could do to a `RunnerSet` |
+|---|---|
+| Today | Anything, in a tenant namespace, by starting a pod as the AGC. The pod and its Deployment are visible |
+| The grant alone | The same, in one API call and with no pod: rename a set, or let it accept fork pull requests |
+| The grant with the admission rule | Remove this finalizer from a set already being deleted, and write the two times. The worst result is a name freed early, or a drain cut short |
+
+The admission rule is what makes the grant narrow, and it is not written yet.
+An install that turns the chart's policies off (`admissionPolicy.enabled=false`) would have the bare grant, in every namespace.
+
+| | Security | Cost to ship |
 |---|---|---|
-| Rest the claim on `status`, against [the API rule](#why-status-given-the-rule-against-it) | Yes | A cluster-scoped claim kind, with its own CRD, grants and cleanup |
-| Give the GMC `patch` on `RunnerSet`s and their status, [narrowed by policy](#what-the-gmc-is-newly-allowed-to-write) | Yes | A deleted set with no AGC stays `Terminating` until cleared by hand, as today, and a set renamed with no AGC holds its old name until an AGC returns |
+| A | A direct write for the most privileged component, held to the last row above | The rule, and two role files |
+| B | The GMC gains nothing. The same rule is still needed, since the new account could otherwise edit every `RunnerSet`. It separates less than it seems to, while the GMC can still become the AGC | A new image to build, sign and describe in an SBOM, a fifth digest for [Q1354](../queue/Q1354.md), chart wiring, and one more pod always running. Running the GMC's image in a second mode avoids the image and the digest, not the pod |
+| C | No new grant | A change to the AGC's and the GMC's gateway teardown |
+
+**On scope:** the GMC already reads every `RunnerSet`, tears down gateways and waits for their pods, so A extends a job it has.
+
+**Proposed: C, and A for the two cases C leaves by hand.** C is worth building whatever is decided about A. With C, the AGC also marks the entries that are retiring before its gateway goes, so that step no longer needs the GMC.
+C alone is a reasonable stop if a deleted namespace can stay a manual step.
+B earns its cost only if the GMC first loses the ability to run as the AGC.
+
+### Where the record of a name lives
+
+This page says *claim*, and that word invites the comparison with a `PersistentVolumeClaim`.
+The resemblance ends there.
+A user writes a `PersistentVolumeClaim` to ask for storage somebody else supplies, so the request and the volume are separate objects with separate lives, and people have to understand how they bind.
+Here nobody asks and nothing is bound: the controllers note which scale-set names they are using.
+Neither option below has a user-facing object called a claim.
+
+| | In `RunnerSet.status` | A separate record object |
+|---|---|---|
+| Who creates and deletes it | The AGC, as part of the set's status | A controller, one record for each name |
+| Does an operator write, bind or edit one | Never | Never. It is closer to a `Lease`, which components keep for themselves |
+| What `kubectl get` shows | `kubectl get runnersets`, with a new `Retiring` column | A second list, one row for each name: the set, the state and the deadline |
+| When the set is deleted | It goes with the set | It can stay until the drain ends, so the set itself need not wait |
+| When the namespace is deleted | It goes too, and the name is freed | A cluster-wide record survives and holds the name |
+| What an operator may have to clean up | Nothing beyond the set | A record left behind by a controller that stopped, which blocks the name until someone deletes it |
+| After a restore from a backup | Lost for a drain in progress, rebuilt for a live name | The same: a restored record names a gateway and a set that no longer exist |
+| What it adds | One status field | A CRD, permission to write it, and cleanup code |
+
+The restore row is reasoned from two facts.
+[Velero drops `status` unless told otherwise](https://velero.io/docs/main/restore-reference/), and [a restored object gets a new UID](../operations/velero-backup-restore.md).
+No restore was tried.
+
+The separate record has one real advantage: a deleted set could go at once while its name stays reserved.
+Its cost is the one the `PersistentVolumeClaim` comparison points at, a second object with its own life, which an operator meets only when it has gone wrong.
+
+**Proposed: status**, against [the API rule](#why-status-given-the-rule-against-it), because it gives an operator nothing new to learn.
+If the record is chosen, it should be controller-owned, never written by an operator, and called something like `ScaleSetRecord` rather than a claim.
 
 ## The build
 
@@ -418,7 +496,7 @@ Each step can merge on its own, and nothing is deleted before the last.
 1. The listener re-creates a scale set that has gone missing.
 2. The probe arm, and its readings recorded here.
 3. The status list, written by the AGC, and the admission claims that read it.
-4. The GMC's finalizer release, start time and deadline, with its two `patch` grants in both role files and the narrowed guard policy.
+4. The gateway teardown that removes finalizers, and, if the grant is approved, the GMC's finalizer release, start time and deadline, with its two `patch` grants in both role files and the narrowed guard policy.
 5. The draining listener, the empty-queue signal, the two spec fields, and the delete.
    `Cancel` can follow separately.
 
@@ -441,6 +519,7 @@ The ones easy to miss:
 - deleting a set does not restart the clock of an entry already retiring
 - a gateway deleted, its set renamed, and the gateway re-created: the AGC leaves the old name alone, claimed by another tenant or not
 - the same with the gateway re-created on another organization, and no rename
+- a set restored from a backup with its status does not resume an old drain
 - a drain in progress resumes when its gateway is deleted and re-applied before the deadline
 - a waiting re-run holds the name, and none is made after the release
 
