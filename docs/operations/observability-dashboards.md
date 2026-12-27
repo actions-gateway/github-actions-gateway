@@ -113,7 +113,7 @@ Panel titles here drop the `Worker`/`Workers` prefix the row header already supp
 | HPA desired vs. current | `kube_horizontalpodautoscaler_status_*_replicas` | Time series |
 | ResourceQuota usage | `kube_resourcequota{type="used"}` filtered by namespace | Bar gauge |
 
-**Row 8 — Reliability Signals**
+**Row 8 — Reliability Signals (Q315)**
 
 | Panel | Query | Visualization |
 |-------|-------|---------------|
