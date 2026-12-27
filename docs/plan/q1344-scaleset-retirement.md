@@ -43,29 +43,55 @@ status:
   scaleSets:
     - name: ci-large                       # the live name
       gitHubURL: https://github.com/acme
+      gatewayUID: 5b1f…                    # the gateway object it was served under
       id: 31
     - name: ci                             # given up, still draining
       gitHubURL: https://github.com/acme
+      gatewayUID: 5b1f…
       id: 29
       retiringSince: "2026-12-27T20:26:00Z"
 ```
 
-The AGC writes `name` and `gitHubURL` **before** it registers a scale set, and `id` as soon as GitHub has returned it, before opening a session.
+The AGC writes `name`, `gitHubURL` and `gatewayUID` **before** it registers a scale set, and `id` as soon as GitHub has returned it, before opening a session.
 The old name is therefore already recorded when an operator edits the label, and stays claimed whether or not an AGC or GMC is running at that moment.
 Recording it in reaction to the rename would leave a gap between the stored edit and the AGC's next write.
 
 An entry is retiring when its name is not the set's first label, or its GitHub scope is not that of the set's gateway.
-The second half covers a set that keeps its label and moves to a gateway on another organization, and a gateway deleted and re-created with another `gitHubURL`.
+The second half covers a set that keeps its label and moves to a gateway on another organization.
 Scopes are compared the way admission compares them (`GitHubScope`), so a different spelling of one URL retires nothing.
-While the gateway is not stored, only the name is compared, and an entry already marked `retiringSince` stays retiring.
 That is derived from the spec on every reconcile, so a restart needs no other state.
-`retiringSince` starts the clock, and keeps an entry retiring while the gateway is not stored.
+`retiringSince` starts the clock.
 On a delete, every entry is retiring.
-An entry that already has `retiringSince` keeps that clock, and the others start at `deletionTimestamp`.
+An entry that already has `retiringSince` keeps that clock, and the others are marked with the `deletionTimestamp`.
+
+### The AGC acts only on a claim held without a break
+
+**The rule: the AGC drains, cancels or deletes a retiring name only if the claim on it has never lapsed or been freed.** Once a name has been free, even briefly, the scale set may be another tenant's, and nothing at GitHub says so.
+
+An entry is *held* in exactly two cases, and admission, the AGC and the GMC all apply the same test:
+
+| Entry | Held while |
+|---|---|
+| No `retiringSince` | The gateway with its `gatewayUID` is still stored |
+| Has `retiringSince` | Its deadline is less than 15 minutes past |
+
+An entry that is not held is no claim at admission, is never marked `retiringSince`, and is removed by the next AGC to see it, which does nothing at GitHub.
+No later change can make it held again:
+
+- **A gateway deleted and re-created** has a new UID, so an entry from before the deletion stays broken even if the set was renamed in between.
+- **A drain in progress when its gateway is deleted** carries on, because the GMC marks every held entry that is already retiring before it lets the gateway go.
+  It can, because it holds a finalizer on the gateway.
+  An entry it missed counts as broken, so a mistake there leaves a scale set behind and deletes nothing.
+- **A live name wanted again** is a new claim.
+  Admission checks it against everyone else's, and the AGC writes a new entry for it.
+- **A lapsed entry** stays lapsed.
+  The webhook refuses to raise `scaleSetDrainTimeout` while the set has one, on a set being deleted too.
+  It compares the timeouts in effect, so removing a `1h` counts as raising it to 24 hours.
+  A release that raises the default has to leave entries already retiring on the old one.
 
 ### What admission does with an entry
 
-`scalesetscope.Of` adds one claim per entry, scoped by the entry's own `gitHubURL`, so a retiring name stays claimed after the gateway is deleted.
+`scalesetscope.Of` adds one claim per held entry, scoped by the entry's own `gitHubURL`, so a retiring name stays claimed after the gateway is deleted.
 The live name does not: it is freed with its gateway, as it is today.
 Four rules differ from a claim in the spec:
 
@@ -73,12 +99,7 @@ Four rules differ from a claim in the spec:
 - **It does not refuse the same gateway.** A set may take a name that another set of its gateway is retiring, or that a set of its gateway being deleted still holds.
   [Handing a name over](#a-name-its-own-gateway-wants-again-stops-retiring) covers what follows.
 - **It does not raise `ScaleSetNameCollision`.** A retiring claim ends without anyone acting on it.
-- **It lapses 15 minutes after its deadline.** Admission then ignores it, so a claim ends even if nothing is running to remove it.
-  **A lapse is final.** The webhook refuses to raise `scaleSetDrainTimeout` while the set holds a lapsed entry, on a set being deleted too.
-  It compares the timeouts in effect, so removing a `1h` counts as raising it to 24 hours.
-  Deleting the set does not restart the clock, and a release that raises the default has to leave entries already retiring on the old one.
-  Otherwise the entry would revive, and a returning AGC could cancel jobs on, or delete, a scale set the next tenant now uses.
-  The refusal ends when an AGC removes the entry.
+- **It lapses 15 minutes after its deadline**, by the test above, so a claim ends even if nothing is running to remove it.
 
 The refusal says the name is being retired and when the deadline falls.
 It withholds a holder in another namespace, as [the existing message does](../../cmd/gmc/internal/webhook/v2/scaleset_scope.go).
@@ -193,7 +214,7 @@ A runner group that does not admit the repository did keep a job from being rout
 `RunnerSet.spec` gains an optional `scaleSetDrainTimeout`, a duration.
 Unset means 24 hours, applied in the controller so that it can change later.
 `"0s"` means do not wait.
-It can be changed while a drain runs, on a set that is already `Terminating` too, until the claim [lapses](#what-admission-does-with-an-entry).
+It can be changed while a drain runs, on a set that is already `Terminating` too, until the claim [lapses](#the-agc-acts-only-on-a-claim-held-without-a-break).
 
 Why 24 hours: GitHub documents [24 hours as the longest a job can stay queued](https://docs.github.com/en/actions/reference/limits) for self-hosted runners, so whatever was queued at the rename should have run or ended.
 **That page does not mention scale sets, and the limit is not measured here for them.** It is also above the 12-hour default of `maxWorkerLifetime`, so a job running at the rename can finish.
@@ -274,7 +295,7 @@ The scale set stays at GitHub in all three cases, so the GMC logs its name and c
 ### A renamed set with no AGC still gives its old name up
 
 A set that was renamed is not being deleted, so none of those cases reach it.
-Its claim [lapses at admission](#what-admission-does-with-an-entry) 15 minutes after the deadline, which needs a start time.
+Its claim [lapses](#the-agc-acts-only-on-a-claim-held-without-a-break) 15 minutes after the deadline, which needs a start time.
 The AGC writes `retiringSince`, and if it has not done so within five minutes of the GMC seeing the entry retire, the GMC writes it.
 The scale set stays at GitHub.
 An AGC that comes back after that removes the entry and deletes nothing, because the name may be another tenant's by then.
@@ -293,7 +314,8 @@ A set stuck in a namespace that has lost its marker still has to be cleared by h
 It kills running jobs today, and the GMC holds the AGC for at most 90 seconds while that happens.
 For a set also being deleted, the AGC tries the scale-set delete once inside that time and releases.
 The GMC's hold has to wait for those finalizers as well as for worker pods.
-A set that is not being deleted keeps its entries, and re-applying the gateway resumes any drain with its clock still running.
+A set that is not being deleted keeps its entries.
+Re-applying the gateway resumes a drain that was already running, with its clock still counting.
 
 ## A name its own gateway wants again stops retiring
 
@@ -326,7 +348,7 @@ The rollback rows belong in the `v2.3.0` upgrade notes: finish or shorten drains
 - **`ScaleSetRetiring`**, a `RunnerSet` condition that is `True` while anything is retiring.
   Its reason says whether the drain is progressing, refused the session, or failing on credentials, and its message gives each name, its last counts and its deadline.
 - **Events** when a retirement starts and when it ends.
-- **`actions_gateway_scaleset_retiring`**, a gauge of entries being retired, and **`actions_gateway_scaleset_retired_total`**, a counter by `outcome`: `drained`, `cancelled`, `deadline`, `served_elsewhere`, `delete_failed`, `handed_over`.
+- **`actions_gateway_scaleset_retiring`**, a gauge of entries being retired, and **`actions_gateway_scaleset_retired_total`**, a counter by `outcome`: `drained`, `cancelled`, `deadline`, `served_elsewhere`, `not_held`, `delete_failed`, `handed_over`.
   The GMC has its own counter for finalizers it released.
 
 An alert on any outcome other than `drained`, `cancelled` or `handed_over` finds the scale sets that still need the operator step.
@@ -392,6 +414,9 @@ The ones easy to miss:
 - a set renamed while no AGC runs gives its old name up after the deadline
 - raising the timeout after a claim has lapsed is refused, and so is removing a shorter one
 - deleting a set does not restart the clock of an entry already retiring
+- a gateway deleted, its set renamed, and the gateway re-created: the AGC leaves the old name alone, claimed by another tenant or not
+- the same with the gateway re-created on another organization, and no rename
+- a drain in progress resumes when its gateway is deleted and re-applied before the deadline
 - a waiting re-run holds the name, and none is made after the release
 
 ### Docs that change with the build
