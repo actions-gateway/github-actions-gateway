@@ -3260,14 +3260,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>**A tenant can bind a gateway to a GitHub org it holds no credentials for and claim scale-set names there, and another tenant who does hold …</td>
 </tr>
 <tr>
-<td><a href="Q1384/">Q1384</a></td>
-<td><a href="../plan/security-audit-2026-11/#share-and-attribution-projection-names-collide-for-ns-a-b-proxy-c-and-ns-a-proxy-b-c">Derive share and attribution projection names injectively</a></td>
-<td><code>security</code> <code>bug</code></td>
-<td>🔲</td>
-<td>M</td>
-<td>**Two pools whose namespace and name join to one string, (<code>a-b</code>, <code>c</code>) and (<code>a</code>, <code>b-c</code>), still derive one projection name, so the second …</td>
-</tr>
-<tr>
 <td><a href="Q1344/">Q1344</a></td>
 <td>Drain, then delete, the scale set a rename or delete leaves behind</td>
 <td><code>2.3-gate</code> <code>security</code> <code>bug</code></td>
@@ -3404,14 +3396,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>A worker's job can read its runner's just-in-time (JIT) config, and what the job can do with it while its own job runs has never been run …</td>
 </tr>
 <tr>
-<td><a href="Q1345/">Q1345</a></td>
-<td><a href="../operations/examples/policies/kyverno/restrict-gag-placement.yaml">Pin a tenant's controllers and workers to separate pools in the samples</a></td>
-<td><code>security</code> <code>docs</code></td>
-<td>🔲</td>
-<td>M</td>
-<td><strong>The placement policy samples co-schedule a tenant's AGC and egress proxy with its workers.</strong> Both <code>kyverno/restrict-gag-placement.yaml</code> …</td>
-</tr>
-<tr>
 <td><a href="Q1396/">Q1396</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/templates/privileged-dind/template.yaml">privileged-dind's memory limit does not bound a job's containers</a></td>
 <td><code>bug</code> <code>security</code></td>
@@ -3450,6 +3434,22 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>S</td>
 <td>Separate from <a href="Q1165/">Q1165</a>: that row's page made no load-blocking off-host request, and this one is a page that does.</td>
+</tr>
+<tr>
+<td><a href="Q1523/">Q1523</a></td>
+<td><a href="../operations/examples/policies/kyverno/enforce-gag-worker-hardening.yaml">Port the Kyverno hardening and exception samples off ClusterPolicy</a></td>
+<td><code>security</code> <code>docs</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><strong>On Kyverno 1.20 the hardening sample cannot be applied and the exception sample exempts nothing.</strong> Kyverno 1.20.0 (2026-11-12) removed …</td>
+</tr>
+<tr>
+<td><a href="Q1524/">Q1524</a></td>
+<td><a href="../operations/examples/policies/gatekeeper/enforce-gag-worker-hardening.yaml">Evaluate the policy samples with Kyverno and Gatekeeper in CI</a></td>
+<td><code>tests</code> <code>security</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>**Nothing in the repo runs the policy samples in the engine they are written for, so a sample the engine refuses or ignores would ship …</td>
 </tr>
 <tr>
 <td><a href="Q401/">Q401</a></td>
@@ -5114,6 +5114,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>💤</td>
 <td>S</td>
 <td><strong>Demand:</strong> a user asks for CVE identifiers on this project's security advisories: an operator, a scanner vendor or a downstream packager …</td>
+</tr>
+<tr>
+<td><a href="Q1522/">Q1522</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/api/proxyprojection/proxyprojection.go">Stop writing the hyphen-joined projection names</a></td>
+<td><code>debt</code></td>
+<td>💤</td>
+<td>S</td>
+<td><strong>Event:</strong> the release after the first one to carry Q1384 (planned as <code>v2.3.0</code>) opens for work, so an AGC one release behind the GMC reads …</td>
 </tr>
 </tbody>
 </table>

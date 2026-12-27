@@ -5060,8 +5060,7 @@ In direct-egress mode, with no proxy, the worker's own node picks the IP instead
 The cache and registry mirrors you install from <code>deploy/</code> also carry their own anti-affinity term against workers (<a href="#fallback-for-a-shared-pool-anti-affinity-and-priority">below</a>).</p>
 <p>A tenant can set <code>spec.scheduling</code> on its own <code>ActionsGateway</code> and <code>EgressProxy</code> (<a href="#pinning-a-tenants-proxy-pool-to-its-egress-ip-specscheduling">why it is tenant-settable</a>), so a tenant can move its own AGC onto the worker pool or off the system pool.
 If tenants author those objects, enforce the placement at admission rather than trusting it.
-The <a href="../admission-policies/#governing-where-gag-pods-schedule">placement policy samples</a> pin <em>every</em> pod in a tenant namespace to one pool, which puts the tenant's AGC and proxy on the same nodes as its workers.
-Do not use them as written with separate pools; splitting them into per-component pins is <a href="../../queue/Q1345/">Q1345</a>.</p>
+The <a href="../admission-policies/#governing-where-gag-pods-schedule">placement policy samples</a> do that: they pin each kind of pod to its own pool and, once their reporting-only rule is enforced, deny the worker toleration on any pod that is not a worker.</p>
 <p>This matters most for the <code>privileged-dind</code> template, where an escape lands directly on the host (<a href="../runner-template-library/">choosing a template</a>).
 Kata narrows the risk without removing it, because a guest-to-host escape lands on the same node.</p>
 <h3 id="the-exception-node-layer-image-clients">The exception: node-layer image clients<a class="headerlink" href="#the-exception-node-layer-image-clients" title="Permanent link">&para;</a></h3>
@@ -5655,19 +5654,25 @@ Omitting it means the referrer's own namespace, which is what every pre-existing
 <p><strong>A shared proxy is a shared egress identity.</strong> Every namespace using the pool leaves GitHub from the same addresses, so per-tenant egress attribution no longer holds between them.
 Share a proxy between tenants you are willing to treat as one for attribution purposes; give mutually-distrusting tenants their own pools.
 The same limit reaches the <a href="#per-connection-egress-audit">per-connection egress audit</a> record, which carries the pool's namespace rather than the consumer's: a CONNECT names no namespace, so on a shared pool the record says which destination was reached but not by whom.</p>
-<p><strong>Only the public certificate crosses the boundary.</strong> The GMC copies the proxy's certificate into each granted namespace as a ConfigMap named <code>proxy-share-&lt;provider-namespace&gt;-&lt;proxy-name&gt;</code>.
+<p><strong>Only the public certificate crosses the boundary.</strong> The GMC copies the proxy's certificate into each granted namespace as a ConfigMap named <code>proxy-share.&lt;provider-namespace&gt;.&lt;proxy-name&gt;</code>.
 The private key stays in the provider namespace.
 That ConfigMap is GMC-owned: do not edit or delete it, and do not create one by hand expecting it to grant access, since the GMC reconciles it back.
 Deleting the <code>EgressProxy</code> deletes it from every consumer namespace, as withdrawing the grant does; if the GMC was down at the time, it does this on its next start.</p>
-<p><strong>Two pools can derive one name.</strong> The name joins the namespace and the proxy name with <code>-</code>, so <code>team-a-b</code>/<code>c</code> and <code>team-a</code>/<code>b-c</code> both project <code>proxy-share-team-a-b-c</code>, and a consumer granted by both can hold only one of them.
-The pool that wrote it first keeps it; the other skips that consumer and records a <code>ProjectionNameCollision</code> Warning Event on its <code>EgressProxy</code>, and the consumer's reference to it fails closed with <code>ProxyShareNotGranted</code>: a <code>RunnerSet</code>'s message names the pool that holds the name, and a gateway's <code>defaultProxyRef</code> keeps reporting that the certificate "has not yet been projected here".</p>
+<p><strong>Each share is written twice for now.</strong> The same facts are also written as <code>proxy-share-&lt;provider-namespace&gt;-&lt;proxy-name&gt;</code>, the only name an AGC or GMC of <code>v2.2</code> and earlier reads.
+Failure attribution's ConfigMap and Secret get a second, hyphenated copy the same way.
+The GMC keeps both current and withdraws both together, so treat them as one grant.
+An AGC follows the hyphenated copy while it is the referenced pool's, and the dotted one otherwise.
+Deleting the hyphenated copy fails the reference closed until the GMC writes it back.</p>
+<p><strong>Two pools can share a hyphenated name, never a dotted one.</strong> Pools <code>c</code> in <code>team-a-b</code> and <code>b-c</code> in <code>team-a</code> both derive <code>proxy-share-team-a-b-c</code>.
+The pool that wrote it first keeps it, and the other is written under its dotted name alone, <code>proxy-share.team-a.b-c</code>.
+A consumer granted by both resolves both.
+The exception is an AGC still on <code>v2.2</code> or earlier beside a newer GMC, as when you pin its image: its reference to the second pool stays <code>ProxyShareNotGranted</code> until it is upgraded.</p>
 <p>Each controller that reads a projection checks the <code>proxy-namespace</code> and <code>proxy-name</code> keys inside it, so neither consumer is ever wired to the wrong pool.
-The GMC defers only to a pool that could have written the projection, one that derives the same name and grants this namespace; it restores a projection whose labels a tenant changed to name any other pool, so the labels neither stop the restore nor reveal which pools exist elsewhere.</p>
-<p>Rename one of the two proxies to clear it.</p>
+The GMC leaves a hyphenated name only to a pool that could have written it, one that derives the same name and grants this namespace; it restores a projection whose labels a tenant changed to name any other pool, so the labels neither stop the restore nor reveal which pools exist elsewhere.</p>
 <h3 id="verifying-a-grant-took-effect">Verifying a grant took effect<a class="headerlink" href="#verifying-a-grant-took-effect" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>configmap<span class="w"> </span>-n<span class="w"> </span>team-a<span class="w"> </span>-l<span class="w"> </span>actions-gateway/proxy-share<span class="o">=</span><span class="nb">true</span>
 </code></pre></div>
-<p>One entry per proxy <code>team-a</code> is entitled to.
+<p>Two entries per proxy <code>team-a</code> is entitled to, one dotted and one hyphenated, or only the dotted one where another pool holds the hyphenated name.
 If it is missing, the grant has not been accepted; check the consumer's condition:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>actionsgateway<span class="w"> </span>-n<span class="w"> </span>team-a<span class="w"> </span>gateway<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.status.conditions}'</span>
 </code></pre></div>
@@ -5687,7 +5692,7 @@ Two separate entries would mean "any pod in that namespace, or any workload pod 
 If you ever see that shape, treat it as a defect and report it.</p>
 <h3 id="revoking">Revoking<a class="headerlink" href="#revoking" title="Permanent link">&para;</a></h3>
 <p>Remove the namespace from <code>allowedNamespaces</code>.
-The GMC deletes the projected ConfigMap and drops the ingress peer, and the consumer's references go <code>ProxyShareNotGranted</code>.</p>
+The GMC deletes the projected ConfigMap under both its names and drops the ingress peer, and the consumer's references go <code>ProxyShareNotGranted</code>.</p>
 <p><strong>Enforcement is immediate; one of the three status signals is bounded rather than instant.</strong> The GMC watches the <code>EgressProxy</code>, so the projection and the provider's ingress peer both go on the reconcile that follows your edit.
 From that moment no new connection from the consumer's workers is admitted, whatever their CRs still say.
 An <code>ActionsGateway</code>'s <code>defaultProxyRef</code> reports <code>Degraded</code>/<code>ProxyShareNotGranted</code> on the same reconcile, because the GMC owns that resolution.

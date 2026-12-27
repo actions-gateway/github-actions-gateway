@@ -2802,6 +2802,11 @@ Full context, the compatibility matrix, and apply instructions are in <a href=".
 <td>Exempt GAG pods from strict cluster rules they cannot satisfy.</td>
 </tr>
 <tr>
+<td><a href="kyverno/restrict-gag-placement.yaml"><code>kyverno/restrict-gag-placement.yaml</code></a></td>
+<td>Kyverno</td>
+<td>Pin controllers, proxies, and workers to separate node pools.</td>
+</tr>
+<tr>
 <td><a href="gatekeeper/enforce-gag-worker-hardening.yaml"><code>gatekeeper/enforce-gag-worker-hardening.yaml</code></a></td>
 <td>Gatekeeper</td>
 <td><code>ConstraintTemplate</code> + <code>Constraint</code> enforcing GAG's posture.</td>
@@ -2810,6 +2815,11 @@ Full context, the compatibility matrix, and apply instructions are in <a href=".
 <td><a href="gatekeeper/exclude-gag-namespaces.yaml"><code>gatekeeper/exclude-gag-namespaces.yaml</code></a></td>
 <td>Gatekeeper</td>
 <td>Exclude GAG namespaces from strict cluster <code>Constraint</code>s.</td>
+</tr>
+<tr>
+<td><a href="gatekeeper/restrict-gag-placement.yaml"><code>gatekeeper/restrict-gag-placement.yaml</code></a></td>
+<td>Gatekeeper</td>
+<td>The same pins, as <code>Assign</code> mutations, plus the same toleration rule.</td>
 </tr>
 </tbody>
 </table>

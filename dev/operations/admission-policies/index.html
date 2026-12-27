@@ -2717,10 +2717,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#pin-by-mutation-not-by-an-allowlist" class="md-nav__link">
+  <a href="#three-pins-one-per-kind-of-pod" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Pin by mutation, not by an allowlist
+        Three pins, one per kind of pod
       
     </span>
   </a>
@@ -2728,10 +2728,32 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#the-taint-bypass--and-why-validation-alone-is-not-enough" class="md-nav__link">
+  <a href="#which-node-decides-the-egress-ip" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The taint bypass — and why validation alone is not enough
+        Which node decides the egress IP
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#apply-the-placement-samples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Apply the placement samples
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-toleration-rule-is-the-second-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The toleration rule is the second layer
       
     </span>
   </a>
@@ -3047,10 +3069,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#pin-by-mutation-not-by-an-allowlist" class="md-nav__link">
+  <a href="#three-pins-one-per-kind-of-pod" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Pin by mutation, not by an allowlist
+        Three pins, one per kind of pod
       
     </span>
   </a>
@@ -3058,10 +3080,32 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#the-taint-bypass--and-why-validation-alone-is-not-enough" class="md-nav__link">
+  <a href="#which-node-decides-the-egress-ip" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The taint bypass — and why validation alone is not enough
+        Which node decides the egress IP
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#apply-the-placement-samples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Apply the placement samples
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-toleration-rule-is-the-second-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The toleration rule is the second layer
       
     </span>
   </a>
@@ -3364,12 +3408,12 @@ Two complementary kinds, for both engines:</p>
 <tr>
 <td><a href="../examples/policies/kyverno/restrict-gag-placement.yaml"><code>kyverno/restrict-gag-placement.yaml</code></a></td>
 <td>Kyverno</td>
-<td><strong>Govern placement</strong>: pin each tenant namespace's pods to that tenant's node pool, and forbid keyless <code>Exists</code> tolerations. See <a href="#governing-where-gag-pods-schedule">Governing where GAG pods schedule</a> below.</td>
+<td><strong>Govern placement</strong>: pin controllers, proxies, and workers to separate node pools, and keep every pod but a worker off the worker pool. See <a href="#governing-where-gag-pods-schedule">Governing where GAG pods schedule</a> below.</td>
 </tr>
 <tr>
 <td><a href="../examples/policies/gatekeeper/restrict-gag-placement.yaml"><code>gatekeeper/restrict-gag-placement.yaml</code></a></td>
 <td>Gatekeeper</td>
-<td>Same <strong>placement</strong> intent, as an <code>Assign</code> mutation plus a <code>ConstraintTemplate</code> + <code>Constraint</code>.</td>
+<td>Same <strong>placement</strong> intent, as <code>Assign</code> mutations plus a <code>ConstraintTemplate</code> + <code>Constraint</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -3378,6 +3422,10 @@ Two complementary kinds, for both engines:</p>
 <li>The <strong>tenant-namespace marker</strong> <code>actions-gateway.com/tenant: managed</code>, which the GMC requires on every namespace it provisions into (worker, proxy, and AGC pods all live in marked namespaces).</li>
 <li>The <strong>GMC install namespace</strong>, where only the GMC manager pod runs.</li>
 </ul>
+<blockquote>
+<p><strong>Kyverno 1.20 and later run only the placement sample.</strong> The other two Kyverno files use <code>ClusterPolicy</code> and <code>PolicyException</code> from <code>kyverno.io</code>, which <a href="https://kyverno.io/blog/2026/11/12/announcing-kyverno-release-1.20/">Kyverno 1.20 removed</a>: it refuses to create them, and stops enforcing any that already exist.
+Porting them is <a href="../../queue/Q1523/">Q1523</a>.</p>
+</blockquote>
 <h3 id="apply-the-enforce-policies">Apply the enforce policies<a class="headerlink" href="#apply-the-enforce-policies" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Kyverno (cluster-scoped ClusterPolicy)</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>docs/operations/examples/policies/kyverno/enforce-gag-worker-hardening.yaml
@@ -3426,42 +3474,152 @@ Two complementary kinds, for both engines:</p>
 <p>Each carries the standard <code>nodeSelector</code>, <code>tolerations</code>, and <code>affinity</code>.
 <strong>This is deliberate and not admin-gated.</strong> Distinct per-tenant egress IPs exist so tenants do not share a rate limit or a block radius; a tenant electing where its own traffic leaves the cluster is the intended use, and worker placement has always been able to do it.</p>
 <p>It follows that <strong>per-tenant egress-IP <em>attribution</em> is a property of your cluster configuration, not something GAG enforces on its own.</strong> If a downstream firewall allowlist or an audit trail attributes traffic by source IP, and CR authors in tenant namespaces are not fully trusted, constrain placement here — at the pod admission layer, where it also covers any pod a tenant can create directly.</p>
-<h3 id="pin-by-mutation-not-by-an-allowlist">Pin by mutation, not by an allowlist<a class="headerlink" href="#pin-by-mutation-not-by-an-allowlist" title="Permanent link">&para;</a></h3>
-<p>The instinct is to validate an allowlist of permitted <code>nodeSelector</code> values.
-<strong>That is not sound.</strong> <code>affinity.nodeAffinity</code> is a small query language supporting <code>NotIn</code> and <code>DoesNotExist</code>, so "any pool except my own" is expressible, and no key=value allowlist rejects it in general.</p>
-<p>Stamping the <code>nodeSelector</code> by <strong>mutation</strong> <em>is</em> sound, because Kubernetes ANDs <code>nodeSelector</code> with <code>nodeAffinity</code> — affinity can only narrow the candidate nodes, never widen them.
-Once admission pins the pod to a pool, no affinity expression moves it off.
-The worst a hostile author achieves is an unschedulable pod (<code>Pending</code>), never another tenant's egress IP.</p>
-<p>Label each tenant namespace with the pool it owns, then apply the policy:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>kubectl<span class="w"> </span>label<span class="w"> </span>namespace<span class="w"> </span>tenant-a<span class="w"> </span>actions-gateway.com/node-pool<span class="o">=</span>pool-tenant-a
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="c1"># Kyverno — reads the label, pins every pod in that namespace</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>docs/operations/examples/policies/kyverno/restrict-gag-placement.yaml
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="c1"># Gatekeeper — one Assign per tenant namespace, plus the toleration Constraint</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>docs/operations/examples/policies/gatekeeper/restrict-gag-placement.yaml
+<h3 id="three-pins-one-per-kind-of-pod">Three pins, one per kind of pod<a class="headerlink" href="#three-pins-one-per-kind-of-pod" title="Permanent link">&para;</a></h3>
+<p>The samples pin a tenant's pods to three node pools, the same three the <a href="../security-operations/#recommended-separate-pools-for-the-control-plane-egress-and-workers">recommended topology</a> uses.
+A worker that escapes its container can read the credentials of every pod on its node, and the AGC's include the tenant's GitHub App private key, so the two must not share a pool.</p>
+<table>
+<thead>
+<tr>
+<th>Pod</th>
+<th>Recognized by <code>app.kubernetes.io/component</code></th>
+<th>Pool</th>
+<th>Namespace label (Kyverno)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AGC</td>
+<td><code>controller</code></td>
+<td>System</td>
+<td><code>actions-gateway.com/controller-node-pool</code></td>
+</tr>
+<tr>
+<td>Egress proxy</td>
+<td><code>proxy</code></td>
+<td>The tenant's egress pool, whose NAT or subnet owns its public IP</td>
+<td><code>actions-gateway.com/egress-node-pool</code></td>
+</tr>
+<tr>
+<td>Worker</td>
+<td><code>runner</code>, and any pod whose label is neither of the above</td>
+<td>Worker</td>
+<td><code>actions-gateway.com/worker-node-pool</code></td>
+</tr>
+</tbody>
+</table>
+<p>The last row is a catch-all, so a pod a tenant creates with no label goes to the worker pool.
+Do not key a policy on <code>actions-gateway/component: workload</code> alone, because the AGC pod carries that label too.</p>
+<p><strong>Pin by mutation, because an allowlist does not hold.</strong> <code>affinity.nodeAffinity</code> supports <code>NotIn</code> and <code>DoesNotExist</code>, so "any pool except my own" is expressible, and no key=value allowlist rejects it in general.
+Kubernetes ANDs <code>nodeSelector</code> with <code>nodeAffinity</code>, so affinity can only narrow a stamped <code>nodeSelector</code>, never widen it.
+The worst a hostile author achieves is an unschedulable pod (<code>Pending</code>), never another tenant's egress IP.
+The pin also holds against a pod that sets <code>nodeName</code> to bypass the scheduler, because kubelet's <code>PodMatchNodeSelector</code> admission re-checks <code>nodeSelector</code> against the node it landed on.</p>
+<h3 id="which-node-decides-the-egress-ip">Which node decides the egress IP<a class="headerlink" href="#which-node-decides-the-egress-ip" title="Permanent link">&para;</a></h3>
+<p>It depends on whether the traffic goes through a proxy:</p>
+<table>
+<thead>
+<tr>
+<th>Traffic to GitHub</th>
+<th>Goes through a proxy when</th>
+<th>Otherwise it leaves by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A worker's</td>
+<td>Its <code>RunnerSet</code> sets <code>proxyRef</code>, or its gateway sets <code>defaultProxyRef</code></td>
+<td>The worker's node</td>
+</tr>
+<tr>
+<td>The AGC's</td>
+<td>Its gateway sets <code>defaultProxyRef</code>; a <code>RunnerSet</code>'s own <code>proxyRef</code> does not count</td>
+<td>The AGC's node</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>With a proxy</strong>, the egress pool alone decides the tenant's IP, so tenants can share one worker pool.</li>
+<li><strong>With direct egress for workers</strong>, give the tenant its own worker pool, with its own NAT or subnet, and name that pool as its worker pool.
+  Never name the system pool or an egress pool there.</li>
+<li><strong>With no <code>defaultProxyRef</code></strong>, the AGC's own GitHub calls leave by the system pool's IP, which every such tenant shares.
+  Add that IP to the GitHub organization's IP allow list if it has one.
+  To attribute those calls to the tenant, set <code>defaultProxyRef</code>; do not move the AGC to the tenant's worker pool.</li>
+</ul>
+<p>A tenant that can edit its gateway and runner sets can remove those references and switch itself to direct egress.
+Its jobs then leave by the worker pool's IP, and the objects report <a href="../tenant-onboarding/#proxy-less-onboarding-direct-egress"><code>EgressUnattributed</code></a>.</p>
+<h3 id="apply-the-placement-samples">Apply the placement samples<a class="headerlink" href="#apply-the-placement-samples" title="Permanent link">&para;</a></h3>
+<p>Both files name GKE's pool label, a <code>dedicated=gag-workers</code> taint on the worker pool, and example pool names.
+Edit those first; the header of each file lists them.</p>
+<p><strong>The Kyverno sample needs Kyverno 1.18 or later, and the Gatekeeper one 3.23 or later.</strong> Kyverno 1.17 accepts the sample and then pins nothing: every pod is admitted where its author put it, with no error to whoever created it (read from the 1.17.2 source).
+Upgrade Kyverno before you start, to 1.18 or 1.19 if you still run an earlier copy of the sample, because the 1.20 Helm chart refuses to install while one exists.</p>
+<ol>
+<li>
+<p><strong>Give every worker template the worker pool's toleration</strong> (<a href="../security-operations/#recommended-separate-pools-for-the-control-plane-egress-and-workers">example</a>).
+   The samples do not add it, so a worker without it stays <code>Pending</code>.</p>
+</li>
+<li>
+<p><strong>Kyverno only: label each tenant namespace.</strong> Set all three labels, because a pod whose label is missing is left where its author put it.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>kubectl<span class="w"> </span>label<span class="w"> </span>namespace<span class="w"> </span>tenant-a<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>actions-gateway.com/controller-node-pool<span class="o">=</span>gag-system<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>actions-gateway.com/egress-node-pool<span class="o">=</span>pool-tenant-a<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span>actions-gateway.com/worker-node-pool<span class="o">=</span>gag-workers
 </code></pre></div>
-<p>Namespaces without the label are left untouched, so the Kyverno policy is safe to apply before you have labelled anything.</p>
-<blockquote>
-<p><strong>These samples put a tenant's AGC and proxy on the same nodes as its workers.</strong> They pin every pod in the namespace to one pool, so a worker that escapes its container reaches the AGC's GitHub App key on the same node.
-On a cluster that keeps GAG's control plane off worker nodes (<a href="../security-operations/#keep-gags-control-plane-off-worker-nodes">why, and how</a>), do not apply them as written.</p>
-</blockquote>
-<h3 id="the-taint-bypass--and-why-validation-alone-is-not-enough">The taint bypass — and why validation alone is not enough<a class="headerlink" href="#the-taint-bypass--and-why-validation-alone-is-not-enough" title="Permanent link">&para;</a></h3>
-<p>A toleration with <code>operator: Exists</code> and <strong>no <code>key</code></strong> tolerates <em>every</em> taint in the cluster, including the taints that reserve a node pool for one tenant.
-No GAG-emitted pod needs one, so both samples deny it.</p>
-<p><strong>But do not mistake that rule for a control.</strong> It blocks only the <em>blanket</em> case.
-A pod that names the target pool's taint explicitly —</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">tolerations</span><span class="p">:</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="nv">dedicated</span><span class="p p-Indicator">,</span><span class="nt"> operator</span><span class="p">:</span><span class="w"> </span><span class="nv">Equal</span><span class="p p-Indicator">,</span><span class="nt"> value</span><span class="p">:</span><span class="w"> </span><span class="nv">pool-tenant-b</span><span class="p p-Indicator">,</span><span class="nt"> effect</span><span class="p">:</span><span class="w"> </span><span class="nv">NoSchedule</span><span class="p p-Indicator">}</span>
+</li>
+<li>
+<p><strong>Remove an earlier copy of the sample.</strong> It pinned every pod to one pool, and both versions would write the same <code>nodeSelector</code> key.
+   Skip this if you never applied one.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># Kyverno</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>clusterpolicy<span class="w"> </span>gag-pin-pods-to-tenant-node-pool<span class="w"> </span>gag-no-blanket-tolerations
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="c1"># Gatekeeper: one Assign per tenant, so repeat the first line for each</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>assign<span class="w"> </span>gag-pin-tenant-a-node-pool
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>constrainttemplate<span class="w"> </span>gagnoblankettolerations
 </code></pre></div>
-<p>— walks straight past it, and taint keys are conventional and readable (<code>kubectl get nodes -o jsonpath='{.items[*].spec.taints}'</code>).
-Denying keyless <code>Exists</code> raises the floor; it does not close the door.</p>
-<p><strong>The mutating pin is the only sound control of the two.</strong> It holds even against a pod that sets <code>nodeName</code> directly to bypass the scheduler, because kubelet's <code>PodMatchNodeSelector</code> admission re-checks <code>nodeSelector</code> and required <code>nodeAffinity</code> against the node it actually landed on.
-If you take one thing from this section, apply the mutation; treat the toleration rule as a cheap extra, not a substitute.</p>
+</li>
+<li>
+<p><strong>Apply the sample for your engine.</strong> If Gatekeeper reports <code>no matches for kind "GAGRestrictTolerations"</code>, apply it again once its template is ready.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># Kyverno 1.18 or later</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>docs/operations/examples/policies/kyverno/restrict-gag-placement.yaml
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="c1"># Gatekeeper 3.23 or later</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>docs/operations/examples/policies/gatekeeper/restrict-gag-placement.yaml
+</code></pre></div>
+</li>
+<li>
+<p><strong>Restart the AGC and the proxies</strong>, because the pins act only when a pod is created.
+   Workers move as their jobs finish.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kubectl<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>deployment<span class="w"> </span>-n<span class="w"> </span>tenant-a<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/part-of<span class="o">=</span>actions-gateway
+</code></pre></div>
+</li>
+<li>
+<p><strong>Check the pins.</strong> Every pod should show the pool from the table above.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>tenant-a<span class="w"> </span>-o<span class="w"> </span>custom-columns<span class="o">=</span><span class="s1">'NAME:.metadata.name,COMPONENT:.metadata.labels.app\.kubernetes\.io/component,SELECTOR:.spec.nodeSelector'</span>
+</code></pre></div>
+</li>
+<li>
+<p><strong>Turn on the toleration rule.</strong> It ships reporting only: once its reports are clean, change <code>Audit</code> to <code>Deny</code> (Kyverno) or <code>dryrun</code> to <code>deny</code> (Gatekeeper).</p>
+</li>
+</ol>
+<p>The two engines fail in opposite directions.
+The Kyverno sample sets <code>failurePolicy: Fail</code>, so while Kyverno is down no pod starts in a tenant namespace.
+Gatekeeper's mutating webhook ships with <code>failurePolicy: Ignore</code> (read from its 3.24.0 manifest), so a pod created while it is down is not pinned.</p>
+<p><strong>How far these are tested.</strong> The project's CI runs the Kyverno sample's expressions in a Kubernetes API server, as the <code>MutatingAdmissionPolicy</code> and <code>ValidatingAdmissionPolicy</code> those types extend, against the AGC and proxy pods the GMC builds.
+It checks the Gatekeeper pins' label selectors against the same pods.
+Neither engine itself has been run, and the Gatekeeper toleration rule has not been evaluated, so try both on a non-production cluster first.</p>
+<h3 id="the-toleration-rule-is-the-second-layer">The toleration rule is the second layer<a class="headerlink" href="#the-toleration-rule-is-the-second-layer" title="Permanent link">&para;</a></h3>
+<p>The samples also deny two tolerations in a tenant namespace:</p>
+<ul>
+<li><strong>On any pod, <code>operator: Exists</code> with no <code>key</code>.</strong> It tolerates every taint in the cluster, and no pod GAG builds needs one.</li>
+<li><strong>On any pod that is not a worker, one that matches the worker pool's taint.</strong> A worker carries both <code>actions-gateway/component: workload</code> and <code>app.kubernetes.io/component: runner</code>.</li>
+</ul>
+<p>With those denied, the worker pool's taint keeps the AGC and proxy out even where a pin is missing, for example in a namespace nobody labelled.
+Unlike the <code>nodeSelector</code> allowlist, this check is sound: a toleration matches a taint by its key, operator, value and effect, so the forms that match one taint are a short, complete list.</p>
+<p>It does not protect any other pool.
+A pod that names another tenant's taint passes it, and taint keys are readable from <code>kubectl get nodes</code>, so the pins are what keep a pod off another tenant's egress pool.</p>
 <blockquote>
-<p><strong>Not a substitute for tenant RBAC.</strong> These policies act on <strong>pods</strong>, so they cover worker, proxy, AGC, <em>and</em> any pod a tenant creates directly.
-That breadth is the point: GAG's NetworkPolicies select GAG-labelled pods, so an unlabelled pod a tenant creates in its own namespace is selected by no policy and egresses unrestricted.
-If tenants hold <code>pods: create</code> in their namespaces, placement is the least of what a policy engine needs to constrain.
+<p><strong>Not a substitute for tenant RBAC.</strong> A policy can only read the labels a pod arrives with.
+A tenant that can create pods or Deployments in its namespace can label one <code>app.kubernetes.io/component: controller</code>, and the pin then sends it to the system pool, beside the GMC and every tenant's AGC.
+Do not grant tenants that: they need to write only GAG's own objects.
+GAG's NetworkPolicies select GAG-labelled pods as well, so an unlabelled pod a tenant creates is selected by none of them and egresses unrestricted.
 See <a href="../../design/05-security/#52-agc--proxy-level-threats-namespace-scoped">security design §5.2</a>.</p>
 </blockquote>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>

@@ -4465,6 +4465,14 @@ Revoking a grant deletes it.
 Deleting the pool deletes it too, along with any attribution projection, whose client key the GMC blanks: a projection carries no owner reference, since one cannot cross namespaces, so the reconcile of a pool that is gone withdraws them by label.
 A pool deleted while the GMC is down is found from those labels when the GMC next starts, which keeps <a href="#h8-ownership-gc-and-deletion">§H.8</a>'s no-finalizer rule.
 That is one mechanism doing two jobs rather than a second mechanism invented for the purpose.</p>
+<p><strong>The projection's name separates its parts with <code>.</code>, because a namespace cannot contain one</strong> (Q1384).
+<code>proxy-share.&lt;namespace&gt;.&lt;name&gt;</code> is therefore different for every pool, where the <code>-</code>-joined name it replaces is the same for (<code>a-b</code>, <code>c</code>) and (<code>a</code>, <code>b-c</code>).
+A hash suffix would also separate them, but an operator could not derive the name to look it up, and a hashed name of one pool can still equal the <code>-</code>-joined name of another while both are written.
+The name is only ever an object name, so the 63-character label limit does not apply.</p>
+<p><strong>The rename spans a release boundary, so both names are written until every supported AGC reads the new one.</strong> <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/api/proxyprojection/proxyprojection.go"><code>api/proxyprojection</code></a> holds the one lookup the GMC and the AGC share.
+It takes the old name first, because a GMC of <code>v2.2</code> refreshes only that one and the other can be stale beside it.
+A projection written under both names says so in its data, and is void once the old one is gone: a rolled-back GMC revokes a grant by deleting the only name it knows, and that must still revoke it for a newer AGC.
+Dropping the old name is <a href="../../queue/Q1522/">Q1522</a>.</p>
 <p>The GMC's egress rules toward a remote proxy also skip any reference the provider has not consented to.
 That filter is defense in depth, since the provider's ingress policy is what admits the traffic: an egress rule for an unconsented reference would open nothing, but would misreport intent in a policy an operator reads.</p>
 <p>A gateway's <code>defaultProxyRef</code> is resolved by the GMC, which can read the remote <code>EgressProxy</code>, but the AGC pod it provisions still takes its proxy CA from the projection (Q1209).

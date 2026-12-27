@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1384/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1523/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Derive share and attribution projection names injectively - GitHub Actions Gateway</title>
+        <title>Port the Kyverno hardening and exception samples off ClusterPolicy - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#derive-share-and-attribution-projection-names-injectively" class="md-skip">
+        <a href="#port-the-kyverno-hardening-and-exception-samples-off-clusterpolicy" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Derive share and attribution projection names injectively
+              Port the Kyverno hardening and exception samples off ClusterPolicy
             
           </span>
         </div>
@@ -2779,15 +2779,15 @@
   
 
 
-<h1 id="derive-share-and-attribution-projection-names-injectively">Derive share and attribution projection names injectively<a class="headerlink" href="#derive-share-and-attribution-projection-names-injectively" title="Permanent link">&para;</a></h1>
-<p><strong>Two pools whose namespace and name join to one string, (<code>a-b</code>, <code>c</code>) and (<code>a</code>, <code>b-c</code>), still derive one projection name, so the second pool's consumer in a shared namespace gets no projection at all.</strong> Q1323 made that collision fail closed: the GMC leaves the first pool's projection in place and records <code>ProjectionNameCollision</code>, and every reader checks the <code>proxy-namespace</code> and <code>proxy-name</code> keys, so no reference is wired to the wrong pool.
-What it did not take is the November audit's primary fix (<a href="../../plan/security-audit-2026-11/#share-and-attribution-projection-names-collide-for-ns-a-b-proxy-c-and-ns-a-proxy-b-c">finding</a>): make the derived name injective, so the two pools never contend for one object and both references work.</p>
-<p>The derivations are <code>proxyShareConfigMapName</code> and <code>proxyAttributionName</code> in <code>cmd/gmc/internal/controller/</code>, and the AGC derives the same names from prefixes in <code>cmd/agc/internal/controller/runnerset_target.go</code> and <code>cmd/agc/internal/proxyattribution/poller.go</code>.
-The audit suggests a short hash of <code>namespace + "/" + name</code>, since <code>/</code> cannot appear in either field.</p>
-<p>The cost is the rename, which is why it was left out of Q1323.
-Every existing projection changes name, the GMC has to delete the old-named object in each namespace it keeps, and a GMC writing new names beside an AGC still reading old ones would leave every cross-namespace reference unresolved until the AGC rolls, so the AGC has to read both names for a release before the GMC stops writing the old one.
-Read from source, not measured.</p>
-<p><strong>Done when</strong> (<code>a-b</code>, <code>c</code>) and (<code>a</code>, <code>b-c</code>) derive distinct names at every site, pinned by a table case in <code>egressproxy_sharing_test.go</code>, an upgrade from the old names keeps every cross-namespace reference resolved throughout, and <code>docs/operations/security-operations.md</code> names the new form.</p>
+<h1 id="port-the-kyverno-hardening-and-exception-samples-off-clusterpolicy">Port the Kyverno hardening and exception samples off ClusterPolicy<a class="headerlink" href="#port-the-kyverno-hardening-and-exception-samples-off-clusterpolicy" title="Permanent link">&para;</a></h1>
+<p><strong>On Kyverno 1.20 the hardening sample cannot be applied and the exception sample exempts nothing.</strong> Kyverno 1.20.0 (2026-11-12) removed the engine behind <code>kyverno.io</code> <code>ClusterPolicy</code> and <code>PolicyException</code>: it refuses to create either kind, and one that already exists stops enforcing.
+Read on 2026-12-26 from the <a href="https://kyverno.io/blog/2026/11/12/announcing-kyverno-release-1.20/">1.20 announcement</a> and the <code>v1.20.0</code> tree, where <code>api/kyverno/v1</code> and the rule handlers are gone; not run against a live Kyverno.
+An operator who upgrades past 1.19 loses GAG's hardening policy, though the Helm chart blocks the upgrade while legacy objects remain.</p>
+<p>Two files still use the old kinds: <code>kyverno/enforce-gag-worker-hardening.yaml</code> and <code>kyverno/policyexception-gag.yaml</code>.
+The replacements are <code>policies.kyverno.io/v1</code> <code>ValidatingPolicy</code> and that group's <code>PolicyException</code>; <code>kyverno/restrict-gag-placement.yaml</code> is already ported and is the shape to copy, including <code>matchPolicy: Exact</code>, without which another policy's namespace selector can switch it off on Kyverno 1.18.
+It needs Kyverno 1.18 or later, because 1.17 gives a <code>MutatingPolicy</code>'s variables no <code>namespaceObject</code>; check whether the hardening policy needs the same floor.
+<code>TestPlacementSamples</code> in the GMC integration suite runs that file's CEL in the test API server, and its helper takes a <code>ValidatingPolicy</code> as it is.</p>
+<p><strong>Done when</strong> both files use <code>policies.kyverno.io/v1</code>, the hardening policy is evaluated by that suite against the AGC, proxy and worker pods, and <code>admission-policies.md</code> drops its Kyverno 1.20 warning.</p>
 
 
 

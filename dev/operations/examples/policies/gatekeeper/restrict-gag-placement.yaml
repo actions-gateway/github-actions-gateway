@@ -1,100 +1,157 @@
-# Gatekeeper — govern WHERE github-actions-gateway (GAG) pods schedule.
+# Gatekeeper — pin a tenant's GAG controllers, egress proxies, and workers to separate
+# node pools. Needs Gatekeeper 3.23 or later (applyTo.operations).
 #
-# ../../../admission-policies.md § Governing where GAG pods schedule carries the full
-# rationale; the short version:
+# Assign takes a static value, so the pools are written here rather than read from
+# namespace labels: add each tenant to the controller and worker pins, and copy the
+# proxy pin per tenant.
 #
-#   * GAG deliberately lets the CR author place its pods — EgressProxy.spec.scheduling,
-#     ActionsGateway.spec.scheduling, and RunnerTemplate.spec.podTemplate all pass
-#     nodeSelector/tolerations/affinity through to the pod. Choosing your own egress
-#     path is a feature.
-#   * If your cluster attributes traffic by source IP (per-tenant NAT gateway,
-#     downstream firewall allowlist), placement should be YOURS to decide. This is
-#     the layer that expresses that.
-#   * Pin by MUTATION, not by a validating allowlist. Kubernetes ANDs nodeSelector
-#     with nodeAffinity, so a stamped nodeSelector cannot be escaped by a
-#     `NotIn` / `DoesNotExist` affinity expression. An allowlist of permitted
-#     nodeSelector values can be — affinity is a query language, not a value.
-#
-# Adjust the pool label key for your cloud:
-#   GKE  cloud.google.com/gke-nodepool
-#   EKS  eks.amazonaws.com/nodegroup
-#   AKS  agentpool
+# EDIT: the pool label key in every `location` (GKE cloud.google.com/gke-nodepool, EKS
+# eks.amazonaws.com/nodegroup, AKS agentpool), the pool names, and the worker taint.
+# Why, direct egress, and rollout: ../../../admission-policies.md § Governing where
+# GAG pods schedule.
 ---
-# 1. PIN — one Assign per tenant namespace.
-#
-# Gatekeeper's Assign takes a static value, so unlike the Kyverno version (which
-# reads the pool from a namespace label) you write one Assign per tenant. That is
-# more verbose but arguably clearer: the tenant -> pool -> egress-IP binding is a
-# reviewable object, not a label someone can relabel.
-#
-# Requires the mutation feature gate: --enable-mutation=true on the Gatekeeper
-# controller (default since v3.10).
 apiVersion: mutations.gatekeeper.sh/v1
 kind: Assign
 metadata:
-  name: gag-pin-tenant-a-node-pool
+  name: gag-pin-controllers
 spec:
   applyTo:
     - groups: [""]
       kinds: ["Pod"]
       versions: ["v1"]
+      # A running pod's nodeSelector cannot change, so mutating an UPDATE would make
+      # the API server refuse it.
+      operations: ["CREATE"]
   match:
     scope: Namespaced
-    namespaces: ["tenant-a"] # one Assign per tenant namespace
+    namespaces: ["tenant-a"] # every tenant namespace
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/component: controller
+  location: 'spec.nodeSelector."cloud.google.com/gke-nodepool"'
+  parameters:
+    assign:
+      value: gag-system
+---
+# The proxy's node decides the tenant's egress IP, so this pin is one per tenant.
+apiVersion: mutations.gatekeeper.sh/v1
+kind: Assign
+metadata:
+  name: gag-pin-tenant-a-proxies
+spec:
+  applyTo:
+    - groups: [""]
+      kinds: ["Pod"]
+      versions: ["v1"]
+      operations: ["CREATE"]
+  match:
+    scope: Namespaced
+    namespaces: ["tenant-a"]
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/component: proxy
   location: 'spec.nodeSelector."cloud.google.com/gke-nodepool"'
   parameters:
     assign:
       value: pool-tenant-a
 ---
-# 2. DENY BLANKET TOLERATIONS — a cheap extra, NOT a substitute for the pin above.
-#
-# A toleration with `operator: Exists` and no `key` tolerates EVERY taint in the
-# cluster, including the taints that reserve a node pool for one tenant. Nothing
-# GAG emits needs one.
-#
-# What this does NOT do: it blocks only the BLANKET case. A pod naming the target
-# pool's taint explicitly (`{key: dedicated, operator: Equal, value: pool-tenant-b}`)
-# passes it. Only the Assign mutation above actually bounds placement.
+apiVersion: mutations.gatekeeper.sh/v1
+kind: Assign
+metadata:
+  name: gag-pin-workers
+spec:
+  applyTo:
+    - groups: [""]
+      kinds: ["Pod"]
+      versions: ["v1"]
+      operations: ["CREATE"]
+  match:
+    scope: Namespaced
+    # Every tenant that shares this worker pool. A tenant on direct egress needs its
+    # own copy, naming a worker pool with its own egress IP.
+    namespaces: ["tenant-a"]
+    # Anything that is not a controller or a proxy. NotIn also matches a pod with no
+    # label, so such a pod never reaches the controllers' pool.
+    labelSelector:
+      matchExpressions:
+        - key: app.kubernetes.io/component
+          operator: NotIn
+          values: ["controller", "proxy"]
+  location: 'spec.nodeSelector."cloud.google.com/gke-nodepool"'
+  parameters:
+    assign:
+      value: gag-workers
+---
+# The second layer: only a worker may tolerate the worker pool's taint, so a
+# controller or proxy the pins missed still cannot land there. This template also
+# denies a keyless Exists toleration, which matches every taint, on any pod.
 apiVersion: templates.gatekeeper.sh/v1
 kind: ConstraintTemplate
 metadata:
-  name: gagnoblankettolerations
+  name: gagrestricttolerations
   annotations:
     description: >-
-      Denies pods carrying a keyless `operator: Exists` toleration, which would
-      tolerate every taint in the cluster and defeat the taints reserving other
-      tenants' dedicated node pools.
+      In GAG tenant namespaces, denies a toleration that matches every taint, and
+      denies the worker pool's toleration on any pod that is not a worker.
 spec:
   crd:
     spec:
       names:
-        kind: GAGNoBlanketTolerations
+        kind: GAGRestrictTolerations
+      validation:
+        openAPIV3Schema:
+          type: object
+          required: ["workerTaintKey", "workerTaintValue"]
+          properties:
+            workerTaintKey:
+              type: string
+              minLength: 1
+            workerTaintValue:
+              type: string
   targets:
     - target: admission.k8s.gatekeeper.sh
       rego: |
-        package gagnoblankettolerations
+        package gagrestricttolerations
 
         violation[{"msg": msg}] {
           tol := input.review.object.spec.tolerations[_]
-          tol.operator == "Exists"
-          not has_key(tol)
-          msg := sprintf(
-            "toleration %v has operator=Exists with no key: it tolerates every taint in the cluster, including the taints reserving other tenants' node pools. Name the specific taint key you need.",
-            [tol],
-          )
+          object.get(tol, "operator", "") == "Exists"
+          object.get(tol, "key", "") == ""
+          msg := sprintf("toleration %v has operator Exists and no key, so it tolerates every taint in the cluster. Name the taint key.", [tol])
         }
 
-        has_key(tol) {
-          tol.key
-          tol.key != ""
+        violation[{"msg": msg}] {
+          not is_worker
+          tol := input.review.object.spec.tolerations[_]
+          object.get(tol, "key", "") == input.parameters.workerTaintKey
+          matches_worker_value(tol)
+          msg := sprintf("toleration %v matches the worker pool's taint, which only a GAG worker pod may tolerate. Remove it from this controller or proxy (spec.scheduling.tolerations).", [tol])
+        }
+
+        # Both labels: the AGC pod also carries actions-gateway/component=workload.
+        is_worker {
+          labels := input.review.object.metadata.labels
+          labels["actions-gateway/component"] == "workload"
+          labels["app.kubernetes.io/component"] == "runner"
+        }
+
+        matches_worker_value(tol) {
+          object.get(tol, "value", "") == input.parameters.workerTaintValue
+        }
+
+        # An operator other than Equal is refused whatever its value.
+        matches_worker_value(tol) {
+          operator := object.get(tol, "operator", "")
+          operator != ""
+          operator != "Equal"
         }
 ---
 apiVersion: constraints.gatekeeper.sh/v1beta1
-kind: GAGNoBlanketTolerations
+kind: GAGRestrictTolerations
 metadata:
-  name: gag-no-blanket-tolerations
+  name: gag-restrict-tolerations
 spec:
-  enforcementAction: dryrun # flip to deny after reviewing audit results
+  enforcementAction: dryrun # change to deny after reviewing audit results
   match:
     scope: Namespaced
     kinds:
@@ -103,3 +160,6 @@ spec:
     namespaceSelector:
       matchLabels:
         actions-gateway.com/tenant: managed
+  parameters:
+    workerTaintKey: dedicated
+    workerTaintValue: gag-workers

@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1345/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1524/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Pin a tenant's controllers and workers to separate pools in the samples - GitHub Actions Gateway</title>
+        <title>Evaluate the policy samples with Kyverno and Gatekeeper in CI - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#pin-a-tenants-controllers-and-workers-to-separate-pools-in-the-samples" class="md-skip">
+        <a href="#evaluate-the-policy-samples-with-kyverno-and-gatekeeper-in-ci" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Pin a tenant's controllers and workers to separate pools in the samples
+              Evaluate the policy samples with Kyverno and Gatekeeper in CI
             
           </span>
         </div>
@@ -2779,20 +2779,17 @@
   
 
 
-<h1 id="pin-a-tenants-controllers-and-workers-to-separate-pools-in-the-samples">Pin a tenant's controllers and workers to separate pools in the samples<a class="headerlink" href="#pin-a-tenants-controllers-and-workers-to-separate-pools-in-the-samples" title="Permanent link">&para;</a></h1>
-<p><strong>The placement policy samples co-schedule a tenant's AGC and egress proxy with its workers.</strong> Both <code>kyverno/restrict-gag-placement.yaml</code> and <code>gatekeeper/restrict-gag-placement.yaml</code> stamp one <code>nodeSelector</code> onto every pod in a tenant namespace, read from the namespace's <code>actions-gateway.com/node-pool</code> label.
-Read from source at <code>b55697e25</code>: the Kyverno rule matches all pods in a labelled namespace, and its description says it pins "worker, egress-proxy, and AGC pods" to the one pool.
-A worker that escapes onto one of those nodes can then read the AGC's GitHub App private key, which is the co-location <a href="../../operations/security-operations/#keep-gags-control-plane-off-worker-nodes">security-operations.md § Keep GAG's control plane off worker nodes</a> tells operators to avoid.
-That section, and a caution in <code>admission-policies.md</code>, now say not to apply the samples as written; the samples themselves are unchanged.</p>
-<p>The fix is two pins rather than one, keyed on what each pod is.
-The proxy pins to the tenant's egress pool, because its node decides the tenant's egress IP.
-Workers pin to a worker pool, keyed on the controller-stamped <code>app.kubernetes.io/component: runner</code> label; <code>actions-gateway/component: workload</code> alone also matches the AGC pod.
-In the default proxied mode a worker's GitHub traffic leaves through the proxy, so its own node does not decide the IP.
-Direct-egress mode (no <code>proxyRef</code>) is the case to design for: there the worker's node does pick the IP, so the tenant pool has to carry workers, and the AGC needs somewhere else to run.
-Whether the AGC's own GitHub traffic is proxied in every mode is unverified for this row; <code>migration-from-arc.md</code> says it is in proxied mode.</p>
-<p>The toleration half is a validation that is sound where the pin was not: deny any non-worker pod in a GAG namespace that tolerates the worker pool's taint key, or carries a keyless <code>Exists</code>.
-A toleration matches a taint by a fixed rule, so a finite deny list covers it, unlike a <code>nodeAffinity</code> allowlist.</p>
-<p><strong>Done when</strong> both samples pin the proxy and the workers to separate pools, deny the worker-pool toleration on non-worker pods, handle direct-egress mode or say why not, and <code>admission-policies.md</code> drops its caution for a description of the new shape.</p>
+<h1 id="evaluate-the-policy-samples-with-kyverno-and-gatekeeper-in-ci">Evaluate the policy samples with Kyverno and Gatekeeper in CI<a class="headerlink" href="#evaluate-the-policy-samples-with-kyverno-and-gatekeeper-in-ci" title="Permanent link">&para;</a></h1>
+<p><strong>Nothing in the repo runs the policy samples in the engine they are written for, so a sample the engine refuses or ignores would ship unnoticed.</strong> For Gatekeeper, <code>TestPlacementSamples</code> checks the placement pins' label selectors only, and no Rego.
+For Kyverno it runs the placement sample's CEL in the Kubernetes API server, which differs from Kyverno: review of Q1345 found by reading source that Kyverno 1.17 silently pins nothing, and that 1.18 can drop a policy's namespace selector, and the test passed both.
+Also, <code>make manifest-validate</code> reads no file under <code>docs/operations/examples/policies/</code> (checked 2026-12-26).</p>
+<p>One Gatekeeper sample is suspect.
+<code>gatekeeper/enforce-gag-worker-hardening.yaml</code> uses <code>every</code> with no <code>import future.keywords</code>, and Gatekeeper compiles a template's <code>rego</code> field as Rego v0 unless the template opts in to v1 (<a href="https://open-policy-agent.github.io/gatekeeper/website/docs/constrainttemplates">Gatekeeper 3.24 docs</a>), where <code>every</code> needs that import.
+That is read from source, not run: the first step is to load the template and see.</p>
+<p><code>gator verify</code> is Gatekeeper's offline evaluator, and it installs with <code>go install</code>, so it may fit the vendored <code>tools/</code> module; measure what it adds there before choosing it over a host tool.
+The <code>kyverno</code> command-line tool is the Kyverno equivalent and needs the same measurement.
+It evaluates a policy file against a pod file, so it can catch the first Kyverno defect above; the second is in how a running Kyverno registers its webhooks, which needs a cluster with Kyverno installed.</p>
+<p><strong>Done when</strong> CI loads both Gatekeeper <code>ConstraintTemplate</code> samples in Gatekeeper's own evaluator and checks a passing and a refused pod for each rule, does the same for the Kyverno samples at the oldest and newest Kyverno releases the page supports, and <code>admission-policies.md</code> says what is now evaluated.</p>
 
 
 

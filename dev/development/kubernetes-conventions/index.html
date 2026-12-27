@@ -3179,6 +3179,8 @@ Building <code>&lt;prefix&gt;-&lt;owner&gt;-&lt;id&gt;</code> and then cutting t
 <code>apinames.Truncate</code> replaces the discarded tail with a hash of the <em>whole</em> segment, so every segment stays injective at every budget.</p>
 <p><strong>A name that already fits is never changed.</strong> <code>Join</code> returns the plain concatenation whenever it is within budget.
 That is what makes the helper adoptable: bounding a derivation renames only the tenants that were already broken, never a healthy one.</p>
+<p><strong>Where the parts must stay recoverable, separate them with a character they cannot contain.</strong> <code>Join</code>'s <code>-</code> can appear inside a namespace and a name, so (<code>a-b</code>, <code>c</code>) and (<code>a</code>, <code>b-c</code>) join to one string.
+<code>apinames.Projection</code> uses <code>.</code> instead, which no namespace contains, and that suits a name that is only ever an object name: <code>.</code> is not legal in a Service name.</p>
 <p><strong>Test at the boundary, not just under it.</strong> <code>assert len(name) &lt;= 63</code> passes happily on <code>…-</code>.
 Sweep the name lengths that put the cut on each separator, one either side, and the maximum-length case; assert against <code>k8s.io/apimachinery/pkg/util/validation</code> (<code>IsDNS1123Label</code>, <code>IsValidLabelValue</code>) rather than a length; and let a real API server judge in an envtest, since it is the authority that rejected these in the first place.
 <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/api/apinames/names_test.go"><code>api/apinames/names_test.go</code></a> is the worked example, with a fuzz target for the inputs a table misses.</p>

@@ -4657,7 +4657,7 @@ Nothing retries on these records.</p>
 </code></pre></div>
 <p><strong>What changes.</strong> The pool gives the tenant's namespace a CONNECT port of its own, from 8100 up, and admits that namespace's workers on that port only.
 The pool rolls once to listen on it.
-When every replica has rolled, the GMC writes a <code>proxy-attribution-&lt;pool-namespace&gt;-&lt;pool&gt;</code> ConfigMap and a Secret of the same name into the tenant's namespace, and each new job's workers use that port in their <code>HTTPS_PROXY</code>; nothing in the tenant's namespace restarts.
+When every replica has rolled, the GMC writes a <code>proxy-attribution.&lt;pool-namespace&gt;.&lt;pool&gt;</code> ConfigMap and a Secret of the same name into the tenant's namespace, with a <a href="../security-operations/#what-you-must-not-assume">hyphenated copy</a> of each for older AGCs, and each new job's workers use that port in their <code>HTTPS_PROXY</code>; nothing in the tenant's namespace restarts.
 The gateway's own traffic stays on the shared port.
 The Secret holds the namespace's client certificate for reading its records back; the same key is also held in the pool's namespace.
 One gateway opting in moves every gateway in that namespace that uses the pool.</p>
@@ -4676,7 +4676,7 @@ A job outliving its <code>maxWorkerLifetime</code> (one whose template sets a lo
 <p><strong>Limits.</strong> While the pool has it on, <code>spec.sharing.allowedNamespaces</code> takes at most 32 namespaces.
 A held port counts against the pool's 33 ports, so a namespace opting in while every port is taken waits for a hold to end.
 The per-port isolation is a NetworkPolicy, so it holds only on a CNI that enforces one; kindnet does not.</p>
-<p><strong>Checking it took effect.</strong> <code>kubectl get configmap -n &lt;tenant-namespace&gt; proxy-attribution-&lt;pool-namespace&gt;-&lt;pool&gt; -o jsonpath='{.data.proxy-port}'</code> prints the namespace's port once its workers are moved.
+<p><strong>Checking it took effect.</strong> <code>kubectl get configmap -n &lt;tenant-namespace&gt; proxy-attribution.&lt;pool-namespace&gt;.&lt;pool&gt; -o jsonpath='{.data.proxy-port}'</code> prints the namespace's port once its workers are moved.
 A worker pod's <code>HTTPS_PROXY</code> ends in that port.
 If the pool reports <code>Degraded</code> at step <code>project failure attribution</code> naming a namespace, the GMC could not write that namespace's projection, usually because a Secret already at that name is immutable or holds a different type.
 The pool also reports <code>Ready=False</code> with the same message, and its other status conditions and <code>readyReplicas</code> stop refreshing, though its proxy pods keep serving.
