@@ -50,6 +50,7 @@ status:
       gatewayUID: 5b1f…
       id: 29
       retiringSince: "2026-12-27T20:26:00Z"
+      deadline: "2026-12-28T20:26:00Z"
 ```
 
 The AGC writes `name`, `gitHubURL` and `gatewayUID` **before** it registers a scale set, and `id` as soon as GitHub has returned it, before opening a session.
@@ -60,7 +61,7 @@ An entry is retiring when its name is not the set's first label, or its GitHub s
 The second half covers a set that keeps its label and moves to a gateway on another organization.
 Scopes are compared the way admission compares them (`GitHubScope`), so a different spelling of one URL retires nothing.
 That is derived from the spec on every reconcile, so a restart needs no other state.
-`retiringSince` starts the clock.
+`retiringSince` starts the clock, and [`deadline`](#the-deadline-is-recorded-not-worked-out) is written with it.
 On a delete, every entry is retiring.
 An entry that already has `retiringSince` keeps that clock, and the others are marked with the `deletionTimestamp`.
 
@@ -73,7 +74,7 @@ An entry is *held* in exactly two cases, and admission, the AGC and the GMC all 
 | Entry | Held while |
 |---|---|
 | No `retiringSince` | The gateway with its `gatewayUID` is still stored |
-| Has `retiringSince` | Its deadline is less than 15 minutes past |
+| Has `retiringSince` | Its recorded `deadline` is less than 15 minutes past |
 
 An entry that is not held is no claim at admission, is never marked `retiringSince`, and is removed by the next AGC to see it, which does nothing at GitHub.
 No later change can make it held again:
@@ -84,10 +85,21 @@ No later change can make it held again:
   An entry it missed counts as broken, so a mistake there leaves a scale set behind and deletes nothing.
 - **A live name wanted again** is a new claim.
   Admission checks it against everyone else's, and the AGC writes a new entry for it.
-- **A lapsed entry** stays lapsed.
-  The webhook refuses to raise `scaleSetDrainTimeout` while the set has one, on a set being deleted too.
-  It compares the timeouts in effect, so removing a `1h` counts as raising it to 24 hours.
-  A release that raises the default has to leave entries already retiring on the old one.
+- **A lapsed entry** stays lapsed, because its `deadline` is never rewritten.
+
+### The deadline is recorded, not worked out
+
+`deadline` starts as `retiringSince` plus the timeout in effect, or as the moment of writing if that is later.
+When the timeout changes, by an edit or a new default, the AGC moves it:
+
+- **A longer timeout** moves it later, to `retiringSince` plus the new timeout.
+  This stops ten minutes past the recorded deadline, when the AGC gives up, which leaves five minutes before the claim lapses.
+- **A shorter one** moves it earlier, but never to before the moment of writing.
+  `"0s"` an hour into a drain therefore means "now", and the AGC still has its ten minutes to cancel and delete.
+  A deadline already reached is not moved again.
+
+Working it out from the timeout each time would fail both ways.
+A shorter timeout would put the deadline in the past and free the name with its jobs still queued, and a longer one would revive a claim that had lapsed.
 
 ### What admission does with an entry
 
@@ -296,14 +308,15 @@ The scale set stays at GitHub in all three cases, so the GMC logs its name and c
 
 A set that was renamed is not being deleted, so none of those cases reach it.
 Its claim [lapses](#the-agc-acts-only-on-a-claim-held-without-a-break) 15 minutes after the deadline, which needs a start time.
-The AGC writes `retiringSince`, and if it has not done so within five minutes of the GMC seeing the entry retire, the GMC writes it.
+The AGC writes `retiringSince` and `deadline`, and if it has not done so within five minutes of the GMC seeing the entry retire, the GMC writes them.
+It moves the deadline by [the same rules](#the-deadline-is-recorded-not-worked-out) after the same wait, so `"0s"` also ends a retirement whose AGC is gone.
 The scale set stays at GitHub.
 An AGC that comes back after that removes the entry and deletes nothing, because the name may be another tenant's by then.
 
 ### What the GMC is newly allowed to write
 
 The GMC only reads `RunnerSet`s today.
-It needs `patch` on them for the finalizer, and on `runnersets/status` for the start time.
+It needs `patch` on them for the finalizer, and on `runnersets/status` for the start time and deadline.
 Both are cluster-wide grants, and `tenant-resource-guard` narrows them: it already refuses a GMC write to a `RunnerSet` outside a namespace marked as a tenant.
 The build adds `runnersets/status` to that policy, and a rule that the GMC may change nothing else on a `RunnerSet`.
 Inside a tenant namespace this adds no reach, because the GMC may already bind `agc-tenant-role`, which can update them, to a service account there.
@@ -338,10 +351,10 @@ A set in another gateway is refused even in the same namespace, because a differ
 | New controllers on the old CRDs | The API server drops the unknown field. The AGC sees its write come back without the entry and handles a rename as today. A delete still drains, on the default deadline, because its claim is in the spec. If the AGC restarts during it, the `id` is lost and the set is released with no delete. |
 | New GMC, old AGC | A delete releases at once, as today. The new GMC rules never fire early. |
 | AGC rollback mid-drain | The old AGC does not know the field and its next status write erases it. A set being deleted is released at once. The old scale set stays, and the operator step applies. |
-| GMC rollback mid-drain | Admission frees a renamed set's old name early. The AGC still drains and deletes. |
-| Two AGCs during a rollout | The old one can erase entries until it exits. The new one keeps them in memory and writes them back. |
+| GMC rollback mid-drain | Admission frees a renamed set's old name early, and the AGC still drains and deletes. **This breaks the [held-claim rule](#the-agc-acts-only-on-a-claim-held-without-a-break)**: another tenant can take the name while the AGC acts on it. |
+| Two AGCs during a rollout | The old one can erase entries until it exits, which frees the name. The new one does not write a retiring entry back, since the name may have been taken. That scale set stays, and the operator step applies. |
 
-The rollback rows belong in the `v2.3.0` upgrade notes: finish or shorten drains before rolling back.
+The rollback rows belong in the `v2.3.0` upgrade notes: finish or shorten drains before rolling back, the GMC above all.
 
 ## What an operator sees
 
@@ -357,6 +370,8 @@ An alert on any outcome other than `drained`, `cancelled` or `handed_over` finds
 
 - **A set moved to a gateway on another org or repository** leaves its old scale set behind too, and the new gateway's credentials may not reach it.
   The entry holds the old name until the deadline, then releases it with an Event that points at the operator step.
+- **A GMC rolled back during a drain** frees the old name while the AGC still acts on it.
+  Finishing drains first avoids it, and nothing in the code can, because the older GMC does not read entries.
 - **A gateway deleted while its sets remain** frees their live names at once, with any jobs still queued on them.
   That is today's behaviour, unchanged.
 - **A name freed by any path other than `drained` or `cancelled`** can still pass on its queue.
@@ -396,7 +411,7 @@ Each step can merge on its own, and nothing is deleted before the last.
 1. The listener re-creates a scale set that has gone missing.
 2. The probe arm, and its readings recorded here.
 3. The status list, written by the AGC, and the admission claims that read it.
-4. The GMC's finalizer release and start time, with its two `patch` grants in both role files and the narrowed guard policy.
+4. The GMC's finalizer release, start time and deadline, with its two `patch` grants in both role files and the narrowed guard policy.
 5. The draining listener, the empty-queue signal, the two spec fields, and the delete.
    `Cancel` can follow separately.
 
@@ -412,7 +427,10 @@ The ones easy to miss:
 - a collision on one set of a gateway does not release another set's old name early
 - a set moved to another organization with its label unchanged keeps the old claim
 - a set renamed while no AGC runs gives its old name up after the deadline
-- raising the timeout after a claim has lapsed is refused, and so is removing a shorter one
+- raising the timeout, or removing a short one, does not revive a lapsed claim
+- `"0s"` set mid-drain keeps the name claimed until the AGC has cancelled or deleted
+- `"0s"` set on a stuck set with no AGC releases it within about 20 minutes
+- repeated reconciles after `"0s"` do not keep moving the deadline
 - deleting a set does not restart the clock of an entry already retiring
 - a gateway deleted, its set renamed, and the gateway re-created: the AGC leaves the old name alone, claimed by another tenant or not
 - the same with the gateway re-created on another organization, and no rename
