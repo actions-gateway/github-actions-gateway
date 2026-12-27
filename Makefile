@@ -245,7 +245,7 @@ design-scope-check: ## Fail when a branch states an operator-visible scope in do
 # documented-but-unshipped rule sends on-call to a procedure for an alert that
 # cannot exist, and a wrong panel query shows an error where a number should be.
 .PHONY: promql-check
-promql-check: ## Fail on unparseable PromQL in the rules or the dashboards, or alert rules that have drifted from their docs
+promql-check: ## Fail on unparseable PromQL in the rules, the dashboards or the security doc, or alert rules that have drifted from their docs
 	scripts/manifest/check-promql.sh
 
 # Parsing says nothing about when a rule fires. deploy/monitoring/tests/ holds
