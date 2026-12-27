@@ -406,7 +406,7 @@ GAG_CHART="oci://ghcr.io/octo/charts/actions-gateway"
 run_main
 check "refuses an OCI chart with no version" 1 "${MAIN_RC}"
 check_contains "  ...and names the variable" "GAG_CHART_VERSION must name" "${MAIN_OUT}"
-check "  ...before the chart is installed" "" "$(call_line 'upgrade --install gag')"
+check "  ...before anything is created or installed" "" "$(cat "${CALL_LOG}")"
 
 # --- the chart overrides dogfood cannot run without -------------------------
 

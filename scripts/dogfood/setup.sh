@@ -308,10 +308,6 @@ podDisruptionBudget:
 EOF
 
 	local chart=("${GAG_CHART:-${REPO_ROOT}/charts/actions-gateway}")
-	if [[ "${chart[0]}" == oci://* && -z "${GAG_CHART_VERSION:-}" ]]; then
-		echo "GAG_CHART is an OCI reference, so GAG_CHART_VERSION must name the version to install." >&2
-		return 1
-	fi
 	if [[ -n "${GAG_CHART_VERSION:-}" ]]; then
 		chart+=(--version "${GAG_CHART_VERSION}")
 	fi
@@ -712,6 +708,11 @@ main() {
 	if [[ "${GAG_APP_KEY_FROM_CLUSTER:-}" != 1 ]]; then
 		require_cmd security "built-in macOS tool — macOS required to read keychain"
 		require_cmd xxd "built-in macOS/Linux tool"
+	fi
+
+	if [[ "${GAG_CHART:-}" == oci://* && -z "${GAG_CHART_VERSION:-}" ]]; then
+		echo "GAG_CHART is an OCI reference, so GAG_CHART_VERSION must name the version to install." >&2
+		exit 1
 	fi
 
 	confirm_target
