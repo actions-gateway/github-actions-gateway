@@ -434,6 +434,7 @@ func startEgressProxyReconcilerAllowlisted(t *testing.T, ipCache *controller.IPR
 		APIReader:            mgr.GetAPIReader(),
 		Scheme:               mgr.GetScheme(),
 		IPCache:              ipCache,
+		IPStore:              emptyIPStore(mgr),
 		ProxyImage:           "proxy:test",
 		FQDNBackend:          backend,
 		EnableServiceMonitor: enableServiceMonitor,
@@ -444,6 +445,14 @@ func startEgressProxyReconcilerAllowlisted(t *testing.T, ipCache *controller.IPR
 
 	go func() { _ = mgr.Start(mgrCtx) }()
 	return counter
+}
+
+// emptyIPStore returns a store with nothing persisted, for a test that fills the cache
+// itself.
+func emptyIPStore(mgr ctrl.Manager) *controller.IPRangeStore {
+	return &controller.IPRangeStore{
+		Reader: mgr.GetAPIReader(), Namespace: metav1.NamespaceDefault, Name: controller.IPRangeStoreName, MaxAge: time.Hour,
+	}
 }
 
 type stubIPFetcher struct {

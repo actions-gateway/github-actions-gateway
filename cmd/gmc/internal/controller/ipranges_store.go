@@ -247,8 +247,8 @@ func (s *IPRangeStore) SeedCache(ctx context.Context, cache *IPRangeCache, now t
 // SeedOnStart returns a controller source that reads the persisted set into cache
 // before the controller's workers start, which on a leader-elected controller is when
 // this replica takes the lead. A standby's cache is otherwise as old as its process, and
-// can predate the first save. A failed read is logged, not returned: that would stop
-// the manager.
+// can predate the first save. The read blocks the start on purpose, for at most
+// seedReadTimeout. A failed read is logged, not returned: that would stop the manager.
 func (s *IPRangeStore) SeedOnStart(cache *IPRangeCache) source.Source {
 	return source.Func(func(ctx context.Context, _ workqueue.TypedRateLimitingInterface[reconcile.Request]) error {
 		if s == nil || cache == nil {

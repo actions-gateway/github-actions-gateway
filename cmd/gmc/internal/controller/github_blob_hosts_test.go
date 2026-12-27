@@ -319,6 +319,12 @@ func startLead(t *testing.T, store *IPRangeStore, cache *IPRangeCache) {
 	require.NoError(t, store.SeedOnStart(cache).Start(context.Background(), nil))
 }
 
+// Without a store, a failover would drop the storage accounts and nothing would say so.
+func TestEgressProxyReconciler_SetupRefusesACacheWithoutAStore(t *testing.T) {
+	err := (&EgressProxyReconciler{IPCache: &IPRangeCache{}}).SetupWithManager(nil)
+	require.ErrorContains(t, err, "without an IPStore")
+}
+
 // A standby that started before the first save holds nothing. On taking the lead it
 // must program pools from what the old leader saved, not from its own empty cache.
 func TestIPRangeStore_StandbyTakesOverWithTheSavedSet(t *testing.T) {

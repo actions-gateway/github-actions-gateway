@@ -64,6 +64,7 @@ func startScopedV2Reconcilers(t *testing.T) (reader client.Reader, stop func()) 
 		APIReader:       mgr.GetAPIReader(),
 		Scheme:          mgr.GetScheme(),
 		IPCache:         ipCache,
+		IPStore:         emptyIPStore(mgr),
 		ProxyImage:      "proxy:test",
 		EgressAllowlist: egressTestAllowlist,
 		Recorder:        mgr.GetEventRecorder("egressproxy-controller"),
