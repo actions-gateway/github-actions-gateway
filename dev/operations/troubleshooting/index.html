@@ -10537,10 +10537,11 @@ A later release, no earlier than <code>v2.4.0</code>, will reject the value inst
 <p><strong>Cause.</strong> <code>spec.targetCPUUtilizationPercentage</code> is <code>0</code> or negative, and the API server refuses a HorizontalPodAutoscaler (HPA) with that target.
 The GMC stops at that step, so the objects it applies afterwards are missing or stale too:</p>
 <ul>
-<li><strong>A new pool</strong> gets no HPA and no PodDisruptionBudget.
-  With <code>egressPolicyMode: FQDN</code> it also gets no policy admitting GitHub, so its runners cannot reach GitHub.</li>
-<li><strong>A pool that already had an HPA</strong> keeps it at the last valid target.</li>
-<li><strong>In both cases,</strong> changes to the FQDN egress policy, the ServiceMonitor and cross-namespace sharing objects are not applied until the target is fixed.</li>
+<li><strong>A new pool</strong> gets no HPA, no PodDisruptionBudget and, where the GMC manages one, no ServiceMonitor.</li>
+<li><strong>A pool that already had an HPA</strong> keeps it unchanged, so edits to <code>minReplicas</code> and <code>maxReplicas</code> do not reach it either.</li>
+<li><strong>A gateway in another namespace that starts using the pool</strong> stays <code>Degraded</code> with reason <code>ProxyShareNotGranted</code>, even though the pool grants its namespace, and its Actions Gateway Controller (AGC) is not provisioned.</li>
+<li><strong>In every case,</strong> changes to the PodDisruptionBudget, the ServiceMonitor and cross-namespace sharing objects are not applied until the target is fixed.
+  The Deployment, the Service and the network policies, including the FQDN egress policy, are still applied.</li>
 </ul>
 <p><strong>Resolution.</strong> Set a target of 1 or higher, or remove the field to get the default of 60:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-215-1" name="__codelineno-215-1" href="#__codelineno-215-1"></a>kubectl<span class="w"> </span>patch<span class="w"> </span>egressproxy<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>&lt;name&gt;<span class="w"> </span>--type<span class="w"> </span>merge<span class="w"> </span><span class="se">\</span>

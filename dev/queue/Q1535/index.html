@@ -2780,17 +2780,21 @@
 
 
 <h1 id="trace-collector-e2e-enqueues-before-its-scale-set-is-registered">Trace-collector e2e enqueues before its scale set is registered<a class="headerlink" href="#trace-collector-e2e-enqueues-before-its-scale-set-is-registered" title="Permanent link">&para;</a></h1>
-<p>The trace-collector spec in <code>tracing_collector_test.go</code> failed once with <code>enqueue a scale-set job on e2e-oteltls ... status 404: no scale set named "e2e-oteltls" is registered</code>.
-Seen in <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52085896154">run 52085896154</a>, a <code>workflow_dispatch</code> of <code>e2e-test.yml</code> on <code>main</code> at <code>5f2484628</code> on 2026-12-27, routed to the dogfood runner by the release gate, where it failed the gate's first leg.
-The same tree passed e2e in the merge queue an hour earlier, and the next dispatch, <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52090662594">run 52090662594</a>, passed the suite unchanged.</p>
-<p><strong>The mechanism is read from the code and has not been reproduced.</strong> <code>queueJobsUntil</code> calls <code>scaleSetEnqueue(label)</code> inside an <code>Eventually</code>, every 30 seconds, and its own comment says it re-queues across a rollout.
-<code>scaleSetEnqueue</code> asserts with a bare <code>Expect</code> that the call succeeded, so a 404 from <code>fakegithub</code> fails the spec on the spot and the <code>Eventually</code> never retries it.
-<code>fakegithub</code> answers 404 whenever no scale set of that name is registered (<code>test/fakegithub/main.go</code>), which is the case before the AGC's first registration; whether it is also the case while a rollout replaces the listener is unmeasured.
-The failed run's diagnostics fit the first enqueue: the AGC pod had started 13 seconds before the snapshot with a restart count of 0, and its <code>ListenerActive</code> Event (<code>scaleSetID 9</code>) was 2 seconds old, so the enqueue that failed went out before or just as the listener registered.</p>
-<p><strong>Where it bites.</strong> From 2026-12-07 to 2026-12-27 the <code>e2e / e2e</code> job ran 11 times on the dogfood Kata runner (<code>gag-ci-e2e</code>), which only the release gate uses, and this is its one failure there; none of the 8 failures in 172 runs on <code>ubuntu-latest</code> was read for this signature.
-The gate dispatches the suite three times per candidate, so a race that needs a slow runner lands on the release.</p>
-<p><strong>Likely fix.</strong> Make an enqueue inside <code>queueJobsUntil</code> tolerate the 404 and try again on its next turn, or wait for <code>scaleSetState</code> to show the set registered before the first enqueue.
-Prove it by holding the registration back and requiring red without the change.</p>
+<p><strong>Event:</strong> an e2e spec fails on <code>main</code> with <code>status 404: no scale set named "…" is registered</code> from <code>scaleSetEnqueue</code>, in <code>tracing_collector_test.go</code> or any other spec.
+Record which spec and which enqueue: a failure after a rollout rather than on the first enqueue is a mode the mitigation does not cover.</p>
+<p><code>fakegithub</code> answers 404 to an enqueue for a scale set no AGC has registered, and <code>scaleSetEnqueue</code> asserts success with a bare <code>Expect</code>, so an <code>Eventually</code> around it cannot retry.
+A Ready AGC Deployment may not have registered yet, so an enqueue sent straight after <code>WaitForDeploymentReady</code> races the registration.
+The registration usually comes first, which is why the spec mostly passes without the wait.
+The mitigation is <code>waitForScaleSetSession(label)</code> in the spec's <code>BeforeAll</code>, which is what every other caller of <code>scaleSetEnqueue</code> does before its first enqueue.
+One wait covers the spec's later enqueues because the stub drops a registration only on a scale-set delete (<code>handleDeleteScaleSet</code> in <code>scaleset/scalesetstub/stub.go</code>), which an AGC rollout does not send.</p>
+<p>Sighted once, in <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52085896154">run 52085896154</a>, a <code>workflow_dispatch</code> of <code>e2e-test.yml</code> on <code>main</code> at <code>5f2484628</code> on 2026-12-27, on the dogfood Kata runner (<code>gag-ci-e2e</code>), where it failed the release gate's first leg.
+That is 1 failure in the 11 runs of <code>e2e / e2e</code> on that runner from 2026-12-07 to 2026-12-27; none of the 8 failures in 172 runs on <code>ubuntu-latest</code> was read for this signature.</p>
+<p>Measured 2026-12-27 on a local kind cluster, with the readiness wait swapped for one that returns as soon as the Deployment object exists, so the first enqueue goes out before the AGC pod can register.
+Without the session wait the first spec fails in 7.8 s at the enqueue with the sighting's own text; with it the same spec passes.
+One run of each arm, on an assertion that is deterministic once the enqueue is ahead of the registration.</p>
+<p><strong>Reproducing needs a fresh <code>fakegithub</code>.</strong> On a cluster kept with <code>E2E_SKIP_TEARDOWN</code>, the registration outlives the spec's teardown, so a second run finds the name registered and passes with or without the wait.
+Restart the <code>fakegithub</code> Deployment and confirm <code>/control/scaleset/state?name=e2e-oteltls</code> is a 404 before trusting a green.
+No AGC path deletes a scale set today (<a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">05-security.md</a>), and <a href="../Q1344/">Q1344</a> adds a drain-then-delete on a <code>RunnerSet</code> delete, which would close this trap for a deleted set.</p>
 
 
 
