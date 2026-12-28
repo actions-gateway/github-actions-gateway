@@ -52,6 +52,11 @@ func callCount(srv *scalesettest.Server, prefix string) int {
 	return n
 }
 
+// fastSessionCheck makes an idle listener notice a deleted scale set within the test.
+func fastSessionCheck(c *scalesetlistener.Config) {
+	c.SessionCheckInterval, c.DemandRefreshInterval = 20*time.Millisecond, 20*time.Millisecond
+}
+
 func withSink(sink *statusSink) func(*scalesetlistener.Config) {
 	return func(c *scalesetlistener.Config) { c.Conditions, c.Events = sink, sink }
 }
@@ -61,7 +66,7 @@ func TestListener_RecreatesAMissingScaleSet(t *testing.T) {
 	sink := &statusSink{}
 	prov := &recordingProvisioner{srv: srv}
 	prov.setCompleteErr(true)
-	stop, oldID := startStoppableListener(t, srv, prov, newCountingMetrics(), withSink(sink))
+	stop, oldID := startStoppableListener(t, srv, prov, newCountingMetrics(), withSink(sink), fastSessionCheck)
 
 	deleteScaleSet(t, srv, oldID)
 	newID := awaitReplacement(t, srv, oldID)
@@ -78,7 +83,7 @@ func TestListener_RecreatesAMissingScaleSet(t *testing.T) {
 
 func TestListener_AdoptsAScaleSetRecreatedByAnotherClient(t *testing.T) {
 	srv := newQuickPollServer(t)
-	l, oldID := startListener(t, srv, fixedCapacity(1), &recordingProvisioner{srv: srv}, newCountingMetrics())
+	l, oldID := startListener(t, srv, fixedCapacity(1), &recordingProvisioner{srv: srv}, newCountingMetrics(), fastSessionCheck)
 
 	// Rejected credentials keep the listener from creating one of its own first.
 	srv.FailSessionCreate(true)
@@ -93,52 +98,93 @@ func TestListener_AdoptsAScaleSetRecreatedByAnotherClient(t *testing.T) {
 }
 
 // rewriteStatus answers a request matching method and path fragment with to wherever the
-// server answered 404.
+// server answered from.
 type rewriteStatus struct {
 	next         http.RoundTripper
 	method, path string
-	to           int
+	from, to     int
 }
 
 func (r rewriteStatus) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp, err := r.next.RoundTrip(req)
-	if err == nil && resp.StatusCode == http.StatusNotFound && req.Method == r.method && strings.Contains(req.URL.Path, r.path) {
+	if err == nil && resp.StatusCode == r.from && req.Method == r.method && strings.Contains(req.URL.Path, r.path) {
 		resp.StatusCode = r.to
 	}
 	return resp, err
 }
 
-// GitHub's answers for a deleted scale set are unmeasured, so recovery may not depend on
-// every one of them being a 404.
-func TestListener_RecreatesAMissingScaleSetWhateverTheStatus(t *testing.T) {
+// newRewritingClient is newClient with each rewrite applied to every answer.
+func newRewritingClient(t *testing.T, srv *scalesettest.Server, rewrites ...rewriteStatus) *scaleset.Client {
+	t.Helper()
+	hc := *srv.HTTPClient()
+	if hc.Transport == nil {
+		hc.Transport = http.DefaultTransport
+	}
+	for _, r := range rewrites {
+		r.next = hc.Transport
+		hc.Transport = r
+	}
+	client, err := scaleset.New(scaleset.Config{
+		TokenProvider: stubTokenProvider("install-token"),
+		ConfigURL:     "https://github.com/acme",
+		APIBase:       srv.URL,
+		HTTPClient:    &hc,
+		PollClient:    &hc,
+	})
+	require.NoError(t, err)
+	return client
+}
+
+// Each path to the discovery works without the others: the idle refresh at either
+// capacity, and the refresh that follows a refused poll. The session create need not
+// answer 404 either, since GHES is unmeasured.
+func TestListener_RecreatesAMissingScaleSetByEachPath(t *testing.T) {
+	refusedPoll := rewriteStatus{method: http.MethodGet, path: "/message", from: http.StatusAccepted, to: http.StatusUnauthorized}
+	createAnswers400 := rewriteStatus{method: http.MethodPost, path: "/sessions", from: http.StatusNotFound, to: http.StatusBadRequest}
 	for _, tc := range []struct {
-		name, method, path string
-		to                 int
+		name            string
+		capacity        int
+		session, demand time.Duration
+		rewrite         rewriteStatus
 	}{
-		{"the poll answers 401", http.MethodGet, "/message", http.StatusUnauthorized},
-		{"the session create answers 400", http.MethodPost, "/sessions", http.StatusBadRequest},
+		{"idle with a free slot", 1, 20 * time.Millisecond, time.Hour, rewriteStatus{}},
+		{"idle with no free slot", 0, time.Hour, 20 * time.Millisecond, rewriteStatus{}},
+		{"the poll answers 401", 1, time.Hour, time.Hour, refusedPoll},
+		{"the session create answers 400", 1, 20 * time.Millisecond, time.Hour, createAnswers400},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := newQuickPollServer(t)
-			hc := *srv.HTTPClient()
-			next := hc.Transport
-			if next == nil {
-				next = http.DefaultTransport
-			}
-			hc.Transport = rewriteStatus{next: next, method: tc.method, path: tc.path, to: tc.to}
-			client, err := scaleset.New(scaleset.Config{
-				TokenProvider: stubTokenProvider("install-token"),
-				ConfigURL:     "https://github.com/acme",
-				APIBase:       srv.URL,
-				HTTPClient:    &hc,
-				PollClient:    &hc,
-			})
-			require.NoError(t, err)
-			_, oldID := startListener(t, srv, fixedCapacity(1), &recordingProvisioner{srv: srv}, newCountingMetrics(),
-				func(c *scalesetlistener.Config) { c.Client = client })
+			client := newRewritingClient(t, srv, tc.rewrite)
+			_, oldID := startListener(t, srv, fixedCapacity(tc.capacity), &recordingProvisioner{srv: srv}, newCountingMetrics(),
+				func(c *scalesetlistener.Config) {
+					c.Client, c.SessionCheckInterval, c.DemandRefreshInterval = client, tc.session, tc.demand
+				})
 
 			deleteScaleSet(t, srv, oldID)
 			awaitReplacement(t, srv, oldID)
+		})
+	}
+}
+
+// A 400 that does not name an expired session says nothing about the scale set, on the
+// idle refresh or after a refused poll.
+func TestListener_AnotherBadRequestNeverReopensTheSession(t *testing.T) {
+	refresh400 := rewriteStatus{method: http.MethodPatch, path: "/sessions/", from: http.StatusOK, to: http.StatusBadRequest}
+	poll401 := rewriteStatus{method: http.MethodGet, path: "/message", from: http.StatusAccepted, to: http.StatusUnauthorized}
+	for name, rewrites := range map[string][]rewriteStatus{
+		"idle refresh":         {refresh400},
+		"after a refused poll": {refresh400, poll401},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := newQuickPollServer(t)
+			client := newRewritingClient(t, srv, rewrites...)
+			l, ssID := startListener(t, srv, fixedCapacity(1), &recordingProvisioner{srv: srv}, newCountingMetrics(),
+				fastSessionCheck, func(c *scalesetlistener.Config) { c.Client = client })
+
+			require.Eventually(t, func() bool { return srv.RefreshSessionCalls() >= 3 }, 10*time.Second, 5*time.Millisecond)
+			assert.Equal(t, 1, callCount(srv, "create-session"))
+			assert.Equal(t, 1, callCount(srv, "create-scaleset"))
+			assert.Equal(t, ssID, l.Status().ScaleSetID)
 		})
 	}
 }
@@ -183,7 +229,7 @@ func TestListener_ReplacementDropsJobsHeldForTheOldScaleSet(t *testing.T) {
 	m := newCountingMetrics()
 	prov := &recordingProvisioner{srv: srv}
 	prov.setCompleteErr(true)
-	_, oldID := startStoppableListener(t, srv, prov, m, withSink(sink), fastDeferredRetry)
+	_, oldID := startStoppableListener(t, srv, prov, m, withSink(sink), fastDeferredRetry, fastSessionCheck)
 	heldID := stallJob(t, srv, oldID, m, 1)
 
 	deleteScaleSet(t, srv, oldID)
@@ -204,7 +250,7 @@ func TestListener_ReplacementNeverDeletesByAnOldMessageID(t *testing.T) {
 	srv := newQuickPollServer(t)
 	srv.FailDeleteMessage(http.StatusInternalServerError)
 	prov := &recordingProvisioner{srv: srv}
-	l, oldID := startListener(t, srv, fixedCapacity(1), prov, newCountingMetrics())
+	l, oldID := startListener(t, srv, fixedCapacity(1), prov, newCountingMetrics(), fastSessionCheck)
 	srv.Enqueue(oldID)
 	require.Eventually(t, func() bool {
 		return callCount(srv, fmt.Sprintf("delete-message id=%d ", oldID)) > 0
@@ -227,7 +273,7 @@ func TestListener_ReplacementKeepsOnlyStartedJobsInFlight(t *testing.T) {
 	store := &fakeGuardStore{}
 	prov := &recordingProvisioner{srv: srv}
 	prov.setCompleteErr(true)
-	l, oldID := startListener(t, srv, fixedCapacity(5), prov, newCountingMetrics(), withGuards(store),
+	l, oldID := startListener(t, srv, fixedCapacity(5), prov, newCountingMetrics(), withGuards(store), fastSessionCheck,
 		func(c *scalesetlistener.Config) {
 			c.Started = func(context.Context, scalesetlistener.Job) error { return nil }
 		})
@@ -245,8 +291,8 @@ func TestListener_ReplacementKeepsOnlyStartedJobsInFlight(t *testing.T) {
 
 	deleteScaleSet(t, srv, oldID)
 	awaitReplacement(t, srv, oldID)
-	require.Eventually(t, func() bool { return len(store.saved().InFlight) == 3 && len(prov.jobs()) == 4 },
-		10*time.Second, 5*time.Millisecond, "the started job's record and the two redelivered jobs' records")
+	require.Eventually(t, func() bool { return len(store.saved().InFlight) == 2 && len(prov.jobs()) == 3 },
+		10*time.Second, 5*time.Millisecond, "the started job's record and the redelivered job's")
 
 	runs := map[string]string{}
 	for _, j := range store.saved().InFlight {
@@ -268,7 +314,7 @@ func TestListener_ReplacementForgetsAnUnstartedJobInTheStoreToo(t *testing.T) {
 	var room atomic.Int64
 	room.Store(1)
 	_, oldID := startListener(t, srv, func(context.Context) int { return int(room.Load()) }, prov,
-		newCountingMetrics(), withGuards(store))
+		newCountingMetrics(), withGuards(store), fastSessionCheck)
 	srv.Enqueue(oldID)
 	require.Eventually(t, func() bool { return len(store.saved().InFlight) == 1 }, 10*time.Second, 5*time.Millisecond)
 
@@ -284,7 +330,7 @@ func TestListener_ReplacementForgetsAnUnstartedJobInTheStoreToo(t *testing.T) {
 func TestListener_ReplacementReleasesRetainedGuards(t *testing.T) {
 	srv := newQuickPollServer(t)
 	srv.FailDeleteMessage(http.StatusNotFound)
-	l, oldID := startListener(t, srv, fixedCapacity(1), &recordingProvisioner{srv: srv}, newCountingMetrics())
+	l, oldID := startListener(t, srv, fixedCapacity(1), &recordingProvisioner{srv: srv}, newCountingMetrics(), fastSessionCheck)
 	job := srv.Enqueue(oldID)
 	completed := func() []string {
 		_, ids, _ := l.GuardedJobIDs()

@@ -50,12 +50,8 @@ func TestListener_PublishesAvailableJobsFromDelivery(t *testing.T) {
 	for i := 0; i < queued; i++ {
 		srv.EnqueueJob(ssID)
 	}
-	// Only now open the slot. A poll landing mid-enqueue would assign the first job and
-	// publish the statistics riding on that message — counting only what GitHub held at
-	// that instant. Nothing would republish: the slot is full so no further message is
-	// delivered, and refreshDemand is gated on advertising zero capacity, which a fixed
-	// non-zero CapacityFunc never does. The gauge would hold that stale value for the
-	// rest of the run and `n == queued-1` would never come true.
+	// Only now open the slot: a poll landing mid-enqueue would publish a partial count, and
+	// with the slot then full nothing would republish it within the test.
 	capacity.set(1)
 
 	require.Eventually(t, func() bool {

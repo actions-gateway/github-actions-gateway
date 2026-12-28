@@ -152,6 +152,12 @@ const defaultAssignmentCheckInterval = 60 * time.Second
 // and not one: docs/design/03-api-contracts.md § 3.5 ("Per-withholding-set cost").
 const defaultDemandRefreshInterval = 5 * time.Minute
 
+// defaultSessionCheckInterval paces the session refresh of a set with free slots that is
+// delivered nothing. A deleted scale set's queue goes on answering 202, so only the
+// refresh shows that the scale set is gone. Its cost:
+// docs/design/03-api-contracts.md § 3.5 ("Per-idle-set cost").
+const defaultSessionCheckInterval = 15 * time.Minute
+
 // Job is one assigned job the Listener hands to its ProvisionFunc. The listener has
 // already minted the JIT config; the provisioner stages it into the worker Secret and
 // creates a run.sh --jitconfig worker pod.
@@ -559,6 +565,10 @@ type Config struct {
 	// defaultDemandRefreshInterval. Overridable in tests to drive the refresh
 	// deterministically.
 	DemandRefreshInterval time.Duration
+	// SessionCheckInterval is the wait before an idle set with free slots checks that its
+	// session still exists. Non-positive selects defaultSessionCheckInterval. Overridable
+	// in tests.
+	SessionCheckInterval time.Duration
 }
 
 // Listener owns one scale set's acquisition session and provisions workers for its
@@ -573,6 +583,7 @@ type Listener struct {
 	capacityInterval   time.Duration
 	assignmentInterval time.Duration
 	demandInterval     time.Duration
+	sessionInterval    time.Duration
 
 	// Session-failure condition state, owned by Start and then the run
 	// goroutine — the goroutine-creation happens-before makes the handoff safe
@@ -694,6 +705,7 @@ func New(cfg Config) (*Listener, error) {
 		capacityInterval:   cfg.CapacityRetryInterval,
 		assignmentInterval: cfg.AssignmentCheckInterval,
 		demandInterval:     cfg.DemandRefreshInterval,
+		sessionInterval:    cfg.SessionCheckInterval,
 		provisioned:        make(map[string]bool),
 		completed:          make(map[string]bool),
 		abandoned:          make(map[string]bool),
@@ -725,6 +737,9 @@ func New(cfg Config) (*Listener, error) {
 	}
 	if l.demandInterval <= 0 {
 		l.demandInterval = defaultDemandRefreshInterval
+	}
+	if l.sessionInterval <= 0 {
+		l.sessionInterval = defaultSessionCheckInterval
 	}
 	return l, nil
 }
@@ -1105,9 +1120,9 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 			// The queue is drained, so a guard no held message assigns has nothing left
 			// to answer.
 			l.sweepStaleGuards()
-			// A 202 carries no statistics, so a set advertising no capacity would hold
-			// the reading it opened with.
-			l.refreshDemand(ctx, ssID, sess, capacity)
+			if !l.refreshIdleSession(ctx, &ssID, sess, capacity) {
+				return
+			}
 			// Pace the empty path: a server that did not actually hold the poll must not
 			// spin the loop (minPollInterval). A real long-poll already outlasts the floor.
 			if !l.paceEmptyPoll(ctx, time.Since(polledAt)) {
@@ -1122,32 +1137,37 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 	}
 }
 
-// refreshDemand takes a paced statistics reading for a scale set that is advertising no
-// capacity, so its demand gauge tracks GitHub's queue. A set with a free slot reads the
-// same statistics off every delivery, so it is skipped.
+// refreshIdleSession refreshes the session of a set that is being delivered nothing, for
+// two readings a 202 does not carry: that the session still exists, and, for a set
+// advertising no capacity, the statistics behind its demand gauge. It returns false to
+// stop the loop. ssID and sess are updated in place when the session had to be reopened.
 //
 // It is paced off lastStatsAt, not a deadline of its own, so a reading any other path
-// already took counts. The interval is argued on defaultDemandRefreshInterval.
-func (l *Listener) refreshDemand(ctx context.Context, ssID int, sess *scaleset.RunnerScaleSetSession, capacity int) {
-	if capacity > 0 {
-		return
+// already took counts. The intervals are argued on their defaults.
+func (l *Listener) refreshIdleSession(ctx context.Context, ssID *int, sess *scaleset.RunnerScaleSetSession, capacity int) bool {
+	interval := l.sessionInterval
+	if capacity == 0 {
+		interval = l.demandInterval
 	}
-	if time.Since(l.lastStatsAt) < l.demandInterval {
-		return
+	if time.Since(l.lastStatsAt) < interval {
+		return true
 	}
 	// Advanced before the call, not after it: a backend that cannot answer must not be
 	// re-asked every poll.
 	l.lastStatsAt = time.Now()
-	if err := l.cfg.Client.RefreshSession(ctx, ssID, sess); err != nil {
-		// Nothing depends on the reading — the gauge keeps its last value, which is what
-		// it would have done anyway, and the poll loop refreshes its own token on a 401.
-		l.log.Debug("scaleset: session refresh for the demand reading failed",
-			"scaleSet", l.cfg.ScaleSetName, "err", err)
-		return
+	if err := l.cfg.Client.RefreshSession(ctx, *ssID, sess); err != nil {
+		if isNotFound(err) {
+			return l.reopenSession(ctx, ssID, sess)
+		}
+		// Nothing depends on the reading: the gauge keeps its last value, and the poll loop
+		// refreshes its own token on a 401.
+		l.log.Debug("scaleset: idle session refresh failed", "scaleSet", l.cfg.ScaleSetName, "err", err)
+		return true
 	}
 	if sess.Statistics != nil {
 		l.setLastStats(*sess.Statistics)
 	}
+	return true
 }
 
 // paceEmptyPoll enforces minPollInterval between polls that delivered nothing: it waits
@@ -1272,9 +1292,10 @@ func (l *Listener) reopenSession(ctx context.Context, ssID *int, sess *scaleset.
 }
 
 // scaleSetMayBeGone reports whether a failed session create leaves it open that the scale
-// set no longer exists. What GitHub answers for a deleted one is unmeasured, so only the
-// failures that say something else are ruled out: rejected credentials, a rate limit, and
-// a conflict, which a scale set has to exist to have.
+// set no longer exists. github.com answers 404 for a deleted one (measured 2026-12-27) and
+// GHES is unmeasured, so only the failures that say something else are ruled out:
+// rejected credentials, a rate limit, and a conflict, which a scale set has to exist to
+// have.
 func scaleSetMayBeGone(err error) bool {
 	var conflict *scaleset.SessionConflictError
 	return err != nil && !isUnauthorized(err) && !isRateLimited(err) && !errors.As(err, &conflict)

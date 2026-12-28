@@ -251,6 +251,9 @@ type Stub struct {
 	// the next scale set of that name.
 	orphanedJobs map[string][]*job
 
+	// deletedScaleSets keeps each deleted scale set, whose session can still poll.
+	deletedScaleSets map[int]*scaleSet
+
 	scaleSets  map[int]*scaleSet
 	nextSSID   int
 	nextSessID int
@@ -282,6 +285,7 @@ func New(baseURL func(*http.Request) string) *Stub {
 		closed:           make(chan struct{}),
 		scaleSets:        make(map[int]*scaleSet),
 		orphanedJobs:     make(map[string][]*job),
+		deletedScaleSets: make(map[int]*scaleSet),
 		nextReqID:        1000,
 		conflictJITNames: make(map[string]bool),
 		runnerIDs:        make(map[string]int64),
@@ -851,6 +855,7 @@ func (s *Stub) StartAssignedJob(scaleSetID int, jobID, runnerName string) bool {
 	}
 	for _, j := range ss.jobs {
 		if j.jobID == jobID && !j.state.terminal() {
+			j.state = jobRunning
 			ss.appendMessage(s.newMsgID(), []scaleset.JobMessage{{
 				MessageType:    scaleset.MessageTypeJobStarted,
 				JobID:          j.jobID,
@@ -1398,15 +1403,16 @@ func (s *Stub) handleDeleteScaleSet(w http.ResponseWriter, r *http.Request) {
 	}
 	if ss := s.scaleSets[id]; ss != nil {
 		for _, j := range ss.jobs {
-			if j.state.terminal() {
+			// A running job finishes on the runner it has (measured on github.com, 2026-12-27).
+			if j.state.terminal() || j.state == jobRunning {
 				continue
 			}
 			next := s.newQueuedJobLocked()
 			next.owner, next.repo, next.runID, next.name = j.owner, j.repo, j.runID, j.displayName()
 			s.orphanedJobs[ss.name] = append(s.orphanedJobs[ss.name], next)
 		}
+		s.deletedScaleSets[id] = ss
 		delete(s.scaleSets, id)
-		s.notifyLocked() // release any poll still parked on the deleted scale set
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -1465,6 +1471,10 @@ func (s *Stub) handleRefreshSession(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"message":"credentials revoked"}`, http.StatusUnauthorized)
 		return
 	}
+	if s.deletedScaleSets[id] != nil {
+		sessionExpired(w)
+		return
+	}
 	ss := s.scaleSets[id]
 	if ss == nil || ss.session == nil || ss.session.id != r.PathValue("sid") {
 		http.Error(w, `{"message":"not found"}`, http.StatusNotFound)
@@ -1481,12 +1491,24 @@ func (s *Stub) handleRefreshSession(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// sessionExpired answers as github.com does for the session of a deleted scale set
+// (measured 2026-12-27).
+func sessionExpired(w http.ResponseWriter) {
+	http.Error(w, `{"$id":"1","errorCode":0,"eventId":3000,"innerException":null,"message":"The session identifier is not valid.",`+
+		`"typeKey":"RunnerScaleSetSessionExpiredException","typeName":"GitHub.Actions.Runtime.WebApi.RunnerScaleSetSessionExpiredException, GitHub.Actions.Runtime.WebApi"}`,
+		http.StatusBadRequest)
+}
+
 func (s *Stub) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id, _ := strconv.Atoi(r.PathValue("id"))
 	s.record("delete-session id=%d", id)
 	if !s.requireAdmin(w, r) {
+		return
+	}
+	if s.deletedScaleSets[id] != nil {
+		sessionExpired(w)
 		return
 	}
 	if ss := s.scaleSets[id]; ss != nil && ss.session != nil && ss.session.id == r.PathValue("sid") {
@@ -1788,7 +1810,12 @@ func (s *Stub) handlePoll(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, `{"message":"rate limited"}`, http.StatusTooManyRequests)
 			return
 		}
-		ss := s.scaleSets[id]
+		ss, deleted := s.scaleSets[id], false
+		if ss == nil {
+			// github.com goes on answering the poll of a deleted scale set's session with
+			// what is on its queue, then 202 (measured for five minutes, 2026-12-27).
+			ss, deleted = s.deletedScaleSets[id], true
+		}
 		if ss == nil || ss.session == nil {
 			s.mu.Unlock()
 			http.Error(w, `{"message":"session not found"}`, http.StatusNotFound)
@@ -1803,9 +1830,11 @@ func (s *Stub) handlePoll(w http.ResponseWriter, r *http.Request) {
 		// Re-evaluate assignment on every poll against the advertised capacity — the
 		// dynamic gate the live probe proved (§2b-1). GHES instead offers each queued
 		// job as JobAvailable for the client to claim.
-		if s.ghesAcquireFlow {
+		switch {
+		case deleted:
+		case s.ghesAcquireFlow:
 			ss.offerAvailable(s.newMsgID, s.acquireURL(r, ss.id))
-		} else {
+		default:
 			ss.assignUnderCapacity(capacity, s.newMsgID)
 		}
 
