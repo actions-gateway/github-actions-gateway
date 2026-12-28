@@ -121,7 +121,7 @@ Two steps:
     ```bash
     helm install kata-deploy \
       oci://quay.io/kata-containers/kata-deploy-charts/kata-deploy \
-      --version 3.32.0 -n kube-system \
+      --version 4.5.0 -n kube-system \
       -f deploy/kata-ci/kata-values.yaml --wait
     ```
 

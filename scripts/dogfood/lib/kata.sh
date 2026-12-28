@@ -19,7 +19,7 @@
 # kata-deploy-stable.yaml / kata-rbac.yaml release assets —
 # those URLs now return HTTP 404. Pin a released version:
 # https://github.com/kata-containers/kata-containers/releases
-KATA_VERSION="${KATA_VERSION:-3.32.0}"
+KATA_VERSION="${KATA_VERSION:-4.5.0}"
 KATA_CHART="oci://quay.io/kata-containers/kata-deploy-charts/kata-deploy"
 # Label that scopes the kata-deploy installer to the e2e pool. Distinct from
 # katacontainers.io/kata-runtime (which kata-deploy sets once the runtime is
