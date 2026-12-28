@@ -159,6 +159,7 @@ func kubeletKeeps(t *testing.T, kube kubernetes.Interface, p *corev1.Pod, ours c
 	if !alone {
 		require.NoError(t, polled, "the kubelet's status of %s reads %s %q; its containers: %s", p.Name, now.Status.Phase, now.Status.Reason, states(now))
 		assert.Equal(t, corev1.PodFailed, now.Status.Phase)
+		assert.Equal(t, "DeadlineExceeded", now.Status.Reason, "what ended %s; its containers: %s", p.Name, states(now))
 	}
 	var kept []corev1.PodCondition
 	for _, c := range now.Status.Conditions {
