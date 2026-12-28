@@ -45,7 +45,7 @@ PROBE_IMAGE="curlimages/curl:8.10.1"
 MIRROR_INSTANCES=(
 	"mirror-docker-io library/alpine latest"
 	"mirror-ghcr-io actions-gateway/gmc v1.2.0"
-	"mirror-quay-io jetstack/cert-manager-controller v1.20.2"
+	"mirror-quay-io jetstack/cert-manager-controller v1.22.0"
 	"mirror-registry-k8s-io metrics-server/metrics-server v0.8.1"
 	"mirror-gcr-io distroless/static nonroot"
 )

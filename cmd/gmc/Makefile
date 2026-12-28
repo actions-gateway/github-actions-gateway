@@ -20,7 +20,7 @@ WRAPPER_IMG ?= 127.0.0.1:5000/wrapper:e2e
 
 ENVTEST_K8S_VERSION ?= 1.35.x
 
-CERTMANAGER_VERSION ?= v1.20.2
+CERTMANAGER_VERSION ?= v1.22.0
 _CERTMANAGER_URL    := https://github.com/cert-manager/cert-manager/releases/download/$(CERTMANAGER_VERSION)/cert-manager.yaml
 # The manifest the cert-manager targets apply and delete. Defaults to the pinned
 # release URL, which is a live unretried fetch; e2e overrides it with the copy
