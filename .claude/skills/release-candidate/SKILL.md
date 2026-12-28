@@ -244,13 +244,15 @@ Do not tag a stable release, and do not treat the question as rhetorical.
 Name what still binds at the stable tag: the delta re-read of each verdict from its recorded commit, the full competitor-stamp report and `make roadmap-check`, and what only validation unlocks (the Validation section, the image digests, the pin bump, the versioned docs deploy).
 If the answer is yes, the [`release`](../release/SKILL.md) skill carries those out; this one ends here.
 
-**Red.** Report what failed, and separate the two questions that look alike:
+**Red.** Read the failed leg's log and name the cause before anything else.
+A re-dispatch with no cause named is a retry, and `v2.2.1-rc.1` spent a run and an approval on one.
+Then report what failed, and separate the two questions that look alike:
 
 - Was the failure the **candidate's code**?
   Then it needs a fix and a new candidate number.
 - Was it the **gate or the pipeline**?
   Then the candidate may still be sound.
-  Two of the three failures in the 1.5 cycle were the release tooling itself, not the product.
+  All four failed runs of `v2.2.1-rc.1` were a test or the tooling, not the product.
 
 Either way, once the cause is fixed, re-run only the leg that failed in CI (`gh workflow run validate-candidate.yml --ref main -f tag=vX.Y.Z-rc.N -f legs=<leg>`): the legs before it are already recorded.
 
