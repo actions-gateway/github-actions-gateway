@@ -35,7 +35,7 @@ var _ = Describe("E2E_VaultWorkloadIdentity", Ordered, Label("vault-workload-ide
 	var vaultImage string
 
 	BeforeAll(func() {
-		vaultImage = envOrDefault("E2E_VAULT_IMAGE", "hashicorp/vault:1.18.3")
+		vaultImage = envOrDefault("E2E_VAULT_IMAGE", "hashicorp/vault:2.2.3")
 
 		By("deploying an in-cluster TEST Vault (dev mode) in " + infraNamespace)
 		setupTestVault(vaultImage)
