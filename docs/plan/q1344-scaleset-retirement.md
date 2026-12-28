@@ -61,6 +61,7 @@ The AGC writes the name, URL and both UIDs **before** it registers a scale set, 
 The old name is therefore already recorded when an operator edits the label, and stays reserved whether or not an AGC or GMC is running at that moment.
 Recording it in reaction to the rename would leave a gap between the stored edit and the AGC's next write.
 That write has to succeed before the AGC goes on, unlike its other status writes, which let a conflict pass and wait for the next reconcile.
+A retry after a conflict works the list out again from a fresh read, so it cannot undo someone else's edit.
 
 An entry is retiring when its name is not the set's first label, or its GitHub scope is not that of the set's gateway.
 The second half covers a set that keeps its label and moves to a gateway on another organization.
@@ -393,7 +394,7 @@ A set in another gateway is refused even in the same namespace, because a differ
 | Event | Result |
 |---|---|
 | Upgrade | The new AGC records the live name on its first reconcile. A name given up before the upgrade was never recorded and still needs the operator step. |
-| New controllers on the old CRDs | The API server drops the unknown field. The AGC sees its write come back without the entry and handles a rename as today. A delete still drains, on the default deadline, because its name is in the spec. If the AGC restarts during it, the `id` is lost and the set is released with no delete. |
+| New controllers on the old CRDs | The API server drops the unknown field. The AGC sees its write come back without the entry and handles a rename and a delete as today: the set is released at once, and the old scale set stays. |
 | New GMC, old AGC | A delete releases at once, as today. Deleting a gateway takes the full 90 seconds, because the old AGC does not remove finalizers. |
 | AGC rollback mid-drain | The old AGC does not know the field and its next status write erases it. A set being deleted is released at once. The old scale set stays, and the operator step applies. |
 | GMC rollback mid-drain | Admission frees a renamed set's old name early, and the AGC still drains and deletes. **This breaks the [held-record rule](#the-agc-acts-only-on-a-record-held-without-a-break)**: another tenant can take the name while the AGC acts on it. |
@@ -536,7 +537,10 @@ Holding a name longer takes the spec.
 Two things sit outside that:
 
 - **Being able to run a pod as the AGC**, which [the built-in `edit` role](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#user-facing-roles) has, gets past the second rule.
-  Such a person already holds the AGC's GitHub credentials.
+  Such a person already holds the AGC's GitHub credentials, so they gain no scale set.
+  They can hold the set's current name in an organization those credentials do not reach.
+  So can someone who creates that ServiceAccount for a gateway that does not exist, with no credentials at all.
+  That is the exposure [Q1379](../queue/Q1379.md) already describes, by another route.
 - **An install with `admissionPolicy.enabled: false`** has neither rule.
   There, write access to `runnersets/status` has to be granted as carefully as the App key.
 
@@ -547,14 +551,15 @@ Its fix has to cover entries too, since the AGC writes one before it has registe
 
 #### Fixing a record by hand
 
-This is supported for whoever may edit the set, with `kubectl edit runnerset <name> --subresource=status`:
+This is supported, with `kubectl edit runnerset <name> --subresource=status`.
+It needs `get` and `patch` on `runnersets/status`, which is a separate permission from editing the set:
 
 | Edit | What happens |
 |---|---|
 | Remove a retiring entry | The name is free at once. The AGC stops draining it, deletes nothing at GitHub, and does not write the entry back |
 | Set its `deadline` to the current time | The AGC finishes as at any deadline. The name is free in 15 minutes even if no AGC is running |
 | Set its `deadline` more than 15 minutes in the past | The same as removing it |
-| Remove the live name's entry | Nothing is freed, because the name is still in the spec. The AGC writes the entry again |
+| Remove the live name's entry | Nothing is freed, because the name is still in the spec. The AGC writes the entry again, with the `id` its listener is using, since an entry without one is later released with no delete |
 | Remove every entry of a `Terminating` set | The AGC takes the finalizer off and deletes nothing at GitHub. It never records a name again for a set being deleted |
 
 Where nothing is deleted, the old scale set stays, so [retire it by hand](../operations/security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) first.
@@ -619,6 +624,7 @@ The ones easy to miss:
 - a status writer cannot end a deadline and then move it out again
 - a deadline brought forward by hand is not moved back, and an entry removed by hand stays gone
 - clearing the record of a `Terminating` set releases it
+- a live entry removed by hand comes back with its `id`, and a later rename still deletes the scale set
 
 ### Docs that change with the build
 
