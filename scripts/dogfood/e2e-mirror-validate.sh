@@ -32,7 +32,7 @@ MIRROR_NAMESPACE="${MIRROR_NAMESPACE:-gag-registry-mirror}"
 TENANT_NAMESPACE="${TENANT_NAMESPACE:-gag-dogfood-e2e}"
 PROBE_TIMEOUT="${PROBE_TIMEOUT:-180}"
 PROBE_POD="registry-mirror-probe"
-PROBE_IMAGE="curlimages/curl:8.10.1"
+PROBE_IMAGE="curlimages/curl:8.24.0"
 
 # --- the instance table ------------------------------------------------------
 #
