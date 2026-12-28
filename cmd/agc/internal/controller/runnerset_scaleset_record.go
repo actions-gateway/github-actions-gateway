@@ -18,6 +18,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/event"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
 
@@ -38,8 +40,9 @@ type recordInputs struct {
 	gateway *v2.ActionsGateway
 	// gatewayStored reports whether an ActionsGateway with this UID exists.
 	gatewayStored func(types.UID) bool
-	// servedBySibling reports whether another live set of this gateway has the name as
-	// its first label.
+	// servedBySibling reports whether another live set of this gateway has recorded the
+	// name as its own. Its label alone is not enough: a set that never registers has no
+	// entry, and dropping this one would leave the name unreserved.
 	servedBySibling func(name string) bool
 	// serve adds an entry for the live name when there is none.
 	serve bool
@@ -208,7 +211,7 @@ func (r *RunnerSetReconciler) recordInputs(ctx context.Context, reader client.Re
 	served := map[string]bool{}
 	for i := range siblings.Items {
 		s := &siblings.Items[i]
-		if s.Name != rs.Name && s.Spec.GatewayRef.Name == gw.Name && s.DeletionTimestamp.IsZero() {
+		if s.Name != rs.Name && s.Spec.GatewayRef.Name == gw.Name && s.DeletionTimestamp.IsZero() && holdsLiveName(s, gw.UID) {
 			served[scaleSetNameOf(s)] = true
 		}
 	}
@@ -251,6 +254,28 @@ func (r *RunnerSetReconciler) applyScaleSetRetiringCondition(rs *v2.RunnerSet) t
 	}
 	meta.SetStatusCondition(&rs.Status.Conditions, cond)
 	return next
+}
+
+// holdsLiveName reports whether rs has a live entry for its own name under the gateway
+// with this UID.
+func holdsLiveName(rs *v2.RunnerSet, gateway types.UID) bool {
+	for i := range rs.Status.ScaleSets {
+		rec := &rs.Status.ScaleSets[i]
+		if rec.Name == scaleSetNameOf(rs) && rec.RetiringSince == nil && rec.GatewayUID == gateway && rec.RunnerSetUID == rs.UID {
+			return true
+		}
+	}
+	return false
+}
+
+// scaleSetsChanged admits only an update that changes the recorded entries, since a set
+// takes a name over when its own entry is stored.
+func scaleSetsChanged() predicate.Predicate {
+	return predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
+		before, ok := e.ObjectOld.(*v2.RunnerSet)
+		after, ok2 := e.ObjectNew.(*v2.RunnerSet)
+		return ok && ok2 && !equality.Semantic.DeepEqual(before.Status.ScaleSets, after.Status.ScaleSets)
+	}}
 }
 
 // siblingsRetiring maps a RunnerSet to the other sets of its gateway that are retiring

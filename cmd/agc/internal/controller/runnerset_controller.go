@@ -200,11 +200,11 @@ func (r *RunnerSetReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			r.workerPodHandler(),
 			builder.WithPredicates(runnerSetWorkerPodPredicate()),
 		).
-		// A name one set serves again is dropped from the sibling that was retiring it.
+		// A name one set takes over is dropped from the sibling that was retiring it.
 		Watches(
 			&v2.RunnerSet{},
 			handler.EnqueueRequestsFromMapFunc(r.siblingsRetiring),
-			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
+			builder.WithPredicates(scaleSetsChanged()),
 		).
 		// Referent watches: a RunnerSet sitting Ready=False/<Ref>NotFound flips the
 		// moment its missing referent appears.

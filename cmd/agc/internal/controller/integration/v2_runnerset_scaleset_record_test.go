@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
+	"github.com/actions-gateway/github-actions-gateway/scaleset"
 	"github.com/actions-gateway/github-actions-gateway/scaleset/scalesettest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -27,11 +28,15 @@ type recordFixture struct {
 	stop func()
 }
 
-func newRecordFixture(t *testing.T, ns, label string) *recordFixture {
+// before runs against the GitHub stub ahead of the reconciler.
+func newRecordFixture(t *testing.T, ns, label string, before ...func(*scalesettest.Server)) *recordFixture {
 	t.Helper()
 	createNSForAGC(t, ns)
 	srv := scalesettest.New()
 	t.Cleanup(srv.Close)
+	for _, fn := range before {
+		fn(srv)
+	}
 	gw := newGatewayForSet("gw", ns, "")
 	tmpl := newRunnerTemplate("tmpl", ns)
 	rs := newScaleSetRunnerSet("set", ns, "gw", label, 3)
@@ -193,4 +198,47 @@ func TestV2_ScaleSetRecord_SiblingTakesTheName(t *testing.T) {
 	t.Cleanup(func() { _ = client.IgnoreNotFound(k8sClient.Delete(context.Background(), sibling)) })
 	require.Eventually(t, func() bool { return f.entry("sib-old") == nil },
 		20*time.Second, 50*time.Millisecond, "the first set must drop a name its sibling serves")
+}
+
+// A sibling whose template is missing names the retiring name without ever registering
+// it. The first set has to keep its entry, because the sibling has none.
+func TestV2_ScaleSetRecord_SiblingThatIsNotServedTakesNothing(t *testing.T) {
+	f := newRecordFixture(t, "v2-record-unserved", "uns-old")
+	f.waitServed("uns-old")
+	f.rename("uns-new")
+	f.waitServed("uns-new")
+	kept := f.waitRetiring("uns-old")
+
+	sibling := newScaleSetRunnerSet("sibling", f.key.Namespace, "gw", "uns-old", 3)
+	sibling.Spec.TemplateRef.Name = "missing"
+	require.NoError(t, k8sClient.Create(ctx, sibling))
+	t.Cleanup(func() { _ = client.IgnoreNotFound(k8sClient.Delete(context.Background(), sibling)) })
+	waitForSetReadyReason(t, f.key.Namespace, "sibling", metav1.ConditionFalse, v2.ReasonTemplateNotFound)
+	// The first set reads the sibling when it next reconciles.
+	f.setEntries(*f.entry("uns-new"), *kept)
+	require.NoError(t, k8sClient.Patch(ctx, f.get(), client.RawPatch(types.MergePatchType, []byte(`{"spec":{"maxWorkers":4}}`))))
+
+	require.Never(t, func() bool { return f.entry("uns-old") == nil },
+		3*time.Second, 50*time.Millisecond, "nothing else holds the name")
+}
+
+// Another client holds the scale set's one session, so the listener cannot start. The
+// scale set is registered all the same, and its entry has to say which one it is.
+func TestV2_ScaleSetRecord_RefusedSessionStillRecordsTheID(t *testing.T) {
+	var id int
+	f := newRecordFixture(t, "v2-record-refused", "refused", func(srv *scalesettest.Server) {
+		c, err := scaleSetClientsFor(srv)(nil, nil)
+		require.NoError(t, err)
+		ss, err := c.CreateRunnerScaleSet(ctx, scaleset.RunnerScaleSet{Name: "refused", RunnerGroupID: 1})
+		require.NoError(t, err)
+		_, err = c.CreateSession(ctx, ss.ID, "somebody-else")
+		require.NoError(t, err)
+		id = ss.ID
+	})
+	require.Eventually(t, func() bool {
+		rec := f.entry("refused")
+		return rec != nil && rec.ID == int64(id)
+	}, 20*time.Second, 50*time.Millisecond)
+	require.NotZero(t, id)
+	assert.Zero(t, f.get().Status.ActiveSessions, "the session must still be refused")
 }

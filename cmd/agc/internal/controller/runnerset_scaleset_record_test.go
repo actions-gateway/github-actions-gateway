@@ -16,6 +16,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -305,10 +306,58 @@ func TestSiblingsRetiring(t *testing.T) {
 	holder := recordSet("ci-large", retiringRecord("ci", 29, time.Hour))
 	otherGateway := recordSet("x", retiringRecord("ci", 29, time.Hour))
 	otherGateway.Name, otherGateway.Spec.GatewayRef.Name = "elsewhere", "gw2"
-	taker := recordSet("ci")
+	taker := recordSet("ci", liveRecord("ci", 29))
 	taker.Name = "taker"
 	r := recordReconciler(recordClient(t, interceptor.Funcs{}, holder, otherGateway, taker))
 	got := r.siblingsRetiring(context.Background(), taker)
 	require.Len(t, got, 1)
 	assert.Equal(t, "set", got[0].Name)
+}
+
+// Only a sibling's own live entry takes a name over. Its label alone reserves nothing
+// once it changes, so the retiring entry has to stay.
+func TestRecordScaleSets_SiblingTakesOnlyANameItRecorded(t *testing.T) {
+	for name, tc := range map[string]struct {
+		sibling []v2.ScaleSetRecord
+		mutate  func(*v2.RunnerSet)
+		dropped bool
+	}{
+		"its label alone":                    {},
+		"its own live entry":                 {sibling: []v2.ScaleSetRecord{liveRecord("ci", 29)}, dropped: true},
+		"its own retiring entry":             {sibling: []v2.ScaleSetRecord{retiringRecord("ci", 29, time.Hour)}},
+		"an entry for a re-created set":      {sibling: []v2.ScaleSetRecord{liveRecord("ci", 29)}, mutate: func(rs *v2.RunnerSet) { rs.UID = "new" }},
+		"an entry for a re-created gateway":  {sibling: []v2.ScaleSetRecord{liveRecord("ci", 29)}, mutate: func(rs *v2.RunnerSet) { rs.Status.ScaleSets[0].GatewayUID = "old" }},
+		"a live entry it has renamed itself": {sibling: []v2.ScaleSetRecord{liveRecord("ci", 29)}, mutate: func(rs *v2.RunnerSet) { rs.Spec.RunnerLabels = []string{"third"} }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sibling := recordSet("ci", tc.sibling...)
+			sibling.Name = "sibling"
+			if tc.mutate != nil {
+				tc.mutate(sibling)
+			}
+			c := recordClient(t, interceptor.Funcs{}, recordGateway(), sibling,
+				recordSet("ci-large", retiringRecord("ci", 29, time.Hour), liveRecord("ci-large", 31)))
+			rs := storedSet(t, c)
+			require.NoError(t, recordReconciler(c).recordScaleSets(context.Background(), slog.Default(), rs, recordGateway(), true, 31))
+			assert.Equal(t, tc.dropped, len(storedSet(t, c).Status.ScaleSets) == 1)
+		})
+	}
+}
+
+// A set renamed while its template is missing is never served under the new name, and
+// the old one is still given up from then on.
+func TestRunnerSetReconcile_UnresolvedSetStartsTheRetirement(t *testing.T) {
+	rs := recordSet("ci-large", liveRecord("ci", 29))
+	rs.Finalizers = []string{runnerSetFinalizer}
+	c := recordClient(t, interceptor.Funcs{}, recordGateway(), rs)
+	r := recordReconciler(c)
+	res, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(rs)})
+	require.NoError(t, err)
+
+	got := storedSet(t, c)
+	require.Len(t, got.Status.ScaleSets, 1, "the new name is not registered, so it is not recorded")
+	require.NotNil(t, got.Status.ScaleSets[0].Deadline)
+	assert.True(t, got.Status.ScaleSets[0].Deadline.Time.Equal(recordNow.Add(defaultScaleSetDrainTimeout)))
+	assert.True(t, meta.IsStatusConditionTrue(got.Status.Conditions, v2.ConditionScaleSetRetiring))
+	assert.Equal(t, defaultScaleSetDrainTimeout+15*time.Minute, res.RequeueAfter, "the set must wake when the entry lapses")
 }
