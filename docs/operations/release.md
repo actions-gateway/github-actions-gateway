@@ -1645,6 +1645,7 @@ So the release branch gets the fix from the fork, and `main` gets it from an ord
 7. **Cut, validate and tag the patch** [as above](#patch-releases-and-backports).
 8. **Publish the advisory once the patched images and chart are out**, with the fixed version filled in.
    Published without one, it alerts users and offers them nothing to upgrade to.
+   Re-read its text against what shipped first: it was drafted before the fix existed, so it can still say no release is patched, and it will not say what upgrading does.
    Then update the release notes' [Security section](#the-section-skeleton) to link it.
 
 ## Rollback
