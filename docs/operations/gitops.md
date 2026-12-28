@@ -39,7 +39,7 @@ The examples below add the controller-native guardrails anyway (`Prune=false`, `
 ## Argo CD
 
 The chart is an OCI artifact, so the Argo CD `Application` points its Helm source at the GHCR registry path.
-The four image digests in them are the ones in the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0).
+The four image digests in them are the ones in the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.1).
 Charts from 2.3 on carry their own, so delete the four from your manifest in the change that moves to one: a digest left there keeps the old image ([upgrade note](upgrade.md#action-required-if-your-helm-release-stores-image-digests-clear-them-once)).
 
 ```yaml
@@ -58,17 +58,17 @@ spec:
   source:
     repoURL: ghcr.io/actions-gateway/charts   # OCI registry path, NOT the chart
     chart: actions-gateway
-    targetRevision: 2.2.0                      # chart version = release tag minus the leading "v"
+    targetRevision: 2.2.1                      # chart version = release tag minus the leading "v"
     helm:
       parameters:
         - name: gmc.image.digest
-          value: sha256:be8a7d210e4863f0d40e03f7677bb0107aa61c08efd5b4216bec4d38baf6b90c
+          value: sha256:<gmc>
         - name: agc.image.digest
-          value: sha256:af6398422bdcee8393cddfad3125e56e24d4762e1ffb93f59048c3f7b19d5fc7
+          value: sha256:<agc>
         - name: proxy.image.digest
-          value: sha256:1b3b9edd70634e652493edf89a23b07b29167509682bf9f21d02fc6be1f95bbf
+          value: sha256:<proxy>
         - name: wrapper.image.digest
-          value: sha256:fa326780ef30cafdee2f5c14352ae88e0dfb4b71a126fc0ae413ace7758a34c0
+          value: sha256:<wrapper>
   destination:
     server: https://kubernetes.default.svc
     namespace: gmc-system
@@ -112,7 +112,7 @@ spec:
   interval: 30m
   url: oci://ghcr.io/actions-gateway/charts/actions-gateway
   ref:
-    tag: "2.2.0"   # chart version = release tag minus the leading "v"
+    tag: "2.2.1"   # chart version = release tag minus the leading "v"
   # Verify the chart's keyless cosign signature before pulling (Flux >= 2.0):
   verify:
     provider: cosign
@@ -140,16 +140,16 @@ spec:
   values:
     gmc:
       image:
-        digest: sha256:be8a7d210e4863f0d40e03f7677bb0107aa61c08efd5b4216bec4d38baf6b90c
+        digest: sha256:<gmc>
     agc:
       image:
-        digest: sha256:af6398422bdcee8393cddfad3125e56e24d4762e1ffb93f59048c3f7b19d5fc7
+        digest: sha256:<agc>
     proxy:
       image:
-        digest: sha256:1b3b9edd70634e652493edf89a23b07b29167509682bf9f21d02fc6be1f95bbf
+        digest: sha256:<proxy>
     wrapper:
       image:
-        digest: sha256:fa326780ef30cafdee2f5c14352ae88e0dfb4b71a126fc0ae413ace7758a34c0
+        digest: sha256:<wrapper>
 ```
 
 ### HelmRepository (type: oci) alternative
@@ -174,7 +174,7 @@ spec:
   chart:
     spec:
       chart: actions-gateway
-      version: "2.2.0"
+      version: "2.2.1"
       sourceRef:
         kind: HelmRepository
         name: actions-gateway
