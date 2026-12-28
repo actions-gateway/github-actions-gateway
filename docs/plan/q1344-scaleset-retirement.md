@@ -458,7 +458,7 @@ Run 2's runner was the `ghcr.io/actions/actions-runner:2.339.1` image.
 Both left nothing registered.
 
 <details>
-<summary>The log lines, response headers removed (times are UTC-8, and the probe cut long message bodies)</summary>
+<summary>The log lines, shortened (times are UTC-8)</summary>
 
 Run 1:
 
