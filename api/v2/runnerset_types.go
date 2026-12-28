@@ -485,7 +485,7 @@ type RunnerSetStatus struct {
 	// Conditions are the observed conditions of the runner set. Known types: Ready,
 	// Degraded, EgressUnattributed, EgressAuditUnattributed, PossibleReapBlockingSidecar,
 	// WorkerQuotaPressure, WorkerQuotaExceeded, WorkersUnschedulable, RateLimited,
-	// RunnerVersionTooOld, SizingDrift, ScaleSetRetiring.
+	// RunnerVersionTooOld, SizingDrift.
 	//
 	// +optional
 	// +listType=map
@@ -633,7 +633,8 @@ type RunnerSetStatus struct {
 	// ScaleSets records the scale-set names this runner set holds at GitHub: the live
 	// one, which is its first runnerLabel, and any it gave up when that label or its
 	// gateway changed. While an entry is held, admission refuses its name to every
-	// other gateway on the same GitHub organization, enterprise or repository.
+	// other gateway on the same GitHub organization, enterprise or repository. The
+	// ScaleSetRetiring condition is True while any entry is for a name given up.
 	//
 	// The gateway's controller writes an entry before it registers the scale set, so a
 	// rename leaves no moment in which the old name is free. With the chart's
