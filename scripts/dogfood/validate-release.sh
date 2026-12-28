@@ -614,7 +614,7 @@ DFDAEMON_P2P_LINE="proxy HTTPS request via dfdaemon by rule config"
 DFDAEMON_DIRECT_LINE="directly to remote server"
 MIRROR_NAMESPACE="gag-registry-mirror"
 MIRROR_CONTROL_URL="http://mirror-docker-io.${MIRROR_NAMESPACE}.svc.cluster.local:5000/v2/"
-PROBE_IMAGE="curlimages/curl:8.10.1"
+PROBE_IMAGE="curlimages/curl:8.24.0"
 DRAGONFLY_PROBE_TIMEOUT="${DRAGONFLY_PROBE_TIMEOUT:-180}"
 
 # dragonfly_probe NAMESPACE POD LABELS-JSON SCRIPT — run SCRIPT in a curl pod to
