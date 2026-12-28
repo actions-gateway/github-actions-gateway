@@ -2,7 +2,7 @@
 #
 #   helm install kata-deploy \
 #     oci://quay.io/kata-containers/kata-deploy-charts/kata-deploy \
-#     --version 3.32.0 -n kube-system -f deploy/kata-ci/kata-values.yaml --wait
+#     --version 4.5.0 -n kube-system -f deploy/kata-ci/kata-values.yaml --wait
 #
 # The chart's DaemonSet is privileged because it installs a node-level runtime.
 # The runner pod that later uses `runtimeClassName: kata` stays unprivileged;
