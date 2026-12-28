@@ -42,7 +42,7 @@ The dogfood `e2e` pool is one of these.
 
 1. Create the cluster/pool with `--enable-nested-virtualization` **and** `--workload-metadata=GKE_METADATA`.
    Verify `/dev/kvm` on a node.
-2. `helm install kata-deploy oci://quay.io/kata-containers/kata-deploy-charts/kata-deploy \` `--version 3.32.0 -n kube-system -f deploy/kata-ci/kata-values.yaml --wait`
+2. `helm install kata-deploy oci://quay.io/kata-containers/kata-deploy-charts/kata-deploy \` `--version 4.5.0 -n kube-system -f deploy/kata-ci/kata-values.yaml --wait`
 3. `kubectl apply -f runtimeclass.yaml` — register the `kata` alias.
 4. `kubectl apply -f runner-pod.yaml` — PVC + the unprivileged runner.
 
