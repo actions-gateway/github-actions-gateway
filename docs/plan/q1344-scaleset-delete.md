@@ -37,6 +37,8 @@ It refuses to start when a scale set already holds the name, since a reused one 
 | Queued | `queued` (default) | The fixture job is queued on the scale set, and no session exists: what a renamed set's stopped listener leaves. |
 | Assigned | `assigned` | A session took the assignment, a JIT runner record was minted for it, and the session was deleted: a listener stopped between provisioning and the runner coming online. |
 
+A third arm, `drained`, takes [the readings the retirement design needs](q1344-scaleset-retirement.md#measurements-to-take-before-the-delete-ships) and is described there.
+
 At T0 the probe deletes the scale set and reads it back by name (measurement 1).
 It then reads the job, and the runner record on the assigned arm, every `PROBE_SSDELETE_INTERVAL` (30 s) for `PROBE_SSDELETE_WINDOW` (20 min) (measurements 2 and 3).
 If the job has not concluded by then, it re-creates a scale set under the same name, opens a session as a different owner, and polls `PROBE_SSDELETE_TIMEOUT` (5 min) for an assignment from the fixture's run (measurement 4).

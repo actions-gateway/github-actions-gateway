@@ -429,17 +429,56 @@ An alert on any outcome other than `drained`, `cancelled` or `handed_over` finds
 
 ## Measurements to take before the delete ships
 
-Nothing here has been run.
-These extend Investigation J's probe ([`ssdelete.go`](../../cmd/probe/ssdelete.go)) with a third arm, `drained`, against its existing fixture workflow.
-It is [credential-gated](../development/testing.md) and needs the maintainer's go-ahead.
+**The probe arm is built and has not been run.** It is a third arm of Investigation J, `drained` ([`ssdelete_drained.go`](../../cmd/probe/ssdelete_drained.go)), against the same fixture workflow.
+It is [credential-gated](../development/testing.md#the-credential-gated-probe-scenarios) and needs the maintainer's go-ahead.
 
-| Reading | If the answer is no |
-|---|---|
-| With a job queued and capacity zero, does a session refresh report `totalAvailableJobs` above zero? | The poll alone decides, and a set with no room may take one job it cannot run |
-| Does GitHub refuse a second session while the first is open? The repository asserts it from upstream behaviour and has [not measured it](../design/05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name) | Holding the session no longer proves nobody else is serving. The zero counts and the re-creating listener are what remain |
-| Does GitHub accept a delete while the caller's session is open? Investigation J deleted with none | The AGC closes the session and deletes at once, leaving a moment in which another client could adopt |
-| Does a second delete of the same `id` return 404? | Nothing changes: the lookup by name decides |
-| What happens to a running job when its scale set is deleted at the deadline? | If GitHub ends the job, the deadline has to say so |
+| # | Reading | If the answer is no |
+|---|---|---|
+| 1 | With a job queued and capacity zero, does a session refresh report `totalAvailableJobs` above zero? | The poll alone decides, and a set with no room may take one job it cannot run |
+| 2 | Does GitHub refuse a second session while the first is open? The repository asserts it from upstream behaviour and has [not measured it](../design/05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name) | Holding the session no longer proves nobody else is serving. The zero counts and the re-creating listener are what remain |
+| 3 | Does GitHub accept a delete while the caller's session is open? Investigation J deleted with none | The AGC closes the session and deletes at once, leaving a moment in which another client could adopt |
+| 4 | Does a second delete of the same `id` return 404? | Nothing changes: the lookup by name decides |
+| 5 | What happens to a running job when its scale set is deleted at the deadline? | If GitHub ends the job, the deadline has to say so |
+| 6 | What do the poll, the token refresh and a new session of a deleted scale set answer? | The listener re-creates a missing scale set only once a poll or a refresh fails. If a poll goes on answering that there is no message, it never notices |
+
+### Running it
+
+Two runs take all six readings, each on its own fixture job.
+Dispatch the fixture before each run:
+
+```bash
+gh workflow run q1344-ssdelete-probe.yml --repo actions-gateway/github-actions-gateway
+```
+
+**The first run empties the queue and then deletes**, for readings 1 to 4 and 6.
+It passes the key as a file path, per [github-app-credentials.md](../development/github-app-credentials.md):
+
+```bash
+GITHUB_APP_ID=3752347 GITHUB_APP_INSTALLATION_ID=135739122 GITHUB_APP_PRIVATE_KEY="$KEY_FILE" GITHUB_ORG_URL=https://github.com/actions-gateway/github-actions-gateway PROBE_SSDELETE_TEST=true PROBE_SSDELETE_ARM=drained go run -C cmd/probe .
+```
+
+**The second run deletes under a running job**, for reading 5, and repeats the others.
+Add `PROBE_SSDELETE_JITCONFIG_FILE=<absolute path of a file that does not exist>`.
+When the log says `START A RUNNER NOW`, start one within five minutes, from an unpacked [actions/runner](https://github.com/actions/runner/releases) in another terminal:
+
+```bash
+./run.sh --jitconfig "$(cat <that path>)"
+```
+
+The file is a runner credential; the probe creates it readable by its owner alone and removes it at the end.
+
+Each result is a `READING <n>` log line, with every call's HTTP status in the `wire` lines beside it.
+
+### What makes a reading invalid
+
+- **Reading 1** reports `UNREADABLE` when no statistics came back, or the job was no longer queued when the count was read.
+- **Reading 2** counts only if `firstSessionRefresh` says `accepted`.
+  Otherwise the first session was not open, and a refusal has another cause.
+- **Reading 4** says nothing if reading 3 did not delete the scale set.
+  The run stops there.
+- **Reading 5** needs the job `in_progress` at the delete, and the run fails if it was not.
+  `RUNNING-JOB-SURVIVED` means the job concluded `success`; any other conclusion reads `RUNNING-JOB-ENDED`, a runner stopped by hand included.
+- **Reading 6** is taken only when the scale set was deleted with the session open.
 
 GitHub Enterprise Server offers queued jobs for claiming instead of assigning them.
 Every reading above is unmeasured there.

@@ -2,8 +2,9 @@
 #
 # Queues one job on runs-on: gag-q1344-ssdelete so the cmd/probe Investigation J
 # run (PROBE_SSDELETE_TEST=true) has a real job on the scale set it deletes.
-# Nothing ever runs it: the probe measures what the delete does to the queued job,
-# then cancels the run. See the scale-set-delete plan doc.
+# The probe measures what the delete does to the job, then cancels the run. Only the
+# drained arm with a runner started by hand ever runs it, and the sleep keeps it running
+# across the delete. See the scale-set-delete plan doc.
 #
 # Dispatch this BEFORE starting the probe: a job queued against a
 # not-yet-registered scale-set label waits server-side and lands on the scale set
@@ -31,4 +32,4 @@ jobs:
     runs-on: gag-q1344-ssdelete
     timeout-minutes: 10
     steps:
-      - run: echo "This job is never expected to run — the Q1344 probe cancels it (Q1344)."
+      - run: sleep 240

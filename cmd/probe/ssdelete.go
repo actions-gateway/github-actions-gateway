@@ -26,8 +26,10 @@
 //	                              runner record for it, then the session is deleted:
 //	                              a listener stopped between provisioning and the
 //	                              runner coming online.
+//	PROBE_SSDELETE_ARM=drained  — the readings the AGC's drain-then-delete rests on,
+//	                              taken with a session open; see ssdelete_drained.go.
 //
-// Then, for both:
+// Then, for the first two:
 //
 //	T0  DELETE the scale set                                   [measurement 1]
 //	    poll the job and the runner record over the window     [measurements 2, 3]
@@ -50,7 +52,7 @@
 //
 // Optional:
 //
-//	PROBE_SSDELETE_ARM        - queued (default) or assigned.
+//	PROBE_SSDELETE_ARM        - queued (default), assigned or drained.
 //	PROBE_SSDELETE_NAME       - Scale set name (default gag-q1344-ssdelete); the
 //	                            fixture's runs-on must match it.
 //	PROBE_SSDELETE_GROUP_NAME - Runner group (default Default).
@@ -60,6 +62,13 @@
 //	PROBE_SSDELETE_WINDOW     - Post-delete observation window (default 20m).
 //	PROBE_SSDELETE_INTERVAL   - Read cadence inside the window (default 30s).
 //	PROBE_SSDELETE_RECREATE   - "false" skips measurement 4 (default on).
+//
+//	PROBE_SSDELETE_JITCONFIG_FILE - Drained arm only: a path that does not exist yet.
+//	                            The probe writes a runner's JIT config there and waits
+//	                            for a runner started from it to take the job, so the
+//	                            delete lands on a running job. Unset, the queue is
+//	                            emptied first. The file is a credential, and the probe
+//	                            removes it.
 //
 // The App needs administration: write (scale set and runner registration) and
 // actions: write (the cleanup run-cancel).
@@ -78,10 +87,11 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/scaleset"
 )
 
-// The two arms.
+// The arms.
 const (
 	ssDeleteArmQueued   = "queued"
 	ssDeleteArmAssigned = "assigned"
+	ssDeleteArmDrained  = "drained"
 )
 
 // Session owner names. The re-created scale set's listener is a different owner, as a
@@ -121,6 +131,9 @@ type ssDeleteConfig struct {
 	Window       time.Duration
 	Interval     time.Duration
 	Recreate     bool
+	// JITConfigFile is where the drained arm writes a runner's JIT config, or "" to
+	// delete with the queue empty.
+	JITConfigFile string
 }
 
 // parseSSDeleteConfig reads and validates the scenario environment from the injected
@@ -160,9 +173,15 @@ func parseSSDeleteConfig(getenv func(string) string) (ssDeleteConfig, error) {
 	if cfg.Arm == "" {
 		cfg.Arm = ssDeleteArmQueued
 	}
-	if cfg.Arm != ssDeleteArmQueued && cfg.Arm != ssDeleteArmAssigned {
-		return ssDeleteConfig{}, fmt.Errorf("PROBE_SSDELETE_ARM %q: want %q or %q",
-			cfg.Arm, ssDeleteArmQueued, ssDeleteArmAssigned)
+	switch cfg.Arm {
+	case ssDeleteArmQueued, ssDeleteArmAssigned, ssDeleteArmDrained:
+	default:
+		return ssDeleteConfig{}, fmt.Errorf("PROBE_SSDELETE_ARM %q: want %q, %q or %q",
+			cfg.Arm, ssDeleteArmQueued, ssDeleteArmAssigned, ssDeleteArmDrained)
+	}
+	cfg.JITConfigFile = getenv("PROBE_SSDELETE_JITCONFIG_FILE")
+	if cfg.JITConfigFile != "" && cfg.Arm != ssDeleteArmDrained {
+		return ssDeleteConfig{}, fmt.Errorf("PROBE_SSDELETE_JITCONFIG_FILE applies to the %q arm only", ssDeleteArmDrained)
 	}
 	cfg.ScaleSetName = getenv("PROBE_SSDELETE_NAME")
 	if cfg.ScaleSetName == "" {
@@ -206,14 +225,18 @@ type ssDeleteProbe struct {
 	// afterDelete runs once T0's delete has been accepted. Tests use it to stage what
 	// the backend would do next; a live run leaves it nil.
 	afterDelete func()
+	// jitWritten is set once this run has created JITConfigFile, so cleanup never
+	// removes a file it did not write. afterJITConfig is the tests' stand-in for the
+	// operator starting a runner.
+	jitWritten     bool
+	afterJITConfig func()
 }
 
 // ssDeleteJob is the fixture job under measurement, by its REST identities.
 type ssDeleteJob struct {
 	RunID int64
 	JobID int64
-	// RunnerName is the JIT runner record the assigned arm minted, or "" on the
-	// queued arm.
+	// RunnerName is the JIT runner record this run minted, or "" when it minted none.
 	RunnerName string
 }
 
@@ -264,6 +287,9 @@ func (p *ssDeleteProbe) run(ctx context.Context) error {
 	job := &ssDeleteJob{}
 	defer p.cleanup(context.WithoutCancel(ctx), job)
 
+	if p.cfg.Arm == ssDeleteArmDrained {
+		return p.runDrained(ctx, ss.ID, job)
+	}
 	if err := p.stage(ctx, ss.ID, job); err != nil {
 		return err
 	}
@@ -282,11 +308,11 @@ func (p *ssDeleteProbe) run(ctx context.Context) error {
 		p.afterDelete()
 	}
 
-	concluded, err := p.observe(ctx, job)
+	status, _, err := p.observe(ctx, job)
 	if err != nil {
 		return err
 	}
-	if concluded || !p.cfg.Recreate {
+	if status == "completed" || !p.cfg.Recreate {
 		return nil
 	}
 	return p.measureInheritance(ctx, job)
@@ -456,15 +482,14 @@ func (p *ssDeleteProbe) measureDelete(ctx context.Context, scaleSetID int) bool 
 
 // ── Measurements 2 and 3: the job and the runner record ──────────────────────
 
-// observe reads the job, and the runner record on the assigned arm, every interval
-// for the window. It stops early once everything it watches has settled, and reports
-// whether the job concluded.
-func (p *ssDeleteProbe) observe(ctx context.Context, job *ssDeleteJob) (bool, error) {
+// observe reads the job, and the runner record if one was minted, every interval for
+// the window. It stops early once everything it watches has settled, and returns the
+// job's last status and conclusion.
+func (p *ssDeleteProbe) observe(ctx context.Context, job *ssDeleteJob) (status, conclusion string, err error) {
 	deadline, cancel := context.WithTimeout(ctx, p.cfg.Window)
 	defer cancel()
 	t0 := time.Now()
 
-	var status, conclusion string
 	var history []string
 	runnerGone := false
 	for {
@@ -493,7 +518,6 @@ func (p *ssDeleteProbe) observe(ctx context.Context, job *ssDeleteJob) (bool, er
 		}
 	}
 
-	concluded := status == "completed"
 	p.log.Info("INVESTIGATION-J: VERDICT 2 "+jobVerdict(status, conclusion),
 		"jobId", job.JobID, "status", status, "conclusion", conclusion,
 		"history", strings.Join(history, " → "), "window", p.cfg.Window.String())
@@ -501,7 +525,7 @@ func (p *ssDeleteProbe) observe(ctx context.Context, job *ssDeleteJob) (bool, er
 		p.log.Info("INVESTIGATION-J: VERDICT 3 "+runnerVerdict(runnerGone),
 			"runner", job.RunnerName, "window", p.cfg.Window.String())
 	}
-	return concluded, nil
+	return status, conclusion, nil
 }
 
 // jobVerdict names measurement 2's outcome from the job's last observed state.
@@ -562,6 +586,7 @@ func (p *ssDeleteProbe) measureInheritance(ctx context.Context, job *ssDeleteJob
 // record, no scale set. Each step is best-effort and reported, because a leftover
 // here is what the next run would adopt.
 func (p *ssDeleteProbe) cleanup(ctx context.Context, job *ssDeleteJob) {
+	p.removeJITConfig()
 	if job.RunID != 0 {
 		if err := cancelWorkflowRun(ctx, cancelRunDeps{
 			log: p.log, hc: p.hc, tokens: p.tokens, apiBase: p.apiBase, tag: "INVESTIGATION-J",
