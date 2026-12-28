@@ -117,7 +117,7 @@ data:
 
 		utils.CreateNamespace(collectorNS, nil)
 		Expect(utils.ApplyManifest(tlsCollectorManifest(collectorNS,
-			envOrDefault("E2E_OTEL_COLLECTOR_IMAGE", "otel/opentelemetry-collector:0.120.0"), certPEM, keyPEM))).To(Succeed())
+			envOrDefault("E2E_OTEL_COLLECTOR_IMAGE", "otel/opentelemetry-collector:0.167.0"), certPEM, keyPEM))).To(Succeed())
 		utils.WaitForDeploymentReady(collectorNS, "otel-collector", 4*time.Minute)
 
 		utils.CreateNamespace(tenantNS, map[string]string{"actions-gateway.com/tenant": "managed"})
