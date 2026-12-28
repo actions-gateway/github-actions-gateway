@@ -358,6 +358,7 @@ It runs with RBAC permissions limited to its own namespace and manages the lifec
   On github.com only the refresh finds it: for the five minutes measured, the poll of a deleted scale set kept delivering what was queued and then answered 202, while the refresh answered 400 with `RunnerScaleSetSessionExpiredException` (2026-12-27).
   So a set that is delivered nothing refreshes its session on a timer, every 15 minutes, or every five while it advertises no capacity ([§3.5](03-api-contracts.md#35-github-api-rate-limit-budget)).
   If opening it fails for any reason that leaves the scale set's existence open, the listener looks its name up again, creates the scale set if it is missing, and opens the session there.
+  A step that fails is retried after a short wait, in place of a poll, since the 202 of a deleted queue would pass for a healthy one.
   Rejected credentials, a rate limit and a 409 do not lead to a lookup: a 409 means the scale set exists and another client holds its session.
   The rule excludes those three rather than matching a 404, because GitHub Enterprise Server is unmeasured; github.com answers 404.
   What the listener held for the old queue goes with it.

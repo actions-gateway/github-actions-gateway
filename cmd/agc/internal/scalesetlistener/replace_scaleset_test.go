@@ -116,14 +116,23 @@ func (r rewriteStatus) RoundTrip(req *http.Request) (*http.Response, error) {
 // newRewritingClient is newClient with each rewrite applied to every answer.
 func newRewritingClient(t *testing.T, srv *scalesettest.Server, rewrites ...rewriteStatus) *scaleset.Client {
 	t.Helper()
+	return newClientVia(t, srv, func(next http.RoundTripper) http.RoundTripper {
+		for _, r := range rewrites {
+			r.next = next
+			next = r
+		}
+		return next
+	})
+}
+
+// newClientVia is newClient with its transport wrapped.
+func newClientVia(t *testing.T, srv *scalesettest.Server, wrap func(http.RoundTripper) http.RoundTripper) *scaleset.Client {
+	t.Helper()
 	hc := *srv.HTTPClient()
 	if hc.Transport == nil {
 		hc.Transport = http.DefaultTransport
 	}
-	for _, r := range rewrites {
-		r.next = hc.Transport
-		hc.Transport = r
-	}
+	hc.Transport = wrap(hc.Transport)
 	client, err := scaleset.New(scaleset.Config{
 		TokenProvider: stubTokenProvider("install-token"),
 		ConfigURL:     "https://github.com/acme",
@@ -162,6 +171,63 @@ func TestListener_RecreatesAMissingScaleSetByEachPath(t *testing.T) {
 
 			deleteScaleSet(t, srv, oldID)
 			awaitReplacement(t, srv, oldID)
+		})
+	}
+}
+
+// failFirstLookup answers the first lookup by name after armed is set with a 503.
+type failFirstLookup struct {
+	next  http.RoundTripper
+	armed *atomic.Bool
+}
+
+func (f failFirstLookup) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := f.next.RoundTrip(req)
+	if err == nil && req.Method == http.MethodGet && strings.HasSuffix(req.URL.Path, "/runnerscalesets") && f.armed.CompareAndSwap(true, false) {
+		resp.StatusCode = http.StatusServiceUnavailable
+	}
+	return resp, err
+}
+
+// A failed step is retried at once: the deleted queue answers a poll with a 202, which
+// would count as healthy and put the retry off to the next idle refresh.
+func TestListener_AFailedReplacementIsRetriedWithoutPolling(t *testing.T) {
+	for name, lookupFails := range map[string]bool{"one failed lookup": true, "rejected credentials": false} {
+		t.Run(name, func(t *testing.T) {
+			srv := newQuickPollServer(t)
+			sink := &statusSink{}
+			var armed atomic.Bool
+			client := newClientVia(t, srv, func(next http.RoundTripper) http.RoundTripper {
+				return failFirstLookup{next: next, armed: &armed}
+			})
+			_, oldID := startListener(t, srv, fixedCapacity(1), &recordingProvisioner{srv: srv}, newCountingMetrics(),
+				withSink(sink), fastSessionCheck, func(c *scalesetlistener.Config) { c.Client = client })
+
+			createOld := fmt.Sprintf("create-session id=%d", oldID)
+			armed.Store(lookupFails)
+			srv.FailSessionCreate(!lookupFails)
+			deleteScaleSet(t, srv, oldID)
+			if !lookupFails {
+				require.Eventually(t, func() bool { return callCount(srv, createOld) >= 4 }, 10*time.Second, 5*time.Millisecond)
+				assert.True(t, sink.lastIs(v2.ConditionDegraded, metav1.ConditionTrue, v2.ReasonSessionUnauthorized))
+				srv.FailSessionCreate(false)
+			}
+			awaitReplacement(t, srv, oldID)
+
+			var retrying []string
+			creates := 0
+			for _, c := range srv.Calls() {
+				if strings.HasPrefix(c, createOld) {
+					creates++
+				}
+				if creates > 1 { // the first opened the listener's session
+					retrying = append(retrying, c)
+				}
+			}
+			require.GreaterOrEqual(t, creates, 3, "a failed attempt and its retry")
+			for _, c := range retrying {
+				assert.False(t, strings.HasPrefix(c, fmt.Sprintf("poll id=%d ", oldID)), "polled the deleted queue between attempts: %v", retrying)
+			}
 		})
 	}
 }

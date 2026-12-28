@@ -617,6 +617,11 @@ type Listener struct {
 	// demand path sees it and adds no second call.
 	lastStatsAt time.Time
 
+	// sessionGone is set while the session is known to be gone and has not been reopened.
+	// Same run-goroutine ownership. The queue of a deleted scale set still answers a poll,
+	// so polling on would hide the failure until the next idle refresh.
+	sessionGone bool
+
 	// identityWarnOnce bounds the "assignment carried no run identity" warning to one
 	// line per listener. Unlike the condition flags above it is touched from the
 	// per-job provision path, so it is a sync.Once rather than a plain bool.
@@ -1098,6 +1103,12 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 		// is the natural cadence: each job carries its own backoff deadline, and the
 		// deadlines are minutes while the loop turns over at worst every long-poll window.
 		l.retryDeferred(ctx, ssID)
+		if l.sessionGone {
+			if !l.reopenSession(ctx, &ssID, sess) {
+				return
+			}
+			continue
+		}
 		capacity := l.cfg.Capacity(ctx)
 		if capacity < 0 {
 			capacity = 0
@@ -1253,10 +1264,12 @@ func (l *Listener) handlePollError(ctx context.Context, ssID *int, sess *scalese
 }
 
 // reopenSession replaces a session GitHub no longer has and replays the queue from its
-// head, registering the scale set again first if that is gone too. It returns true to
-// continue the loop and false to stop. ssID and sess are updated in place.
+// head, registering the scale set again first if that is gone too. A failure is retried by
+// the loop, in place of a poll. It returns true to continue the loop and false to stop.
+// ssID and sess are updated in place.
 func (l *Listener) reopenSession(ctx context.Context, ssID *int, sess *scaleset.RunnerScaleSetSession) bool {
 	l.log.Info("scaleset: session gone, re-creating", "scaleSet", l.cfg.ScaleSetName)
+	l.sessionGone = true
 	action := "CreateSession"
 	fresh, err := l.createSession(ctx, *ssID)
 	if scaleSetMayBeGone(err) {
@@ -1280,6 +1293,7 @@ func (l *Listener) reopenSession(ctx context.Context, ssID *int, sess *scaleset.
 	l.clearUnauthorized()
 	l.metricsSetSessionOpen(true)
 	*sess = *fresh
+	l.sessionGone = false
 	l.mu.Lock()
 	l.lastMessageID = 0
 	l.mu.Unlock()
