@@ -217,20 +217,20 @@ GAG ships as the **`actions-gateway` Helm chart**, which installs the Gateway Ma
 The GMC then provisions per-tenant gateways at runtime from each `ActionsGateway` CR.
 
 The chart is published to the GHCR OCI registry and signed with cosign.
-The current release is **`2.2.0`** (GA; charts carry no leading `v`, images are tagged `v2.2.0`).
+The current release is **`2.2.1`** (GA; charts carry no leading `v`, images are tagged `v2.2.1`).
 Install it straight from the registry:
 
 ```sh
 helm install gag oci://ghcr.io/actions-gateway/charts/actions-gateway \
-  --version 2.2.0 \
+  --version 2.2.1 \
   --namespace gmc-system --create-namespace \
-  --set gmc.image.digest=sha256:be8a7d210e4863f0d40e03f7677bb0107aa61c08efd5b4216bec4d38baf6b90c \
-  --set agc.image.digest=sha256:af6398422bdcee8393cddfad3125e56e24d4762e1ffb93f59048c3f7b19d5fc7 \
-  --set proxy.image.digest=sha256:1b3b9edd70634e652493edf89a23b07b29167509682bf9f21d02fc6be1f95bbf \
-  --set wrapper.image.digest=sha256:fa326780ef30cafdee2f5c14352ae88e0dfb4b71a126fc0ae413ace7758a34c0
+  --set gmc.image.digest=sha256:<gmc> \
+  --set agc.image.digest=sha256:<agc> \
+  --set proxy.image.digest=sha256:<proxy> \
+  --set wrapper.image.digest=sha256:<wrapper>
 ```
 
-The four digests are the ones in the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.0); verify the signatures before installing.
+The four digests are the ones in the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.1); verify the signatures before installing.
 The [Installation guide](docs/operations/install.md) covers prerequisites, image-digest pinning, the cert-manager toggle, healthy-install verification, and uninstall; the [chart README](charts/actions-gateway/README.md) is the full values reference.
 
 > [!IMPORTANT]
