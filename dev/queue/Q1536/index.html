@@ -2780,17 +2780,43 @@
 
 
 <h1 id="oomreporter-e2e-pod-failed-with-no-reason-deadlineexceeded-expected">oomreporter e2e: pod Failed with no reason, DeadlineExceeded expected<a class="headerlink" href="#oomreporter-e2e-pod-failed-with-no-reason-deadlineexceeded-expected" title="Permanent link">&para;</a></h1>
-<p><code>TestE2E_SaysWhichLimitRanOut/above</code> failed once in <code>kubeletKeeps</code> (<code>cmd/oomreporter/e2e_test.go:136</code>): the pod's <code>status.reason</code> was expected to be <code>DeadlineExceeded</code> and was empty.
-Seen in the <code>oomreporter</code> job of <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52090662594">run 52090662594</a>, a <code>workflow_dispatch</code> of <code>e2e-test.yml</code> on <code>main</code> at <code>10df85d0f</code> on 2026-12-27.
-The job runs on a GitHub-hosted runner; the other three subtests passed, and the reporter's own condition, Event and log line had already been asserted for <code>above</code> before the failure.
-The release gate dispatched the run, so the failure cost the gate its first leg.</p>
-<p><strong>This is not <a href="../Q1463/">Q1463</a>'s signature.</strong> That row is the same test reading a kernel-log reason where the counters' reason was expected, in <code>waitForCondition</code>.
-This failure is later in the subtest and about the kubelet's status, with no reason read at all.</p>
-<p><strong>The mechanism is unverified.</strong> <code>kubeletKeeps</code> patches <code>activeDeadlineSeconds: 1</code>, then polls until the pod's phase is <code>Failed</code> and asserts its reason.
-The poll's condition is the phase alone, so it returns on a pod that is <code>Failed</code> for any cause, and one read with an empty reason suggests the pod failed before the kubelet enforced the deadline.
-Whether an OOM-killed pod can reach <code>Failed</code> that way in this test, and how often, is not measured.</p>
-<p><strong>Likely fix.</strong> Poll for the reason the assertion wants, not for the phase, if the measurement shows the phase can arrive first.
-Prove it by forcing the early <code>Failed</code> and requiring red without the change.</p>
+<p><strong>Event:</strong> <code>TestE2E_SaysWhichLimitRanOut</code> fails on <code>main</code>, or in a merge-group or dispatched run of the <code>oomreporter</code> job in <code>e2e-test.yml</code>, inside <code>kubeletKeeps</code>: a pod's <code>status.reason</code> read where <code>DeadlineExceeded</code> was expected, or a third kill in a row that <code>ended before its deadline did</code>.</p>
+<p>Sighted once, in the <code>oomreporter</code> job of <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52090662594">run 52090662594</a>, a <code>workflow_dispatch</code> of <code>e2e-test.yml</code> on <code>main</code> at <code>10df85d0f</code> on 2026-12-27, on a GitHub-hosted runner: the <code>above</code> subtest read an empty reason on a pod that was <code>Failed</code>.
+The release gate dispatched the run, so the failure cost the gate a leg.</p>
+<p><strong>The kernel killed both of the pod's containers, and the test read between two writes of the kubelet's.</strong> The run's Events carry an <code>OOMSliceLimit</code> for the <code>idle</code> container beside the hog's, and no <code>Killing</code> of <code>idle</code> by the kubelet, which each of the three subtests that passed has.
+A pod whose containers have all ended is <code>Failed</code> with no deadline in it, and <code>kubeletKeeps</code> waited for the phase alone.</p>
+<p>What the kubelet then writes turns on when the deadline reaches it, measured on kind at v1.35.5, the lane's node image, by killing both containers of a pod from the node and patching <code>activeDeadlineSeconds: 1</code> after a delay:</p>
+<table>
+<thead>
+<tr>
+<th>Deadline patched</th>
+<th><code>status.reason</code></th>
+<th>Runs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Up to 0.8 s after the kills, the pod still <code>Running</code> with no container ended</td>
+<td><code>DeadlineExceeded</code> in the write that makes it <code>Failed</code></td>
+<td>9 of 9</td>
+</tr>
+<tr>
+<td>1.2 s after, the containers ended and the pod still <code>Running</code></td>
+<td>empty on the write that makes it <code>Failed</code>, <code>DeadlineExceeded</code> about a second later</td>
+<td>2 of 2</td>
+</tr>
+<tr>
+<td>After the pod is <code>Failed</code> (0 to 45 s)</td>
+<td>never, in 40 s, and no <code>DeadlineExceeded</code> Event</td>
+<td>5 of 5</td>
+</tr>
+</tbody>
+</table>
+<p>The failed run is the second row: its first read after the patch was not <code>Failed</code>, its second was, and the kubelet's <code>DeadlineExceeded</code> Event came after both.</p>
+<p>The fix waits for the reason (<code>cmd/oomreporter/e2e_test.go:150:return now.Status.Reason == "DeadlineExceeded", nil</code>), which covers the second row.
+A pod of the third row gets no later write of the kubelet's, so the test has nothing to require of it: it logs the kill as not counted and kills again, within the three kills a limit gets.
+The reporter's condition was kept through every one of these writes, so what the reporter rests on, that the kubelet keeps a condition it does not own, held.</p>
+<p><strong>This is not <a href="../Q1463/">Q1463</a>'s signature.</strong> That row is the same test reading a kernel-log reason where the counters' reason was expected, in <code>waitForCondition</code>.</p>
 
 
 
