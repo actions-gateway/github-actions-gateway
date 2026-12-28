@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -255,6 +256,27 @@ func TestListener_ReplacementKeepsOnlyStartedJobsInFlight(t *testing.T) {
 	assert.NotContains(t, runs, waiting.JobID, "a job GitHub re-issued under a new ID must not keep its old record")
 	provisioned, _, _ := l.GuardedJobIDs()
 	assert.NotContains(t, provisioned, waiting.JobID)
+}
+
+// Nothing else saves when the job is not delivered again, and a restarted AGC would read
+// the record as a lost worker.
+func TestListener_ReplacementForgetsAnUnstartedJobInTheStoreToo(t *testing.T) {
+	srv := newQuickPollServer(t)
+	store := &fakeGuardStore{}
+	prov := &recordingProvisioner{srv: srv}
+	prov.setCompleteErr(true)
+	var room atomic.Int64
+	room.Store(1)
+	_, oldID := startListener(t, srv, func(context.Context) int { return int(room.Load()) }, prov,
+		newCountingMetrics(), withGuards(store))
+	srv.Enqueue(oldID)
+	require.Eventually(t, func() bool { return len(store.saved().InFlight) == 1 }, 10*time.Second, 5*time.Millisecond)
+
+	room.Store(0) // so the job is not delivered from the new queue
+	deleteScaleSet(t, srv, oldID)
+	awaitReplacement(t, srv, oldID)
+	require.Eventually(t, func() bool { return len(store.saved().InFlight) == 0 }, 10*time.Second, 5*time.Millisecond)
+	assert.Len(t, prov.jobs(), 1)
 }
 
 // A guard is exempt from the drained-queue sweep while its message may still be queued,
