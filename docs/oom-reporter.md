@@ -139,7 +139,7 @@ Pick the namespaces whose pods it should watch, then:
     helm install oom-reporter oci://ghcr.io/actions-gateway/charts/oom-reporter --version 2.2.1 \
       --namespace oom-reporter --rollback-on-failure \
       --set "namespaces={team-a,team-b}" \
-      --set image.digest=sha256:<oomreporter>
+      --set image.digest=sha256:1ddde56ee6a6c38307edd7c64c7f7cb5c9614a0ea870062fef461d605ab0dbff
     ```
 
     Charts from 2.3 on carry their image's digest, so with those you pass none.

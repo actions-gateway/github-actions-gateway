@@ -92,10 +92,10 @@ Install the published, signed chart straight from the registry — no source che
 helm install gag oci://ghcr.io/actions-gateway/charts/actions-gateway \
   --version 2.2.1 \
   --namespace gmc-system --create-namespace \
-  --set gmc.image.digest=sha256:<gmc> \
-  --set agc.image.digest=sha256:<agc> \
-  --set proxy.image.digest=sha256:<proxy> \
-  --set wrapper.image.digest=sha256:<wrapper>
+  --set gmc.image.digest=sha256:3c1119d7039cda496313e7a12a4327fa84955450b7da3f5ef46d900e15266d75 \
+  --set agc.image.digest=sha256:44274d38e7c2782a4ead5b82d870c187e822102e02f5fd9b71108e22e1045520 \
+  --set proxy.image.digest=sha256:c10823dade9c60ec5c554646358f449024159a491d12d1b7795a8341591a22ce \
+  --set wrapper.image.digest=sha256:8c7633d971bed4f3e0ebb28ee436346c6f790acbca93e8f3ad97f919200139f2
 ```
 
 The four digests are the ones in the [release notes](https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.1).
@@ -159,10 +159,10 @@ helm install gag oci://ghcr.io/actions-gateway/charts/actions-gateway \
   --version 2.2.1 \
   --namespace gmc-system --create-namespace \
   --set certManager.enabled=false \
-  --set gmc.image.digest=sha256:<gmc> \
-  --set agc.image.digest=sha256:<agc> \
-  --set proxy.image.digest=sha256:<proxy> \
-  --set wrapper.image.digest=sha256:<wrapper>
+  --set gmc.image.digest=sha256:3c1119d7039cda496313e7a12a4327fa84955450b7da3f5ef46d900e15266d75 \
+  --set agc.image.digest=sha256:44274d38e7c2782a4ead5b82d870c187e822102e02f5fd9b71108e22e1045520 \
+  --set proxy.image.digest=sha256:c10823dade9c60ec5c554646358f449024159a491d12d1b7795a8341591a22ce \
+  --set wrapper.image.digest=sha256:8c7633d971bed4f3e0ebb28ee436346c6f790acbca93e8f3ad97f919200139f2
 ```
 
 The chart generates a self-signed webhook serving cert and wires the `caBundle` itself.
