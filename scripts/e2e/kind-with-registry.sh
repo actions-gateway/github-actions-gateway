@@ -32,7 +32,7 @@ shopt -s inherit_errexit
 REGISTRY_NAME=${REGISTRY_NAME:-kind-registry}
 REGISTRY_PORT=${REGISTRY_PORT:-5000}
 KIND_CNI=${KIND_CNI:-kindnet}
-CALICO_VERSION=${CALICO_VERSION:-v3.31.5}
+CALICO_VERSION=${CALICO_VERSION:-v3.33.1}
 
 case "${KIND_CNI}" in
   kindnet|calico) ;;
