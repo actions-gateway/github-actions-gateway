@@ -2884,6 +2884,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 </thead>
 <tbody>
 <tr>
+<td><a href="Q1550/">Q1550</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/oomreporter/internal/logreader/socket_test.go">Flake: TestSender_DialsAgainAfterTheAgentGoes sends with no agent left</a></td>
+<td><code>flake</code> <code>tests</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>TestSender_DialsAgainAfterTheAgentGoes</code> failed once: both sends after <code>Serve</code> returned succeeded, where the test expects the second at the …</td>
+</tr>
+<tr>
 <td><a href="Q1541/">Q1541</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/integration/v2_egressproxy_fqdn_test.go">FQDNExtraDestinations test reads the Deployment before it exists</a></td>
 <td><code>flake</code> <code>tests</code></td>
