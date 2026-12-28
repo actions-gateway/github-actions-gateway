@@ -416,7 +416,7 @@ observed_egress_ip() {
 	# which pollutes a captured egress IP (observed "<ip>pod ... deleted"). A
 	# non-interactive pod + `kubectl logs` yields exactly the container's stdout (the
 	# bare reflector IP); extract the single IPv4 and hand it back clean.
-	kubectl -n "${ns}" run "${pod}" --restart=Never --image=curlimages/curl:8.10.1 \
+	kubectl -n "${ns}" run "${pod}" --restart=Never --image=curlimages/curl:8.24.0 \
 		--overrides="{\"spec\":{\"nodeSelector\":{\"cloud.google.com/gke-nodepool\":\"${pool}\"},\"tolerations\":[{\"key\":\"tenant\",\"operator\":\"Equal\",\"value\":\"${name}\",\"effect\":\"NoSchedule\"}]}}" \
 		--command -- curl -s --max-time 20 "${IP_REFLECTOR}" >/dev/null 2>&1 || true
 	kubectl -n "${ns}" wait --for=jsonpath='{.status.phase}'=Succeeded "pod/${pod}" --timeout=60s >/dev/null 2>&1 || true
