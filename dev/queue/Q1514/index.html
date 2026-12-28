@@ -2810,7 +2810,11 @@ The last three candidates to pass, <code>v2.1.0-rc.1</code>, <code>v2.2.0-rc.1</
 </table>
 <p>None of the reds in the two <code>v2.2.0</code> candidates' runs was a test failing: <code>lint</code> ran out of time (<a href="../Q967/">Q967</a>), and the integration jobs stopped at downloading Helm, before any test (<a href="../Q1507/">Q1507</a>).
 That also means those integration suites did not run on dogfood for them, and a job a candidate really breaks there would pass just as quietly.</p>
+<p><strong>The runs can also never start, and then they outlive the gate.</strong> In <code>v2.2.1-rc.1</code>'s validation on 2026-12-27 the dispatched pairs were still <code>queued</code> when the gate tore the cluster down, after four of its five runs, and stayed queued for hours with no runner to take them.
+Six were cancelled by hand that day, and the last pair (<code>unit-test</code> 52169824193, <code>integration-test</code> 52169826914) was still queued eight hours after its gate run passed.
+Nothing was run to learn what a stale pair does when the next gate brings the runners back.</p>
 <p>Record both run ids at dispatch, read their conclusions before teardown, and report them.
+Cancel any that are still queued at teardown.
 Whether a red one fails the gate or only prints is the choice to make: failing needs Q967 and Q1507 fixed first, or every candidate fails on them.</p>
 <p>This is separate from <a href="../Q1189/">Q1189</a>, which is about the gate's own legs on a backport line, and from <code>check-gates-green.sh</code>, which reads GitHub's required checks for a commit and not these dispatched runs.</p>
 
