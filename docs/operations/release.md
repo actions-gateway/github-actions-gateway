@@ -1286,7 +1286,7 @@ The source keeps its per-sentence diffs; the body reads as paragraphs:
 scripts/release/render-release-body.sh docs/releases/vX.Y.Z.md > tmp/body.md
 ```
 
-It joins paragraphs, list-item continuations and blockquote bodies, and leaves structure alone: fences, tables, headings, HTML and the bullets themselves come through byte for byte, and a `> [!WARNING]` marker keeps its own line or the alert stops rendering as one.
+It joins paragraphs and list-item continuations, inside a blockquote too, and leaves structure alone: fences, tables, headings, HTML and the bullets themselves come through byte for byte, and a `> [!WARNING]` marker keeps its own line or the alert stops rendering as one.
 On `v1.5.0` it takes 59 `<br>` to 0 with the word sequence unchanged.
 
 Check this against the **renderer**, not the source.

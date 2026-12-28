@@ -126,6 +126,46 @@ expect "a plain blockquote joins" \
 > Two.
 ')"
 
+expect "a quoted list keeps its bullets and the paragraphs around it" \
+	'> [!WARNING]
+> Check these first. The upgrade stops otherwise.
+>
+> - A mesh injects your pods: set the flag.
+> - An action needs Node 20.
+>
+> Staying has a deadline too. It is soon.' \
+	"$(render '> [!WARNING]
+> Check these first.
+> The upgrade stops otherwise.
+>
+> - A mesh injects your pods:
+>   set the flag.
+> - An action needs Node 20.
+>
+> Staying has a deadline too.
+> It is soon.
+')"
+
+expect "a quoted list directly under its paragraph keeps its bullets" \
+	'> Do both. In order.
+> 1. Apply the CRDs.
+> 2. Upgrade the chart.' \
+	"$(render '> Do both.
+> In order.
+> 1. Apply the CRDs.
+> 2. Upgrade the chart.
+')"
+
+unchanged "quoted fences, tables and headings are untouched" '> ### Commands
+> ```bash
+> helm upgrade gag \
+>   --set a=b
+>
+> kubectl get pods
+> ```
+> | Image | Digest |
+> | --- | --- |'
+
 unchanged "an HTML fold is untouched" '<details><summary><b>Features (6)</b></summary>
 <p>'
 
