@@ -247,6 +247,10 @@ type Stub struct {
 	pendingJobs     []*job
 	pendingMessages []seedMessage
 
+	// orphanedJobs holds the unfinished jobs of each deleted scale set by its name, for
+	// the next scale set of that name.
+	orphanedJobs map[string][]*job
+
 	scaleSets  map[int]*scaleSet
 	nextSSID   int
 	nextSessID int
@@ -277,6 +281,7 @@ func New(baseURL func(*http.Request) string) *Stub {
 		wake:             make(chan struct{}),
 		closed:           make(chan struct{}),
 		scaleSets:        make(map[int]*scaleSet),
+		orphanedJobs:     make(map[string][]*job),
 		nextReqID:        1000,
 		conflictJITNames: make(map[string]bool),
 		runnerIDs:        make(map[string]int64),
@@ -1064,7 +1069,8 @@ func (s *Stub) record(format string, args ...any) {
 }
 
 // newScaleSetLocked registers a scale set and gives it the pre-registration queue
-// state (PrequeueJobs, SeedMessage) every new scale set inherits. Caller holds s.mu.
+// state (PrequeueJobs, SeedMessage) every new scale set inherits, plus the jobs a deleted
+// scale set of the same name left queued. Caller holds s.mu.
 func (s *Stub) newScaleSetLocked(name string, groupID int) *scaleSet {
 	s.nextSSID++
 	ss := &scaleSet{id: s.nextSSID, name: name, groupID: groupID}
@@ -1072,6 +1078,8 @@ func (s *Stub) newScaleSetLocked(name string, groupID int) *scaleSet {
 		clone := *j
 		ss.jobs = append(ss.jobs, &clone)
 	}
+	ss.jobs = append(ss.jobs, s.orphanedJobs[name]...)
+	delete(s.orphanedJobs, name)
 	for _, m := range s.pendingMessages {
 		ss.messages = append(ss.messages, &qmessage{
 			id:      s.newMsgID(),
@@ -1376,6 +1384,10 @@ func hasScaleSetLabel(labels []scaleset.Label, name string) bool {
 	return false
 }
 
+// handleDeleteScaleSet removes the scale set and its session, and keeps its unfinished
+// jobs for the next scale set of that name, which receives them under new job IDs, as
+// github.com does (measured 2026-11-22). A job a runner had started is kept
+// too, which is a guess: that case is unmeasured.
 func (s *Stub) handleDeleteScaleSet(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1384,7 +1396,18 @@ func (s *Stub) handleDeleteScaleSet(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAdmin(w, r) {
 		return
 	}
-	delete(s.scaleSets, id)
+	if ss := s.scaleSets[id]; ss != nil {
+		for _, j := range ss.jobs {
+			if j.state.terminal() {
+				continue
+			}
+			next := s.newQueuedJobLocked()
+			next.owner, next.repo, next.runID, next.name = j.owner, j.repo, j.runID, j.displayName()
+			s.orphanedJobs[ss.name] = append(s.orphanedJobs[ss.name], next)
+		}
+		delete(s.scaleSets, id)
+		s.notifyLocked() // release any poll still parked on the deleted scale set
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -1443,7 +1466,7 @@ func (s *Stub) handleRefreshSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ss := s.scaleSets[id]
-	if ss == nil || ss.session == nil {
+	if ss == nil || ss.session == nil || ss.session.id != r.PathValue("sid") {
 		http.Error(w, `{"message":"not found"}`, http.StatusNotFound)
 		return
 	}
@@ -1466,7 +1489,7 @@ func (s *Stub) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAdmin(w, r) {
 		return
 	}
-	if ss := s.scaleSets[id]; ss != nil {
+	if ss := s.scaleSets[id]; ss != nil && ss.session != nil && ss.session.id == r.PathValue("sid") {
 		ss.session = nil // the queue log persists; a re-created session replays it
 		s.notifyLocked() // release any poll still parked on the deleted session
 	}

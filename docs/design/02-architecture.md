@@ -354,6 +354,15 @@ It runs with RBAC permissions limited to its own namespace and manages the lifec
   The reconciler now recognises the conflict specifically and re-attempts on a short flat interval instead, with no Warning Event: nothing is wrong, and the thing it is waiting for is bounded by the exit teardown above.
   Every other start failure keeps the loud path.
 
+  **A scale set deleted under a running listener is registered again (Q1344).** A 404 on the poll, or on the token refresh that follows a 401, makes the listener open a new session.
+  If that fails for any reason that leaves the scale set's existence open, the listener looks its name up again, creates the scale set if it is missing, and opens the session there.
+  Rejected credentials, a rate limit and a 409 do not lead to a lookup: a 409 means the scale set exists and another client holds its session.
+  The rule excludes those three rather than matching a 404, because what GitHub answers for a deleted scale set's session is unmeasured.
+  What the listener held for the old queue goes with it.
+  GitHub hands a job that outlived its scale set to the next one of that name under a new job ID ([Investigation J](../plan/q1344-scaleset-delete.md)), so a job still held under its old ID would get a second worker, and an old message ID could match a different message in the new queue.
+  It keeps the in-flight record of a job that had started, because that runner may still be working.
+  Each replacement records a `ScaleSetReplaced` Warning Event.
+
   **The same delete is what bounds the guards (Q597).** `provisioned`, `completed`, and `abandoned` never shrank: a listener accumulated one entry per job for as long as it ran, unbounded over its lifetime.
   They answer exactly one delivery — a replayed `JobAssigned` — and a replay can only carry a message still in the queue log.
   The cursor never advances past a message the listener is not holding for delete, so what it holds *is* the set of messages it can be handed again: an entry whose job no held message assigns can never be consulted again, and is retired when the message that assigned it is deleted.

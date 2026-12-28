@@ -1,0 +1,279 @@
+package scalesetlistener_test
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"github.com/actions-gateway/github-actions-gateway/agc/internal/scalesetlistener"
+	"github.com/actions-gateway/github-actions-gateway/api/v2"
+	"github.com/actions-gateway/github-actions-gateway/scaleset"
+	"github.com/actions-gateway/github-actions-gateway/scaleset/scalesettest"
+)
+
+// Tests for a listener whose scale set is deleted at GitHub while it is running.
+
+// deleteScaleSet deletes the scale set as another client of the API would.
+func deleteScaleSet(t *testing.T, srv *scalesettest.Server, id int) {
+	t.Helper()
+	require.NoError(t, newClient(t, srv).DeleteRunnerScaleSet(context.Background(), id))
+}
+
+// awaitReplacement waits for the listener to hold a session on a scale set other than
+// oldID and returns that scale set's id.
+func awaitReplacement(t *testing.T, srv *scalesettest.Server, oldID int) int {
+	t.Helper()
+	var id int
+	require.Eventually(t, func() bool {
+		var ok bool
+		id, ok = srv.ScaleSetIDByName("linux")
+		return ok && id != oldID && srv.HasActiveSession(id)
+	}, 10*time.Second, 5*time.Millisecond, "the listener must open a session on a scale set registered under its name again")
+	return id
+}
+
+// callCount counts the stub calls starting with prefix.
+func callCount(srv *scalesettest.Server, prefix string) int {
+	n := 0
+	for _, c := range srv.Calls() {
+		if strings.HasPrefix(c, prefix) {
+			n++
+		}
+	}
+	return n
+}
+
+func withSink(sink *statusSink) func(*scalesetlistener.Config) {
+	return func(c *scalesetlistener.Config) { c.Conditions, c.Events = sink, sink }
+}
+
+func TestListener_RecreatesAMissingScaleSet(t *testing.T) {
+	srv := newQuickPollServer(t)
+	sink := &statusSink{}
+	prov := &recordingProvisioner{srv: srv}
+	prov.setCompleteErr(true)
+	stop, oldID := startStoppableListener(t, srv, prov, newCountingMetrics(), withSink(sink))
+
+	deleteScaleSet(t, srv, oldID)
+	newID := awaitReplacement(t, srv, oldID)
+
+	job := srv.Enqueue(newID)
+	require.Eventually(t, func() bool { return len(prov.jobs()) == 1 }, 10*time.Second, 5*time.Millisecond,
+		"a job queued after the delete must reach a worker")
+	assert.Equal(t, job.JobID, prov.jobs()[0].JobID)
+	assert.Equal(t, 1, sink.eventCount("ScaleSetReplaced"))
+
+	stop()
+	assert.False(t, srv.HasActiveSession(newID), "the stop must close the session on the replacement, not on the deleted scale set")
+}
+
+func TestListener_AdoptsAScaleSetRecreatedByAnotherClient(t *testing.T) {
+	srv := newQuickPollServer(t)
+	l, oldID := startListener(t, srv, fixedCapacity(1), &recordingProvisioner{srv: srv}, newCountingMetrics())
+
+	// Rejected credentials keep the listener from creating one of its own first.
+	srv.FailSessionCreate(true)
+	deleteScaleSet(t, srv, oldID)
+	adopted := srv.AddScaleSet("linux", 1)
+	created := callCount(srv, "create-scaleset")
+	srv.FailSessionCreate(false)
+
+	assert.Equal(t, adopted, awaitReplacement(t, srv, oldID))
+	assert.Equal(t, adopted, l.Status().ScaleSetID, "the published id must follow the scale set being served")
+	assert.Equal(t, created, callCount(srv, "create-scaleset"))
+}
+
+// rewriteStatus answers a request matching method and path fragment with to wherever the
+// server answered 404.
+type rewriteStatus struct {
+	next         http.RoundTripper
+	method, path string
+	to           int
+}
+
+func (r rewriteStatus) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := r.next.RoundTrip(req)
+	if err == nil && resp.StatusCode == http.StatusNotFound && req.Method == r.method && strings.Contains(req.URL.Path, r.path) {
+		resp.StatusCode = r.to
+	}
+	return resp, err
+}
+
+// GitHub's answers for a deleted scale set are unmeasured, so recovery may not depend on
+// every one of them being a 404.
+func TestListener_RecreatesAMissingScaleSetWhateverTheStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name, method, path string
+		to                 int
+	}{
+		{"the poll answers 401", http.MethodGet, "/message", http.StatusUnauthorized},
+		{"the session create answers 400", http.MethodPost, "/sessions", http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := newQuickPollServer(t)
+			hc := *srv.HTTPClient()
+			next := hc.Transport
+			if next == nil {
+				next = http.DefaultTransport
+			}
+			hc.Transport = rewriteStatus{next: next, method: tc.method, path: tc.path, to: tc.to}
+			client, err := scaleset.New(scaleset.Config{
+				TokenProvider: stubTokenProvider("install-token"),
+				ConfigURL:     "https://github.com/acme",
+				APIBase:       srv.URL,
+				HTTPClient:    &hc,
+				PollClient:    &hc,
+			})
+			require.NoError(t, err)
+			_, oldID := startListener(t, srv, fixedCapacity(1), &recordingProvisioner{srv: srv}, newCountingMetrics(),
+				func(c *scalesetlistener.Config) { c.Client = client })
+
+			deleteScaleSet(t, srv, oldID)
+			awaitReplacement(t, srv, oldID)
+		})
+	}
+}
+
+// A 409 says the scale set exists and another client holds its session.
+func TestListener_ASessionConflictNeverReplacesTheScaleSet(t *testing.T) {
+	srv := newQuickPollServer(t)
+	l, ssID := startListener(t, srv, fixedCapacity(1), &recordingProvisioner{srv: srv}, newCountingMetrics())
+	other := newClient(t, srv)
+	ctx := context.Background()
+
+	srv.FailSessionCreate(true)
+	srv.DropSession(ssID)
+	lookups, creates := callCount(srv, "get-scaleset name="), callCount(srv, "create-scaleset")
+	require.Equal(t, 1, lookups, "the start's own lookup is the control that this counts lookups")
+	// The other client races the listener for the freed session until it wins one.
+	var sess *scaleset.RunnerScaleSetSession
+	require.Eventually(t, func() bool {
+		srv.DropSession(ssID)
+		srv.FailSessionCreate(false)
+		var err error
+		sess, err = other.CreateSession(ctx, ssID, "someone-else")
+		return err == nil
+	}, 5*time.Second, time.Millisecond)
+
+	attempts := callCount(srv, "create-session")
+	require.Eventually(t, func() bool { return callCount(srv, "create-session") >= attempts+3 }, 5*time.Second, 5*time.Millisecond,
+		"the listener must keep retrying the session")
+	assert.Equal(t, lookups, callCount(srv, "get-scaleset name="))
+	assert.Equal(t, creates, callCount(srv, "create-scaleset"))
+	assert.Equal(t, ssID, l.Status().ScaleSetID)
+
+	require.NoError(t, other.DeleteSession(ctx, ssID, sess.SessionID))
+	require.Eventually(t, func() bool { return srv.HasActiveSession(ssID) }, 5*time.Second, 5*time.Millisecond)
+}
+
+// GitHub hands a job that outlived its scale set to the next one under a new job ID, so
+// the old hold describes the same job a second time.
+func TestListener_ReplacementDropsJobsHeldForTheOldScaleSet(t *testing.T) {
+	srv := newQuickPollServer(t)
+	sink := &statusSink{}
+	m := newCountingMetrics()
+	prov := &recordingProvisioner{srv: srv}
+	prov.setCompleteErr(true)
+	_, oldID := startStoppableListener(t, srv, prov, m, withSink(sink), fastDeferredRetry)
+	heldID := stallJob(t, srv, oldID, m, 1)
+
+	deleteScaleSet(t, srv, oldID)
+	awaitReplacement(t, srv, oldID)
+
+	require.Eventually(t, func() bool { return len(prov.jobs()) == 1 }, 10*time.Second, 5*time.Millisecond,
+		"the job must reach a worker under its new job ID")
+	assert.Zero(t, m.deferredCount(), "the hold under the old job ID must be gone")
+	assert.True(t, sink.lastIs(v2.ConditionJobProvisionStalled, metav1.ConditionFalse, v2.ReasonJobsProvisioning))
+
+	// With its names free, a hold still in place would now build the second worker.
+	srv.ClearJITConfigConflicts()
+	require.Never(t, func() bool { return len(prov.jobs()) != 1 }, 300*time.Millisecond, 10*time.Millisecond)
+	assert.NotEqual(t, heldID, prov.jobs()[0].JobID)
+}
+
+func TestListener_ReplacementNeverDeletesByAnOldMessageID(t *testing.T) {
+	srv := newQuickPollServer(t)
+	srv.FailDeleteMessage(http.StatusInternalServerError)
+	prov := &recordingProvisioner{srv: srv}
+	l, oldID := startListener(t, srv, fixedCapacity(1), prov, newCountingMetrics())
+	srv.Enqueue(oldID)
+	require.Eventually(t, func() bool {
+		return callCount(srv, fmt.Sprintf("delete-message id=%d ", oldID)) > 0
+	}, 10*time.Second, 5*time.Millisecond, "a refused delete must be left owing")
+
+	deleteScaleSet(t, srv, oldID)
+	newID := awaitReplacement(t, srv, oldID)
+	polls := callCount(srv, fmt.Sprintf("poll id=%d ", newID))
+	require.Eventually(t, func() bool {
+		return callCount(srv, fmt.Sprintf("poll id=%d ", newID)) >= polls+2
+	}, 10*time.Second, 5*time.Millisecond, "a whole poll cycle must have passed, flush included")
+
+	assert.Zero(t, l.PendingMessageCount())
+	assert.Zero(t, callCount(srv, fmt.Sprintf("delete-message id=%d ", newID)),
+		"a message ID from the old queue must not be deleted from the new one")
+}
+
+func TestListener_ReplacementKeepsOnlyStartedJobsInFlight(t *testing.T) {
+	srv := newQuickPollServer(t)
+	store := &fakeGuardStore{}
+	prov := &recordingProvisioner{srv: srv}
+	prov.setCompleteErr(true)
+	l, oldID := startListener(t, srv, fixedCapacity(5), prov, newCountingMetrics(), withGuards(store),
+		func(c *scalesetlistener.Config) {
+			c.Started = func(context.Context, scalesetlistener.Job) error { return nil }
+		})
+	started, waiting := srv.Enqueue(oldID), srv.Enqueue(oldID)
+	require.Eventually(t, func() bool { return len(prov.jobs()) == 2 }, 10*time.Second, 5*time.Millisecond)
+	require.True(t, srv.StartAssignedJob(oldID, started.JobID, "linux-"+started.JobID))
+	require.Eventually(t, func() bool {
+		for _, j := range store.saved().InFlight {
+			if j.JobID == started.JobID && j.Started {
+				return true
+			}
+		}
+		return false
+	}, 10*time.Second, 5*time.Millisecond)
+
+	deleteScaleSet(t, srv, oldID)
+	awaitReplacement(t, srv, oldID)
+	require.Eventually(t, func() bool { return len(store.saved().InFlight) == 3 && len(prov.jobs()) == 4 },
+		10*time.Second, 5*time.Millisecond, "the started job's record and the two redelivered jobs' records")
+
+	runs := map[string]string{}
+	for _, j := range store.saved().InFlight {
+		runs[j.JobID] = j.RunID
+	}
+	assert.Equal(t, strconv.FormatInt(started.WorkflowRunID, 10), runs[started.JobID])
+	assert.NotContains(t, runs, waiting.JobID, "a job GitHub re-issued under a new ID must not keep its old record")
+	provisioned, _, _ := l.GuardedJobIDs()
+	assert.NotContains(t, provisioned, waiting.JobID)
+}
+
+// A guard is exempt from the drained-queue sweep while its message may still be queued,
+// which ends with the queue.
+func TestListener_ReplacementReleasesRetainedGuards(t *testing.T) {
+	srv := newQuickPollServer(t)
+	srv.FailDeleteMessage(http.StatusNotFound)
+	l, oldID := startListener(t, srv, fixedCapacity(1), &recordingProvisioner{srv: srv}, newCountingMetrics())
+	job := srv.Enqueue(oldID)
+	completed := func() []string {
+		_, ids, _ := l.GuardedJobIDs()
+		return ids
+	}
+	require.Eventually(t, func() bool {
+		return l.PendingMessageCount() == 0 && callCount(srv, fmt.Sprintf("delete-message id=%d ", oldID)) >= 2
+	}, 10*time.Second, 5*time.Millisecond, "both messages must have been acked by a delete that removed nothing")
+	require.Equal(t, []string{job.JobID}, completed())
+
+	deleteScaleSet(t, srv, oldID)
+	awaitReplacement(t, srv, oldID)
+	require.Eventually(t, func() bool { return len(completed()) == 0 }, 10*time.Second, 5*time.Millisecond)
+}

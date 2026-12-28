@@ -1049,14 +1049,16 @@ func (l *Listener) createSession(ctx context.Context, ssID int) (*scaleset.Runne
 
 // run is the poll loop. It long-polls the queue advertising free capacity, provisions
 // a worker per assigned job, refreshes the queue token on 401, and re-creates the
-// session (replaying unacked messages from cursor 0) on 404. It returns when ctx is
-// cancelled or an unrecoverable error occurs, deleting the session on the way out.
+// session (replaying unacked messages from cursor 0) on 404, along with the scale set if
+// that is gone too. It returns when ctx is cancelled or an unrecoverable error occurs,
+// deleting the session on the way out.
 //
 // Every path out of a poll is paced: an error backs off (pollBackoff), and a 202 that
 // the server did not hold is padded to minPollInterval, so no server response can turn
 // the loop into a spin.
 func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScaleSetSession) {
-	defer l.deleteSession(ssID, sess)
+	// In a closure because handlePollError can change ssID.
+	defer func() { l.deleteSession(ssID, sess) }()
 	// Ordered before the session delete by defer's LIFO: DeleteMessage is issued against
 	// the session, and a dead one answers the 404 the client reads as a successful ack.
 	defer l.flushDeletesOnExit(sess)
@@ -1093,7 +1095,7 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 		polledAt := time.Now()
 		msg, err := l.cfg.Client.GetMessage(ctx, sess, capacity, cursor)
 		if err != nil {
-			if !l.handlePollError(ctx, ssID, sess, err) {
+			if !l.handlePollError(ctx, &ssID, sess, err) {
 				return
 			}
 			continue
@@ -1169,21 +1171,24 @@ func (l *Listener) paceEmptyPoll(ctx context.Context, elapsed time.Duration) boo
 
 // handlePollError reacts to a GetMessage error, returning true to continue the loop
 // and false to stop. A 401/403 refreshes the queue token; a 404/410 re-creates the
-// session; a 429 tracks the sustained-rate-limit condition and waits out any
-// Retry-After; anything else backs off (unless ctx is cancelled). Session calls
-// rejected as unauthorized surface the Degraded condition; a successful
-// refresh or re-create clears it.
+// session, and so does a refresh that answers one; a 429 tracks the
+// sustained-rate-limit condition and waits out any Retry-After; anything else backs
+// off (unless ctx is cancelled). Session calls rejected as unauthorized surface the
+// Degraded condition; a successful refresh or re-create clears it.
 //
 // A 429 and the default branch's transport/decode errors also increment
 // actions_gateway_message_poll_errors_total. The two heal branches count nothing: see
 // that counter's row in docs/operations/observability-metrics.md § Full Metrics
 // Reference.
-func (l *Listener) handlePollError(ctx context.Context, ssID int, sess *scaleset.RunnerScaleSetSession, err error) bool {
+func (l *Listener) handlePollError(ctx context.Context, ssID *int, sess *scaleset.RunnerScaleSetSession, err error) bool {
 	switch {
 	case ctx.Err() != nil:
 		return false
 	case isUnauthorized(err):
-		if rerr := l.cfg.Client.RefreshSession(ctx, ssID, sess); rerr != nil {
+		if rerr := l.cfg.Client.RefreshSession(ctx, *ssID, sess); rerr != nil {
+			if isNotFound(rerr) {
+				return l.reopenSession(ctx, ssID, sess)
+			}
 			l.log.Warn("scaleset: refresh session token failed", "scaleSet", l.cfg.ScaleSetName, "err", rerr)
 			if isUnauthorized(rerr) {
 				// The refresh itself was rejected: not an expired queue token but
@@ -1196,31 +1201,7 @@ func (l *Listener) handlePollError(ctx context.Context, ssID int, sess *scaleset
 		l.clearUnauthorized()
 		return true
 	case isNotFound(err):
-		// The session is gone; re-create it and replay from the queue head. A fresh
-		// session replays unacked messages (§2b-3), so provisioned jobs are skipped by
-		// the idempotency set and any un-provisioned ones are re-read.
-		l.log.Info("scaleset: session gone, re-creating", "scaleSet", l.cfg.ScaleSetName)
-		fresh, cerr := l.createSession(ctx, ssID)
-		if cerr != nil {
-			l.metricsSetSessionOpen(false)
-			l.log.Warn("scaleset: re-create session failed", "scaleSet", l.cfg.ScaleSetName, "err", cerr)
-			if isUnauthorized(cerr) {
-				l.surfaceUnauthorized("CreateSession", cerr)
-			}
-			return l.backoff(ctx)
-		}
-		l.clearUnauthorized()
-		l.metricsSetSessionOpen(true)
-		*sess = *fresh
-		l.mu.Lock()
-		l.lastMessageID = 0
-		l.mu.Unlock()
-		// A re-created session answers with the same statistics a first one does, and a
-		// set that is withholding capacity gets no other reading.
-		if fresh.Statistics != nil {
-			l.setLastStats(*fresh.Statistics)
-		}
-		return true
+		return l.reopenSession(ctx, ssID, sess)
 	case isRateLimited(err):
 		l.metricsIncPollError("rate_limited")
 		// Track sustained rate limiting; surface the condition once the episode
@@ -1249,6 +1230,97 @@ func (l *Listener) handlePollError(ctx context.Context, ssID int, sess *scaleset
 		l.log.Warn("scaleset: poll error", "scaleSet", l.cfg.ScaleSetName, "err", err)
 		return l.backoff(ctx)
 	}
+}
+
+// reopenSession replaces a session GitHub no longer has and replays the queue from its
+// head, registering the scale set again first if that is gone too. It returns true to
+// continue the loop and false to stop. ssID and sess are updated in place.
+func (l *Listener) reopenSession(ctx context.Context, ssID *int, sess *scaleset.RunnerScaleSetSession) bool {
+	l.log.Info("scaleset: session gone, re-creating", "scaleSet", l.cfg.ScaleSetName)
+	action := "CreateSession"
+	fresh, err := l.createSession(ctx, *ssID)
+	if scaleSetMayBeGone(err) {
+		replaced, rerr := l.replaceScaleSet(ctx, ssID)
+		switch {
+		case rerr != nil:
+			action, err = "EnsureScaleSet", rerr
+		case replaced:
+			heartbeat.Stamp(ctx)
+			fresh, err = l.createSession(ctx, *ssID)
+		}
+	}
+	if err != nil {
+		l.metricsSetSessionOpen(false)
+		l.log.Warn("scaleset: re-create session failed", "scaleSet", l.cfg.ScaleSetName, "action", action, "err", err)
+		if isUnauthorized(err) {
+			l.surfaceUnauthorized(action, err)
+		}
+		return l.backoff(ctx)
+	}
+	l.clearUnauthorized()
+	l.metricsSetSessionOpen(true)
+	*sess = *fresh
+	l.mu.Lock()
+	l.lastMessageID = 0
+	l.mu.Unlock()
+	// A re-created session answers with the same statistics a first one does, and a
+	// set that is withholding capacity gets no other reading.
+	if fresh.Statistics != nil {
+		l.setLastStats(*fresh.Statistics)
+	}
+	return true
+}
+
+// scaleSetMayBeGone reports whether a failed session create leaves it open that the scale
+// set no longer exists. What GitHub answers for a deleted one is unmeasured, so only the
+// failures that say something else are ruled out: rejected credentials, a rate limit, and
+// a conflict, which a scale set has to exist to have.
+func scaleSetMayBeGone(err error) bool {
+	var conflict *scaleset.SessionConflictError
+	return err != nil && !isUnauthorized(err) && !isRateLimited(err) && !errors.As(err, &conflict)
+}
+
+// replaceScaleSet looks the scale set up by name again, creating it if it is missing, and
+// reports whether that moved the listener onto a different one. *ssID is updated when it
+// did.
+func (l *Listener) replaceScaleSet(ctx context.Context, ssID *int) (bool, error) {
+	heartbeat.Stamp(ctx)
+	id, err := l.ensureScaleSet(ctx)
+	if err != nil || id == *ssID {
+		return false, err
+	}
+	old := *ssID
+	*ssID = id
+	l.forgetQueue(id)
+	l.log.Warn("scaleset: scale set is gone at GitHub; serving its replacement",
+		"scaleSet", l.cfg.ScaleSetName, "oldID", old, "newID", id)
+	l.recordEvent(corev1.EventTypeWarning, "ScaleSetReplaced", "EnsureScaleSet",
+		fmt.Sprintf("scale set %q (id %d) no longer exists at GitHub; the listener now serves id %d under the same name", l.cfg.ScaleSetName, old, id))
+	return true, nil
+}
+
+// forgetQueue moves the listener onto scale set id, dropping the state that describes the
+// old one's queue. GitHub gives a job that outlived its scale set a new job ID (measured
+// on github.com, 2026-11-22), so a hold kept under the old ID would build that job a
+// second worker, and an old message ID could name a different message in the new queue.
+//
+// The concluded-job guards stay, for sweepStaleGuards to retire. So does the in-flight
+// record of a started job, whose runner may still be running it.
+func (l *Listener) forgetQueue(id int) {
+	l.mu.Lock()
+	l.scaleSetID = id
+	clear(l.pending)
+	clear(l.retained)
+	clear(l.provisioned)
+	for jobID, j := range l.inFlight {
+		if !j.Started {
+			delete(l.inFlight, jobID)
+			l.guardsDirty = true
+		}
+	}
+	l.mu.Unlock()
+	clear(l.deferred)
+	l.refreshStalled()
 }
 
 // pollErrorReason classifies a poll failure that is neither a 429 nor a heal trigger
