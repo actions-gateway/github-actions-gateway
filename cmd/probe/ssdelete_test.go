@@ -159,6 +159,8 @@ func newSSDeleteFixture(t *testing.T) *ssDeleteFixture {
 				w.WriteHeader(http.StatusAccepted)
 				return
 			}
+			w.WriteHeader(http.StatusNotFound)
+			return
 		}
 		rec := httptest.NewRecorder()
 		f.stub.Handler().ServeHTTP(rec, r)
