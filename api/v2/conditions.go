@@ -38,6 +38,7 @@ const (
 	ConditionSizingProfileOverridden     = apiconditions.ConditionSizingProfileOverridden
 	ConditionJobProvisionStalled         = apiconditions.ConditionJobProvisionStalled
 	ConditionRunnerLabelsIncomplete      = apiconditions.ConditionRunnerLabelsIncomplete
+	ConditionScaleSetRetiring            = apiconditions.ConditionScaleSetRetiring
 )
 
 // Egress proxy mode (status.proxyMode) and RunnerSet template-resolution source
@@ -125,6 +126,8 @@ const (
 	ReasonAwaitingWorkerPods       = apiconditions.ReasonAwaitingWorkerPods
 	ReasonLabelsNotRegistered      = apiconditions.ReasonLabelsNotRegistered
 	ReasonLabelsRegistered         = apiconditions.ReasonLabelsRegistered
+	ReasonNameReserved             = apiconditions.ReasonNameReserved
+	ReasonNoNameRetiring           = apiconditions.ReasonNoNameRetiring
 	ReasonApplianceRangesRequired  = apiconditions.ReasonApplianceRangesRequired
 	ReasonGitHubHostNotAllowlisted = apiconditions.ReasonGitHubHostNotAllowlisted
 	ReasonGitHubEgressAllowed      = apiconditions.ReasonGitHubEgressAllowed

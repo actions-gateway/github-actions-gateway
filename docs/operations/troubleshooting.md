@@ -105,6 +105,7 @@ The recommended `app.kubernetes.io/name` label is `actions-gateway-controller` o
 - [`RunnerTemplate` Rejected: Reserved Pod Field](#runnertemplate-rejected-reserved-pod-field)
 - [`RunnerTemplate` Rejected: Pod Shape Past Baseline, Volume Type, or ServiceAccount Token](#runnertemplate-rejected-pod-shape-past-baseline-volume-type-or-serviceaccount-token)
 - [`RunnerSet` Rejected: Duplicate First `runnerLabel`](#runnerset-rejected-duplicate-first-runnerlabel)
+- [`RunnerSet` Reports `ScaleSetRetiring`](#runnerset-reports-scalesetretiring)
 - [`ActionsGateway` Reports `ScaleSetNameCollision`](#actionsgateway-reports-scalesetnamecollision)
 - [`RunnerSet` Rejected: `nodeShare.allocatable` Declares Neither cpu Nor memory](#runnerset-rejected-nodeshareallocatable-declares-neither-cpu-nor-memory)
 - [`RunnerSet` Stuck `Ready=False` With a `NotFound` Reason](#runnerset-stuck-readyfalse-with-a-notfound-reason)
@@ -4480,6 +4481,73 @@ scale-set names that GitHub scope already holds)
     ```
 
     Rename the named set's first `runnerLabel`, or bind the gateway to a different GitHub org, enterprise, or repo.
+
+- **The name was given up in the last day.** A set that renames its first label keeps the old name reserved for 24 hours and 15 minutes, so that another tenant does not receive the jobs still queued on it:
+
+    ```
+    admission webhook "vrunnerset-v2.kb.io" denied the request: ScaleSet
+    runnerLabels[0] "linux" is being retired in GitHub scope "github.com/acme" by another
+    RunnerSet, and jobs queued on that name would reach this set; the retirement's
+    deadline is 2026-12-28T20:26:00Z, and the name is free 15m0s after it at the latest.
+    Pick a distinct first label, or retry then
+    ```
+
+    Wait, pick another label, or have the set's owner [free the name early](#free-a-reserved-name-early).
+    If the message says no end is set, the holding set's AGC has not run since the rename.
+    An `ActionsGateway` create can be refused for the same reason, when it would bring a waiting `RunnerSet` onto the name.
+    Another set of the *same* gateway is not refused.
+
+---
+
+## `RunnerSet` Reports `ScaleSetRetiring`
+
+**Symptoms.** `kubectl get runnersets` shows `True` in the `Retiring` column, and the set carries:
+
+```
+Type:    ScaleSetRetiring
+Status:  True
+Reason:  NameReserved
+Message: holding 1 scale-set name(s) this RunnerSet gave up: "ci" on
+         https://github.com/acme, deadline 2026-12-28T20:26:00Z. Another gateway can take
+         a name 15m0s after its deadline. Nothing serves jobs still queued on it
+```
+
+**Likely cause.** The set's first `runnerLabel` changed, or the set moved to a gateway on another GitHub organization, in the last day.
+The set runs normally under its new name.
+The old scale set is still registered at GitHub, and the old name is refused to other gateways in the meantime.
+
+**Resolution.** Usually none: the condition clears when the name lapses.
+Use the time to [retire the old scale set](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted), because once the name is free the next tenant to take it gets the jobs still queued on it.
+Renaming the set back ends the retirement and keeps the scale set.
+
+While the AGC is down the condition is out of date: it misses a rename, and stays `True` after a name has lapsed.
+The deadline in the message is a date and time, so compare it with the clock.
+
+### Free a reserved name early
+
+Deal with the old scale set first, since nothing protects its queued jobs afterwards.
+The names are in the set's status:
+
+```bash
+kubectl get runnerset <name> -n <tenant-namespace> -o jsonpath='{.status.scaleSets}' | jq .
+```
+
+Then edit them with `kubectl edit runnerset <name> -n <tenant-namespace> --subresource=status`.
+That needs `get` and `patch` on `runnersets/status`, a separate permission from editing the set.
+
+| Edit | What happens |
+|---|---|
+| Remove the entry that has a `retiringSince` | The name is free at once, and the AGC does not write the entry back |
+| Set its `deadline` to the current time | The name is free in 15 minutes, even if no AGC is running |
+| Remove the live name's entry | Nothing is freed, because the name is still in the spec. The AGC writes the entry again |
+
+Any other edit to an entry is refused by the `scaleset-record-guard` admission policy, whoever makes it:
+
+```
+ValidatingAdmissionPolicy 'gmc-scaleset-record-guard' with binding
+'gmc-scaleset-record-guard-binding' denied request: only the gateway's AGC may add or
+change an entry in status.scaleSets; anyone else may remove one or bring its deadline forward
+```
 
 ---
 

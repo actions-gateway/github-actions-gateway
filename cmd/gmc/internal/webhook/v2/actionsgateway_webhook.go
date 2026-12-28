@@ -200,6 +200,13 @@ func (v *ActionsGatewayCustomValidator) validateScaleSetLabelsVsScope(ctx contex
 					"first runnerLabel, or bind this gateway to a different GitHub org/enterprise/repo",
 				scope, mine.Name, mine.Label, mine.Name)
 		}
+		if claimUnchanged {
+			continue
+		}
+		if held, ok := inv.HeldAgainst(mine); ok {
+			return fmt.Errorf("spec.githubURL binds GitHub scope %q, where RunnerSet %q in this namespace would take a name still held: %w",
+				scope, mine.Name, scaleSetHeldError(mine, held))
+		}
 	}
 	return nil
 }

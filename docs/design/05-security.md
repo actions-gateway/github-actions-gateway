@@ -950,11 +950,27 @@ The GMC's handshake update has a stored object with no status, so it is still ju
 The key cuts both ways for a gateway whose every reconcile so far failed before writing status (a credential or proxy read error other than NotFound): it is judged like a new one, so a raced pair can hold it unprovisioned too, which the finalizer key would not have; that case is reasoned from source, not measured.
 Owner check, not run here: on two gateways bound to one org, create a second tenant's `RunnerSet` and gateway together, then read whether the second gateway gets an AGC and which namespace a job sent to the shared label lands in; and whether the second tenant's App installation token, used directly, can open a session on the first tenant's scale set.
 
-**A renamed set leaves its old scale set (Q1325).** Admission releases the old first label's claim as soon as an edit renaming it is stored.
-The AGC compares the name its listener registered with the spec on every reconcile and restarts the listener on a change, the way it does for the runner group (Q712), so the old scale set's session is deleted and the new name registered on the next reconcile.
+**A renamed set leaves its old scale set (Q1325).** The AGC compares the name its listener registered with the spec on every reconcile and restarts the listener on a change, the way it does for the runner group (Q712), so the old scale set's session is deleted and the new name registered on the next reconcile.
 Before this the listener kept its session on the old name until the AGC restarted, while another tenant could claim that name (`TestV2_RunnerSet_ScaleSet_FirstLabelChangeMovesTheSession`).
 
-**Open residual: the next tenant to claim a released name adopts its scale set (Q1344).** No AGC path deletes a scale set, so a rename, or a deleted `RunnerSet`, leaves the old one registered at GitHub after admission has released the name.
+**The old name stays reserved for a day after a rename (Q1344).** The AGC records each scale-set name in `RunnerSet.status.scaleSets` before it registers it, and admission counts an entry as a taken name.
+So the edit that renames a set does not free the old name, whether or not an AGC is running at that moment.
+The AGC then marks the old entry with a deadline 24 hours out, and the name is free 15 minutes after it.
+Three rules bound what an entry can do ([full reasoning](../plan/q1344-scaleset-retirement.md)):
+
+- **An entry counts only while it has held the name without a break.** It names the `RunnerSet` object and the gateway object it was written for, by UID.
+  A re-created gateway or a restored set does not revive one, because the name was free in between.
+- **Losing an entry frees the name and does nothing else.** Nothing at GitHub names a scale set's owner, so an erased entry cannot be rebuilt and the AGC does not try.
+  An AGC from before 2.3 erases the list on its first status write.
+- **Only the set's own AGC can add or change an entry.** The webhook does not see status writes, so the `scaleset-record-guard` `ValidatingAdmissionPolicy` enforces this on `runnersets/status`, and refuses an entry for any name but the set's current first label.
+  Anyone else who can write the status can remove an entry or bring its deadline forward, which exposes only that set's own queued jobs.
+  It knows the AGC by its ServiceAccount, `<gateway>-agc`, so whoever can run a pod as that account gets past it; they already hold the AGC's GitHub credentials.
+  With `admissionPolicy.enabled: false` a status writer can reserve any name in any organization.
+
+Nothing drains the old name yet, so jobs still queued on it wait for whoever takes the name next.
+A deleted set's name is free at once.
+
+**Open residual: the next tenant to claim a released name adopts its scale set (Q1344).** No AGC path deletes a scale set, so a rename, or a deleted `RunnerSet`, leaves the old one registered at GitHub after its name is free: a day after a rename, at once after a delete.
 A second tenant whose gateway binds the same scope can then claim the label, and its listener adopts the old scale set by exact name.
 The adoption path is read from source; what happens to the queued job is measured, below.
 Two things reach the second tenant that a scale set it created would not carry:
@@ -969,7 +985,7 @@ A job queued after the name changes hands is not part of this residual: it targe
 Deleting the old scale set does not protect the queued jobs, measured by [Investigation J](../plan/q1344-scaleset-delete.md) against github.com on 2026-11-22.
 GitHub accepts the delete with a job queued and with a runner record live, and removes the record with it, but the job stays queued, and a scale set re-created under the same name about 20 minutes later received it on both arms.
 So only draining protects the queued jobs; a delete after the drain stops the successor inheriting the runner group and retires the runner records.
-The AGC is to drain and delete on its own, holding the name at admission until it has; Q1344 builds that.
+The AGC is to drain and delete on its own while admission holds the name; Q1344 builds that.
 Until it does, the operator closes the residual by draining the old name and then deleting its scale set before another tenant can claim the name, and by binding every set to a runner group ([security operations](../operations/security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted)).
 
 **The AGC adopts only a scale set whose name is its own (Q1325).** The by-name lookup is the Actions service's filter, and whether that filter is exact and case-sensitive is unmeasured.

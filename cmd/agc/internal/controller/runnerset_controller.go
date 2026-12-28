@@ -200,6 +200,12 @@ func (r *RunnerSetReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			r.workerPodHandler(),
 			builder.WithPredicates(runnerSetWorkerPodPredicate()),
 		).
+		// A name one set takes over is dropped from the sibling that was retiring it.
+		Watches(
+			&v2.RunnerSet{},
+			handler.EnqueueRequestsFromMapFunc(r.siblingsRetiring),
+			builder.WithPredicates(scaleSetsChanged()),
+		).
 		// Referent watches: a RunnerSet sitting Ready=False/<Ref>NotFound flips the
 		// moment its missing referent appears.
 		Watches(
@@ -367,8 +373,15 @@ func (r *RunnerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 		rs.Status.PendingJobs = 0
 		clearAdvertisedCapacity(&rs)
 		rs.Status.ObservedGeneration = rs.Generation
+		// The label or gateway can change while a template is missing, and the name given
+		// up is reserved from then on.
+		recordErr := r.recordUnservedScaleSets(ctx, log, &rs)
+		lapse := r.applyScaleSetRetiringCondition(&rs)
 		if err := r.Status().Update(ctx, &rs); err != nil && !apierrors.IsConflict(err) {
 			return ctrl.Result{}, err
+		}
+		if recordErr != nil {
+			return ctrl.Result{}, recordErr
 		}
 		// Every other fail-closed reason names a watched referent, so its appearance
 		// re-enqueues the set (§H.7). A projected proxy share is the exception: the AGC
@@ -377,9 +390,9 @@ func (r *RunnerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 		// resync. Poll it instead — the alternative is list/watch over every ConfigMap
 		// in the tenant namespace, which RBAC cannot narrow to the labelled ones.
 		if reason == v2.ReasonProxyShareNotGranted {
-			return ctrl.Result{RequeueAfter: r.proxyShareRecheckInterval()}, nil
+			return ctrl.Result{RequeueAfter: soonest(r.proxyShareRecheckInterval(), lapse)}, nil
 		}
-		return ctrl.Result{}, nil
+		return ctrl.Result{RequeueAfter: lapse}, nil
 	}
 
 	// References resolved: record the egress mode (§H.10). A nil resolved proxy

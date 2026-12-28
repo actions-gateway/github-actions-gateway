@@ -21,79 +21,30 @@ package scalesetscope
 import (
 	"context"
 	"fmt"
-	"net/url"
-	"slices"
-	"strings"
+	"time"
 
+	"github.com/actions-gateway/github-actions-gateway/api/scalesetrecord"
 	agcv2 "github.com/actions-gateway/github-actions-gateway/api/v2"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// publicGitHubHost is the host GitHubScope keys public GitHub on, and
-// publicGitHubAliases the other spellings githubapp.DeriveAPIBaseURL sends to the same
-// API. TestGitHubScope_AliasesMatchDeriveAPIBaseURL holds the two lists together.
-const publicGitHubHost = "github.com"
+// GitHubScope is scalesetrecord.GitHubScope, the scope key the AGC compares by too.
+func GitHubScope(raw string) string { return scalesetrecord.GitHubScope(raw) }
 
-var publicGitHubAliases = []string{"www.github.com", "api.github.com"}
+// PublicGitHubAlias is scalesetrecord.PublicGitHubAlias.
+func PublicGitHubAlias(host string) bool { return scalesetrecord.PublicGitHubAlias(host) }
 
-// GitHubScope returns the scale-set namespace a gateway's githubURL reaches, as a
-// comparable key: lowercased host and path, no trailing slash. GitHub owner and repo
-// names are case-insensitive, so ".../Acme" and ".../acme" are one scope. The port is
-// dropped (Hostname), which merges two GHES endpoints sharing a host. A trailing dot
-// is dropped, since "github.com." resolves as "github.com" does. The www.github.com
-// and api.github.com spellings fold to github.com, because the AGC addresses all
-// three as public GitHub. Each errs toward rejecting, the safe direction for a guard
-// against sharing. Returns "" when the URL does not parse or names no host
-// or path; validation.GitHubURL rejects those at the gateway's own admission, so a
-// stored gateway always yields a key.
-func GitHubScope(raw string) string {
-	host, path := scopeParts(raw)
-	if host == "" {
-		return ""
-	}
-	host = strings.TrimSuffix(host, ".")
-	if slices.Contains(publicGitHubAliases, host) {
-		host = publicGitHubHost
-	}
-	return host + "/" + path
-}
-
-// PublicGitHubAlias reports whether host is one of the alias spellings GitHubScope
-// folds to github.com, compared without regard to case.
-func PublicGitHubAlias(host string) bool {
-	return slices.Contains(publicGitHubAliases, strings.ToLower(host))
-}
-
-// GitHubScopeAsWritten is GitHubScope without the alias fold or the trailing-dot
-// drop, so www.github.com and github.com stay two keys. Admission compares a claim an update leaves unchanged by
-// this key, which keeps a pair stored under two spellings editable (see
-// Claim.CollidesAsWritten).
-func GitHubScopeAsWritten(raw string) string {
-	host, path := scopeParts(raw)
-	if host == "" {
-		return ""
-	}
-	return host + "/" + path
-}
-
-// scopeParts returns the lowercased host and slash-trimmed path of a githubURL, or two
-// empty strings when either is missing.
-func scopeParts(raw string) (host, path string) {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return "", ""
-	}
-	host = strings.ToLower(u.Hostname())
-	path = strings.ToLower(strings.Trim(u.Path, "/"))
-	if host == "" || path == "" {
-		return "", ""
-	}
-	return host, path
-}
+// GitHubScopeAsWritten is scalesetrecord.GitHubScopeAsWritten. Admission compares a
+// claim an update leaves unchanged by this key, which keeps a pair stored under two
+// spellings editable (see Claim.CollidesAsWritten).
+func GitHubScopeAsWritten(raw string) string { return scalesetrecord.GitHubScopeAsWritten(raw) }
 
 // Claim is one ScaleSet RunnerSet's claim on a scale-set name: the set's identity, the
 // gateway it names, its first runnerLabel, and the GitHub scope that gateway binds ("" when
 // the gateway is not stored). ScopeAsWritten is the same scope without the alias fold.
+// Deleting is set when the RunnerSet is being deleted.
 type Claim struct {
 	Namespace      string
 	Name           string
@@ -101,13 +52,24 @@ type Claim struct {
 	Label          string
 	Scope          string
 	ScopeAsWritten string
+	Deleting       bool
+}
+
+// HeldName is a scale-set name a RunnerSet's status still reserves. Its Claim carries
+// the entry's name and scope, and the gateway the set names today.
+type HeldName struct {
+	Claim
+	// Deadline is when the retirement ends, or nil when the AGC has not started its
+	// clock yet.
+	Deadline *metav1.Time
 }
 
 // CollidesWith reports whether two claims would drive one scale set at GitHub. The
 // first labels must match, and then either claim shape suffices: the same gateway
 // object — one scope whatever it resolves to, so this holds even before the gateway
 // is applied — or the same resolved scope, which is what catches two gateways in
-// different namespaces bound to one org.
+// different namespaces bound to one org. A set being deleted does not collide with
+// another set of its own gateway, whose AGC hands the name over.
 func (c Claim) CollidesWith(o Claim) bool {
 	return c.collides(o, c.Scope, o.Scope)
 }
@@ -126,10 +88,14 @@ func (c Claim) collides(o Claim, scope, otherScope string) bool {
 	if c.Label != o.Label {
 		return false
 	}
-	if c.Namespace == o.Namespace && c.GatewayRef == o.GatewayRef {
-		return true
+	if c.sameGateway(o) {
+		return !c.Deleting && !o.Deleting
 	}
 	return scope != "" && scope == otherScope
+}
+
+func (c Claim) sameGateway(o Claim) bool {
+	return c.Namespace == o.Namespace && c.GatewayRef == o.GatewayRef
 }
 
 // PendingGateway carries the githubURL of a gateway under admission, which is not yet
@@ -143,9 +109,28 @@ type PendingGateway struct {
 // places a claim whose own object is not yet stored.
 type Inventory struct {
 	Claims []Claim
+	// Held is every name a status entry still reserves, live names included.
+	Held   []HeldName
 	Scopes map[client.ObjectKey]string
 	// ScopesAsWritten is Scopes without the alias fold.
 	ScopesAsWritten map[client.ObjectKey]string
+}
+
+// HeldAgainst returns the reserved name that stops c from newly taking its label, if
+// any. A name held by the same set, or by another set of the same gateway, does not:
+// one AGC serves both.
+func (inv Inventory) HeldAgainst(c Claim) (HeldName, bool) {
+	if c.Scope == "" {
+		return HeldName{}, false
+	}
+	for _, h := range inv.Held {
+		if h.Label != c.Label || h.Scope != c.Scope || h.sameGateway(c) ||
+			(h.Namespace == c.Namespace && h.Name == c.Name) {
+			continue
+		}
+		return h, true
+	}
+	return HeldName{}, false
 }
 
 // ScopeOf returns the GitHub scope bound by the named gateway in namespace, or ""
@@ -160,8 +145,9 @@ func (inv Inventory) ScopeAsWrittenOf(namespace, gateway string) string {
 }
 
 // Of reads every ActionsGateway and RunnerSet in the cluster and returns the ScaleSet
-// claims among them. pending, when set, attributes a scope to a gateway being admitted
-// so its referrers can be placed during its own admission.
+// claims among them, and the names their status still reserves. pending, when set,
+// attributes a scope to a gateway being admitted so its referrers can be placed during
+// its own admission.
 //
 // Both reads are cluster-wide, because the scale-set namespace at GitHub is: a
 // namespace-scoped read cannot see the collision it is looking for. Whether they are
@@ -196,9 +182,33 @@ func Of(ctx context.Context, reader client.Reader, pending *PendingGateway) (Inv
 		place(pending.Key, pending.GitHubURL)
 	}
 
+	stored := make(map[types.UID]bool, len(gateways.Items))
+	for i := range gateways.Items {
+		stored[gateways.Items[i].UID] = true
+	}
+	gatewayStored := func(uid types.UID) bool { return stored[uid] }
+	now := time.Now()
+
 	inv := Inventory{Scopes: scopes, ScopesAsWritten: asWritten}
 	for i := range sets.Items {
 		rs := &sets.Items[i]
+		for j := range rs.Status.ScaleSets {
+			rec := &rs.Status.ScaleSets[j]
+			if !scalesetrecord.Held(rec, rs.UID, gatewayStored, now) {
+				continue
+			}
+			inv.Held = append(inv.Held, HeldName{
+				Claim: Claim{
+					Namespace:      rs.Namespace,
+					Name:           rs.Name,
+					GatewayRef:     rs.Spec.GatewayRef.Name,
+					Label:          rec.Name,
+					Scope:          GitHubScope(rec.GitHubURL),
+					ScopeAsWritten: GitHubScopeAsWritten(rec.GitHubURL),
+				},
+				Deadline: rec.Deadline,
+			})
+		}
 		if len(rs.Spec.RunnerLabels) == 0 {
 			continue
 		}
@@ -209,6 +219,7 @@ func Of(ctx context.Context, reader client.Reader, pending *PendingGateway) (Inv
 			Label:          rs.Spec.RunnerLabels[0],
 			Scope:          inv.ScopeOf(rs.Namespace, rs.Spec.GatewayRef.Name),
 			ScopeAsWritten: inv.ScopeAsWrittenOf(rs.Namespace, rs.Spec.GatewayRef.Name),
+			Deleting:       !rs.DeletionTimestamp.IsZero(),
 		})
 	}
 	return inv, nil

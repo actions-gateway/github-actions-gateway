@@ -96,6 +96,7 @@ cmd/gmc/config/admission-policy/namespace-security-profile-guard.yaml
 cmd/gmc/config/admission-policy/tenant-resource-guard.yaml
 cmd/gmc/config/admission-policy/agc-workload-guard.yaml
 cmd/gmc/config/admission-policy/priorityclass-allowlist-guard.yaml
+cmd/gmc/config/admission-policy/scaleset-record-guard.yaml
 deploy/kata-ci/runtimeclass.yaml
 deploy/kata-ci/runner-pod.yaml
 deploy/registry-mirror/base/namespace.yaml

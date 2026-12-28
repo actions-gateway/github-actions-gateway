@@ -766,3 +766,20 @@ const (
 	// declared label is present on the scale set.
 	ReasonLabelsRegistered = "LabelsRegistered"
 )
+
+// Scale-set retirement condition. A runner set whose first runnerLabel changed, or
+// that moved to another GitHub organization, still holds the scale-set name it gave up
+// until that name's deadline passes. Advisory (abnormal-is-True): the live name is
+// served throughout, so it never gates Ready and is not in ImpairingConditionTypes.
+const (
+	// ConditionScaleSetRetiring is True while status.scaleSets holds a name the runner
+	// set gave up. The message gives each name and its deadline.
+	ConditionScaleSetRetiring = "ScaleSetRetiring"
+
+	// ReasonNameReserved is the ScaleSetRetiring=True reason: the old name is refused
+	// to other gateways until its deadline, and nothing serves jobs still queued on it.
+	ReasonNameReserved = "NameReserved"
+	// ReasonNoNameRetiring is the ScaleSetRetiring=False reason: the runner set holds
+	// no name but its live one.
+	ReasonNoNameRetiring = "NoNameRetiring"
+)

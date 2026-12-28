@@ -50,6 +50,9 @@ spec:
       name: Reason
       priority: 1
       type: string
+    - jsonPath: .status.conditions[?(@.type=='ScaleSetRetiring')].status
+      name: Retiring
+      type: string
     - jsonPath: .status.observedGeneration
       name: ObservedGen
       priority: 1
@@ -732,6 +735,76 @@ spec:
                 - Proxied
                 - Direct
                 type: string
+              scaleSets:
+                description: |-
+                  ScaleSets records the scale-set names this runner set holds at GitHub: the live
+                  one, which is its first runnerLabel, and any it gave up when that label or its
+                  gateway changed. While an entry is held, admission refuses its name to every
+                  other gateway on the same GitHub organization, enterprise or repository. The
+                  ScaleSetRetiring condition is True while any entry is for a name given up.
+
+                  The gateway's controller writes an entry before it registers the scale set, so a
+                  rename leaves no moment in which the old name is free. With the chart's
+                  admission policies on, only that controller can add or change an entry. Anyone
+                  else who can write this status can remove one, which frees its name at once, or
+                  bring its deadline forward.
+                items:
+                  description: ScaleSetRecord is one scale-set name a runner set holds
+                    at GitHub.
+                  properties:
+                    deadline:
+                      description: |-
+                        Deadline ends the retirement. The name is free 15 minutes after it, even when no
+                        controller is running to remove the entry.
+                      format: date-time
+                      type: string
+                    drainTimeout:
+                      description: DrainTimeout is the timeout Deadline was worked
+                        out from.
+                      type: string
+                    gatewayUID:
+                      description: |-
+                        GatewayUID is the UID of that ActionsGateway object. An entry that is not
+                        retiring stops holding its name once no gateway with this UID exists, so
+                        deleting a gateway frees its live names and re-creating it does not revive them.
+                      type: string
+                    githubURL:
+                      description: |-
+                        GitHubURL is the spec.githubURL of the gateway the scale set was registered
+                        through, which says where at GitHub the name is held.
+                      type: string
+                    id:
+                      description: ID is the scale set's id at GitHub. Empty until
+                        GitHub has returned one.
+                      format: int64
+                      type: integer
+                    name:
+                      description: Name is the scale set's name at GitHub.
+                      type: string
+                    retiringSince:
+                      description: |-
+                        RetiringSince is when the controller saw that the runner set had given the name
+                        up. Empty on the live name.
+                      format: date-time
+                      type: string
+                    runnerSetUID:
+                      description: |-
+                        RunnerSetUID is the UID of the RunnerSet object the entry was written for. An
+                        entry carried into a re-created object, by a backup tool for example, holds
+                        nothing.
+                      type: string
+                  required:
+                  - gatewayUID
+                  - githubURL
+                  - name
+                  - runnerSetUID
+                  type: object
+                maxItems: 64
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                - githubURL
+                x-kubernetes-list-type: map
               sizingProfileState:
                 description: |-
                   SizingProfileState reports whether the opt-in sizing profile
