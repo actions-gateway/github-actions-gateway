@@ -235,7 +235,7 @@ It does not give up earlier, because a session leaked by a hard-killed AGC looks
 The condition covers every set of the gateway and does not say in a machine-readable way which name is shared, so a drain beside an unrelated collision also ends without a delete.
 That leaves an empty scale set for the operator step, and never releases a name early.
 
-**The listener must also survive losing its scale set.** On a 404 it re-creates the session on the `id` it started with, and retries that for as long as it runs (`handlePollError`).
+**The listener must also survive losing its scale set.** On a 404 it opens a new session, first on the `id` it already has (`reopenSession`).
 If the scale set itself is gone, no retry can succeed.
 It has to look the name up again and create the scale set if it is missing.
 This lands first, because it bounds the damage of every wrong delete, an operator's included.
