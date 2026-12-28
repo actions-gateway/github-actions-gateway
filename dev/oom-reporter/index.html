@@ -3221,7 +3221,7 @@ GKE Autopilot is expected to refuse the agent's host mount.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>helm<span class="w"> </span>install<span class="w"> </span>oom-reporter<span class="w"> </span>oci://ghcr.io/actions-gateway/charts/oom-reporter<span class="w"> </span>--version<span class="w"> </span><span class="m">2</span>.2.1<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span>--namespace<span class="w"> </span>oom-reporter<span class="w"> </span>--rollback-on-failure<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span>--set<span class="w"> </span><span class="s2">"namespaces={team-a,team-b}"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span>--set<span class="w"> </span>image.digest<span class="o">=</span>sha256:&lt;oomreporter&gt;
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span>--set<span class="w"> </span>image.digest<span class="o">=</span>sha256:1ddde56ee6a6c38307edd7c64c7f7cb5c9614a0ea870062fef461d605ab0dbff
 </code></pre></div>
 <p>Charts from 2.3 on carry their image's digest, so with those you pass none.
 On Helm 3, write <code>--atomic</code> for <code>--rollback-on-failure</code>.
