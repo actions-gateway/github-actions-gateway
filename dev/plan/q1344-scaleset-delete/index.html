@@ -2874,7 +2874,7 @@
 <p><strong>Status:</strong> measured.
 Investigation J ran both arms against github.com on 2026-11-22, and the readings are in <a href="#the-readings-2026-11-22">The readings</a>.
 The delete is accepted and takes the runner record with it, but the queued job survives it and a scale set re-created under the same name receives that job, so a delete alone does not protect the queued jobs; only draining does.
-The fix is to <a href="#what-the-readings-leave-to-decide">drain, then delete, in the AGC</a>, which <a href="../../queue/Q1344/">Q1344</a> builds.</p>
+The fix is to <a href="#what-the-readings-leave-to-decide">drain, then delete, in the AGC</a>, <a href="../q1344-scaleset-retirement/">designed here</a> and built by <a href="../../queue/Q1344/">Q1344</a>.</p>
 <h2 id="the-question">The question<a class="headerlink" href="#the-question" title="Permanent link">&para;</a></h2>
 <p>A renamed or deleted <code>RunnerSet</code> leaves its scale set registered at GitHub, and the next tenant admitted onto that name adopts it.
 Three facts, read from source at <code>680d328</code> and not re-measured here:</p>

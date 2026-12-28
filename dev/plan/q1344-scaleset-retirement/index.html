@@ -1,0 +1,4006 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes — oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant's GitHub egress.">
+      
+      
+      
+        <link rel="canonical" href="https://actions-gateway.com/dev/plan/q1344-scaleset-retirement/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/favicon.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Q1344: Drain, then delete, the scale set a rename or delete leaves behind - GitHub Actions Gateway</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+  
+
+
+    
+    
+  
+  
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Regular.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/IBMPlexSans-Bold.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/MonaspaceNeon-Medium.woff2">
+  
+  <meta property="og:image" content="https://actions-gateway.com/devassets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://actions-gateway.com/devassets/social-preview.png">
+  
+  <link rel="apple-touch-icon" href="https://actions-gateway.com/devassets/apple-touch-icon.png">
+  <link rel="alternate icon" href="https://actions-gateway.com/devassets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://actions-gateway.com/devassets/icon-512.png">
+  
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "GitHub Actions Gateway",
+    "description": "An Actions Runner Controller (ARC) alternative for self-hosted GitHub Actions runners on multi-tenant Kubernetes \u2014 oversubscribe a shared quota, recover evicted jobs automatically, and isolate every tenant\u0027s GitHub egress.",
+    "url": "https://actions-gateway.com/dev",
+    "codeRepository": "https://github.com/actions-gateway/github-actions-gateway",
+    "programmingLanguage": "Go",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "author": {
+      "@type": "Organization",
+      "name": "GitHub Actions Gateway",
+      "url": "https://actions-gateway.com/dev"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "GitHub Actions Gateway",
+    "url": "https://actions-gateway.com/dev",
+    "logo": "https://actions-gateway.com/devassets/icon-512.png",
+    "sameAs": ["https://github.com/actions-gateway/github-actions-gateway"]
+  }
+  </script>
+  
+  
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="black" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#q1344-drain-then-delete-the-scale-set-a-rename-or-delete-leaves-behind" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <strong>v2.2.1 is here.</strong>
+      <a href="https://github.com/actions-gateway/github-actions-gateway/releases/tag/v2.2.1">Read the release notes.</a>
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              You're not viewing the latest release.
+  <a href="https://actions-gateway.com/dev"><strong>Go to the current docs.</strong></a>
+    <a href="../../queue/">See the working backlog.</a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="GitHub Actions Gateway" class="md-header__button md-logo" aria-label="GitHub Actions Gateway" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            GitHub Actions Gateway
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Q1344: Drain, then delete, the scale set a rename or delete leaves behind
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="black" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/actions-gateway/github-actions-gateway" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    actions-gateway/github-actions-gateway
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../why-gag/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Why GAG
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../alternatives/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Alternatives
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../worker-isolation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Worker isolation
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../oom-reporter/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  OOM reporter
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../features/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Features
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../demo/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Demo
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../getting-started/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Get started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../roadmap/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Roadmap
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../design/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Design
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operations/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="GitHub Actions Gateway" class="md-nav__button md-logo" aria-label="GitHub Actions Gateway" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="logo">
+
+    </a>
+    GitHub Actions Gateway
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/actions-gateway/github-actions-gateway" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    actions-gateway/github-actions-gateway
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../why-gag/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why GAG
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../alternatives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alternatives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../worker-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OOM reporter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../design/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/01-executive-summary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Executive summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/02-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/network-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Network architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/03-api-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API & data contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/04-operational-flows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operational flows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/05-security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/06-implementation-phases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Implementation phases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/07-test-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Test plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/08-glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-a-capacity-slos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix A — Capacity & SLOs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-b-worker-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix B — Worker isolation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-c-ai-implementation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix C — AI-assisted implementation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-d-alternatives-considered/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix D — Alternatives considered
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-e-capacity-planning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix E — Capacity planning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-f-cost-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix F — Cost model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-g-future-enhancements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix G — Future enhancements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/appendix-h-v2-api-decomposition/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix H — v2 API decomposition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/github-protocol-dependencies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GitHub protocol dependencies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../operations/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_11" id="__nav_11_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/personas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Personas: who owns what
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/air-gapped-install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Air-gapped install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/gitops/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GitOps install (Argo CD / Flux)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/upgrade/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/migration-from-arc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrate from ARC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/migration-v1-to-v2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrate v1 → v2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/v1alpha1-deprecation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deprecations & the v2.0.0 removal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/tenant-onboarding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tenant onboarding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/resourcequota-sizing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ResourceQuota sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/runner-template-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runner template library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/worker-shared-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared worker storage (RWX)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/in-cluster-cache/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    In-cluster actions/cache server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/in-runner-image-builds/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    In-runner image builds
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/kata-dind-workloads/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kata DinD / image-build workloads
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/p2p-image-distribution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    P2P image distribution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/reference-architectures/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference architectures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/service-mesh-coexistence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Service mesh coexistence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11_20" >
+        
+          
+          <label class="md-nav__link" for="__nav_11_20" id="__nav_11_20_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observability
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_11_20_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11_20">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Observability
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability-metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability-metrics-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accessing metrics (scraping)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability-alerting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alerting & SLOs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability-dashboards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grafana dashboards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/observability-logging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logging & tracing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/cost-attribution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cost attribution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/worker-rightsizing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker right-sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/oom-reporter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which memory limit killed a container
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/node-shutdown-budgets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node shutdown budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/backup-restore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backup & restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/velero-backup-restore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Velero backup & restore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/security-operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/admission-policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Admission policies (Kyverno / Gatekeeper)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/release/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/kata-ci-spike-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kata-on-GKE spike runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../reference/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_12" id="__nav_12_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference (v2)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-five-answers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The five answers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-code-does-today" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the code does today
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-name-is-recorded-before-it-is-needed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The name is recorded before it is needed
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The name is recorded before it is needed">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-agc-acts-only-on-a-record-held-without-a-break" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The AGC acts only on a record held without a break
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-running-drain-keeps-checking-its-record" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A running drain keeps checking its record
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-deadline-is-recorded-not-worked-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The deadline is recorded, not worked out
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-admission-does-with-an-entry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What admission does with an entry
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#status-is-an-ordinary-place-for-this" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status is an ordinary place for this
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#two-zero-readings-and-an-unanswered-poll-say-the-queue-is-empty" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two zero readings and an unanswered poll say the queue is empty
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Two zero readings and an unanswered poll say the queue is empty">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-re-run-waiting-in-the-agc-counts-as-queued" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A re-run waiting in the AGC counts as queued
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-old-name-keeps-its-own-listener-while-it-drains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The old name keeps its own listener while it drains
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-agc-deletes-only-a-scale-set-it-holds-the-session-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The AGC deletes only a scale set it holds the session on
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-deadline-ends-a-drain-that-cannot-finish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A deadline ends a drain that cannot finish
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="A deadline ends a drain that cannot finish">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-set-says-what-happens-at-the-deadline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The set says what happens at the deadline
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-cancel-empties-the-queue" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How Cancel empties the queue
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#whoever-renames-or-deletes-the-set-can-set-these-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Whoever renames or deletes the set can set these fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-a-slower-delete-means-for-an-operator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a slower delete means for an operator
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-delete-github-never-answers-still-releases-the-object" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A delete GitHub never answers still releases the object
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="A delete GitHub never answers still releases the object">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#deleting-a-gateway-clears-its-sets-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deleting a gateway clears its sets first
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#two-cases-stay-manual" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two cases stay manual
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-renamed-set-with-no-agc-keeps-its-old-name-reserved" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A renamed set with no AGC keeps its old name reserved
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-name-its-own-gateway-wants-again-stops-retiring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A name its own gateway wants again stops retiring
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#an-upgrade-rollback-or-restore-mid-drain-falls-back-to-todays-behaviour" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        An upgrade, rollback or restore mid-drain falls back to today's behaviour
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-an-operator-sees" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What an operator sees
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-stays-open" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What stays open
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#measurements-to-take-before-the-delete-ships" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Measurements to take before the delete ships
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#who-clears-a-set-and-where-the-record-lives" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who clears a set, and where the record lives
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Who clears a set, and where the record lives">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#who-clears-a-stuck-runnerset" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who clears a stuck RunnerSet
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-the-record-of-a-name-lives" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the record of a name lives
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Where the record of a name lives">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#who-may-change-the-record" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who may change the record
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fixing-a-record-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixing a record by hand
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#places-that-were-ruled-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Places that were ruled out
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-build" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The build
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The build">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#docs-that-change-with-the-build" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Docs that change with the build
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="q1344-drain-then-delete-the-scale-set-a-rename-or-delete-leaves-behind">Q1344: Drain, then delete, the scale set a rename or delete leaves behind<a class="headerlink" href="#q1344-drain-then-delete-the-scale-set-a-rename-or-delete-leaves-behind" title="Permanent link">&para;</a></h1>
+<p><strong>Status:</strong> designed, not built.
+<a href="../../queue/Q1344/">Q1344</a> builds it for <code>v2.3.0</code>.
+Decided on 2026-12-27: the <a href="#a-deadline-ends-a-drain-that-cannot-finish">24-hour deadline and the choice of action at it</a>, <a href="#who-clears-a-stuck-runnerset">who clears a stuck <code>RunnerSet</code></a>, <a href="#where-the-record-of-a-name-lives">where the record of a name lives</a>, and <a href="#who-may-change-the-record">who may change it</a>.
+Statements about GAG's code were read at <code>c328e71ab</code> on 2026-12-27.
+Statements about GitHub cite a measurement or say there is none.</p>
+<p>When a <code>RunnerSet</code> gives up a scale-set name, the Actions Gateway Controller (AGC) will keep serving that name until its queue is empty, delete the scale set at GitHub, and only then let another tenant take the name.
+This page calls that <em>retiring</em> the scale set.
+A set gives up a name when its first <code>runnerLabel</code> changes or when the <code>RunnerSet</code> is deleted.</p>
+<p><a href="../q1344-scaleset-delete/">Investigation J</a> is why the order matters: GitHub deletes a scale set that still has a queued job, the job stays queued, and the next scale set of that name receives it.</p>
+<h2 id="the-five-answers">The five answers<a class="headerlink" href="#the-five-answers" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Where is the name recorded?</td>
+<td>In <code>RunnerSet.status</code>, by the AGC, before the scale set is registered, so a rename never opens a gap. On a delete, the finalizer keeps the object and its record. <a href="#where-the-record-of-a-name-lives">Other places were ruled out</a>.</td>
+</tr>
+<tr>
+<td>What says the queue is empty?</td>
+<td>Two zero readings of GitHub's queued and assigned counts, with one unanswered poll between them that offered a free slot, and no re-run of the old name's jobs waiting in the AGC.</td>
+</tr>
+<tr>
+<td>What ends a drain that cannot finish?</td>
+<td>A deadline, 24 hours by default. The AGC then deletes the scale set, frees the name and reports the jobs left behind. A set can ask for those jobs to be cancelled first.</td>
+</tr>
+<tr>
+<td>What if GitHub never answers the delete?</td>
+<td>The AGC retries for 10 minutes past the deadline and then releases. Deleting a gateway clears its sets first. If no AGC can run, or the namespace was deleted first, <a href="#two-cases-stay-manual">a person clears the set</a>.</td>
+</tr>
+<tr>
+<td>What about a rename back, an upgrade or a rollback?</td>
+<td>A name its own gateway wants again stops retiring and keeps its scale set. A rollback falls back to today's behaviour.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-the-code-does-today">What the code does today<a class="headerlink" href="#what-the-code-does-today" title="Permanent link">&para;</a></h2>
+<p>The Gateway Manager Controller (GMC) runs admission and tears gateways down; each gateway has its own AGC.</p>
+<ul>
+<li>A rename stops the old listener and starts one on the new name in the same reconcile (<code>ensureScaleSetListener</code>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/controller/runnerset_scaleset.go"><code>runnerset_scaleset.go</code></a>).
+  The old name survives only in that listener's in-memory handle.</li>
+<li>A delete stops the listener and removes the finalizer <code>actions-gateway.com/agentpool-cleanup</code> at once (<code>reconcileDelete</code>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/controller/runnerset_controller.go"><code>runnerset_controller.go</code></a>).
+  The worker pods are owned by the <code>RunnerSet</code>, so jobs still running die with it.</li>
+<li>Admission counts the name of every stored <code>RunnerSet</code> as taken, one being deleted included, and reads only the first label in its spec (<code>Of</code>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/scalesetscope/scalesetscope.go"><code>scalesetscope.go</code></a>).</li>
+<li>A set whose gateway is not stored has no GitHub scope, so deleting a gateway also frees its sets' names for other tenants.</li>
+<li>If the AGC goes first, nothing removes the finalizer.
+  The set, and its namespace, stay <code>Terminating</code> until someone <a href="../../operations/troubleshooting/#tenant-namespace-stuck-terminating-on-agentpool-cleanup-finalizers">clears it by hand</a>.</li>
+</ul>
+<h2 id="the-name-is-recorded-before-it-is-needed">The name is recorded before it is needed<a class="headerlink" href="#the-name-is-recorded-before-it-is-needed" title="Permanent link">&para;</a></h2>
+<p><code>RunnerSet.status</code> gains one optional list, keyed by <code>name</code> and <code>gitHubURL</code> together, that only the AGC writes:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">status</span><span class="p">:</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">scaleSets</span><span class="p">:</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ci-large</span><span class="w">                       </span><span class="c1"># the live name</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">      </span><span class="nt">gitHubURL</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://github.com/acme</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">      </span><span class="nt">gatewayUID</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5b1f…</span><span class="w">                    </span><span class="c1"># the gateway object it was served under</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">      </span><span class="nt">runnerSetUID</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">91c0…</span><span class="w">                  </span><span class="c1"># this RunnerSet object</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">      </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">31</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ci</span><span class="w">                             </span><span class="c1"># given up, still draining</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">      </span><span class="nt">gitHubURL</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://github.com/acme</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">      </span><span class="nt">gatewayUID</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5b1f…</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">      </span><span class="nt">runnerSetUID</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">91c0…</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">      </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">29</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">      </span><span class="nt">retiringSince</span><span class="p">:</span><span class="w"> </span><span class="s">"2026-12-27T20:26:00Z"</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">      </span><span class="nt">drainTimeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">24h</span><span class="w">                    </span><span class="c1"># the timeout that deadline came from</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">      </span><span class="nt">deadline</span><span class="p">:</span><span class="w"> </span><span class="s">"2026-12-28T20:26:00Z"</span>
+</code></pre></div>
+<p>The AGC writes the name, URL and both UIDs <strong>before</strong> it registers a scale set, and <code>id</code> as soon as GitHub has returned it, before opening a session.
+The old name is therefore already recorded when an operator edits the label, and stays reserved whether or not an AGC or GMC is running at that moment.
+Recording it in reaction to the rename would leave a gap between the stored edit and the AGC's next write.
+That write has to succeed before the AGC goes on, unlike its other status writes, which let a conflict pass and wait for the next reconcile.
+A retry after a conflict works the list out again from a fresh read, so it cannot undo someone else's edit.</p>
+<p>An entry is retiring when its name is not the set's first label, or its GitHub scope is not that of the set's gateway.
+The second half covers a set that keeps its label and moves to a gateway on another organization.
+Scopes are compared the way admission compares them (<code>GitHubScope</code>), so a different spelling of one URL retires nothing.
+That is derived from the spec on every reconcile, so a restart needs no other state.
+<code>retiringSince</code> starts the clock, and <a href="#the-deadline-is-recorded-not-worked-out"><code>deadline</code> and <code>drainTimeout</code></a> are written with it.
+On a delete, every entry is retiring.
+An entry that already has <code>retiringSince</code> keeps that clock, and the others are marked with the <code>deletionTimestamp</code>.</p>
+<h3 id="the-agc-acts-only-on-a-record-held-without-a-break">The AGC acts only on a record held without a break<a class="headerlink" href="#the-agc-acts-only-on-a-record-held-without-a-break" title="Permanent link">&para;</a></h3>
+<p><strong>The rule: the AGC drains, cancels or deletes a retiring name only if the record of it has never lapsed or been freed.</strong> Once a name has been free, even briefly, the scale set may be another tenant's, and nothing at GitHub says so.</p>
+<p>An entry is <em>held</em> only if its <code>runnerSetUID</code> is the set's own and one of these is true.
+Admission and the AGC apply the same test:</p>
+<table>
+<thead>
+<tr>
+<th>Entry</th>
+<th>Held while</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No <code>retiringSince</code></td>
+<td>The gateway with its <code>gatewayUID</code> is still stored</td>
+</tr>
+<tr>
+<td>Has <code>retiringSince</code></td>
+<td>Its recorded <code>deadline</code> is less than 15 minutes past</td>
+</tr>
+</tbody>
+</table>
+<p>An entry that is not held reserves nothing at admission, is never marked <code>retiringSince</code>, and is removed by the next AGC to see it, which does nothing at GitHub.
+No later change can make it held again:</p>
+<ul>
+<li><strong>A gateway deleted and re-created</strong> has a new UID, so an entry from before the deletion stays broken even if the set was renamed in between.</li>
+<li><strong>A drain in progress when its gateway is deleted</strong> carries on, because the AGC marks every held entry that is already retiring <a href="#deleting-a-gateway-clears-its-sets-first">before the gateway goes</a>.
+  An entry it missed counts as broken, so a mistake there leaves a scale set behind and deletes nothing.</li>
+<li><strong>A set restored by a tool that re-creates objects</strong>, such as Velero, has a new UID, so any entry restored with it is broken.
+  Velero restores status only when asked to, and the <a href="#who-may-change-the-record">admission policy</a> then refuses a status that carries entries; the AGC writes the set's status afresh.
+  Restoring etcd keeps UIDs and status, so a drain resumes from the snapshot, but every other set's records go back to the same moment with it.</li>
+<li><strong>A live name wanted again</strong> gets a new record.
+  Admission checks it against everyone else's, and the AGC writes a new entry for it.</li>
+<li><strong>A lapsed entry</strong> stays lapsed, because its <code>deadline</code> is never rewritten.</li>
+<li><strong>An entry that was erased</strong> is not written back from memory, because the name was free in between.
+  The AGC records only the live name again.</li>
+</ul>
+<h3 id="a-running-drain-keeps-checking-its-record">A running drain keeps checking its record<a class="headerlink" href="#a-running-drain-keeps-checking-its-record" title="Permanent link">&para;</a></h3>
+<p>An entry can be erased while its drain is running, by an older AGC during a rollout or by someone who can write the status.
+Admission then frees the name, and a listener that never looked again would go on taking jobs, the next tenant's included.</p>
+<p>So the draining listener reads the stored entry, not its cached copy, before each poll, before it starts a worker or cancels a run, and before it deletes the scale set.
+If the entry is gone or no longer held, or the read fails, it takes nothing more; once the entry is known to be gone it closes its session for good.
+That is one extra read for each poll.</p>
+<p><strong>What remains is one poll.</strong> A job that arrives on a poll already waiting when the entry is erased is assigned to this AGC, which does not start it.
+What GitHub does with that job once the session closes is unmeasured.</p>
+<h3 id="the-deadline-is-recorded-not-worked-out">The deadline is recorded, not worked out<a class="headerlink" href="#the-deadline-is-recorded-not-worked-out" title="Permanent link">&para;</a></h3>
+<p><code>deadline</code> starts as <code>retiringSince</code> plus the timeout in effect, or as the moment of writing if that is later.
+<code>drainTimeout</code> keeps the timeout it came from.
+The AGC moves the deadline only when the timeout in effect differs from that one, after an edit or a new default, so a deadline <a href="#fixing-a-record-by-hand">brought forward by hand</a> stays where it was put:</p>
+<ul>
+<li><strong>A longer timeout</strong> moves it later, to <code>retiringSince</code> plus the new timeout.
+  This stops ten minutes past the recorded deadline, when the AGC gives up, which leaves five minutes before the record lapses.</li>
+<li><strong>A shorter one</strong> moves it earlier, but never to before the moment of writing.
+  <code>"0s"</code> an hour into a drain therefore means "now", and the AGC still has its ten minutes to cancel and delete.
+  A deadline already reached is not moved again.</li>
+</ul>
+<p>Working it out from the timeout each time would fail both ways.
+A shorter timeout would put the deadline in the past and free the name with its jobs still queued, and a longer one would revive a record that had lapsed.</p>
+<h3 id="what-admission-does-with-an-entry">What admission does with an entry<a class="headerlink" href="#what-admission-does-with-an-entry" title="Permanent link">&para;</a></h3>
+<p>Admission already lists every <code>RunnerSet</code>.
+It will also count each held entry as a taken name, scoped by the entry's own <code>gitHubURL</code>, so a retiring name stays reserved after the gateway is deleted.
+The live name does not: it is freed with its gateway, as it is today.
+Four rules differ from a name in the spec:</p>
+<ul>
+<li><strong>It refuses only a write that newly takes the name.</strong> An update that keeps its label and gateway ignores retiring names, so an entry cannot freeze another tenant's existing set.</li>
+<li><strong>It does not refuse the same gateway.</strong> A set may take a name that another set of its gateway is retiring, or that a set of its gateway being deleted still holds.
+  <a href="#a-name-its-own-gateway-wants-again-stops-retiring">Handing a name over</a> covers what follows.</li>
+<li><strong>It does not raise <code>ScaleSetNameCollision</code>.</strong> A retiring name is freed without anyone acting on it.
+  The report that sets that condition keeps reading specs alone.</li>
+<li><strong>It lapses 15 minutes after its deadline</strong>, by the test above, so a name is freed even if nothing is running to remove it.</li>
+</ul>
+<p>The refusal says the name is being retired and when the deadline falls.
+It withholds a holder in another namespace, as <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/webhook/v2/scaleset_scope.go">the existing message does</a>.</p>
+<h3 id="status-is-an-ordinary-place-for-this">Status is an ordinary place for this<a class="headerlink" href="#status-is-an-ordinary-place-for-this" title="Permanent link">&para;</a></h3>
+<p>The AGC reconciles a <code>RunnerSet</code>, and the entry says which scale set it last applied for it.
+Kubernetes' own conventions allow that: status <a href="https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#spec-and-status">may hold the results of allocations</a> made in response to the spec.
+<a href="../../development/api-review/#status-reports-it-does-not-control">GAG's API rule</a> says never to rest a spec decision on a value only status carries.
+Most of this design does not touch it:</p>
+<ul>
+<li><strong>The AGC reading back its own record is ordinary.</strong> It decides nothing about a spec.</li>
+<li><strong>Admission refusing a name because of an entry is what the rule's words cover.</strong> The GMC already does something close: it holds a gateway's deletion on the job counts in <code>RunnerSet.status</code> (<code>undrainedRunnerSets</code>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/actionsgateway_v2_controller.go"><code>actionsgateway_v2_controller.go</code></a>).</li>
+</ul>
+<p>What the rule guards against is status being lost, and that risk is real here.
+Nothing GAG reads at GitHub names a scale set's owner (the fields it decodes are in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scaleset/types.go"><code>types.go</code></a>), so an erased entry cannot be rebuilt.
+<strong>Losing one falls back to today's behaviour</strong>: the name is free and the scale set is left behind.
+The build words the rule to allow a record whose loss fails that way.</p>
+<h2 id="two-zero-readings-and-an-unanswered-poll-say-the-queue-is-empty">Two zero readings and an unanswered poll say the queue is empty<a class="headerlink" href="#two-zero-readings-and-an-unanswered-poll-say-the-queue-is-empty" title="Permanent link">&para;</a></h2>
+<p>GitHub reports <code>totalAvailableJobs</code> (queued, assigned to nobody) and <code>totalAssignedJobs</code> (assigned and not finished, running jobs included) on every session response.
+The queue is empty when all of these hold, in order:</p>
+<ol>
+<li>A session refresh reads zero for both counts.</li>
+<li>A poll sent after it, offering at least one free slot, comes back with no message.</li>
+<li>A second refresh, at least 60 seconds after the first, reads zero for both again.</li>
+<li>The listener holds no deferred job and no message waiting on a job.</li>
+<li>The failure ledger holds no re-run for the old name, waiting or being recovered.</li>
+</ol>
+<p>Any other answer starts again at step 1.</p>
+<p>The two readings follow the rule that already ends a held assignment (<code>reconcileDeferred</code>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/scalesetlistener/listener.go"><code>listener.go</code></a>): a count can briefly trail a fresh assignment.
+The poll is there because <strong>this repository has no live reading of a non-zero <code>totalAvailableJobs</code></strong>.
+The behaviour of a free slot is measured: with two jobs queued, a poll offering none returned nothing, and raising the offer to one delivered a job (<a href="../archive/q264-scale-set-protocol-phases/">Investigation E2</a>).
+A poll that offers a slot and gets nothing is therefore evidence of an empty queue even if the count turns out to mean something else.</p>
+<p>The poll waits for the first zero reading so that a set with no room does not take a job it cannot run.
+That job would then sit assigned to a set that cannot start it.</p>
+<p>Two things this signal cannot see:</p>
+<ul>
+<li><strong>A job the runner group does not admit.</strong> GitHub reported <code>totalAvailableJobs: 0</code> for one (<a href="../archive/q264-scale-set-protocol-phases/">Investigation E</a>).
+  The retiring tenant could never have run it, and a successor in a wider group may.</li>
+<li><strong>A job queued between the last reading and the delete.</strong> It goes to whoever takes the label next, like any job queued after the delete.</li>
+</ul>
+<h3 id="a-re-run-waiting-in-the-agc-counts-as-queued">A re-run waiting in the AGC counts as queued<a class="headerlink" href="#a-re-run-waiting-in-the-agc-counts-as-queued" title="Permanent link">&para;</a></h3>
+<p>When a worker is lost, the AGC can wait up to 24 hours for the run to conclude, or 30 minutes for capacity, before it re-runs the job (<code>pendingRerunMaxWait</code>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/pending_rerun.go"><code>pending_rerun.go</code></a>).
+GitHub counts nothing for that job meanwhile, so without condition 5 the AGC could release the name and then queue a job onto it.</p>
+<ul>
+<li>Each ledger entry records the scale-set name its job ran under.
+  One written by an older AGC has none, and holds every name its set is retiring.</li>
+<li>At the deadline the AGC drops the old name's entries, and an Event names each run so that someone can re-run it.</li>
+<li>Once a name is released, a worker of that name lost later is not re-run either.</li>
+</ul>
+<h2 id="the-old-name-keeps-its-own-listener-while-it-drains">The old name keeps its own listener while it drains<a class="headerlink" href="#the-old-name-keeps-its-own-listener-while-it-drains" title="Permanent link">&para;</a></h2>
+<p>After a rename, one <code>RunnerSet</code> has two listeners: the live one, and one that drains the old name.
+Today everything about a listener is keyed by <code>RunnerSet</code>, so five things have to be split:</p>
+<ul>
+<li><strong>Saved job state.</strong> Each listener replaces the whole of <code>guards.json</code> in the set's guard ConfigMap, so two would erase each other.
+  On a rename the AGC stops the old listener, moves that content to a key named for the old scale set and clears <code>guards.json</code> in one update, and then starts both.
+  The recovery that reads in-flight jobs from this ConfigMap has to read every key.
+  The live listener always owns <code>guards.json</code>, which is the only key an older AGC reads.</li>
+<li><strong>Worker capacity.</strong> The live listener's advertised capacity drops by the number of jobs assigned to the old name.
+  The old queue is finite and holds up the name, so it goes first.</li>
+<li><strong>Conditions and gauges.</strong> A listener publishes a healthy baseline when it starts, which would overwrite the live listener's state.
+  The draining one reports through the <a href="#what-an-operator-sees">retirement signals</a> only.</li>
+<li><strong>Runner records.</strong> The worker reaper removes a runner's record at GitHub only if the one listener it knows created the name (<code>deregisterScaleSetRunner</code>).
+  It has to try both, or the old name's workers are never deregistered.</li>
+<li><strong>Shutdown.</strong> The drain on SIGTERM has to stop both, inside the same 60-second grace period.
+  It never waits for a queue to empty: the next AGC reads the entry and continues.</li>
+</ul>
+<p>After a delete there is one listener and it stays.
+The set keeps its normal reconcile until the drain ends, so worker pods are still reaped and disrupted jobs still recovered.
+If its template or proxy is gone, the listener advertises no capacity: an empty queue still retires, and a non-empty one waits for the reference to return or for the deadline.</p>
+<h2 id="the-agc-deletes-only-a-scale-set-it-holds-the-session-on">The AGC deletes only a scale set it holds the session on<a class="headerlink" href="#the-agc-deletes-only-a-scale-set-it-holds-the-session-on" title="Permanent link">&para;</a></h2>
+<p>The AGC finds the scale set by the recorded <code>id</code>, checks that its name still matches, and deletes it by that <code>id</code> while its own session is open.
+It then removes the entry or the finalizer.
+A crash between those two steps repeats the delete.
+What GitHub answers to a repeated delete by <code>id</code> is unmeasured, so the AGC looks the name up, and no scale set by that name counts as deleted.
+Investigation J measured that lookup coming back empty right after a delete.</p>
+<p>An entry with no <code>id</code> is released with no delete.
+The AGC never learned which scale set it made, and one may exist if it stopped between creating it and recording it, so the Event says to check.</p>
+<p>The session is what stops the AGC deleting a scale set someone else is using, such as Actions Runner Controller (ARC), a GAG install in another cluster, or a tenant in a collision that predates the admission guard.
+If the session is refused with a 409, the AGC retries until the deadline and then releases without deleting.
+It does not give up earlier, because a session leaked by a hard-killed AGC looks the same and how long GitHub keeps one is unmeasured.</p>
+<p><strong>While the gateway reports <code>ScaleSetNameCollision=True</code>, the AGC still drains but does not delete, and treats <code>Cancel</code> as <code>Release</code>.</strong> The scale set may be another tenant's too, and so may the jobs on it.
+The condition covers every set of the gateway and does not say in a machine-readable way which name is shared, so a drain beside an unrelated collision also ends without a delete.
+That leaves an empty scale set for the operator step, and never releases a name early.</p>
+<p><strong>The listener must also survive losing its scale set.</strong> On a 404 it re-creates the session on the <code>id</code> it started with, and retries that for as long as it runs (<code>handlePollError</code>).
+If the scale set itself is gone, no retry can succeed.
+It has to look the name up again and create the scale set if it is missing.
+This lands first, because it bounds the damage of every wrong delete, an operator's included.
+It is for the live listener only: to a draining one, a missing scale set means the work is done.</p>
+<h2 id="a-deadline-ends-a-drain-that-cannot-finish">A deadline ends a drain that cannot finish<a class="headerlink" href="#a-deadline-ends-a-drain-that-cannot-finish" title="Permanent link">&para;</a></h2>
+<p>A drain fails to finish in two ways.
+A queued job may be one nothing can run, because its template is gone or the quota is zero.
+Or workflows may still name the old label, so new jobs keep arriving.
+The AGC knows no call that stops them.
+A runner group that does not admit the repository did keep a job from being routed (<a href="../archive/q264-scale-set-protocol-phases/">Investigation E</a>), but groups apply only to organization-wide sets, and moving a scale set with jobs already queued is unmeasured.</p>
+<p><code>RunnerSet.spec</code> gains an optional <code>scaleSetDrainTimeout</code>, a duration.
+Unset means 24 hours, applied in the controller so that it can change later.
+<code>"0s"</code> means do not wait.
+It can be changed while a drain runs, on a set that is already <code>Terminating</code> too, until the record <a href="#the-agc-acts-only-on-a-record-held-without-a-break">lapses</a>.</p>
+<p>Why 24 hours: GitHub documents <a href="https://docs.github.com/en/actions/reference/limits">24 hours as the longest a job can stay queued</a> for self-hosted runners, so whatever was queued at the rename should have run or ended.
+<strong>That page does not mention scale sets, and the limit is not measured here for them.</strong> It is also above the 12-hour default of <code>maxWorkerLifetime</code>, so a job running at the rename can finish.</p>
+<h3 id="the-set-says-what-happens-at-the-deadline">The set says what happens at the deadline<a class="headerlink" href="#the-set-says-what-happens-at-the-deadline" title="Permanent link">&para;</a></h3>
+<p>A second optional field, <code>scaleSetDrainTimeoutAction</code>, picks one of two actions:</p>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>At the deadline</th>
+<th>What it leaves</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Release</code> (default)</td>
+<td>Deletes the scale set, frees the name, and records a Warning Event with the counts last read</td>
+<td>Jobs still queued can reach the next tenant to take the name</td>
+</tr>
+<tr>
+<td><code>Cancel</code></td>
+<td>Force-cancels the runs of the jobs still queued, then does the same</td>
+<td>Nothing, unless a cancel fails or time runs out</td>
+</tr>
+</tbody>
+</table>
+<p><code>Release</code> leaves the exposure every rename and delete has today, reduced to drains that failed and said so.
+It is the default because <code>Cancel</code> cannot be undone, and it ends the whole run, jobs on other runners included.</p>
+<p>The two are separate fields because they answer separate questions, and any deadline works with either action.
+<code>"0s"</code> with <code>Cancel</code> cancels the queue at once.
+<strong>The action field exists only for <code>Cancel</code>.</strong> The timeout alone already covers the other choices: <code>"0s"</code> releases now, and a long value holds.
+It could therefore be left out and added in a later minor.
+Like the deadline, unset is resolved in the controller, and the action can be changed while a drain runs.</p>
+<p><strong>There is no choice of action when the namespace or the gateway is deleted.</strong></p>
+<ul>
+<li><strong>A set deleted with its namespace or gateway</strong> is released at once, with no drain and no cancel.</li>
+<li><strong>A set that outlives its gateway</strong> has its live name freed at once.
+  An old name it was already draining stays reserved until the deadline, but nothing drains or cancels it unless the gateway comes back.</li>
+</ul>
+<h3 id="how-cancel-empties-the-queue">How <code>Cancel</code> empties the queue<a class="headerlink" href="#how-cancel-empties-the-queue" title="Permanent link">&para;</a></h3>
+<p>Only an assignment names a job's run, so the AGC has to be given each job before it can cancel it, one at a time where the set has one slot.
+Past the deadline the draining listener starts no more workers.
+It keeps offering slots, whether or not the set could run a pod, and force-cancels the run of each job it is assigned, as it does for a refused fork pull request (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/provisioner/fork_refusal.go"><code>fork_refusal.go</code></a>).
+A force-cancel gives the slot back in under half a second for a job with no runner attached (<a href="../../development/testing/#the-credential-gated-probe-scenarios">Investigation E3</a>), so one slot can work through a queue.</p>
+<ul>
+<li><strong>It stops</strong> when no job is waiting, or ten minutes past the deadline.
+  A job already running does not hold it.</li>
+<li><strong>If it stops with jobs left</strong>, it releases as <code>Release</code> does, and the Event says how many.</li>
+<li><strong>It cancels new arrivals too</strong>, while a workflow still names the old label.</li>
+<li><strong>Recovery must not undo it.</strong> The cancel stays out of the failure ledger, so disruption recovery reads it as somebody's cancel and <a href="../../design/04-operational-flows/#who-cancelled-an-attempt-q1401">does not re-run the jobs</a>.</li>
+<li><strong>It needs no new GitHub permission.</strong> <a href="../../operations/tenant-onboarding/">Onboarding</a> already asks for Actions read and write.</li>
+<li><strong>It cannot run without a session.</strong> If the session is refused, no AGC is running, or the gateway or namespace is being deleted, the name is released with no cancel.</li>
+</ul>
+<h3 id="whoever-renames-or-deletes-the-set-can-set-these-fields">Whoever renames or deletes the set can set these fields<a class="headerlink" href="#whoever-renames-or-deletes-the-set-can-set-these-fields" title="Permanent link">&para;</a></h3>
+<p>The choice has to sit on the <code>RunnerSet</code>, because GAG cannot tell who is asking: the webhook does not see deletes, and a deleted object does not say who deleted it.
+The set's owner is also the one exposed, since it is their jobs that would reach the next tenant.</p>
+<p>That works only if the person doing the teardown can edit the set.
+Read from the charts, not tried on a cluster:</p>
+<ul>
+<li><strong>A rename: always.</strong> It is an update to the same object, and Kubernetes permissions do not separate one spec field from another.</li>
+<li><strong>A delete: unless the install separates the two.</strong> <code>delete</code> and <code>update</code> are different permissions.
+  The charts grant people neither, so each install writes its own roles, and <a href="../../operations/tenant-onboarding/">tenants are expected to manage their own sets</a>.
+  Someone with <code>delete</code> alone gets whatever the set already says.</li>
+<li><strong>A GitOps prune:</strong> set the fields in Git before removing the set, or patch it while it is <code>Terminating</code>.</li>
+</ul>
+<h3 id="what-a-slower-delete-means-for-an-operator">What a slower delete means for an operator<a class="headerlink" href="#what-a-slower-delete-means-for-an-operator" title="Permanent link">&para;</a></h3>
+<p><strong>A delete becomes slower, and that is visible.</strong> <code>kubectl delete runnerset</code> does not wait for running jobs today, and kills them.
+It will wait for them.
+Even an idle set takes over a minute, for the two readings, and a deleted set whose label is still in use keeps accepting jobs until the deadline.
+An operator who wants the old behaviour sets <code>scaleSetDrainTimeout: "0s"</code>, before the delete or while the set is <code>Terminating</code>.</p>
+<p>Setting it on a <code>Terminating</code> set needs an admission change.
+An update to a set being deleted skips the platform checks only when its spec is unchanged (<code>DeletionOnlyUpdate</code>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/webhook/validation/validation.go"><code>validation.go</code></a>), so a priority class removed from the allowlist would block the edit.
+That exemption, and the matching one in the <code>priorityclass-allowlist-guard</code> policy, have to accept a change to these two fields alone.</p>
+<p><strong>A foreground delete still kills running jobs at once</strong>, an Argo CD prune included, because the set owns its worker pods.
+It also removes the set's ConfigMaps, so a re-run waiting in the failure ledger is lost.
+<strong>Measured 2026-12-27 on a local Kubernetes 1.36.1 cluster</strong>, with ConfigMaps standing in for the set and for what it owns: 20 seconds after a foreground delete, the owned object was gone while its owner still waited on a finalizer.
+After a background delete both were still there.
+Jobs still queued should still drain, which the build has to test: an object created under the owner after the foreground delete was still there 20 seconds later.
+To let running jobs finish, delete in the background, which is <code>kubectl</code>'s default, or set Argo CD's <code>PrunePropagationPolicy=background</code>.</p>
+<h2 id="a-delete-github-never-answers-still-releases-the-object">A delete GitHub never answers still releases the object<a class="headerlink" href="#a-delete-github-never-answers-still-releases-the-object" title="Permanent link">&para;</a></h2>
+<p>While an AGC runs, it retries a failed drain or delete with backoff and reports why.
+Ten minutes past the deadline it stops trying and releases.
+Only the AGC releases: the GMC gets no new permission, and still only reads <code>RunnerSet</code>s.</p>
+<h3 id="deleting-a-gateway-clears-its-sets-first">Deleting a gateway clears its sets first<a class="headerlink" href="#deleting-a-gateway-clears-its-sets-first" title="Permanent link">&para;</a></h3>
+<p>The GMC already keeps the AGC alive for up to 90 seconds after a gateway is deleted, while the AGC removes worker pods.
+In that time the AGC will also, for every set of that gateway:</p>
+<ol>
+<li>Write <code>retiringSince</code> and <code>deadline</code> on each entry that is already retiring, so that drain can resume if the gateway comes back.</li>
+<li>If the set is being deleted too, try the scale-set delete once.</li>
+<li>Remove the set's finalizer.</li>
+</ol>
+<p>The GMC waits for those finalizers as it waits for the pods, inside the same 90 seconds.
+A set that is not being deleted loses its finalizer too, so deleting it later does not hang.
+Re-applying the gateway makes its AGC put the finalizer back and resume a drain that was already running, with its clock still counting.</p>
+<p>Deleting a gateway kills running jobs today, and still will: it does not wait for a drain.</p>
+<h3 id="two-cases-stay-manual">Two cases stay manual<a class="headerlink" href="#two-cases-stay-manual" title="Permanent link">&para;</a></h3>
+<p>In both, the set stays <code>Terminating</code> until a person removes its finalizer, as today.</p>
+<p><strong>Removing the finalizer frees the name, so deal with the old scale set first.</strong> Otherwise the next tenant to take the name gets the jobs still queued on it.
+<a href="../../operations/security-operations/#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted">The operator step</a> drains and deletes it by hand.</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>What an operator does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>The AGC cannot start</strong>, for example because its credential Secret is gone</td>
+<td>Fix the AGC, and it finishes the drain and clears the set. If it cannot be fixed, retire each scale set in the set's <code>status.scaleSets</code>, then remove the finalizer</td>
+</tr>
+<tr>
+<td><strong>The namespace was deleted before its gateway</strong></td>
+<td>Nothing can start there again. Retire each scale set in the stuck set's <code>status.scaleSets</code>, then remove the finalizer</td>
+</tr>
+</tbody>
+</table>
+<p>In the second case the live names are free as soon as the gateway is gone, as they are today, so the operator step may come too late.
+Deleting the gateway first and the namespace last avoids it.
+The commands are in <a href="../../operations/migration-v1-to-v2/#teardown-order-is-load-bearing-never-delete-the-namespace-first">the teardown-order section</a>.</p>
+<p>A gateway deleted while its AGC is down ends in the first case: the GMC stops waiting after 90 seconds, and the finalizers stay.
+Re-creating the gateway gets those sets cleared, but its AGC deletes nothing at GitHub, because the records no longer count.</p>
+<h3 id="a-renamed-set-with-no-agc-keeps-its-old-name-reserved">A renamed set with no AGC keeps its old name reserved<a class="headerlink" href="#a-renamed-set-with-no-agc-keeps-its-old-name-reserved" title="Permanent link">&para;</a></h3>
+<p>Such a set is not stuck, but no other tenant can take the name it gave up.</p>
+<ul>
+<li><strong>If the AGC had already started the clock</strong>, the record <a href="#the-agc-acts-only-on-a-record-held-without-a-break">lapses</a> 15 minutes after the deadline, with nothing running.</li>
+<li><strong>If it had not</strong>, the name stays reserved until an AGC returns, the gateway is deleted, or someone <a href="#fixing-a-record-by-hand">removes the entry</a>.
+  Today it is freed at once, with its queued jobs.</li>
+</ul>
+<h2 id="a-name-its-own-gateway-wants-again-stops-retiring">A name its own gateway wants again stops retiring<a class="headerlink" href="#a-name-its-own-gateway-wants-again-stops-retiring" title="Permanent link">&para;</a></h2>
+<p>If a live set of the same gateway has the name as its first label, the entry stops retiring and its scale set is kept.
+The jobs belong to the same tenant, so nothing needs protecting, and refusing the change until the drain ended would hold up a tenant replacing one <code>RunnerSet</code> with another.</p>
+<ul>
+<li><strong>The same set is renamed back.</strong> The draining listener stops, its saved state returns to <code>guards.json</code>, and a live listener starts on the kept scale set.
+  The name it was briefly renamed to becomes the retiring one.</li>
+<li><strong>Another set of the gateway takes the name.</strong> The AGC stops the draining listener first, because the scale set has one session, and then drops the old set's entry.
+  If the old set is being deleted it is released, and its running jobs end with it as they do today.</li>
+<li><strong>The scale set was already deleted.</strong> The listener creates a new one under the name, and jobs still queued reach it, as Investigation J measured.</li>
+</ul>
+<p>A set in another gateway is refused even in the same namespace, because a different AGC serves it.</p>
+<h2 id="an-upgrade-rollback-or-restore-mid-drain-falls-back-to-todays-behaviour">An upgrade, rollback or restore mid-drain falls back to today's behaviour<a class="headerlink" href="#an-upgrade-rollback-or-restore-mid-drain-falls-back-to-todays-behaviour" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Upgrade</td>
+<td>The new AGC records the live name on its first reconcile. A name given up before the upgrade was never recorded and still needs the operator step.</td>
+</tr>
+<tr>
+<td>New controllers on the old CRDs</td>
+<td>The API server drops the unknown field. The AGC sees its write come back without the entry and handles a rename and a delete as today: the set is released at once, and the old scale set stays.</td>
+</tr>
+<tr>
+<td>New GMC, old AGC</td>
+<td>A delete releases at once, as today. Deleting a gateway takes the full 90 seconds, because the old AGC does not remove finalizers.</td>
+</tr>
+<tr>
+<td>AGC rollback mid-drain</td>
+<td>The old AGC does not know the field and its next status write erases it. A set being deleted is released at once. The old scale set stays, and the operator step applies.</td>
+</tr>
+<tr>
+<td>GMC rollback mid-drain</td>
+<td>Admission frees a renamed set's old name early, and the AGC still drains and deletes. <strong>This breaks the <a href="#the-agc-acts-only-on-a-record-held-without-a-break">held-record rule</a></strong>: another tenant can take the name while the AGC acts on it.</td>
+</tr>
+<tr>
+<td>Restore with Velero</td>
+<td>A drain in progress is lost: the old scale set stays, and the operator step applies. The live name is recorded again on the first reconcile.</td>
+</tr>
+<tr>
+<td>Two AGCs during a rollout</td>
+<td>The old one can erase entries until it exits, which frees the name. The new one does not write a retiring entry back, since the name may have been taken. That scale set stays, and the operator step applies.</td>
+</tr>
+</tbody>
+</table>
+<p>The rollback rows belong in the <code>v2.3.0</code> upgrade notes: finish or shorten drains before rolling back, the GMC above all.</p>
+<h2 id="what-an-operator-sees">What an operator sees<a class="headerlink" href="#what-an-operator-sees" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>ScaleSetRetiring</code></strong>, a <code>RunnerSet</code> condition that is <code>True</code> while anything is retiring, shown as a <code>Retiring</code> column in <code>kubectl get runnersets</code>.
+  Its reason says whether the drain is progressing, refused the session, or failing on credentials, and its message gives each name, its last counts and its deadline.
+  While no AGC runs it is out of date: it misses a rename, and stays <code>True</code> after a record has lapsed.
+  The deadline in the message is a date and time, so a reader can see it has passed.</li>
+<li><strong>Events</strong> when a retirement starts and when it ends.</li>
+<li><strong><code>actions_gateway_scaleset_retiring</code></strong>, a gauge of entries being retired, and <strong><code>actions_gateway_scaleset_retired_total</code></strong>, a counter by <code>outcome</code>: <code>drained</code>, <code>cancelled</code>, <code>deadline</code>, <code>served_elsewhere</code>, <code>not_held</code>, <code>delete_failed</code>, <code>handed_over</code>.</li>
+</ul>
+<p>An alert on any outcome other than <code>drained</code>, <code>cancelled</code> or <code>handed_over</code> finds the scale sets that still need the operator step.</p>
+<h2 id="what-stays-open">What stays open<a class="headerlink" href="#what-stays-open" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A set moved to a gateway on another org or repository</strong> leaves its old scale set behind too, and the new gateway's credentials may not reach it.
+  The entry holds the old name until the deadline, then releases it with an Event that points at the operator step.</li>
+<li><strong>A GMC rolled back during a drain</strong> frees the old name while the AGC still acts on it.
+  Finishing drains first avoids it, and nothing in the code can, because the older GMC does not read entries.</li>
+<li><strong><a href="#two-cases-stay-manual">The two manual cases</a></strong> still need a person.</li>
+<li><strong>A gateway deleted while its sets remain</strong> frees their live names at once, with any jobs still queued on them.
+  That is today's behaviour, unchanged.</li>
+<li><strong>A name freed by any path other than <code>drained</code> or <code>cancelled</code></strong> can still pass on its queue.</li>
+<li><strong>A job queued after the delete</strong> goes to whoever takes the label next, as any job does.</li>
+<li><strong>Moving an unpinned adoption into the default runner group</strong> stays ruled out, for the reason in <a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">05-security.md</a>.</li>
+</ul>
+<h2 id="measurements-to-take-before-the-delete-ships">Measurements to take before the delete ships<a class="headerlink" href="#measurements-to-take-before-the-delete-ships" title="Permanent link">&para;</a></h2>
+<p>Nothing here has been run.
+These extend Investigation J's probe (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/probe/ssdelete.go"><code>ssdelete.go</code></a>) with a third arm, <code>drained</code>, against its existing fixture workflow.
+It is <a href="../../development/testing/">credential-gated</a> and needs the maintainer's go-ahead.</p>
+<table>
+<thead>
+<tr>
+<th>Reading</th>
+<th>If the answer is no</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>With a job queued and capacity zero, does a session refresh report <code>totalAvailableJobs</code> above zero?</td>
+<td>The poll alone decides, and a set with no room may take one job it cannot run</td>
+</tr>
+<tr>
+<td>Does GitHub refuse a second session while the first is open? The repository asserts it from upstream behaviour and has <a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">not measured it</a></td>
+<td>Holding the session no longer proves nobody else is serving. The zero counts and the re-creating listener are what remain</td>
+</tr>
+<tr>
+<td>Does GitHub accept a delete while the caller's session is open? Investigation J deleted with none</td>
+<td>The AGC closes the session and deletes at once, leaving a moment in which another client could adopt</td>
+</tr>
+<tr>
+<td>Does a second delete of the same <code>id</code> return 404?</td>
+<td>Nothing changes: the lookup by name decides</td>
+</tr>
+<tr>
+<td>What happens to a running job when its scale set is deleted at the deadline?</td>
+<td>If GitHub ends the job, the deadline has to say so</td>
+</tr>
+</tbody>
+</table>
+<p>GitHub Enterprise Server offers queued jobs for claiming instead of assigning them.
+Every reading above is unmeasured there.</p>
+<h2 id="who-clears-a-set-and-where-the-record-lives">Who clears a set, and where the record lives<a class="headerlink" href="#who-clears-a-set-and-where-the-record-lives" title="Permanent link">&para;</a></h2>
+<p>Everything here was read from the charts and the code, except where it says measured.</p>
+<h3 id="who-clears-a-stuck-runnerset">Who clears a stuck <code>RunnerSet</code><a class="headerlink" href="#who-clears-a-stuck-runnerset" title="Permanent link">&para;</a></h3>
+<p><strong>Decided 2026-12-27: the AGC, while its gateway is being deleted, and nothing else.</strong> A deleted <code>RunnerSet</code> hangs when the AGC that should remove its finalizer is gone.</p>
+<table>
+<thead>
+<tr>
+<th>What happened</th>
+<th>Today</th>
+<th>As decided</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The gateway was deleted along with its sets</td>
+<td>Can hang</td>
+<td>Cleared</td>
+</tr>
+<tr>
+<td>A set was deleted after its gateway was gone</td>
+<td>Hangs</td>
+<td>Cleared, since its finalizer went with the gateway</td>
+</tr>
+<tr>
+<td>The namespace was deleted first</td>
+<td>Hangs</td>
+<td><a href="#two-cases-stay-manual">By hand</a></td>
+</tr>
+<tr>
+<td>The AGC cannot start</td>
+<td>Hangs</td>
+<td><a href="#two-cases-stay-manual">By hand</a></td>
+</tr>
+</tbody>
+</table>
+<p>The two cases left by hand would each need a component outside the namespace that may write to every tenant's <code>RunnerSet</code>s.</p>
+<ul>
+<li><strong>The GMC</strong> would need <code>patch</code> on <code>RunnerSet</code>s in every namespace, kept narrow only by an admission rule that an install can turn off.</li>
+<li><strong>A standalone controller</strong> would need the same permission and the same rule, plus an image to build and sign and one more pod always running.</li>
+</ul>
+<p>Kubernetes removes the AGC's role and pod along with everything else in a deleted namespace, and nothing in the cluster can make it wait for the AGC.</p>
+<h3 id="where-the-record-of-a-name-lives">Where the record of a name lives<a class="headerlink" href="#where-the-record-of-a-name-lives" title="Permanent link">&para;</a></h3>
+<p><strong>Decided 2026-12-27: <code>RunnerSet.status</code>, written by the AGC alone.</strong> The component that applies a spec records in that object's status what it last applied.
+Here that is the AGC, because a scale set's name comes from a <code>RunnerSet</code>, and the AGC is what reconciles one.
+It adds no permission and no object for each set, and an operator sees the drain on the set itself.
+Its one weakness is an older AGC, which erases a field it does not know, so a rollback mid-drain <a href="#an-upgrade-rollback-or-restore-mid-drain-falls-back-to-todays-behaviour">falls back to today's behaviour</a>.</p>
+<h4 id="who-may-change-the-record">Who may change the record<a class="headerlink" href="#who-may-change-the-record" title="Permanent link">&para;</a></h4>
+<p><strong>Decided 2026-12-27: anyone who can write a set's status can remove an entry or end its drain, and nobody can use that access to reach another tenant's runners or jobs.</strong> Operators do edit status by hand to get past a bug, so doing it has to be safe.
+Left alone it is not: an entry's <code>id</code> and <code>gitHubURL</code> pick a scale set, and its <code>deadline</code> keeps a name from everyone else.</p>
+<p>The chart gains a <code>ValidatingAdmissionPolicy</code> on <code>runnersets/status</code>, beside the five it ships.
+The webhook does not see status writes, and a policy keeps working while the GMC is down.
+It has two rules, and leaves the rest of the status alone:</p>
+<ol>
+<li><strong>An entry can be added only under the set's current first label.</strong> The cross-tenant name check applies to every name in a spec, so no entry can name a scale set this one never asked for.</li>
+<li><strong>Only the set's own AGC can add or change an entry.</strong> Anyone else can remove one, or bring its <code>deadline</code> forward.
+   The AGC is known by its ServiceAccount, <code>&lt;gateway&gt;-agc</code> in the set's namespace.</li>
+</ol>
+<p>The first rule is not enough by itself.
+In the test below it let a status writer do two things:</p>
+<ul>
+<li><strong>Record the set's current name under another organization's URL</strong>, which would hold the name there.</li>
+<li><strong>End a deadline and later move it out again.</strong> Another tenant can take the name in between, and the AGC would then drain that tenant's scale set.
+  A policy has no clock, so it cannot tell that the record had lapsed.</li>
+</ul>
+<p><strong>Measured 2026-12-27 on local Kubernetes 1.35.5 and 1.37.0 clusters</strong>, 1.35 being the oldest the charts accept.
+They ran the real <code>RunnerSet</code> CRD with this list added, and <code>kubectl</code> acting as each identity; no GAG controller ran.
+All 29 writes came out as expected on both: with no policy a status writer could record any name, and with these two rules the AGC's own writes passed, while anyone else could only remove an entry or bring its deadline forward.
+Where the CRD does not have the list yet, the AGC's write passes and the field is dropped.</p>
+<p>The rules as tested, for the build to start from:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">variables</span><span class="p">:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">before</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="s">"has(oldObject.status)</span><span class="nv"> </span><span class="s">&amp;&amp;</span><span class="nv"> </span><span class="s">has(oldObject.status.scaleSets)</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">oldObject.status.scaleSets</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">[]"</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">after</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="s">"has(object.status)</span><span class="nv"> </span><span class="s">&amp;&amp;</span><span class="nv"> </span><span class="s">has(object.status.scaleSets)</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">object.status.scaleSets</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">[]"</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">isAGC</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="s">"request.userInfo.username</span><span class="nv"> </span><span class="s">==</span><span class="nv"> </span><span class="s">'system:serviceaccount:'</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">request.namespace</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">':'</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">object.spec.gatewayRef.name</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">'-agc'"</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="nt">validations</span><span class="p">:</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;-</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">      </span><span class="no">variables.after.all(n, n.name == object.spec.runnerLabels[0] ||</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">      </span><span class="no">variables.before.exists(o, o.name == n.name &amp;&amp; o.gitHubURL == n.gitHubURL))</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">"a</span><span class="nv"> </span><span class="s">scale</span><span class="nv"> </span><span class="s">set</span><span class="nv"> </span><span class="s">can</span><span class="nv"> </span><span class="s">be</span><span class="nv"> </span><span class="s">recorded</span><span class="nv"> </span><span class="s">only</span><span class="nv"> </span><span class="s">under</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">set's</span><span class="nv"> </span><span class="s">current</span><span class="nv"> </span><span class="s">first</span><span class="nv"> </span><span class="s">runnerLabel"</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Forbidden</span>
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;-</span>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">      </span><span class="no">variables.isAGC || variables.after.all(n, variables.before.exists(o,</span>
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">      </span><span class="no">o.name == n.name &amp;&amp; o.gitHubURL == n.gitHubURL &amp;&amp;</span>
+<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">      </span><span class="no">o.gatewayUID == n.gatewayUID &amp;&amp; o.runnerSetUID == n.runnerSetUID &amp;&amp;</span>
+<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">      </span><span class="no">has(o.id) == has(n.id) &amp;&amp; (!has(o.id) || o.id == n.id) &amp;&amp;</span>
+<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">      </span><span class="no">has(o.retiringSince) == has(n.retiringSince) &amp;&amp; (!has(o.retiringSince) || o.retiringSince == n.retiringSince) &amp;&amp;</span>
+<a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">      </span><span class="no">has(o.drainTimeout) == has(n.drainTimeout) &amp;&amp; (!has(o.drainTimeout) || o.drainTimeout == n.drainTimeout) &amp;&amp;</span>
+<a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">      </span><span class="no">has(o.deadline) == has(n.deadline) &amp;&amp; (!has(o.deadline) || timestamp(n.deadline) &lt;= timestamp(o.deadline))))</span>
+<a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="w">    </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">"only</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">gateway's</span><span class="nv"> </span><span class="s">AGC</span><span class="nv"> </span><span class="s">may</span><span class="nv"> </span><span class="s">add</span><span class="nv"> </span><span class="s">or</span><span class="nv"> </span><span class="s">change</span><span class="nv"> </span><span class="s">a</span><span class="nv"> </span><span class="s">recorded</span><span class="nv"> </span><span class="s">scale</span><span class="nv"> </span><span class="s">set;</span><span class="nv"> </span><span class="s">anyone</span><span class="nv"> </span><span class="s">else</span><span class="nv"> </span><span class="s">may</span><span class="nv"> </span><span class="s">remove</span><span class="nv"> </span><span class="s">one</span><span class="nv"> </span><span class="s">or</span><span class="nv"> </span><span class="s">bring</span><span class="nv"> </span><span class="s">its</span><span class="nv"> </span><span class="s">deadline</span><span class="nv"> </span><span class="s">forward"</span>
+<a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">    </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Forbidden</span>
+</code></pre></div>
+<p><strong>The AGC's own writes always fit.</strong> After a rename, one write adds the new label and marks the old entry, which is already there.
+The same holds when the AGC was down for the rename.
+If a set was renamed twice in that time, the middle name was never served and is not recorded.
+After an older AGC has erased the list, the new one records the live name alone.
+A spec edited between the AGC's read and its write fails the write as a conflict, before the policy matters.</p>
+<p><strong>Write access to status is then worth about what write access to the same set's spec is.</strong> Removing an entry frees a name early, as <code>scaleSetDrainTimeout: "0s"</code> does, and the set's own queued jobs are what is exposed.
+Holding a name longer takes the spec.
+Two things sit outside that:</p>
+<ul>
+<li><strong>Being able to run a pod as the AGC</strong>, which <a href="https://kubernetes.io/docs/reference/access-authn-authz/rbac/#user-facing-roles">the built-in <code>edit</code> role</a> has, gets past the second rule.
+  Such a person already holds the AGC's GitHub credentials, so they gain no scale set.
+  They can hold the set's current name in an organization those credentials do not reach.
+  So can someone who creates that ServiceAccount for a gateway that does not exist, with no credentials at all.
+  That is the exposure <a href="../../queue/Q1379/">Q1379</a> already describes, by another route.</li>
+<li><strong>An install with <code>admissionPolicy.enabled: false</code></strong> has neither rule.
+  There, write access to <code>runnersets/status</code> has to be granted as carefully as the App key.</li>
+</ul>
+<p><a href="../../queue/Q1379/">Q1379</a> is about holding names in an organization the tenant cannot reach.
+Its fix has to cover entries too, since the AGC writes one before it has registered anything at GitHub.</p>
+<p><strong>A required prefix or suffix on the name was ruled out.</strong> The scale-set name is the first label, which is what <code>runs-on</code> targets, so requiring one would break existing sets and the workflows that name them.</p>
+<h4 id="fixing-a-record-by-hand">Fixing a record by hand<a class="headerlink" href="#fixing-a-record-by-hand" title="Permanent link">&para;</a></h4>
+<p>This is supported, with <code>kubectl edit runnerset &lt;name&gt; --subresource=status</code>.
+It needs <code>get</code> and <code>patch</code> on <code>runnersets/status</code>, which is a separate permission from editing the set:</p>
+<table>
+<thead>
+<tr>
+<th>Edit</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Remove a retiring entry</td>
+<td>The name is free at once. The AGC stops draining it, deletes nothing at GitHub, and does not write the entry back</td>
+</tr>
+<tr>
+<td>Set its <code>deadline</code> to the current time</td>
+<td>The AGC finishes as at any deadline. The name is free in 15 minutes even if no AGC is running</td>
+</tr>
+<tr>
+<td>Set its <code>deadline</code> more than 15 minutes in the past</td>
+<td>The same as removing it</td>
+</tr>
+<tr>
+<td>Remove the live name's entry</td>
+<td>Nothing is freed, because the name is still in the spec. The AGC writes the entry again, with the <code>id</code> its listener is using, since an entry without one is later released with no delete</td>
+</tr>
+<tr>
+<td>Remove every entry of a <code>Terminating</code> set</td>
+<td>The AGC takes the finalizer off and deletes nothing at GitHub. It never records a name again for a set being deleted</td>
+</tr>
+</tbody>
+</table>
+<p>Where nothing is deleted, the old scale set stays, so <a href="../../operations/security-operations/#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted">retire it by hand</a> first.
+While an AGC runs, <code>scaleSetDrainTimeout: "0s"</code> is the better way to end a drain.
+With no AGC running, no status edit clears a stuck set: its finalizer <a href="#two-cases-stay-manual">still has to be removed</a>.</p>
+<h4 id="places-that-were-ruled-out">Places that were ruled out<a class="headerlink" href="#places-that-were-ruled-out" title="Permanent link">&para;</a></h4>
+<ul>
+<li><strong><code>ActionsGateway.status</code>, written by the GMC.</strong> The GMC does not apply the name, so it can miss a rename: a watch delivers the latest state, not every step.
+  It cannot tell when a drain is over, because only the AGC talks to GitHub, and the AGC may only read gateways.
+  The record would also go with the gateway, which frees names that are still draining.</li>
+<li><strong>A ConfigMap beside the set, copied to <code>status</code>.</strong> It works, and survives an older AGC.
+  It needs an admission policy too, since a role that may only edit ConfigMaps could otherwise point the AGC at another tenant's scale set, and that policy would refuse a Velero restore of it.
+  The AGC would need <code>delete</code> on ConfigMaps, because <a href="#what-a-slower-delete-means-for-an-operator">a foreground delete</a> removes one the set owns before the drain ends.
+  Admission would read one more list across the cluster.</li>
+<li><strong>A ConfigMap in the GMC's namespace.</strong> Each AGC would have to wait for the GMC and report back to it.</li>
+<li><strong>A CRD of its own.</strong> It adds an API to support and a permission to write it, for a list the set can carry itself.</li>
+<li><strong>An annotation.</strong> Anyone who can edit the set can remove it, and <code>kubectl replace</code> drops it.</li>
+</ul>
+<p>Forbidding the rename instead was not open: a minor release may not tighten validation on a shipped field.</p>
+<h2 id="the-build">The build<a class="headerlink" href="#the-build" title="Permanent link">&para;</a></h2>
+<p>Each step can merge on its own, and nothing is deleted before the last.</p>
+<ol>
+<li>The listener re-creates a scale set that has gone missing.</li>
+<li>The probe arm, and its readings recorded here.</li>
+<li>The status list, written by the AGC, the policy that guards it, the admission check that reads it, the condition that shows it, and the reworded API rule.
+   The policy lands no later than the first write.</li>
+<li>The gateway teardown that removes finalizers.
+   Today the AGC adds a missing finalizer before it checks whether the gateway is terminating, so those two have to swap or it would put each one back.
+   The GMC's wait has to skip a namespace that is being deleted, as its wait for pods does.</li>
+<li>The draining listener, the empty-queue signal, the two spec fields, and the delete.
+   <code>Cancel</code> can follow separately.</li>
+</ol>
+<p>Each behaviour needs a test that fails without it.
+The ones easy to miss:</p>
+<ul>
+<li>a rename stored while no AGC runs still refuses the name to another tenant</li>
+<li>a restart mid-drain keeps the original deadline</li>
+<li>a 409 never leads to a delete</li>
+<li>a rename back during the delete call ends with a working listener</li>
+<li>a gateway deleted with its sets finishes, and leaves no finalizer on a set that was kept</li>
+<li>after a foreground delete of a set, its queued jobs still get workers</li>
+<li>an entry that could not be written stops the AGC registering the scale set</li>
+<li>an erased entry brings no old name back</li>
+<li>an entry erased mid-drain: the draining listener takes no further job, starts no worker, and deletes nothing</li>
+<li>a run cancelled at the deadline is not re-run by disruption recovery</li>
+<li>a collision on one set of a gateway does not release another set's old name early</li>
+<li>a set moved to another organization with its label unchanged keeps the old name reserved</li>
+<li>a set whose AGC stopped mid-drain gives its old name up 15 minutes after the deadline</li>
+<li>raising the timeout, or removing a short one, does not revive a lapsed record</li>
+<li><code>"0s"</code> set mid-drain keeps the name reserved until the AGC has cancelled or deleted</li>
+<li>repeated reconciles after <code>"0s"</code> do not keep moving the deadline</li>
+<li>deleting a set does not restart the clock of an entry already retiring</li>
+<li>a gateway deleted, its set renamed, and the gateway re-created: the AGC leaves the old name alone, taken by another tenant or not</li>
+<li>the same with the gateway re-created on another organization, and no rename</li>
+<li>a set re-created by a restore, with its status, does not resume an old drain</li>
+<li>a drain in progress resumes when its gateway is deleted and re-applied before the deadline</li>
+<li>a waiting re-run holds the name, and none is made after the release</li>
+<li>the policy refuses every field of an entry, a later-added one included, to anyone but the set's own AGC</li>
+<li>a status writer cannot end a deadline and then move it out again</li>
+<li>a deadline brought forward by hand is not moved back, and an entry removed by hand stays gone</li>
+<li>clearing the record of a <code>Terminating</code> set releases it</li>
+<li>a live entry removed by hand comes back with its <code>id</code>, and a later rename still deletes the scale set</li>
+</ul>
+<h3 id="docs-that-change-with-the-build">Docs that change with the build<a class="headerlink" href="#docs-that-change-with-the-build" title="Permanent link">&para;</a></h3>
+<ul>
+<li><a href="../../development/api-review/#status-reports-it-does-not-control">api-review.md</a>: the reworded rule.</li>
+<li><a href="../../operations/tenant-onboarding/">tenant-onboarding.md</a>: write access to <code>runnersets/status</code> is worth about what write access to the set is, unless the admission policies are off.</li>
+<li><a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">05-security.md</a>: the open residual shrinks to <a href="#what-stays-open">What stays open</a>, and the reasoning on this page about records, sessions, the deadline and the policy moves there.</li>
+<li><a href="../../operations/security-operations/#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted">security-operations.md</a>: the manual step stops being routine and covers only names given up before the upgrade and retirements that ended without a delete.</li>
+<li><a href="../../design/02-architecture/">02-architecture.md</a>: the second listener and the split of <code>guards.json</code>.</li>
+<li><a href="../../operations/troubleshooting/#tenant-namespace-stuck-terminating-on-agentpool-cleanup-finalizers">troubleshooting.md</a> and <a href="../../operations/migration-v1-to-v2/#teardown-order-is-load-bearing-never-delete-the-namespace-first">the v1 migration guide</a>: a gateway delete clears its sets, the two manual cases and their order, a set that sits <code>Terminating</code> while it drains, a <code>Retiring</code> column that is out of date while the AGC is down, and <a href="#fixing-a-record-by-hand">fixing a record by hand</a>.</li>
+<li><a href="../../operations/migration-from-arc/#rollback">migration-from-arc.md</a>: deleting a <code>RunnerSet</code> that took over ARC's scale set now deletes that scale set.
+  Whether ARC re-creates it is unmeasured.</li>
+<li>The metrics, alerting and API references, and the <code>v2.3.0</code> upgrade notes.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Licensed under the Apache License 2.0.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/actions-gateway/github-actions-gateway" target="_blank" rel="noopener" title="GAG on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+    <a href="https://github.com/actions-gateway/github-actions-gateway/issues" target="_blank" rel="noopener" title="Questions &amp; issues" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m0 14H5.2L4 17.2V4h16zM12.2 5.5c-.9 0-1.6.2-2.1.5-.6.4-.9 1-.8 1.7h2q0-.45.3-.6c.2-.1.4-.2.7-.2s.6.1.8.3.3.4.3.7-.1.5-.2.7c-.2.2-.4.4-.6.5-.5.3-.9.6-1.1.8-.4.3-.5.6-.5 1.1h2c0-.3.1-.5.1-.7.1-.2.3-.3.5-.5.5-.2.8-.5 1.1-.9s.4-.8.4-1.2c0-.7-.3-1.3-.8-1.7-.4-.3-1.2-.5-2.1-.5M11 12v2h2v-2z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.tracking", "navigation.indexes", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.tooltips"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "stable", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../javascripts/extra.js"></script>
+      
+    
+  </body>
+</html>

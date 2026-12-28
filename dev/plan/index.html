@@ -3214,6 +3214,11 @@ Each has inline ✓ markers per item.</p>
 <td>ⓘ Measured 2026-11-22 on github.com: the delete is accepted and removes the runner record, but the queued job stays queued and a same-name successor receives it; the AGC will drain and then delete, which <a href="../queue/Q1344/">Q1344</a> builds</td>
 </tr>
 <tr>
+<td><a href="q1344-scaleset-retirement/">q1344-scaleset-retirement.md</a></td>
+<td>The Q1344 design: how the AGC drains and then deletes the scale set a rename or a <code>RunnerSet</code> delete leaves behind, covering where the name is recorded, what says the queue is empty, the deadline, a delete GitHub never answers, and a rename back, upgrade or rollback mid-drain</td>
+<td>❌ Designed 2026-12-27, not built; every design choice was decided the same day; <a href="../queue/Q1344/">Q1344</a> builds it</td>
+</tr>
+<tr>
 <td><a href="q710-overlong-paragraphs/">q710-overlong-paragraphs.md</a></td>
 <td>Split the docset's multi-idea paragraphs without losing a qualifier, phased worst-first, plus the parse-layer measurement a blank-line heuristic gets wrong, and the token reconciliation that proves nothing was dropped</td>
 <td>⚠️ Phase 1 done (2026-08-06): three top-level prose paragraphs ≥140 words are left in design chapters <code>01</code>–<code>08</code>, deliberately, taking the corpus from 154 to 127. Phases 2–5 (long list items, <code>appendix-h</code>, <code>docs/operations/</code>, admonition blocks) are <a href="../queue/Q710/">Q710</a></td>

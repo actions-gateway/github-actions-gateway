@@ -2786,17 +2786,27 @@
 So a delete alone does not protect the queued jobs; only draining does.
 A delete after the drain still stops the successor inheriting the runner group and retires the runner records a rename leaves behind.</p>
 <p><strong>Decided 2026-12-26: drain, then delete, in the AGC</strong> (<a href="../../plan/q1344-scaleset-delete/#what-the-readings-leave-to-decide">both routes laid out</a>).
-The old name's listener serves until no job is queued, then deletes the scale set, and admission keeps the name claimed until the delete lands.
+The old name's listener serves until no job is queued, then deletes the scale set, and admission keeps the name reserved until the delete lands.
 The other route kept the operator step and wrote no code; it left one tenant's queued jobs depending on an operator remembering it.</p>
-<p><strong>Write the design doc before any code.</strong> It has to settle:</p>
+<p><strong>The design is written and nothing is built</strong>: <a href="../../plan/q1344-scaleset-retirement/">q1344-scaleset-retirement.md</a>.
+The name is recorded before the AGC registers a scale set, in a <code>RunnerSet.status</code> list that only the AGC writes.
+Two zero readings of GitHub's counts, with an unanswered poll between them, say the queue is empty.
+A deadline ends a drain that cannot finish.</p>
+<p><strong>What is left is <a href="../../plan/q1344-scaleset-retirement/#the-build">the build</a></strong>, in five steps that can merge separately:</p>
 <ul>
-<li><strong>Where the claim lives.</strong> <code>scalesetscope.Of</code> builds the inventory from stored <code>RunnerSet</code>s and releases a renamed name at once (<code>cmd/gmc/internal/scalesetscope/scalesetscope.go:173:func Of(</code>), so a draining name needs a record that survives a GMC or AGC restart.</li>
-<li><strong>What says the queue is empty.</strong> The listener has no drain signal today.</li>
-<li><strong>What ends a drain that cannot finish.</strong> A queued job nothing can run would hold the name, and a deleted <code>RunnerSet</code>, for as long as it stays queued.</li>
-<li><strong>A delete GitHub never answers</strong>, when the gateway or its credentials go first: a finalizer must not block the namespace forever.</li>
-<li><strong>A set renamed back to the old name mid-drain</strong>, and an upgrade or rollback that lands in one.</li>
+<li>Make the listener re-create a scale set that has gone missing.
+  Today it retries the session on the old id for as long as it runs.</li>
+<li>Add the probe arm and take <a href="../../plan/q1344-scaleset-retirement/#measurements-to-take-before-the-delete-ships">five readings</a> against github.com, which needs the maintainer's go-ahead.</li>
+<li>Write the status entries, guard them with an admission policy, and count them as taken names at admission.</li>
+<li>Have the AGC remove its sets' finalizers while their gateway is being deleted.</li>
+<li>Drain on a second listener, then delete.</li>
 </ul>
-<p>A job queued after the delete still goes to whoever claims the label next.</p>
+<p><strong>Decided 2026-12-27:</strong> <a href="../../plan/q1344-scaleset-retirement/#a-deadline-ends-a-drain-that-cannot-finish">a 24-hour default deadline</a>, then a per-set choice of <code>Release</code> (default) or <code>Cancel</code>, both in <code>RunnerSet</code> fields that can be changed mid-drain.
+<strong>Also decided 2026-12-27:</strong> <a href="../../plan/q1344-scaleset-retirement/#who-clears-a-stuck-runnerset">only the AGC clears a stuck <code>RunnerSet</code></a>, so the GMC gains no permission.
+A namespace deleted before its gateway, and an AGC that cannot start, <a href="../../plan/q1344-scaleset-retirement/#two-cases-stay-manual">stay manual</a>.
+<strong>And <a href="../../plan/q1344-scaleset-retirement/#where-the-record-of-a-name-lives">the record of a name lives in <code>RunnerSet.status</code></a>.</strong> <strong>And <a href="../../plan/q1344-scaleset-retirement/#who-may-change-the-record">anyone who can write status can remove an entry or end its drain</a></strong>, while only the set's own AGC can add or change one, so that access reaches no other tenant's runners.
+No design choice is open.</p>
+<p>A job queued after the delete still goes to whoever takes the label next.</p>
 <p><strong>Not the fix: moving an unpinned adoption into the default group.</strong> <code>resolveRunnerGroup</code> deliberately leaves an existing scale set where it is, because an operator may have moved it into a narrower group at GitHub, and dragging it into the default group by omission widens that boundary.</p>
 <p><strong>Done when</strong> the AGC drains and deletes on rename and on <code>RunnerSet</code> delete, holding the name at admission until it has, and 05-security.md and the operator step are reduced to match.</p>
 
