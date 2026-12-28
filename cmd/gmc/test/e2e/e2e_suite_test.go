@@ -484,7 +484,7 @@ func teardownFakegithub() {
 
 // metricsServerVersion must match METRICSSERVER_VERSION in scripts/ci/pins.env,
 // whose image CI preloads onto the nodes. updatecli moves both.
-const metricsServerVersion = "v0.8.1"
+const metricsServerVersion = "v0.9.2"
 
 // setupMetricsServer installs the Kubernetes metrics-server (required for HPA)
 // from $E2E_METRICS_SERVER_MANIFEST, or from the pinned release URL when it is unset.
