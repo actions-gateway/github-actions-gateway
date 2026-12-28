@@ -57,6 +57,21 @@ type ssDeleteFixture struct {
 	allowSecondSession atomic.Bool
 	// hideQueued makes every refresh report no available jobs.
 	hideQueued atomic.Bool
+	// busyAfterEmptyPoll makes that many of the refreshes that directly follow a 202 poll,
+	// once the run is cancelled, report an available job; negative is every one.
+	busyAfterEmptyPoll atomic.Int64
+	cancelled          atomic.Bool
+	lastPollEmpty      atomic.Bool
+	// refreshesSinceBusy counts the refreshes between the last of those and the delete.
+	refreshesSinceBusy atomic.Int64
+	deleted            atomic.Bool
+	// sessionID is the open session's id. A delete naming another answers 404.
+	sessionID atomic.Value
+	// noMessageAfterDelete answers that many polls of a deleted scale set's queue 202
+	// instead of 404; negative is every one.
+	noMessageAfterDelete atomic.Int64
+	// failDeleteAfterEffect deletes the scale set and answers 500.
+	failDeleteAfterEffect atomic.Bool
 	// twoJobs makes the fixture run list two jobs where the fixture defines one.
 	twoJobs atomic.Bool
 }
@@ -100,6 +115,7 @@ func newSSDeleteFixture(t *testing.T) *ssDeleteFixture {
 		}
 	})
 	mux.HandleFunc("DELETE /_apis/runtime/runnerscalesets/{id}", func(w http.ResponseWriter, r *http.Request) {
+		f.deleted.Store(true)
 		if f.refuseDelete.CompareAndSwap(true, false) {
 			http.Error(w, `{"message":"scale set has jobs"}`, http.StatusConflict)
 			return
@@ -117,17 +133,63 @@ func newSSDeleteFixture(t *testing.T) *ssDeleteFixture {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		if f.failDeleteAfterEffect.CompareAndSwap(true, false) {
+			f.stub.Handler().ServeHTTP(httptest.NewRecorder(), r)
+			http.Error(w, `{"message":"broken after the delete"}`, http.StatusInternalServerError)
+			return
+		}
 		f.stub.Handler().ServeHTTP(w, r)
+	})
+	mux.HandleFunc("POST /repos/{owner}/{repo}/actions/runs/{runid}/cancel", func(w http.ResponseWriter, r *http.Request) {
+		f.stub.Handler().ServeHTTP(w, r)
+		f.cancelled.Store(true)
+	})
+	mux.HandleFunc("GET /queue/{id}/message", func(w http.ResponseWriter, r *http.Request) {
+		id, _ := strconv.Atoi(r.PathValue("id"))
+		if _, ok := f.stub.ScaleSetGroupID(id); !ok {
+			if n := f.noMessageAfterDelete.Load(); n != 0 {
+				f.noMessageAfterDelete.Store(max(n-1, -1))
+				w.WriteHeader(http.StatusAccepted)
+				return
+			}
+		}
+		rec := httptest.NewRecorder()
+		f.stub.Handler().ServeHTTP(rec, r)
+		f.lastPollEmpty.Store(rec.Code == http.StatusAccepted)
+		w.WriteHeader(rec.Code)
+		_, _ = w.Write(rec.Body.Bytes())
 	})
 	mux.HandleFunc("POST /_apis/runtime/runnerscalesets/{id}/sessions", func(w http.ResponseWriter, r *http.Request) {
 		id, _ := strconv.Atoi(r.PathValue("id"))
 		if f.allowSecondSession.Load() && f.stub.HasActiveSession(id) {
 			f.stub.DropSession(id)
 		}
+		rec := httptest.NewRecorder()
+		f.stub.Handler().ServeHTTP(rec, r)
+		var out scaleset.RunnerScaleSetSession
+		if rec.Code == http.StatusOK && json.Unmarshal(rec.Body.Bytes(), &out) == nil {
+			f.sessionID.Store(out.SessionID)
+		}
+		w.WriteHeader(rec.Code)
+		_, _ = w.Write(rec.Body.Bytes())
+	})
+	mux.HandleFunc("DELETE /_apis/runtime/runnerscalesets/{id}/sessions/{sid}", func(w http.ResponseWriter, r *http.Request) {
+		if f.sessionID.Load() != r.PathValue("sid") {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
 		f.stub.Handler().ServeHTTP(w, r)
 	})
 	mux.HandleFunc("PATCH /_apis/runtime/runnerscalesets/{id}/sessions/{sid}", func(w http.ResponseWriter, r *http.Request) {
-		if !f.hideQueued.Load() {
+		var busy bool
+		if n := f.busyAfterEmptyPoll.Load(); n != 0 && f.cancelled.Load() && f.lastPollEmpty.Swap(false) {
+			busy = true
+			f.busyAfterEmptyPoll.Store(max(n-1, -1))
+			f.refreshesSinceBusy.Store(0)
+		} else if !f.deleted.Load() {
+			f.refreshesSinceBusy.Add(1)
+		}
+		if !f.hideQueued.Load() && !busy {
 			f.stub.Handler().ServeHTTP(w, r)
 			return
 		}
@@ -136,6 +198,9 @@ func newSSDeleteFixture(t *testing.T) *ssDeleteFixture {
 		var out scaleset.RunnerScaleSetSession
 		if rec.Code == http.StatusOK && json.Unmarshal(rec.Body.Bytes(), &out) == nil && out.Statistics != nil {
 			out.Statistics.TotalAvailableJobs = 0
+			if busy {
+				out.Statistics.TotalAvailableJobs = 1
+			}
 			_ = json.NewEncoder(w).Encode(out)
 			return
 		}
@@ -513,6 +578,8 @@ func TestSSDelete_DrainedArm_ReadsAnEmptyScaleSet(t *testing.T) {
 	requireLog(t, out, "READING 3 "+verdictSSDeleteAccepted)
 	requireLog(t, out, "READING 4 "+verdictSecondDelete404)
 	requireLog(t, out, "READING 6 DELETED-SCALE-SET-ANSWERS")
+	requireLog(t, out, "noMessagePolls=0")
+	requireLog(t, out, "READING 1 "+verdictQueuedCounted+"\" available=1 assigned=0")
 	refuteLog(t, out, "READING 5")
 	if strings.Contains(out[strings.Index(out, "READING 6"):], "accepted") {
 		t.Fatalf("reading 6 reports a call on the deleted scale set as accepted:\n%s", out)
@@ -537,6 +604,8 @@ func TestSSDelete_DrainedArm_OtherAnswers(t *testing.T) {
 			"READING 4 " + verdictSecondDeleteOK, "READING 4 " + verdictSecondDelete404},
 		{"second delete refused", func(f *ssDeleteFixture) { f.repeatDeleteStatus.Store(http.StatusBadRequest) },
 			"READING 4 " + verdictSecondDeleteOther, "READING 4 " + verdictSecondDelete404},
+		{"delete done but answered with an error", func(f *ssDeleteFixture) { f.failDeleteAfterEffect.Store(true) },
+			"READING 3 " + verdictSSDeleteAccepted, "READING 3 " + verdictSSDeleteAccepted + "\" scaleSetId=1 answer=accepted"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var log bytes.Buffer
@@ -549,6 +618,61 @@ func TestSSDelete_DrainedArm_OtherAnswers(t *testing.T) {
 			requireNoScaleSet(t, f, p.cfg.ScaleSetName)
 		})
 	}
+}
+
+// Reading 6 tells a queue that starts refusing after some empty polls from one that never
+// does.
+func TestSSDelete_DrainedArm_PollsADeletedQueueUntilItRefuses(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		noMessage    int64
+		want, refute string
+	}{
+		{"refuses on the third poll", 2, "noMessagePolls=2 ", pollNeverRefused},
+		{"never refuses", -1, pollNeverRefused, "noMessagePolls=0 "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var log bytes.Buffer
+			f, p := newDrainedProbe(t, &log)
+			p.cfg.Timeout = 500 * time.Millisecond
+			f.noMessageAfterDelete.Store(tc.noMessage)
+			out := runDrainedProbe(t, p, &log)
+			reading := out[strings.Index(out, "READING 6"):]
+			requireLog(t, reading, tc.want)
+			refuteLog(t, reading, tc.refute)
+		})
+	}
+}
+
+// A job that turns up between the two zero readings keeps the scale set.
+func TestSSDelete_DrainedArm_NeedsTheSecondZeroReading(t *testing.T) {
+	var log bytes.Buffer
+	f, p := newDrainedProbe(t, &log)
+	f.busyAfterEmptyPoll.Store(1)
+
+	requireLog(t, runDrainedProbe(t, p, &log), "DRAINED")
+	if f.busyAfterEmptyPoll.Load() != 0 {
+		t.Fatal("no refresh reported the job")
+	}
+	// Two more readings and the one before the delete.
+	if got := f.refreshesSinceBusy.Load(); got != 3 {
+		t.Fatalf("%d refreshes between the busy reading and the delete, want 3", got)
+	}
+}
+
+// An early error closes the session reading 2 left open, not the one it replaced.
+func TestSSDelete_DrainedArm_ClosesAReplacedSession(t *testing.T) {
+	var log bytes.Buffer
+	f, p := newDrainedProbe(t, &log)
+	p.cfg.Timeout = 300 * time.Millisecond
+	f.allowSecondSession.Store(true)
+	f.refuseDeleteWithSession.Store(true)
+	f.busyAfterEmptyPoll.Store(-1)
+
+	if err := p.run(context.Background()); err == nil {
+		t.Fatal("run succeeded with a queue that never emptied")
+	}
+	requireNoScaleSet(t, f, p.cfg.ScaleSetName)
 }
 
 // With no job left queued, a zero count says nothing about how GitHub counts one.

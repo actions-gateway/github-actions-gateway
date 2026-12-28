@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/actions-gateway/github-actions-gateway/githubapp"
 	"github.com/actions-gateway/github-actions-gateway/scaleset"
@@ -39,6 +40,9 @@ const (
 	verdictRunningOpen       = "RUNNING-JOB-NOT-CONCLUDED"
 )
 
+// pollNeverRefused is reading 6's poll answer when every poll until the timeout said 202.
+const pollNeverRefused = "no answer but 202 until the timeout"
+
 func (p *ssDeleteProbe) reading(n int, verdict string, args ...any) {
 	p.log.Info(fmt.Sprintf("INVESTIGATION-J: READING %d %s", n, verdict), args...)
 }
@@ -54,7 +58,8 @@ func (p *ssDeleteProbe) runDrained(ctx context.Context, id int, job *ssDeleteJob
 		return fmt.Errorf("create session: %w", err)
 	}
 	// Best-effort once the scale set is gone, which takes the session with it or does not.
-	defer p.deleteSession(context.WithoutCancel(ctx), id, sess.SessionID)
+	// A closure, because reading 2 may replace the session.
+	defer func() { p.deleteSession(context.WithoutCancel(ctx), id, sess.SessionID) }()
 
 	if err := p.readQueuedCount(ctx, id, sess, job); err != nil {
 		return err
@@ -89,7 +94,7 @@ func (p *ssDeleteProbe) runDrained(ctx context.Context, id int, job *ssDeleteJob
 func (p *ssDeleteProbe) readQueuedCount(ctx context.Context, id int, sess *scaleset.RunnerScaleSetSession, job *ssDeleteJob) error {
 	deadline, cancel := context.WithTimeout(ctx, p.cfg.Timeout)
 	defer cancel()
-	refreshes, answered := 0, 0
+	refreshes, answered, assigned := 0, 0, 0
 	for {
 		if err := p.client.RefreshSession(deadline, id, sess); err != nil {
 			if deadline.Err() == nil {
@@ -100,6 +105,7 @@ func (p *ssDeleteProbe) readQueuedCount(ctx context.Context, id int, sess *scale
 		refreshes++
 		if s := sess.Statistics; s != nil {
 			answered++
+			assigned = s.TotalAssignedJobs
 			p.log.Info("INVESTIGATION-J: statistics with the job queued and no slot offered",
 				"available", s.TotalAvailableJobs, "assigned", s.TotalAssignedJobs, "running", s.TotalRunningJobs)
 			if s.TotalAvailableJobs > 0 {
@@ -107,7 +113,7 @@ func (p *ssDeleteProbe) readQueuedCount(ctx context.Context, id int, sess *scale
 				if err != nil {
 					return fmt.Errorf("read job %d beside reading 1: %w", job.JobID, err)
 				}
-				p.reading(1, verdictQueuedCounted, "available", s.TotalAvailableJobs, "jobStatus", status, "refreshes", refreshes)
+				p.reading(1, verdictQueuedCounted, "available", s.TotalAvailableJobs, "assigned", assigned, "jobStatus", status, "refreshes", refreshes)
 				return nil
 			}
 		}
@@ -131,7 +137,7 @@ func (p *ssDeleteProbe) readQueuedCount(ctx context.Context, id int, sess *scale
 			"jobStatus", status, "refreshes", refreshes, "withStatistics", answered)
 		return nil
 	}
-	p.reading(1, verdictQueuedNotCounted, "jobStatus", status, "refreshes", refreshes, "withStatistics", answered)
+	p.reading(1, verdictQueuedNotCounted, "assigned", assigned, "jobStatus", status, "refreshes", refreshes, "withStatistics", answered)
 	return nil
 }
 
@@ -272,7 +278,7 @@ func (p *ssDeleteProbe) readDelete(ctx context.Context, id int, sess *scaleset.R
 		return false, false, err
 	}
 	if gone {
-		p.reading(3, verdictSSDeleteAccepted, "scaleSetId", id)
+		p.reading(3, verdictSSDeleteAccepted, "scaleSetId", id, "answer", answer(refused))
 		return true, true, nil
 	}
 	verdict := verdictSSDeleteNoEffect
@@ -290,7 +296,7 @@ func (p *ssDeleteProbe) readDelete(ctx context.Context, id int, sess *scaleset.R
 		return false, false, err
 	}
 	if gone {
-		p.reading(3, verdictDeleteAfterClose, "scaleSetId", id)
+		p.reading(3, verdictDeleteAfterClose, "scaleSetId", id, "answer", answer(refused))
 	} else {
 		p.reading(3, verdict+" with the session closed too", "scaleSetId", id, "answer", answer(refused))
 	}
@@ -328,12 +334,35 @@ func (p *ssDeleteProbe) readSecondDelete(ctx context.Context, id int) {
 // readDeletedSession takes reading 6, which is what a listener sees when its scale set is
 // deleted under it.
 func (p *ssDeleteProbe) readDeletedSession(ctx context.Context, id int, sess *scaleset.RunnerScaleSetSession) {
-	_, poll := p.client.GetMessage(ctx, sess, 0, 0)
+	poll, noMessage, waited := p.pollUntilAnswered(ctx, sess)
 	refresh := p.client.RefreshSession(ctx, id, sess)
 	fresh, create := p.client.CreateSession(ctx, id, ssDeleteOwner)
-	p.reading(6, "DELETED-SCALE-SET-ANSWERS", "poll", answer(poll), "refresh", answer(refresh), "createSession", answer(create))
+	p.reading(6, "DELETED-SCALE-SET-ANSWERS", "poll", poll, "noMessagePolls", noMessage, "polledFor", waited.String(),
+		"refresh", answer(refresh), "createSession", answer(create))
 	if create == nil {
 		p.deleteSession(ctx, id, fresh.SessionID)
+	}
+}
+
+// pollUntilAnswered polls until the queue answers something other than 202 (no message),
+// or until the timeout. It returns that answer, the 202s before it, and the time taken.
+func (p *ssDeleteProbe) pollUntilAnswered(ctx context.Context, sess *scaleset.RunnerScaleSetSession) (result string, noMessage int, waited time.Duration) {
+	deadline, cancel := context.WithTimeout(ctx, p.cfg.Timeout)
+	defer cancel()
+	start := time.Now()
+	for {
+		msg, err := p.client.GetMessage(deadline, sess, 0, 0)
+		switch {
+		case msg != nil:
+			return "a message was delivered", noMessage, time.Since(start)
+		case err == nil:
+			noMessage++
+		case deadline.Err() == nil:
+			return answer(err), noMessage, time.Since(start)
+		}
+		if !sleepCtx(deadline, p.cfg.Interval) {
+			return pollNeverRefused, noMessage, time.Since(start)
+		}
 	}
 }
 

@@ -439,7 +439,7 @@ It is [credential-gated](../development/testing.md#the-credential-gated-probe-sc
 | 3 | Does GitHub accept a delete while the caller's session is open? Investigation J deleted with none | The AGC closes the session and deletes at once, leaving a moment in which another client could adopt |
 | 4 | Does a second delete of the same `id` return 404? | Nothing changes: the lookup by name decides |
 | 5 | What happens to a running job when its scale set is deleted at the deadline? | If GitHub ends the job, the deadline has to say so |
-| 6 | What do the poll, the token refresh and a new session of a deleted scale set answer? | The listener re-creates a missing scale set only once a poll or a refresh fails. If a poll goes on answering that there is no message, it never notices |
+| 6 | What do the poll, the token refresh and a new session of a deleted scale set answer? | The listener re-creates a missing scale set only once a poll or a refresh fails. If every poll answers that there is no message, it notices nothing until the queue token expires and a poll is refused. It then refreshes the token, and a 404 there leads it to a new session. So the refresh's answer decides whether it waits one token lifetime or for ever |
 
 ### Running it
 
@@ -472,6 +472,7 @@ Each result is a `READING <n>` log line, with every call's HTTP status in the `w
 ### What makes a reading invalid
 
 - **Reading 1** reports `UNREADABLE` when no statistics came back, or the job was no longer queued when the count was read.
+  `QUEUED-JOB-NOT-COUNTED` with `assigned` above zero means GitHub counts the job there instead, and the drain counts that too.
 - **Reading 2** counts only if `firstSessionRefresh` says `accepted`.
   Otherwise the first session was not open, and a refusal has another cause.
 - **Reading 4** says nothing if reading 3 did not delete the scale set.
@@ -479,6 +480,8 @@ Each result is a `READING <n>` log line, with every call's HTTP status in the `w
 - **Reading 5** needs the job `in_progress` at the delete, and the run fails if it was not.
   `RUNNING-JOB-SURVIVED` means the job concluded `success`; any other conclusion reads `RUNNING-JOB-ENDED`, a runner stopped by hand included.
 - **Reading 6** is taken only when the scale set was deleted with the session open.
+  It polls until the queue answers something other than 202, for at most `PROBE_SSDELETE_TIMEOUT` (5 min), and `noMessagePolls` counts the 202s that came first.
+  `no answer but 202 until the timeout` does not show that a later poll would answer the same.
 
 GitHub Enterprise Server offers queued jobs for claiming instead of assigning them.
 Every reading above is unmeasured there.
