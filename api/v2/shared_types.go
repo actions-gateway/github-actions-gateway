@@ -117,6 +117,11 @@ func EffectiveSecurityProfile(profile string) string {
 // finalizer — deletion degrades referrers rather than blocking (§H.8).
 const ActionsGatewayFinalizer = "actions-gateway.com/gmc-cleanup"
 
+// RunnerSetFinalizer is set by the AGC on each RunnerSet of its gateway, so its
+// in-process listener is stopped before the set is removed. The AGC removes it while
+// the gateway is being deleted, and the GMC keeps the AGC running until it has.
+const RunnerSetFinalizer = "actions-gateway.com/agentpool-cleanup"
+
 // LocalSecretReference is a name-only reference to a Kubernetes Secret in the same
 // namespace. It carries no namespace field, because one would read like a
 // cross-namespace reference that does not exist — a confused-deputy footgun. The

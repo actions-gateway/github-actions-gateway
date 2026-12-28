@@ -262,7 +262,7 @@ See [the upgrade note](upgrade.md#non-breaking-an-egressproxy-pools-pods-drop-th
 
 **Rollback is "stay on v1."** Nothing about the migration removes v1 capability, so if the v2 path misbehaves you simply keep using the v1 gateway and delete the v2 objects:
 
-Order matters — the `RunnerSet`s go **before** the `ActionsGateway` that owns their AGC, because deleting the gateway first removes the controller whose finalizer they are waiting on (see [Teardown order is load-bearing](#teardown-order-is-load-bearing-never-delete-the-namespace-first)):
+Order matters — the `RunnerSet`s go **before** the `ActionsGateway` that owns their AGC, because only that AGC removes the finalizer they are waiting on, and a gateway deleted while its AGC is down leaves them stuck (see [Teardown order is load-bearing](#teardown-order-is-load-bearing-never-delete-the-namespace-first)):
 
 ```bash
 kubectl -n team-a delete runnersets.actions-gateway.com --all
@@ -292,7 +292,7 @@ kubectl -n team-a delete actionsgateways.actions-gateway.github.com --all
 Whether you are rolling back, decommissioning v1, or retiring the tenant outright, **delete the custom resources while their controllers are still running, and delete the namespace last.**
 
 ```bash
-# 1. The CRs first — their finalizers run while the AGC is still up.
+# 1. The sets first, while the AGC is still up to clear their finalizers.
 kubectl -n team-a delete runnersets.actions-gateway.com --all
 kubectl -n team-a delete runnergroups.actions-gateway.github.com --all
 # 2. Then the gateways, which cascade their AGC, proxy, and RBAC children.
@@ -302,7 +302,7 @@ kubectl -n team-a delete actionsgateways.actions-gateway.github.com --all
 kubectl delete namespace team-a
 ```
 
-Step 2 blocks briefly while the AGC reaps the tenant's worker pods — deleting a v2 gateway kills any job still running on it, because the AGC is those pods' only reaper and is torn down with the gateway.
+Step 2 blocks briefly while the AGC reaps the tenant's worker pods and removes its finalizer from any `RunnerSet` you kept, for 90 seconds at most — deleting a v2 gateway kills any job still running on it, because the AGC is those pods' only reaper and is torn down with the gateway.
 Drain first if you need in-flight jobs to finish: see [Worker Pods Reaped on Gateway Teardown](troubleshooting.md#worker-pods-reaped-on-gateway-teardown-workerpodsreapedongatewayteardown).
 
 Deleting the namespace first **deadlocks**, and it is structural rather than a timing race: the AGC Deployments live *inside* the tenant namespace, so namespace deletion removes the very controllers whose finalizers must clear.
@@ -313,14 +313,30 @@ The namespace then sits in `Terminating` indefinitely on
 - `actions-gateway.github.com/gmc-cleanup` (v1 `ActionsGateway`).
 
 Nothing will clear them on its own.
-Recovery, once you have confirmed the namespace is otherwise empty and no cluster-scoped object depends on it, is to drop the finalizers by hand — which **skips the GitHub-side deregistration those finalizers exist to perform**, so the tenant's runner records are left registered and must be removed from the GitHub runners page afterwards:
+A `RunnerSet` can be left the same way when its AGC was not running while its gateway was deleted.
+If the namespace is not being deleted, create that gateway again with an AGC that can start, and it clears the sets that are being deleted.
 
-```bash
-kubectl -n team-a patch runnersets.actions-gateway.com <name> \
-  --type merge -p '{"metadata":{"finalizers":[]}}'
-```
+Otherwise, once you have confirmed the namespace is otherwise empty and no cluster-scoped object depends on it, recover by hand in this order:
 
-Repeat per stuck kind.
+1. **Deal with each set's scale sets at GitHub first.** `status.scaleSets` lists them:
+
+    ```bash
+    kubectl -n team-a get runnersets.actions-gateway.com \
+      -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.scaleSets[*].name}{"\n"}{end}'
+    ```
+
+    [Retire each one](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted).
+    Removing the finalizer frees the names, and the next tenant to take one gets the jobs still queued on it.
+    A live name is already free once its gateway is gone, so do this promptly.
+2. **Remove the finalizers.** This **skips the GitHub-side deregistration they exist to perform**, so the tenant's runner records are left registered and must be removed from the GitHub runners page afterwards:
+
+    ```bash
+    kubectl -n team-a patch runnersets.actions-gateway.com <name> \
+      --type merge -p '{"metadata":{"finalizers":[]}}'
+    ```
+
+    Repeat per stuck kind.
+
 Prefer the ordered teardown above; this is a recovery path, not an alternative.
 
 If you later retire the tenant entirely, remember that any `ClusterRunnerTemplate` the migration emitted is cluster-scoped and survives deleting the namespace — reclaim it by its provenance label ([detail](#privileged-worker-shapes-dind-become-cluster-scoped-templates)).

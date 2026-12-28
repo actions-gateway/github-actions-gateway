@@ -69,6 +69,10 @@ So the two controllers split it:
    It also requeues while any bound worker pod has no deletion timestamp (Q1362), because a pod whose job finished is in neither count and would otherwise wait for the AGC's `completedPodTTL` with the AGC already gone.
    On the release gate that pod then held the workload policy below until the autoscaler removed its node, 8.7 to 16.3 minutes per tenant swap.
    Deleting a finished pod removes it at once, so this wait also costs a requeue or two.
+   Last, it requeues while any bound set still carries the AGC's `agentpool-cleanup` finalizer (Q1344).
+   The AGC removes it from every set of a terminating gateway, kept or not, after it has reaped the set's pods and started the clock of any scale-set name the set had just given up.
+   Without that, a set deleted after its gateway would hang, because nothing else removes the finalizer.
+   A terminating namespace skips this wait, since the AGC is being deleted with it.
    A 90-second deadline measured from the CR's own `deletionTimestamp` — stateless, so it survives a GMC restart mid-teardown — bounds the case where no AGC is running to reap at all; past it teardown proceeds and emits a `WorkerDrainTimeout` Warning naming what it is leaving to the kubelet's `maxWorkerLifetime` deadline.
 3. The workload `NetworkPolicy` waits for the pods rather than the counts (Q1328).
    It is a worker pod's only egress restriction, and a pod still runs job code after the counts fall: through its template's `terminationGracePeriodSeconds`, which nothing caps, on the healthy path, and until `maxWorkerLifetime` past the deadline.

@@ -20,6 +20,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
 - [Migration Notes](#migration-notes)
   - [Action required if your Helm release stores image digests: clear them once](#action-required-if-your-helm-release-stores-image-digests-clear-them-once)
   - [Action required if you rename runner sets or grant runnersets/status: an old scale-set name is reserved for a day](#action-required-if-you-rename-runner-sets-or-grant-runnersetsstatus-an-old-scale-set-name-is-reserved-for-a-day)
+  - [Non-breaking: deleting a gateway releases its RunnerSets](#non-breaking-deleting-a-gateway-releases-its-runnersets)
   - [Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress](#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress)
   - [Action required if an EgressProxy filters by hostname: Azure storage narrows to GitHub's own accounts](#action-required-if-an-egressproxy-filters-by-hostname-azure-storage-narrows-to-githubs-own-accounts)
   - [Non-breaking: a one-replica egress proxy no longer blocks a node drain](#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain)
@@ -396,6 +397,18 @@ The set shows it in [`ScaleSetRetiring`](troubleshooting.md#runnerset-reports-sc
 On the old ones the record is not stored, an old name is free at once as before, and the AGC logs `the scale-set record was not stored`.
 
 **Rolling back.** An older AGC erases the record on its first status write, and an older GMC does not read it, so either one frees a reserved name early.
+
+### Non-breaking: deleting a gateway releases its RunnerSets
+
+**Who is affected:** anyone who deletes an `ActionsGateway` and keeps its `RunnerSet`s, or deletes them afterwards.
+
+**What changed.** A `RunnerSet` deleted after its gateway used to stay `Terminating` until someone removed its finalizer.
+Now the AGC removes that finalizer from every set of a gateway being deleted, and the gateway waits for it.
+Re-creating the gateway puts it back.
+
+**What you will see.** Deleting a gateway that has `RunnerSet`s takes a few seconds longer.
+If its AGC is not running, it takes 90 seconds even when no worker is left, and the [`WorkerDrainTimeout`](troubleshooting.md#actionsgateway-deletion-hangs-on-waitingforworkerdrain) event names the sets that kept their finalizer.
+Deleting the namespace first still [leaves them stuck](troubleshooting.md#tenant-namespace-stuck-terminating-on-agentpool-cleanup-finalizers).
 
 ### Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress
 

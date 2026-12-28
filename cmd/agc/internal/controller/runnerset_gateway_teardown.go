@@ -12,24 +12,36 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
 
-// gatewayTerminating reports whether the RunnerSet's referenced ActionsGateway
-// exists and carries a deletion timestamp. A missing gateway is not the trigger: it
-// is also the gap between deleting and re-applying one, where reaping would destroy
-// live workers, and a restarted AGC cannot tell that gap from a teardown. The
-// deletion timestamp is set before the GMC deletes anything, which is the only window
-// in which the AGC still holds the RBAC to reap.
-func gatewayTerminating(ctx context.Context, c client.Client, rs *v2.RunnerSet) (bool, error) {
+// gatewayPhase is where a RunnerSet's gateway is in its life.
+type gatewayPhase int
+
+const (
+	gatewayMissing gatewayPhase = iota
+	gatewayLive
+	gatewayTerminating
+)
+
+// gatewayPhaseOf reads the RunnerSet's referenced ActionsGateway. Only a terminating
+// one triggers teardown. A missing one is also the gap between deleting and re-applying
+// a gateway, where reaping would destroy live workers, and a restarted AGC cannot tell
+// that gap from a teardown. The deletion timestamp is set before the GMC deletes
+// anything, which is the only window in which the AGC still holds the RBAC to reap.
+func gatewayPhaseOf(ctx context.Context, c client.Client, rs *v2.RunnerSet) (gatewayPhase, error) {
 	var gw v2.ActionsGateway
 	key := types.NamespacedName{Namespace: rs.Namespace, Name: rs.Spec.GatewayRef.Name}
 	if err := c.Get(ctx, key, &gw); err != nil {
 		if apierrors.IsNotFound(err) {
-			return false, nil
+			return gatewayMissing, nil
 		}
-		return false, fmt.Errorf("read ActionsGateway: %w", err)
+		return gatewayMissing, fmt.Errorf("read ActionsGateway: %w", err)
 	}
-	return !gw.DeletionTimestamp.IsZero(), nil
+	if !gw.DeletionTimestamp.IsZero() {
+		return gatewayTerminating, nil
+	}
+	return gatewayLive, nil
 }
 
 // reconcileGatewayTerminating quiesces a RunnerSet whose ActionsGateway is being
@@ -42,6 +54,10 @@ func gatewayTerminating(ctx context.Context, c client.Client, rs *v2.RunnerSet) 
 // It runs before reference resolution: a set whose template or proxy is also missing
 // still has to reap. Deletes are issued, not awaited; the kubelet finishes a pod that
 // carries a deletion timestamp with no controller involved.
+//
+// Last, it removes the set's finalizer, whether or not the set is being deleted: once
+// this AGC is gone nothing else would. The GMC waits for that, so everything the AGC
+// has to finish comes before it.
 func (r *RunnerSetReconciler) reconcileGatewayTerminating(ctx context.Context, log *slog.Logger, rs *v2.RunnerSet) (ctrl.Result, error) {
 	key := types.NamespacedName{Namespace: rs.Namespace, Name: rs.Name}
 
@@ -65,6 +81,11 @@ func (r *RunnerSetReconciler) reconcileGatewayTerminating(ctx context.Context, l
 			rs.Spec.GatewayRef.Name, reaped)
 	}
 
+	// A retirement whose clock has started outlives the gateway, and one still waiting
+	// for its clock would end with it.
+	recordErr := r.recordUnservedScaleSets(ctx, log, rs)
+	r.applyScaleSetRetiringCondition(rs)
+
 	r.setReadyCondition(rs, false, v2.ReasonGatewayTerminating,
 		fmt.Sprintf("ActionsGateway %q is being deleted; acquisition stopped and worker pods reaped", rs.Spec.GatewayRef.Name))
 	// No listeners running and no worker pods left, so every capacity/sidecar alarm
@@ -77,8 +98,17 @@ func (r *RunnerSetReconciler) reconcileGatewayTerminating(ctx context.Context, l
 	rs.Status.PendingJobs = 0
 	clearAdvertisedCapacity(rs)
 	rs.Status.ObservedGeneration = rs.Generation
-	if err := r.Status().Update(ctx, rs); err != nil && !apierrors.IsConflict(err) {
-		return ctrl.Result{}, err
+	if err := r.Status().Update(ctx, rs); err != nil {
+		return ctrl.Result{}, client.IgnoreNotFound(err)
+	}
+	if recordErr != nil {
+		return ctrl.Result{}, recordErr
+	}
+	if !controllerutil.RemoveFinalizer(rs, runnerSetFinalizer) {
+		return ctrl.Result{}, nil
+	}
+	if err := r.Update(ctx, rs); err != nil {
+		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 	return ctrl.Result{}, nil
 }
