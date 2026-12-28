@@ -444,10 +444,12 @@ It is [credential-gated](../development/testing.md#the-credential-gated-probe-sc
 ### Running it
 
 Two runs take all six readings, each on its own fixture job.
-Dispatch the fixture before each run:
+Dispatch the fixture before each run.
+Until [#2746](https://github.com/actions-gateway/github-actions-gateway/pull/2746) merges, `--ref` is required: the job on `main` is an `echo`, which ends too soon for reading 5.
+Leave it out afterwards.
 
 ```bash
-gh workflow run q1344-ssdelete-probe.yml --repo actions-gateway/github-actions-gateway
+gh workflow run q1344-ssdelete-probe.yml --repo actions-gateway/github-actions-gateway --ref claude/q1344-probe-drained
 ```
 
 **The first run empties the queue and then deletes**, for readings 1 to 4 and 6.
@@ -480,8 +482,9 @@ Each result is a `READING <n>` log line, with every call's HTTP status in the `w
 - **Reading 5** needs the job `in_progress` at the delete, and the run fails if it was not.
   `RUNNING-JOB-SURVIVED` means the job concluded `success`; any other conclusion reads `RUNNING-JOB-ENDED`, a runner stopped by hand included.
 - **Reading 6** is taken only when the scale set was deleted with the session open.
-  It polls until the queue answers something other than 202, for at most `PROBE_SSDELETE_TIMEOUT` (5 min), and `noMessagePolls` counts the 202s that came first.
-  `no answer but 202 until the timeout` does not show that a later poll would answer the same.
+  It polls until a poll fails, for at most `PROBE_SSDELETE_TIMEOUT` (5 min).
+  `noMessagePolls` counts the 202s before that, and `messages` the messages still delivered.
+  `not refused before the timeout` does not show that a later poll would answer the same.
 
 GitHub Enterprise Server offers queued jobs for claiming instead of assigning them.
 Every reading above is unmeasured there.

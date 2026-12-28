@@ -40,8 +40,8 @@ const (
 	verdictRunningOpen       = "RUNNING-JOB-NOT-CONCLUDED"
 )
 
-// pollNeverRefused is reading 6's poll answer when every poll until the timeout said 202.
-const pollNeverRefused = "no answer but 202 until the timeout"
+// pollNeverRefused is reading 6's poll answer when no poll failed before the timeout.
+const pollNeverRefused = "not refused before the timeout"
 
 func (p *ssDeleteProbe) reading(n int, verdict string, args ...any) {
 	p.log.Info(fmt.Sprintf("INVESTIGATION-J: READING %d %s", n, verdict), args...)
@@ -334,34 +334,38 @@ func (p *ssDeleteProbe) readSecondDelete(ctx context.Context, id int) {
 // readDeletedSession takes reading 6, which is what a listener sees when its scale set is
 // deleted under it.
 func (p *ssDeleteProbe) readDeletedSession(ctx context.Context, id int, sess *scaleset.RunnerScaleSetSession) {
-	poll, noMessage, waited := p.pollUntilAnswered(ctx, sess)
+	poll, noMessage, messages, waited := p.pollUntilRefused(ctx, sess)
 	refresh := p.client.RefreshSession(ctx, id, sess)
 	fresh, create := p.client.CreateSession(ctx, id, ssDeleteOwner)
-	p.reading(6, "DELETED-SCALE-SET-ANSWERS", "poll", poll, "noMessagePolls", noMessage, "polledFor", waited.String(),
+	p.reading(6, "DELETED-SCALE-SET-ANSWERS", "poll", poll, "noMessagePolls", noMessage, "messages", messages, "polledFor", waited.String(),
 		"refresh", answer(refresh), "createSession", answer(create))
 	if create == nil {
 		p.deleteSession(ctx, id, fresh.SessionID)
 	}
 }
 
-// pollUntilAnswered polls until the queue answers something other than 202 (no message),
-// or until the timeout. It returns that answer, the 202s before it, and the time taken.
-func (p *ssDeleteProbe) pollUntilAnswered(ctx context.Context, sess *scaleset.RunnerScaleSetSession) (result string, noMessage int, waited time.Duration) {
+// pollUntilRefused polls until a poll fails or the timeout passes. It returns the failure,
+// the 202s (no message) and messages before it, and the time taken.
+func (p *ssDeleteProbe) pollUntilRefused(ctx context.Context, sess *scaleset.RunnerScaleSetSession) (result string, noMessage, messages int, waited time.Duration) {
 	deadline, cancel := context.WithTimeout(ctx, p.cfg.Timeout)
 	defer cancel()
 	start := time.Now()
+	cursor := int64(0)
 	for {
-		msg, err := p.client.GetMessage(deadline, sess, 0, 0)
+		msg, err := p.client.GetMessage(deadline, sess, 0, cursor)
 		switch {
 		case msg != nil:
-			return "a message was delivered", noMessage, time.Since(start)
+			// A listener acks by moving its cursor, and the queue repeats a message until then.
+			cursor = msg.MessageID
+			messages++
+			p.log.Info("INVESTIGATION-J: the deleted scale set's queue delivered a message", "messageId", msg.MessageID, "body", githubapp.SanitizeBody([]byte(msg.Body), 512))
 		case err == nil:
 			noMessage++
 		case deadline.Err() == nil:
-			return answer(err), noMessage, time.Since(start)
+			return answer(err), noMessage, messages, time.Since(start)
 		}
 		if !sleepCtx(deadline, p.cfg.Interval) {
-			return pollNeverRefused, noMessage, time.Since(start)
+			return pollNeverRefused, noMessage, messages, time.Since(start)
 		}
 	}
 }

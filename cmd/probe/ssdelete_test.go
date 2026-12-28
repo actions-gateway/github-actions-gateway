@@ -70,6 +70,9 @@ type ssDeleteFixture struct {
 	// noMessageAfterDelete answers that many polls of a deleted scale set's queue 202
 	// instead of 404; negative is every one.
 	noMessageAfterDelete atomic.Int64
+	// messageAfterDelete leaves message 7 on a deleted scale set's queue, ahead of those,
+	// until a poll's cursor passes it.
+	messageAfterDelete atomic.Bool
 	// failDeleteAfterEffect deletes the scale set and answers 500.
 	failDeleteAfterEffect atomic.Bool
 	// twoJobs makes the fixture run list two jobs where the fixture defines one.
@@ -147,6 +150,10 @@ func newSSDeleteFixture(t *testing.T) *ssDeleteFixture {
 	mux.HandleFunc("GET /queue/{id}/message", func(w http.ResponseWriter, r *http.Request) {
 		id, _ := strconv.Atoi(r.PathValue("id"))
 		if _, ok := f.stub.ScaleSetGroupID(id); !ok {
+			if f.messageAfterDelete.Load() && r.URL.Query().Get("lastMessageId") != "7" {
+				_, _ = fmt.Fprint(w, `{"messageId":7,"messageType":"RunnerScaleSetJobMessages","body":"[]"}`)
+				return
+			}
 			if n := f.noMessageAfterDelete.Load(); n != 0 {
 				f.noMessageAfterDelete.Store(max(n-1, -1))
 				w.WriteHeader(http.StatusAccepted)
@@ -625,17 +632,21 @@ func TestSSDelete_DrainedArm_OtherAnswers(t *testing.T) {
 func TestSSDelete_DrainedArm_PollsADeletedQueueUntilItRefuses(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
+		message      bool
 		noMessage    int64
 		want, refute string
 	}{
-		{"refuses on the third poll", 2, "noMessagePolls=2 ", pollNeverRefused},
-		{"never refuses", -1, pollNeverRefused, "noMessagePolls=0 "},
+		{"refuses on the third poll", false, 2, "noMessagePolls=2 messages=0 ", pollNeverRefused},
+		{"never refuses", false, -1, pollNeverRefused, "noMessagePolls=0 "},
+		{"delivers a message, then refuses", true, 2, "noMessagePolls=2 messages=1 ", pollNeverRefused},
+		{"delivers a message, then never refuses", true, -1, pollNeverRefused, "messages=0 "},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var log bytes.Buffer
 			f, p := newDrainedProbe(t, &log)
 			p.cfg.Timeout = 500 * time.Millisecond
 			f.noMessageAfterDelete.Store(tc.noMessage)
+			f.messageAfterDelete.Store(tc.message)
 			out := runDrainedProbe(t, p, &log)
 			reading := out[strings.Index(out, "READING 6"):]
 			requireLog(t, reading, tc.want)
