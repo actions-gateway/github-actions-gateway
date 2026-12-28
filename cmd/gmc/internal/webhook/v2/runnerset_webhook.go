@@ -127,6 +127,9 @@ func (v *RunnerSetCustomValidator) ValidateDelete(_ context.Context, _ *agcv2.Ru
 // scalesetscope). A same-gateway claim counts even when that gateway is not yet
 // applied.
 //
+// A name another gateway's set has given up is refused too, while that set's status
+// still holds it (scalesetscope.Inventory.HeldAgainst).
+//
 // Labels after the first are NOT checked: they are ordinary match targets, and
 // which set an ambiguous runs-on reaches is GitHub's decision.
 //
@@ -172,6 +175,12 @@ func (v *RunnerSetCustomValidator) validateScaleSetLabelUniqueness(ctx context.C
 		}
 		if collides(self, other) {
 			return scaleSetConflictError(self, other)
+		}
+	}
+	// Only a write that newly takes the name: an entry must not freeze a stored set.
+	if !claimUnchanged {
+		if held, ok := inv.HeldAgainst(self); ok {
+			return scaleSetHeldError(self, held)
 		}
 	}
 	return nil

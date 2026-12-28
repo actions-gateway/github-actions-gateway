@@ -712,14 +712,18 @@ Threat-model rationale: [design 5.2](../design/05-security.md).
 ### Retire a scale set when its runner set is renamed or deleted
 
 Changing a set's first `runnerLabel`, or deleting the `RunnerSet`, leaves its scale set registered at GitHub: GAG never deletes one.
-Admission releases the name as soon as the change is stored, so another tenant whose gateway binds the same org, enterprise, or repo can claim that label, and its AGC adopts the old scale set by name instead of creating one.
+Once the name is free, another tenant whose gateway binds the same org, enterprise, or repo can claim that label, and its AGC adopts the old scale set by name instead of creating one.
+After a delete the name is free at once.
+After a rename it stays reserved for 24 hours and 15 minutes, and the set reports [`ScaleSetRetiring`](troubleshooting.md#runnerset-reports-scalesetretiring) until then.
+A name given up before the upgrade to 2.3 was never recorded and is free already.
 The adopting tenant then receives:
 
 - **jobs still queued on the old scale set**, from workflows that name the old label;
 - **the old scale set's runner group**, when the adopting set declares no `runnerGroup`, so the repositories that group admits keep routing jobs into the new tenant's namespace.
 
 Retiring the old scale set is the operator step that prevents this.
-Do it before anyone else can claim the name, for every rename and every deleted set:
+Do it before anyone else can claim the name, for every rename and every deleted set.
+For a delete, that means before you delete the `RunnerSet`:
 
 1. **Move every workflow off the old label**, and let the old label's queued and running jobs finish.
    Do not skip this: deleting a scale set leaves its queued jobs queued, and the next scale set created under the same name receives them, whichever tenant creates it ([design 5.2](../design/05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name)).

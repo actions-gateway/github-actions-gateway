@@ -129,6 +129,30 @@ for file in "${CHART_POLICIES}/priorityclass-allowlist-guard.yaml" "${DEV_POLICI
 	expect "a param kind at an unserved version fails: ${file}" 1 "${file}: names PriorityClassAllowlist param at v2beta1"
 done
 
+# --- a policy rule on a subresource ------------------------------------------
+#
+# A status write matches only a rule naming the subresource, so a CRD that stops
+# declaring it leaves the rule matching nothing.
+
+for file in "${CHART_POLICIES}/scaleset-record-guard.yaml" "${DEV_POLICIES}/scaleset-record-guard.yaml"; do
+	root="$(fixture)"
+	retarget "${root}/${file}" 'apiVersions: ["v2"]' 'apiVersions: ["v2alpha1"]'
+	run_checker "${root}"
+	expect "a subresource rule at an unserved version fails: ${file}" 1 "${file}: names runnersets/status.actions-gateway.com at v2alpha1"
+
+	root="$(fixture)"
+	retarget "${root}/${file}" 'runnersets/status' 'runnersets/scale'
+	run_checker "${root}"
+	expect "a subresource the CRD does not declare fails: ${file}" 1 "${file}: names runnersets/scale.actions-gateway.com at v2"
+done
+
+root="$(fixture)"
+retarget "${root}/${V2_CRDS}/actions-gateway.com_runnersets.yaml" '    subresources:
+      status: {}
+' ''
+run_checker "${root}"
+expect 'a CRD that drops the status subresource fails' 1 'names runnersets/status.actions-gateway.com at v2, none of which the CRD serves'
+
 # The autoscaling.k8s.io rule names a group no CRD here defines, on purpose.
 root="$(fixture)"
 run_checker "${root}"

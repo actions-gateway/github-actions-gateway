@@ -19,6 +19,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels](#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels)
 - [Migration Notes](#migration-notes)
   - [Action required if your Helm release stores image digests: clear them once](#action-required-if-your-helm-release-stores-image-digests-clear-them-once)
+  - [Action required if you rename runner sets or grant runnersets/status: an old scale-set name is reserved for a day](#action-required-if-you-rename-runner-sets-or-grant-runnersetsstatus-an-old-scale-set-name-is-reserved-for-a-day)
   - [Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress](#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress)
   - [Action required if an EgressProxy filters by hostname: Azure storage narrows to GitHub's own accounts](#action-required-if-an-egressproxy-filters-by-hostname-azure-storage-narrows-to-githubs-own-accounts)
   - [Non-breaking: a one-replica egress proxy no longer blocks a node drain](#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain)
@@ -376,6 +377,25 @@ helm get values gag --namespace gmc-system -o json \
 ```
 
 **Rolling back** with `helm rollback` brings back the old chart and the digests stored with it, so clear them again when you next upgrade.
+
+### Action required if you rename runner sets or grant runnersets/status: an old scale-set name is reserved for a day
+
+**What changed.** From 2.3, a `RunnerSet` that changes its first `runnerLabel` keeps the old scale-set name reserved for 24 hours and 15 minutes.
+Until then, admission refuses that name to a set of any other gateway on the same GitHub org, enterprise, or repo.
+Before, it was free as soon as the edit was stored.
+The set shows it in [`ScaleSetRetiring`](troubleshooting.md#runnerset-reports-scalesetretiring).
+
+**Who is affected:**
+
+- **Anyone who moves a label between gateways by renaming one set and creating another.** The second write is now refused for a day, unless you [free the name early](troubleshooting.md#free-a-reserved-name-early).
+  Moving it between two sets of one gateway still works at once.
+- **Anyone who grants people or tools `runnersets/status`.** The chart adds the `scaleset-record-guard` admission policy, which refuses most edits to `status.scaleSets` from anyone but the gateway's own AGC.
+  With `admissionPolicy.enabled: false` it is not installed, and whoever can write that status can reserve a name in another tenant's organization.
+
+**What to do.** Apply the new CRDs with the upgrade.
+On the old ones the record is not stored, an old name is free at once as before, and the AGC logs `the scale-set record was not stored`.
+
+**Rolling back.** An older AGC erases the record on its first status write, and an older GMC does not read it, so either one frees a reserved name early.
 
 ### Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress
 

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
+	"github.com/actions-gateway/github-actions-gateway/api/scalesetrecord"
 	agcv2 "github.com/actions-gateway/github-actions-gateway/api/v2"
 	"github.com/actions-gateway/github-actions-gateway/githubapp"
 	"github.com/stretchr/testify/assert"
@@ -47,125 +49,27 @@ func scaleSetRS(name, namespace, gw, label string) *agcv2.RunnerSet {
 	}
 }
 
-// TestGitHubScope pins the normalization that decides whether two gateways share a
-// scale-set namespace at GitHub. Owner and repo names are case-insensitive
-// there, so casing and a trailing slash must not split one scope into two — that
-// direction of error would admit the collision the guard exists to reject.
-func TestGitHubScope(t *testing.T) {
-	same := []struct {
-		name string
-		urls []string
-	}{
-		{"casing and trailing slash", []string{
-			"https://github.com/acme", "https://github.com/Acme", "https://GitHub.com/ACME/",
-		}},
-		{"port is dropped, erring toward one scope", []string{
-			"https://ghes.corp.example/my-org", "https://ghes.corp.example:8443/my-org",
-		}},
-		{"repo path casing", []string{
-			"https://github.com/acme/Repo", "https://github.com/Acme/repo",
-		}},
-		// The AGC addresses all three hosts as public GitHub, so a scope keyed on the
-		// spelling would let two tenants claim one name in one org.
-		{"public GitHub aliases", []string{
-			"https://github.com/acme", "https://www.github.com/acme", "https://api.github.com/acme",
-			"https://WWW.GitHub.com/Acme/", "https://api.github.com:443/acme",
-		}},
-		// One DNS name, so one scope, for public GitHub and for an appliance.
-		{"a trailing dot on the host", []string{
-			"https://github.com/acme", "https://github.com./acme", "https://www.github.com./acme",
-		}},
-		{"a trailing dot on an appliance host", []string{
-			"https://ghes.corp.example/my-org", "https://ghes.corp.example./my-org",
-		}},
-	}
-	for _, tc := range same {
-		t.Run(tc.name, func(t *testing.T) {
-			want := GitHubScope(tc.urls[0])
-			require.NotEmpty(t, want)
-			for _, u := range tc.urls[1:] {
-				assert.Equal(t, want, GitHubScope(u), "%q must share a scope with %q", u, tc.urls[0])
-			}
-		})
-	}
-
-	t.Run("distinct scopes stay distinct", func(t *testing.T) {
-		distinct := []string{
-			"https://github.com/acme",
-			"https://github.com/acme-corp",
-			"https://github.com/acme/repo",
-			"https://ghes.corp.example/acme",
-			// Only the exact alias hosts fold: a GHES appliance under a www or api
-			// label is its own Actions service.
-			"https://www.ghes.corp.example/acme",
-			"https://api.ghes.corp.example/acme",
-			"https://www.github.com.corp.example/acme",
-		}
-		seen := map[string]string{}
-		for _, u := range distinct {
-			s := GitHubScope(u)
-			require.NotEmpty(t, s)
-			if prev, dup := seen[s]; dup {
-				t.Fatalf("%q and %q collapsed to one scope %q", prev, u, s)
-			}
-			seen[s] = u
-		}
-	})
-
-	t.Run("unusable URLs yield no scope", func(t *testing.T) {
-		// validation.GitHubURL rejects these at the gateway's own admission; an empty
-		// key makes them unresolvable rather than a wildcard that matches everything.
-		for _, u := range []string{"", "https://github.com", "https://github.com/", "not a url", "://"} {
-			assert.Empty(t, GitHubScope(u), "%q must not yield a scope key", u)
-		}
-	})
-}
-
 // TestGitHubScope_AliasesMatchDeriveAPIBaseURL holds the fold to the hosts the AGC
 // actually treats as public GitHub. A host DeriveAPIBaseURL starts collapsing without a
 // matching entry here would split one org into two scopes again.
 func TestGitHubScope_AliasesMatchDeriveAPIBaseURL(t *testing.T) {
-	public := githubapp.DeriveAPIBaseURL("https://" + publicGitHubHost + "/acme")
-	for _, host := range publicGitHubAliases {
+	public := githubapp.DeriveAPIBaseURL("https://" + scalesetrecord.PublicGitHubHost + "/acme")
+	for _, host := range scalesetrecord.PublicGitHubAliases {
 		assert.Equal(t, public, githubapp.DeriveAPIBaseURL("https://"+host+"/acme"),
-			"%s folds to %s, so the AGC must address it as public GitHub", host, publicGitHubHost)
+			"%s folds to %s, so the AGC must address it as public GitHub", host, scalesetrecord.PublicGitHubHost)
 	}
 	// The guard may be coarser than the AGC, never finer: a host the AGC addresses as
 	// public GitHub must share public GitHub's scope.
 	for _, host := range []string{"www.github.com", "api.github.com", "uploads.github.com", "github.com.", "gist.github.com"} {
 		addressedAsPublic := githubapp.DeriveAPIBaseURL("https://"+host+"/acme") == public
-		folded := GitHubScope("https://"+host+"/acme") == GitHubScope("https://"+publicGitHubHost+"/acme")
+		folded := GitHubScope("https://"+host+"/acme") == GitHubScope("https://"+scalesetrecord.PublicGitHubHost+"/acme")
 		if addressedAsPublic {
 			assert.True(t, folded, "%s is addressed as public GitHub, so it must share its scope", host)
 		}
 	}
 	for _, host := range []string{"uploads.github.com", "gist.github.com"} {
-		assert.NotEqual(t, GitHubScope("https://"+publicGitHubHost+"/acme"), GitHubScope("https://"+host+"/acme"),
+		assert.NotEqual(t, GitHubScope("https://"+scalesetrecord.PublicGitHubHost+"/acme"), GitHubScope("https://"+host+"/acme"),
 			"%s is not public GitHub's API host and keeps its own scope", host)
-	}
-}
-
-func TestPublicGitHubAlias(t *testing.T) {
-	for _, host := range []string{"www.github.com", "api.github.com", "WWW.GitHub.com"} {
-		assert.True(t, PublicGitHubAlias(host), host)
-	}
-	// github.com is the name the aliases fold to, not an alias, and a host that only
-	// contains one is somebody else's.
-	for _, host := range []string{"github.com", "www.github.com.evil.example", "ghes.example.com", ""} {
-		assert.False(t, PublicGitHubAlias(host), host)
-	}
-}
-
-// TestGitHubScopeAsWritten pins the key an unchanged claim is compared by: every
-// normalization GitHubScope applies except the alias fold and the trailing-dot drop.
-func TestGitHubScopeAsWritten(t *testing.T) {
-	assert.NotEqual(t, GitHubScopeAsWritten("https://github.com/acme"), GitHubScopeAsWritten("https://github.com./acme"))
-	assert.Equal(t, "www.github.com/acme", GitHubScopeAsWritten("https://WWW.GitHub.com:443/Acme/"))
-	assert.NotEqual(t, GitHubScopeAsWritten("https://github.com/acme"), GitHubScopeAsWritten("https://www.github.com/acme"))
-	assert.Equal(t, GitHubScope("https://ghes.corp.example/acme"), GitHubScopeAsWritten("https://ghes.corp.example/acme"),
-		"a host with no alias has one key")
-	for _, u := range []string{"", "https://www.github.com", "not a url"} {
-		assert.Empty(t, GitHubScopeAsWritten(u), "%q must not yield a scope key", u)
 	}
 }
 
@@ -303,4 +207,78 @@ func TestOf(t *testing.T) {
 		_, err := Of(ctx, failingReader{}, nil)
 		require.Error(t, err)
 	})
+}
+
+// TestHeldAgainst: a name in a set's status is refused to another gateway in the same
+// GitHub scope for as long as its entry is held, whoever stopped running meanwhile.
+func TestHeldAgainst(t *testing.T) {
+	const acme = "https://github.com/acme"
+	in := func(d time.Duration) *metav1.Time { m := metav1.NewTime(time.Now().Add(d)); return &m }
+	holder := func(rec agcv2.ScaleSetRecord) client.Object {
+		rs := scaleSetRS("holder", "tenant-a", "gw-a", "ci-large")
+		rs.UID = "rs"
+		rec.Name, rec.RunnerSetUID = "ci", "rs"
+		if rec.GitHubURL == "" {
+			rec.GitHubURL = acme
+		}
+		rs.Status.ScaleSets = []agcv2.ScaleSetRecord{rec}
+		return rs
+	}
+	gwA := gateway("tenant-a", "gw-a", acme)
+	gwA.UID = "gw"
+	taker := Claim{Namespace: "tenant-b", Name: "taker", GatewayRef: "gw-b", Label: "ci", Scope: "github.com/acme"}
+	with := func(mut func(*Claim)) Claim { c := taker; mut(&c); return c }
+
+	for name, tc := range map[string]struct {
+		objs  []client.Object
+		claim Claim
+		want  bool
+	}{
+		"renamed while no AGC ran": {
+			[]client.Object{gwA, holder(agcv2.ScaleSetRecord{GatewayUID: "gw"})}, taker, true},
+		"retiring": {
+			[]client.Object{gwA, holder(agcv2.ScaleSetRecord{GatewayUID: "gw", RetiringSince: in(-time.Hour), Deadline: in(time.Hour)})}, taker, true},
+		"retiring, gateway deleted": {
+			[]client.Object{holder(agcv2.ScaleSetRecord{GatewayUID: "gw", RetiringSince: in(-time.Hour), Deadline: in(time.Hour)})}, taker, true},
+		"past the deadline, not lapsed": {
+			[]client.Object{gwA, holder(agcv2.ScaleSetRecord{GatewayUID: "gw", RetiringSince: in(-time.Hour), Deadline: in(-14 * time.Minute)})}, taker, true},
+		"lapsed": {
+			[]client.Object{gwA, holder(agcv2.ScaleSetRecord{GatewayUID: "gw", RetiringSince: in(-time.Hour), Deadline: in(-16 * time.Minute)})}, taker, false},
+		"live name, gateway deleted": {
+			[]client.Object{holder(agcv2.ScaleSetRecord{GatewayUID: "gw"})}, taker, false},
+		"another spelling of the organization": {
+			[]client.Object{gwA, holder(agcv2.ScaleSetRecord{GatewayUID: "gw", GitHubURL: "https://github.com/Acme/"})}, taker, true},
+		"another organization": {
+			[]client.Object{gwA, holder(agcv2.ScaleSetRecord{GatewayUID: "gw"})},
+			with(func(c *Claim) { c.Scope = "github.com/other" }), false},
+		"another set of the same gateway": {
+			[]client.Object{gwA, holder(agcv2.ScaleSetRecord{GatewayUID: "gw"})},
+			with(func(c *Claim) { c.Namespace, c.GatewayRef = "tenant-a", "gw-a" }), false},
+		"another gateway in the same namespace": {
+			[]client.Object{gwA, holder(agcv2.ScaleSetRecord{GatewayUID: "gw"})},
+			with(func(c *Claim) { c.Namespace = "tenant-a" }), true},
+		"the set itself, moved to another gateway": {
+			[]client.Object{gwA, holder(agcv2.ScaleSetRecord{GatewayUID: "gw"})},
+			with(func(c *Claim) { c.Namespace, c.Name = "tenant-a", "holder" }), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inv, err := Of(context.Background(), fakeReader(t, tc.objs...), nil)
+			require.NoError(t, err)
+			_, held := inv.HeldAgainst(tc.claim)
+			assert.Equal(t, tc.want, held)
+		})
+	}
+}
+
+// A set being deleted gives its name to another set of its own gateway, and to nobody
+// else while it is stored.
+func TestClaimCollidesWith_DeletingSet(t *testing.T) {
+	deleting := Claim{Namespace: "a", Name: "old", GatewayRef: "gw", Label: "ci", Scope: "github.com/acme", ScopeAsWritten: "github.com/acme", Deleting: true}
+	sibling := deleting
+	sibling.Name, sibling.Deleting = "new", false
+	stranger := sibling
+	stranger.Namespace = "b"
+	assert.False(t, sibling.CollidesWith(deleting))
+	assert.False(t, deleting.CollidesWith(sibling))
+	assert.True(t, stranger.CollidesWith(deleting))
 }

@@ -37,18 +37,18 @@ The Gateway Manager Controller (GMC) runs admission and tears gateways down; eac
 
 ## The name is recorded before it is needed
 
-`RunnerSet.status` gains one optional list, keyed by `name` and `gitHubURL` together, that only the AGC writes:
+`RunnerSet.status` gains one optional list, keyed by `name` and `githubURL` together, that only the AGC writes:
 
 ```yaml
 status:
   scaleSets:
     - name: ci-large                       # the live name
-      gitHubURL: https://github.com/acme
+      githubURL: https://github.com/acme
       gatewayUID: 5b1f…                    # the gateway object it was served under
       runnerSetUID: 91c0…                  # this RunnerSet object
       id: 31
     - name: ci                             # given up, still draining
-      gitHubURL: https://github.com/acme
+      githubURL: https://github.com/acme
       gatewayUID: 5b1f…
       runnerSetUID: 91c0…
       id: 29
@@ -128,7 +128,7 @@ A shorter timeout would put the deadline in the past and free the name with its 
 ### What admission does with an entry
 
 Admission already lists every `RunnerSet`.
-It will also count each held entry as a taken name, scoped by the entry's own `gitHubURL`, so a retiring name stays reserved after the gateway is deleted.
+It will also count each held entry as a taken name, scoped by the entry's own `githubURL`, so a retiring name stays reserved after the gateway is deleted.
 The live name does not: it is freed with its gateway, as it is today.
 Four rules differ from a name in the spec:
 
@@ -476,7 +476,7 @@ Its one weakness is an older AGC, which erases a field it does not know, so a ro
 #### Who may change the record
 
 **Decided 2026-12-27: anyone who can write a set's status can remove an entry or end its drain, and nobody can use that access to reach another tenant's runners or jobs.** Operators do edit status by hand to get past a bug, so doing it has to be safe.
-Left alone it is not: an entry's `id` and `gitHubURL` pick a scale set, and its `deadline` keeps a name from everyone else.
+Left alone it is not: an entry's `id` and `githubURL` pick a scale set, and its `deadline` keeps a name from everyone else.
 
 The chart gains a `ValidatingAdmissionPolicy` on `runnersets/status`, beside the five it ships.
 The webhook does not see status writes, and a policy keeps working while the GMC is down.
@@ -511,12 +511,12 @@ variables:
 validations:
   - expression: >-
       variables.after.all(n, n.name == object.spec.runnerLabels[0] ||
-      variables.before.exists(o, o.name == n.name && o.gitHubURL == n.gitHubURL))
+      variables.before.exists(o, o.name == n.name && o.githubURL == n.githubURL))
     message: "a scale set can be recorded only under the set's current first runnerLabel"
     reason: Forbidden
   - expression: >-
       variables.isAGC || variables.after.all(n, variables.before.exists(o,
-      o.name == n.name && o.gitHubURL == n.gitHubURL &&
+      o.name == n.name && o.githubURL == n.githubURL &&
       o.gatewayUID == n.gatewayUID && o.runnerSetUID == n.runnerSetUID &&
       has(o.id) == has(n.id) && (!has(o.id) || o.id == n.id) &&
       has(o.retiringSince) == has(n.retiringSince) && (!has(o.retiringSince) || o.retiringSince == n.retiringSince) &&

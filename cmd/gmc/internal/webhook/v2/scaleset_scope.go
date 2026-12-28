@@ -2,7 +2,9 @@ package v2
 
 import (
 	"fmt"
+	"time"
 
+	"github.com/actions-gateway/github-actions-gateway/api/scalesetrecord"
 	"github.com/actions-gateway/github-actions-gateway/gmc/internal/scalesetscope"
 )
 
@@ -40,4 +42,23 @@ func scaleSetConflictError(self, holder scalesetscope.Claim) error {
 			"would drive one scale set, each acquiring the other's jobs — pick a distinct first label "+
 			"(ask your platform administrator which scale-set names that GitHub scope already holds)",
 		self.Label, where)
+}
+
+// scaleSetHeldError refuses self a name that another gateway's RunnerSet gave up and
+// still holds. It says when the name is free, and withholds a holder in another
+// namespace as scaleSetConflictError does.
+func scaleSetHeldError(self scalesetscope.Claim, held scalesetscope.HeldName) error {
+	holder := "another RunnerSet"
+	if held.Namespace == self.Namespace {
+		holder = fmt.Sprintf("RunnerSet %q", held.Name)
+	}
+	when := "its gateway's controller has not started the retirement yet, so no end is set"
+	if held.Deadline != nil {
+		when = fmt.Sprintf("the retirement's deadline is %s, and the name is free %s after it at the latest",
+			held.Deadline.UTC().Format(time.RFC3339), scalesetrecord.LapseAfter)
+	}
+	return fmt.Errorf(
+		"ScaleSet runnerLabels[0] %q is being retired in GitHub scope %q by %s, and jobs queued on that name "+
+			"would reach this set; %s. Pick a distinct first label, or retry then",
+		self.Label, self.Scope, holder, when)
 }

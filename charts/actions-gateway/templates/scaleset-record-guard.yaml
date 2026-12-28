@@ -1,0 +1,65 @@
+{{- if .Values.admissionPolicy.enabled }}
+# ValidatingAdmissionPolicy that guards status.scaleSets on a RunnerSet: the record of
+# the scale-set names it holds at GitHub, which admission reserves against other
+# tenants. The GMC webhook does not see status writes. Threat model:
+# docs/design/05-security.md § Cross-tenant job acquisition via a shared scale-set name.
+#
+# It refuses, and leaves the rest of the status alone:
+#   - an entry for any name but the set's current first runnerLabel, from anyone,
+#     unless the entry is already there;
+#   - adding or changing an entry as anyone but the set's own AGC ServiceAccount
+#     (<gateway>-agc in the set's namespace). Anyone who can write the status may still
+#     remove an entry or bring its deadline forward.
+#
+# A new ScaleSetRecord field has to be compared in the second rule, or anyone with
+# status write can change it.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ include "actions-gateway.namePrefix" . }}-scaleset-record-guard
+  labels:
+    {{- include "actions-gateway.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["actions-gateway.com"]
+        apiVersions: ["v2"]
+        operations: ["UPDATE"]
+        resources: ["runnersets/status"]
+  variables:
+    - name: before
+      expression: "has(oldObject.status) && has(oldObject.status.scaleSets) ? oldObject.status.scaleSets : []"
+    - name: after
+      expression: "has(object.status) && has(object.status.scaleSets) ? object.status.scaleSets : []"
+    - name: isAGC
+      expression: "request.userInfo.username == 'system:serviceaccount:' + request.namespace + ':' + object.spec.gatewayRef.name + '-agc'"
+  validations:
+    - expression: >-
+        variables.after.all(n, n.name == object.spec.runnerLabels[0] ||
+        variables.before.exists(o, o.name == n.name && o.githubURL == n.githubURL))
+      message: "a scale set can be recorded in status.scaleSets only under the RunnerSet's current first runnerLabel"
+      reason: Forbidden
+    # A policy has no clock, so a deadline that passed and is moved out again cannot be
+    # told from one that never passed. Only the AGC may move one later.
+    - expression: >-
+        variables.isAGC || variables.after.all(n, variables.before.exists(o,
+        o.name == n.name && o.githubURL == n.githubURL &&
+        o.gatewayUID == n.gatewayUID && o.runnerSetUID == n.runnerSetUID &&
+        has(o.id) == has(n.id) && (!has(o.id) || o.id == n.id) &&
+        has(o.retiringSince) == has(n.retiringSince) && (!has(o.retiringSince) || o.retiringSince == n.retiringSince) &&
+        has(o.drainTimeout) == has(n.drainTimeout) && (!has(o.drainTimeout) || o.drainTimeout == n.drainTimeout) &&
+        has(o.deadline) == has(n.deadline) && (!has(o.deadline) || timestamp(n.deadline) <= timestamp(o.deadline))))
+      message: "only the gateway's AGC may add or change an entry in status.scaleSets; anyone else may remove one or bring its deadline forward"
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ include "actions-gateway.namePrefix" . }}-scaleset-record-guard-binding
+  labels:
+    {{- include "actions-gateway.labels" . | nindent 4 }}
+spec:
+  policyName: {{ include "actions-gateway.namePrefix" . }}-scaleset-record-guard
+  validationActions: [Deny]
+{{- end }}

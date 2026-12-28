@@ -7,7 +7,7 @@ For day-2 operations after install, see [upgrade.md](upgrade.md).
 For the full end-to-end walkthrough that continues past the GMC install into the GitHub App Secret and the first `ActionsGateway` CR, see [Getting Started](../getting-started.md).
 **Replacing Actions Runner Controller (ARC)?** After the GMC is installed, the [Migrating from ARC guide](migration-from-arc.md) maps ARC scale sets onto tenant gateways and walks one runner group across.
 
-The Helm chart installs the GMC and its cluster prerequisites **only** — CRDs, RBAC, the validating webhook, the `namespace-psa-guard`, `namespace-security-profile-guard`, `gmc-tenant-resource-guard`, `priorityclass-allowlist-guard`, and `agc-workload-guard` admission policies, and NetworkPolicies.
+The Helm chart installs the GMC and its cluster prerequisites **only** — CRDs, RBAC, the validating webhook, the `namespace-psa-guard`, `namespace-security-profile-guard`, `gmc-tenant-resource-guard`, `priorityclass-allowlist-guard`, `scaleset-record-guard`, and `agc-workload-guard` admission policies, and NetworkPolicies.
 Per-tenant Actions Gateway Controller (AGC) instances and egress proxy pools are **not** chart resources; the GMC provisions them at runtime from each tenant's `ActionsGateway` CR.
 The chart is the **sole** install path — there is no kustomize overlay; the plain-YAML files under `cmd/gmc/config/` are the controller-gen codegen + test substrate, not an install vehicle.
 For the full chart reference (every value, the templates it renders, offline validation), see the [chart README](../../charts/actions-gateway/README.md).
@@ -282,7 +282,7 @@ The knobs an operator is most likely to override:
 | `resources` | `64Mi` request, `128Mi` limit | Raise the memory limit when the GMC serves many tenants ([sizing](#size-the-gmcs-memory)). |
 | `vpa.enabled` | `false` | Set `true` to let a Vertical Pod Autoscaler right-size the GMC instead of tuning `resources` by hand. Requires the Kubernetes vertical-pod-autoscaler installed (the `autoscaling.k8s.io` CRDs) — enabling it without them fails `helm install`, same as `metrics.serviceMonitor.enabled`. `vpa.updateMode` defaults to `Off` (recommendation only); it moves requests only, so `resources.limits` stays your hard ceiling. The per-tenant equivalent is `ActionsGateway.spec.agcAutoscaling` ([tenant-onboarding](tenant-onboarding.md#letting-an-autoscaler-size-the-agc-agcautoscaling)). |
 | `systemCriticalPriorityQuota.enabled` | `true` | Leave on; ships the scoped `ResourceQuota` that lets the GMC's `system-cluster-critical` pods schedule under GKE's restricted PriorityClass admission (see [GKE and other restricted-PriorityClass clusters](#gke-and-other-restricted-priorityclass-clusters)). Set `false` only if you provision that quota out-of-band. |
-| `admissionPolicy.enabled` | `true` | Leave it on. It ships the `priorityclass-allowlist-guard` `ValidatingAdmissionPolicy`, the backstop that holds `runnersets` and `runnertemplates` writes to the PriorityClass allowlist if the GMC webhook is bypassed or down. The managed-control-plane caveat that used to sit here is [resolved](#the-policy-parameter-is-a-crd-not-a-configmap-q492). Set `false` to rely on the GMC webhook allowlist alone. |
+| `admissionPolicy.enabled` | `true` | Leave it on. It ships the `priorityclass-allowlist-guard` `ValidatingAdmissionPolicy`, the backstop that holds `runnersets` and `runnertemplates` writes to the PriorityClass allowlist if the GMC webhook is bypassed or down, and the `scaleset-record-guard` policy, without which anyone who can write `runnersets/status` can reserve a scale-set name in another tenant's organization. The managed-control-plane caveat that used to sit here is [resolved](#the-policy-parameter-is-a-crd-not-a-configmap-q492). Set `false` to rely on the GMC webhook allowlist alone. |
 
 A `values.schema.json` validates these at install/lint time (digest format, enum values, etc.).
 The **full reference** — every value with its default and description — lives in the [chart README](../../charts/actions-gateway/README.md#values); this table is only the common subset, not a duplicate.
@@ -362,7 +362,7 @@ kubectl wait --for=condition=Established \
 # (Resource names carry the chart namePrefix, default "gmc-".)
 kubectl get validatingwebhookconfiguration | grep actions-gateway
 kubectl get validatingadmissionpolicy gmc-namespace-psa-guard gmc-namespace-security-profile-guard \
-  gmc-tenant-resource-guard gmc-priorityclass-allowlist-guard gmc-agc-workload-guard
+  gmc-tenant-resource-guard gmc-priorityclass-allowlist-guard gmc-scaleset-record-guard gmc-agc-workload-guard
 
 # 5. No errors in the GMC manager logs.
 kubectl logs -n gmc-system deploy/gmc-controller-manager --tail=30

@@ -94,9 +94,8 @@ type scaleSetListenerHandle struct {
 	// listener and has no other route to GitHub.
 	client *scaleset.Client
 	// scaleSetName is the name this listener registered and sessions on, the first
-	// runnerLabel when it started. A later reconcile compares it with the spec, since
-	// admission releases the old name's claim as soon as the edit is stored,
-	// and the reaper deregisters only runner names minted under it.
+	// runnerLabel when it started. A later reconcile compares it with the spec, and the
+	// reaper deregisters only runner names minted under it.
 	scaleSetName string
 	cancel       context.CancelFunc
 	done         <-chan struct{}
@@ -190,7 +189,7 @@ func (r *RunnerSetReconciler) reconcileScaleSetListener(ctx context.Context, log
 	key := types.NamespacedName{Namespace: rs.Namespace, Name: rs.Name}
 
 	handle, err := r.ensureScaleSetListener(ctx, log, key, rs, refs)
-	if errors.Is(err, errReconcilerStopped) {
+	if errors.Is(err, errReconcilerStopped) || errors.Is(err, errScaleSetRecordOutdated) {
 		return ctrl.Result{}, nil
 	}
 	if scaleSetSessionHeld(err) {
@@ -222,6 +221,7 @@ func (r *RunnerSetReconciler) reconcileScaleSetListener(ctx context.Context, log
 		rs.Status.ActiveJobs = podCounts.active
 		rs.Status.PendingJobs = podCounts.pending
 		clearAdvertisedCapacity(rs)
+		r.applyScaleSetRetiringCondition(rs)
 		rs.Status.ObservedGeneration = rs.Generation
 		if uerr := r.Status().Update(ctx, rs); uerr != nil && !apierrors.IsConflict(uerr) {
 			return ctrl.Result{}, uerr
@@ -231,6 +231,16 @@ func (r *RunnerSetReconciler) reconcileScaleSetListener(ctx context.Context, log
 
 	// The listener is running: one session per scale set. Publish its accounting.
 	st := handle.listener.Status()
+	// The id, an entry removed by hand, and any lapsed one. A failure keeps the listener,
+	// whose name is already recorded, and is returned once status is published.
+	var recordErr error
+	if !r.scaleSetRecordsCurrent(ctx, rs, refs.gateway, true, int64(st.ScaleSetID)) {
+		recordErr = r.recordScaleSets(ctx, log, rs, refs.gateway, true, int64(st.ScaleSetID))
+		if errors.Is(recordErr, errScaleSetRecordOutdated) {
+			recordErr = nil
+		}
+	}
+	lapse := r.applyScaleSetRetiringCondition(rs)
 	rs.Status.ActiveSessions = 1
 	rs.Status.ActiveJobs = podCounts.active
 	rs.Status.PendingJobs = podCounts.pending
@@ -253,11 +263,10 @@ func (r *RunnerSetReconciler) reconcileScaleSetListener(ctx context.Context, log
 	if err := r.Status().Update(ctx, rs); err != nil && !apierrors.IsConflict(err) {
 		return ctrl.Result{}, err
 	}
-	requeueAfter := reapAfter
-	if capacityRequeue > 0 && (requeueAfter <= 0 || capacityRequeue < requeueAfter) {
-		requeueAfter = capacityRequeue
+	if recordErr != nil {
+		return ctrl.Result{}, fmt.Errorf("record scale set: %w", recordErr)
 	}
-	return ctrl.Result{RequeueAfter: requeueAfter}, nil
+	return ctrl.Result{RequeueAfter: soonest(soonest(max(reapAfter, 0), capacityRequeue), lapse)}, nil
 }
 
 // ensureScaleSetListener returns the running listener for key, starting one if none is
@@ -278,16 +287,24 @@ func (r *RunnerSetReconciler) ensureScaleSetListener(ctx context.Context, log *s
 	runnerGroup := resolveRunnerGroupName(rs, refs.gateway)
 	scaleSetName := scaleSetNameOf(rs)
 
-	// The scale set's name and group are settled at registration, so a change to
-	// either means a fresh listener. Stopping the stale one here rather than waiting
-	// for the next AGC rollout is what makes narrowing the boundary take effect when
-	// the operator asks for it, and what releases a renamed set's old scale set,
-	// whose name admission frees for another tenant once the edit is stored.
-	// Outside the lock: the stop waits for the poll loop to exit.
+	// The scale set's name and group are settled at registration, so a change to either
+	// needs a fresh listener now, not at the next AGC rollout. Outside the lock: the stop
+	// waits for the poll loop to exit.
 	if name, group, ok := r.scaleSetListenerRegistration(key); ok && (name != scaleSetName || group != runnerGroup) {
 		log.Info("scale-set registration changed; restarting the listener",
 			"fromScaleSet", name, "toScaleSet", scaleSetName, "fromGroup", group, "toGroup", runnerGroup)
 		r.stopScaleSetListener(key)
+	}
+
+	// Recorded before anything is registered: an entry is what keeps the name reserved
+	// once the label changes.
+	if _, _, running := r.scaleSetListenerRegistration(key); !running {
+		if err := r.recordScaleSets(ctx, log, rs, refs.gateway, true, 0); err != nil {
+			if errors.Is(err, errScaleSetRecordOutdated) {
+				return nil, err
+			}
+			return nil, fmt.Errorf("record scale set %q before registering it: %w", scaleSetName, err)
+		}
 	}
 
 	r.scaleSetListenersMu.Lock()
@@ -448,6 +465,13 @@ func (r *RunnerSetReconciler) ensureScaleSetListener(ctx context.Context, log *s
 	done, err := l.Start(lctx)
 	if err != nil {
 		cancel()
+		// A refused session still learned the id, and an entry without one can never have
+		// its scale set deleted.
+		if id := l.Status().ScaleSetID; id != 0 {
+			if rerr := r.recordScaleSets(ctx, log, rs, refs.gateway, true, int64(id)); rerr != nil {
+				log.Warn("could not record the scale-set id", "scaleSetID", id, "err", rerr)
+			}
+		}
 		return nil, err
 	}
 	h := &scaleSetListenerHandle{

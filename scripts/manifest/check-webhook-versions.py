@@ -15,6 +15,8 @@ generated outputs and holds them to each other:
 
 A rule naming a group or resource no CRD here defines fails too: removing a
 whole CRD leaves its webhook in exactly the same state as removing one version.
+A policy rule on a subresource (runnersets/status) is held to the versions that
+declare it.
 
 A ValidatingAdmissionPolicy fails the same way and is hand-written, so nothing
 generates it from anything: its rules are read from the chart templates and the
@@ -47,6 +49,8 @@ VERSION_ITEM_RE = re.compile(r"^  - ", re.M)
 KIND_RE = re.compile(r"^    kind: (\S+)$", re.M)
 VERSION_NAME_RE = re.compile(r"^    name: (\S+)$", re.M)
 SERVED_RE = re.compile(r"^    served: (true|false)$", re.M)
+SUBRESOURCES_RE = re.compile(r"^    subresources:\n((?:      .*\n)+)", re.M)
+SUBRESOURCE_RE = re.compile(r"^      (\w+):", re.M)
 
 # Admission policies are hand-written in flow style, with a rule's keys on adjacent lines.
 POLICY_RULE_RE = re.compile(
@@ -59,8 +63,9 @@ class Refusal(Exception):
     """A read that could not be taken. Never a verdict on the rules."""
 
 
-def served_versions(path):
-    """Return ((group, plural), {version: served}) for one CRD file."""
+def served_versions(path, subresource=None):
+    """Return ((group, plural), {version: served}) for one CRD file. With a
+    subresource, a version counts as served only if it also declares that one."""
     text = path.read_text()
     group, plural = GROUP_RE.search(text), PLURAL_RE.search(text)
     head, sep, versions = text.partition("\n  versions:\n")
@@ -71,7 +76,9 @@ def served_versions(path):
         name, flag = VERSION_NAME_RE.search(item), SERVED_RE.search(item)
         if not (name and flag):
             raise Refusal(f"{path}: a spec.versions entry with no name or served field")
-        served[name.group(1)] = flag.group(1) == "true"
+        declared = SUBRESOURCES_RE.search(item)
+        has = subresource is None or (declared and subresource in SUBRESOURCE_RE.findall(declared.group(1)))
+        served[name.group(1)] = flag.group(1) == "true" and bool(has)
     if not served:
         raise Refusal(f"{path}: spec.versions lists no version")
     return (group.group(1), plural.group(1)), served
@@ -138,11 +145,11 @@ def policy_rules(paths):
 
 
 def main():
-    crds = {}
+    crds, files = {}, {}
     for pattern in CRD_GLOBS:
         for path in sorted(Path(".").glob(pattern)):
             key, served = served_versions(path)
-            crds[key] = served
+            crds[key], files[key] = served, path
     if not crds:
         raise Refusal(f"no CRDs under {', '.join(CRD_GLOBS)}")
 
@@ -177,7 +184,10 @@ def main():
             served = kinds.get(kind)
             label = f"{kind} param"
         else:
-            served = crds.get((group, resource))
+            plural, _, subresource = resource.partition("/")
+            served = crds.get((group, plural))
+            if served is not None and subresource:
+                served = served_versions(files[(group, plural)], subresource)[1]
             label = f"{resource}.{group}"
         if served is None:
             problems.append(f"{path}: names {label}, which no CRD in this repo defines")

@@ -3,6 +3,7 @@ package v2
 import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 )
 
 // RunnerSetSpec is the desired state of a RunnerSet — the small scheduling/quota
@@ -484,7 +485,7 @@ type RunnerSetStatus struct {
 	// Conditions are the observed conditions of the runner set. Known types: Ready,
 	// Degraded, EgressUnattributed, EgressAuditUnattributed, PossibleReapBlockingSidecar,
 	// WorkerQuotaPressure, WorkerQuotaExceeded, WorkersUnschedulable, RateLimited,
-	// RunnerVersionTooOld, SizingDrift.
+	// RunnerVersionTooOld, SizingDrift, ScaleSetRetiring.
 	//
 	// +optional
 	// +listType=map
@@ -628,6 +629,66 @@ type RunnerSetStatus struct {
 	//
 	// +optional
 	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
+
+	// ScaleSets records the scale-set names this runner set holds at GitHub: the live
+	// one, which is its first runnerLabel, and any it gave up when that label or its
+	// gateway changed. While an entry is held, admission refuses its name to every
+	// other gateway on the same GitHub organization, enterprise or repository.
+	//
+	// The gateway's controller writes an entry before it registers the scale set, so a
+	// rename leaves no moment in which the old name is free. With the chart's
+	// admission policies on, only that controller can add or change an entry. Anyone
+	// else who can write this status can remove one, which frees its name at once, or
+	// bring its deadline forward.
+	//
+	// +optional
+	// +listType=map
+	// +listMapKey=name
+	// +listMapKey=githubURL
+	// +kubebuilder:validation:MaxItems=64
+	ScaleSets []ScaleSetRecord `json:"scaleSets,omitempty"`
+}
+
+// ScaleSetRecord is one scale-set name a runner set holds at GitHub.
+type ScaleSetRecord struct {
+	// Name is the scale set's name at GitHub.
+	Name string `json:"name"`
+
+	// GitHubURL is the spec.githubURL of the gateway the scale set was registered
+	// through, which says where at GitHub the name is held.
+	GitHubURL string `json:"githubURL"`
+
+	// GatewayUID is the UID of that ActionsGateway object. An entry that is not
+	// retiring stops holding its name once no gateway with this UID exists, so
+	// deleting a gateway frees its live names and re-creating it does not revive them.
+	GatewayUID types.UID `json:"gatewayUID"`
+
+	// RunnerSetUID is the UID of the RunnerSet object the entry was written for. An
+	// entry carried into a re-created object, by a backup tool for example, holds
+	// nothing.
+	RunnerSetUID types.UID `json:"runnerSetUID"`
+
+	// ID is the scale set's id at GitHub. Empty until GitHub has returned one.
+	//
+	// +optional
+	ID int64 `json:"id,omitempty"`
+
+	// RetiringSince is when the controller saw that the runner set had given the name
+	// up. Empty on the live name.
+	//
+	// +optional
+	RetiringSince *metav1.Time `json:"retiringSince,omitempty"`
+
+	// DrainTimeout is the timeout Deadline was worked out from.
+	//
+	// +optional
+	DrainTimeout *metav1.Duration `json:"drainTimeout,omitempty"`
+
+	// Deadline ends the retirement. The name is free 15 minutes after it, even when no
+	// controller is running to remove the entry.
+	//
+	// +optional
+	Deadline *metav1.Time `json:"deadline,omitempty"`
 }
 
 // WithheldCapacity is one admission-ladder rung's contribution to the gap between a
@@ -723,6 +784,7 @@ type ContainerSizingRecommendation struct {
 // +kubebuilder:printcolumn:name="Template",type=string,priority=1,JSONPath=`.status.templateSource`
 // +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=='Ready')].status`
 // +kubebuilder:printcolumn:name="Reason",type=string,priority=1,JSONPath=`.status.conditions[?(@.type=='Ready')].reason`
+// +kubebuilder:printcolumn:name="Retiring",type=string,JSONPath=`.status.conditions[?(@.type=='ScaleSetRetiring')].status`
 // +kubebuilder:printcolumn:name="ObservedGen",type=integer,priority=1,JSONPath=`.status.observedGeneration`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 // +kubebuilder:validation:XValidation:rule="self.metadata.name.size() <= 52",message="metadata.name must be at most 52 characters: v2 derives child resource names as <name>-<suffix> and reserves the remainder of the 63-char label/Service-name budget"

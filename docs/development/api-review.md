@@ -228,7 +228,10 @@ Changing how one is derived orphans live objects, which is worse than a field re
 ### Status reports, it does not control
 
 - Status is written by the controller and ignored on create/update.
-  Never make a spec decision depend on a value only status carries.
+  Never make a spec decision depend on a value only status carries, with one exception: the controller's own record of what it last applied, where losing the record is safe.
+  Safe means the decision falls back to what it would have been without the field, and nothing acts on the outside object the record named.
+  Guard such a field with an admission policy, since webhooks here do not see status writes.
+  `RunnerSet.status.scaleSets` is the worked example: admission refuses a name another set's entry still holds, and an erased entry only frees the name ([why](../plan/q1344-scaleset-retirement.md#status-is-an-ordinary-place-for-this)).
 - Condition types and reasons are runtime strings, not schema, so they carry **no version and have no conversion path**.
   Renaming one breaks every operator alert at once, in every served version simultaneously.
   Declare them in [`api/apiconditions`](../../api/apiconditions/conditions.go) and re-export from `api/v2`.

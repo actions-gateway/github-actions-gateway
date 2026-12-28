@@ -16,11 +16,11 @@ import (
 )
 
 // TestV2_RunnerSet_ScaleSet_FirstLabelChangeMovesTheSession pins a first-label edit.
-// The first runnerLabel is the scale-set name, and admission releases the old name's
-// claim the moment the edit is stored, so another tenant in the same GitHub scope may
-// then claim it. A listener left on the old scale set keeps its session there and
-// takes that tenant's jobs. The edit has to move the session: the old set's session is
-// deleted and the new name is registered and listened on.
+// The first runnerLabel is the scale-set name, and another tenant in the same GitHub
+// scope may claim the old one once it lapses. A listener left on the old scale set
+// would keep its session there and take that tenant's jobs. The edit has to move the
+// session: the old set's session is deleted and the new name is registered and
+// listened on.
 func TestV2_RunnerSet_ScaleSet_FirstLabelChangeMovesTheSession(t *testing.T) {
 	const ns = "v2-rs-ssname-rename"
 	const (

@@ -270,15 +270,16 @@ certManager:
   # Validity (days) of the self-signed cert when certManager.enabled=false.
   selfSignedCertDurationDays: 3650
 
-# admissionPolicy ships five ValidatingAdmissionPolicies: namespace-psa-guard
+# admissionPolicy ships six ValidatingAdmissionPolicies: namespace-psa-guard
 # and tenant-resource-guard confine the GMC's cluster-wide write grants to marked
 # tenant namespaces, namespace-security-profile-guard guards a tenant namespace's
 # security-profile label, priorityclass-allowlist-guard backstops the PriorityClass
 # allowlist on runnersets/runnertemplates writes that bypass the GMC webhooks
 # (design Appendix G §G.7) — its allowlist parameter is the PriorityClassAllowlist
-# CR rendered from allowedPriorityClasses above — and agc-workload-guard confines
-# what a gateway's AGC ServiceAccount can do with pods and Secrets. ON by
-# default (secure-by-default).
+# CR rendered from allowedPriorityClasses above — scaleset-record-guard lets only a
+# gateway's own AGC add or change the scale-set names in a RunnerSet's status, and
+# agc-workload-guard confines what a gateway's AGC ServiceAccount can do with pods
+# and Secrets. ON by default (secure-by-default).
 admissionPolicy:
   enabled: true
   agcWorkloadGuard:
