@@ -93,7 +93,7 @@ var _ = SynchronizedBeforeSuite(
 		fakegithubImg := envOrDefault("FAKEGITHUB_IMG", "127.0.0.1:5000/fakegithub:e2e")
 		workerImg := envOrDefault("WORKER_IMG", "127.0.0.1:5000/worker:e2e")
 		wrapperImg := envOrDefault("WRAPPER_IMG", "127.0.0.1:5000/wrapper:e2e")
-		curlImg := envOrDefault("E2E_CURL_IMAGE", "curlimages/curl:8.10.1")
+		curlImg := envOrDefault("E2E_CURL_IMAGE", "curlimages/curl:8.24.0")
 
 		By("generating test RSA private key")
 		key, err := rsa.GenerateKey(rand.Reader, 2048)
