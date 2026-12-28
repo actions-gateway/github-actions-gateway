@@ -61,13 +61,13 @@ spec:
     helm:
       parameters:
         - name: gmc.image.digest
-          value: sha256:<gmc>
+          value: sha256:3c1119d7039cda496313e7a12a4327fa84955450b7da3f5ef46d900e15266d75
         - name: agc.image.digest
-          value: sha256:<agc>
+          value: sha256:44274d38e7c2782a4ead5b82d870c187e822102e02f5fd9b71108e22e1045520
         - name: proxy.image.digest
-          value: sha256:<proxy>
+          value: sha256:c10823dade9c60ec5c554646358f449024159a491d12d1b7795a8341591a22ce
         - name: wrapper.image.digest
-          value: sha256:<wrapper>
+          value: sha256:8c7633d971bed4f3e0ebb28ee436346c6f790acbca93e8f3ad97f919200139f2
   destination:
     server: https://kubernetes.default.svc
     namespace: gmc-system
@@ -139,16 +139,16 @@ spec:
   values:
     gmc:
       image:
-        digest: sha256:<gmc>
+        digest: sha256:3c1119d7039cda496313e7a12a4327fa84955450b7da3f5ef46d900e15266d75
     agc:
       image:
-        digest: sha256:<agc>
+        digest: sha256:44274d38e7c2782a4ead5b82d870c187e822102e02f5fd9b71108e22e1045520
     proxy:
       image:
-        digest: sha256:<proxy>
+        digest: sha256:c10823dade9c60ec5c554646358f449024159a491d12d1b7795a8341591a22ce
     wrapper:
       image:
-        digest: sha256:<wrapper>
+        digest: sha256:8c7633d971bed4f3e0ebb28ee436346c6f790acbca93e8f3ad97f919200139f2
 ```
 
 ### HelmRepository (type: oci) alternative
