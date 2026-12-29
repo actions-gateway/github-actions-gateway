@@ -1,6 +1,6 @@
 # Q1344: Drain, then delete, the scale set a rename or delete leaves behind
 
-**Status:** built for `v2.3.0`.
+**Status:** ⓘ built for `v2.3.0`, and kept as the record of the design.
 Where the build differs from the design, [What changed in the build](#what-changed-in-the-build) says so and why.
 Decided on 2026-12-27: the [24-hour deadline and the choice of action at it](#a-deadline-ends-a-drain-that-cannot-finish), [who clears a stuck `RunnerSet`](#who-clears-a-stuck-runnerset), [where the record of a name lives](#where-the-record-of-a-name-lives), and [who may change it](#who-may-change-the-record).
 Statements about what GAG's code "does today" were read at `c328e71ab` on 2026-12-27, before the build.
