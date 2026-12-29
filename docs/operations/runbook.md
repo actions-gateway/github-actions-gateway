@@ -258,6 +258,13 @@ A rejected credential is not counted here, because the listener heals a 401/403 
 Nor is a listener that cannot open its session at all: that is [ActionsGatewayScaleSetNoSession](#actionsgatewayscalesetnosession).
 The threshold sums every set in the namespace, so a namespace with several sets reaches it sooner than one listener failing alone would.
 
+### ActionsGatewayScaleSetNotRetired
+
+**Ticket.** A `RunnerSet` was renamed or deleted, and its old scale-set name was released without a clean drain, so jobs or the scale set may be left at GitHub.
+The next tenant to use that name in the same organization receives them, so act before somebody takes it.
+The alert's `outcome` label and the `ScaleSetDrainTimedOut` or `ScaleSetNotDeleted` Event say what happened; then [retire the scale set by hand](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted).
+The alert clears an hour after the retirement.
+
 ### ActionsGatewayScaleSetProvisionErrors
 
 **Ticket.** A listener is failing to provision worker pods (JIT-config mint or pod create) at a sustained rate.

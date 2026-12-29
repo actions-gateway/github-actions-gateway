@@ -1,12 +1,12 @@
 # Q1344: Drain, then delete, the scale set a rename or delete leaves behind
 
-**Status:** designed, not built.
-[Q1344](../queue/Q1344.md) builds it for `v2.3.0`.
+**Status:** built for `v2.3.0`, except `Cancel` and its field `scaleSetDrainTimeoutAction`, which [Q1344](../queue/Q1344.md) still carries.
+Where the build differs from the design, [What changed in the build](#what-changed-in-the-build) says so and why.
 Decided on 2026-12-27: the [24-hour deadline and the choice of action at it](#a-deadline-ends-a-drain-that-cannot-finish), [who clears a stuck `RunnerSet`](#who-clears-a-stuck-runnerset), [where the record of a name lives](#where-the-record-of-a-name-lives), and [who may change it](#who-may-change-the-record).
-Statements about GAG's code were read at `c328e71ab` on 2026-12-27.
+Statements about what GAG's code "does today" were read at `c328e71ab` on 2026-12-27, before the build.
 Statements about GitHub cite a measurement or say there is none.
 
-When a `RunnerSet` gives up a scale-set name, the Actions Gateway Controller (AGC) will keep serving that name until its queue is empty, delete the scale set at GitHub, and only then let another tenant take the name.
+When a `RunnerSet` gives up a scale-set name, the Actions Gateway Controller (AGC) keeps serving that name until its queue is empty, deletes the scale set at GitHub, and only then lets another tenant take the name.
 This page calls that *retiring* the scale set.
 A set gives up a name when its first `runnerLabel` changes or when the `RunnerSet` is deleted.
 
@@ -17,10 +17,30 @@ A set gives up a name when its first `runnerLabel` changes or when the `RunnerSe
 | Question | Answer |
 |---|---|
 | Where is the name recorded? | In `RunnerSet.status`, by the AGC, before the scale set is registered, so a rename never opens a gap. On a delete, the finalizer keeps the object and its record. [Other places were ruled out](#where-the-record-of-a-name-lives). |
-| What says the queue is empty? | Two zero readings of GitHub's queued and assigned counts, with one unanswered poll between them that offered a free slot, and no re-run of the old name's jobs waiting in the AGC. |
+| What says the queue is empty? | Two zero readings of GitHub's assigned and running counts, with one unanswered poll between them that offered a free slot, and no re-run of the old name's jobs waiting in the AGC. |
 | What ends a drain that cannot finish? | A deadline, 24 hours by default. The AGC then deletes the scale set, frees the name and reports the jobs left behind. A set can ask for those jobs to be cancelled first. |
 | What if GitHub never answers the delete? | The AGC retries for 10 minutes past the deadline and then releases. Deleting a gateway clears its sets first. If no AGC can run, or the namespace was deleted first, [a person clears the set](#two-cases-stay-manual). |
 | What about a rename back, an upgrade or a rollback? | A name its own gateway wants again stops retiring and keeps its scale set. A rollback falls back to today's behaviour. |
+
+## What changed in the build
+
+The readings of 2026-12-28 ([what GitHub answered](#what-github-answered)) and the code moved these parts of the design:
+
+- **The two readings fetch the scale set by `id`.** A session refresh carries no job counts at all, so it cannot take them.
+  A count missing from the answer is not a zero.
+- **The queued count is not evidence.** `totalAvailableJobs` read 0 with a job queued on every call measured.
+  The unanswered poll is what shows that nothing is queued, and the assigned count catches a job the listener lost track of.
+- **The first reading waits for the AGC's own jobs too.** It is taken only while no re-run is waiting, so that a re-run made just before it is a queued job the following poll finds.
+- **A full set can take one queued job it cannot run yet.** After a zero reading the draining listener offers at least one slot whatever the set's capacity, because no other call shows a queued job.
+  A job it is given waits for a free worker like any other, and the drain starts its test again.
+- **The ledger entries of a released name are not dropped at the deadline.** Each is refused when its re-run comes due, with an Event naming the run, because the AGC then reads that the set no longer holds the name (`reason="scale_set_released"`).
+  An entry that does not say which runner had the job holds every drain of its set until it ends or the deadline passes.
+- **`already_gone` is an outcome of its own**, for a scale set somebody else had deleted.
+- **A change of `scaleSetDrainTimeout` moves a running deadline only if the value differs from the one the deadline came from**, so a deadline brought forward by hand stays.
+  A longer value never moves it earlier, a shorter one never later.
+- **A set deleted together with its gateway gets one delete attempt per scale set, and none after the first failure**, because the GMC waits 90 seconds for all of the gateway's sets.
+
+For `Cancel`: the event at the deadline can give the assigned count but not how many jobs are still queued, and `Cancel` has to cover jobs that are already assigned and not started.
 
 ## What the code does today
 
@@ -424,6 +444,10 @@ An alert on any outcome other than `drained`, `cancelled` or `handed_over` finds
 - **A gateway deleted while its sets remain** frees their live names at once, with any jobs still queued on them.
   That is today's behaviour, unchanged.
 - **A name freed by any path other than `drained` or `cancelled`** can still pass on its queue.
+- **A name given up twice within minutes.** A job assigned when its scale set was deleted came back to a re-created scale set after 300 seconds, in one reading.
+  Five minutes is what that job took, not a limit GitHub documents.
+  A name deleted under an assigned job, taken again and given up again inside that time can read empty while the job is on its way.
+- **GitHub Enterprise Server** is unmeasured.
 - **A job queued after the delete** goes to whoever takes the label next, as any job does.
 - **Moving an unpinned adoption into the default runner group** stays ruled out, for the reason in [05-security.md](../design/05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name).
 

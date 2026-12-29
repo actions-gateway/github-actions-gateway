@@ -366,6 +366,13 @@ It runs with RBAC permissions limited to its own namespace and manages the lifec
   It keeps the in-flight record of a job that had started: that job finished normally on its runner when measured, and GitHub sent its completion to the old session.
   Each replacement records a `ScaleSetReplaced` Warning Event.
 
+  **A scale set the owner gives up gets its own draining listener (Q1344).** After a rename one `RunnerSet` has two listeners, the live one and one per old name; after a delete it has only the draining one.
+  The draining listener addresses its scale set by the recorded `id`, never looks up, adopts or creates one, and deletes it once its queue is empty or its deadline passes ([what counts as empty](05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name)).
+  Its assigned jobs come off the capacity the live listener advertises, since the old queue is finite and holds up the name.
+  Each listener owns one key in the set's guard ConfigMap: `guards.json` for the live one, which is the only key an older AGC reads, and `guards-<hash>.json` for a draining one.
+  A rename moves the old scale set's state to its own key in one update, and the recovery that reads in-flight jobs reads every key.
+  A shutdown stops both and never waits for a queue: the next AGC reads the entry and continues.
+
   **The same delete is what bounds the guards (Q597).** `provisioned`, `completed`, and `abandoned` never shrank: a listener accumulated one entry per job for as long as it ran, unbounded over its lifetime.
   They answer exactly one delivery — a replayed `JobAssigned` — and a replay can only carry a message still in the queue log.
   The cursor never advances past a message the listener is not holding for delete, so what it holds *is* the set of messages it can be handed again: an entry whose job no held message assigns can never be consulted again, and is retired when the message that assigned it is deleted.
@@ -639,7 +646,9 @@ Kubelet probes are unaffected by that rule: node-sourced traffic is exempt from 
 | --- | --- | --- | --- |
 | `actions_gateway_scaleset_session_open` | Gauge | `namespace`, `runner_set` | 1 while the set's listener holds an open message session, 0 once opening one has failed |
 | `actions_gateway_scaleset_jobs_assigned_total` | Counter | `namespace`, `runner_set` | Jobs the scale set's queue delivered as `JobAssigned` |
-| `actions_gateway_scaleset_capacity_withheld` | Gauge | `namespace`, `runner_set`, `reason` | Slots each admission rung removed from the declared worker ceiling on the most recent poll (`quota`, `capacity`, `scaleup`) |
+| `actions_gateway_scaleset_capacity_withheld` | Gauge | `namespace`, `runner_set`, `reason` | Slots each admission rung removed from the declared worker ceiling on the most recent poll (`quota`, `capacity`, `scaleup`, `retiring`) |
+| `actions_gateway_scaleset_retiring` | Gauge | `namespace`, `runner_set` | Scale sets the set has given up and not released yet |
+| `actions_gateway_scaleset_retired_total` | Counter | `namespace`, `runner_set`, `outcome` | Scale-set retirements that ended (`drained`, `already_gone`, `handed_over`, `deadline`, `served_elsewhere`, `delete_failed`, `not_held`) |
 | `actions_gateway_job_duration_seconds` | Histogram | `namespace`, `runner_group` | Worker pod wall time, from pod creation to its last container finishing |
 | `actions_gateway_pod_creation_latency_seconds` | Histogram | `namespace` | Time from worker pod creation to runner container start (scheduling + image pull) |
 | `actions_gateway_token_refreshes_total` | Counter | `namespace` | Successful installation token refreshes |

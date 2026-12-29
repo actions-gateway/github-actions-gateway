@@ -22,7 +22,7 @@ import (
 
 // This file drains and deletes the scale sets a RunnerSet has given up. Each retiring
 // entry in status.scaleSets gets a draining listener beside the live one. See
-// docs/design/05-security.md § Retiring a scale-set name.
+// docs/design/05-security.md § Cross-Tenant Job Acquisition via a Shared Scale-Set Name.
 
 const (
 	// scaleSetDrainGiveUp is how long past its deadline a drain keeps trying to delete the

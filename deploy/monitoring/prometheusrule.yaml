@@ -377,6 +377,26 @@ spec:
             summary: "Scale-set listener has no session for {{ $labels.runner_set }} in {{ $labels.namespace }}"
             description: "The scale-set listener could not open its message session for 10+ minutes, so GitHub delivers it no jobs and they queue indefinitely. The RunnerSet reports Ready=False with reason NoActiveSessions and a ScaleSetListenerStartFailed Event carrying the cause, or the AGC log shows the session re-create failing."
 
+        # Ticket: a renamed or deleted runner set gave up its scale-set name with
+        # jobs or the scale set possibly left at GitHub, where the next tenant to
+        # take the name gets them. `offset` also catches a series that starts at 1.
+        - alert: ActionsGatewayScaleSetNotRetired
+          expr: |
+            sum by (namespace, runner_set, outcome) (
+              actions_gateway_scaleset_retired_total{outcome=~"deadline|served_elsewhere|delete_failed|not_held"}
+            )
+            - (sum by (namespace, runner_set, outcome) (
+              actions_gateway_scaleset_retired_total{outcome=~"deadline|served_elsewhere|delete_failed|not_held"} offset 1h
+            ) or sum by (namespace, runner_set, outcome) (
+              actions_gateway_scaleset_retired_total{outcome=~"deadline|served_elsewhere|delete_failed|not_held"}
+            ) * 0) > 0
+          labels:
+            severity: warning
+          annotations:
+            runbook_url: "https://actions-gateway.com/operations/runbook/#actionsgatewayscalesetnotretired"
+            summary: "A scale set of {{ $labels.runner_set }} in {{ $labels.namespace }} was given up without a clean drain ({{ $labels.outcome }})"
+            description: "The RunnerSet was renamed or deleted, and its old scale-set name was released with jobs or the scale set possibly left at GitHub. The next tenant to use that name in the same organization receives them. Follow the runbook before the name is taken."
+
         # Ticket: scale-set provision attempts failing at a sustained rate
         - alert: ActionsGatewayScaleSetProvisionErrors
           expr: |

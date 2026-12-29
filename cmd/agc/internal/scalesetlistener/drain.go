@@ -53,7 +53,7 @@ const (
 
 // DrainConfig makes a Listener serve a scale set its owner has given up until the queue is
 // empty, and then delete it. Such a Listener never looks for, adopts or creates one.
-// See docs/plan/q1344-scaleset-retirement.md.
+// See docs/design/05-security.md § Cross-Tenant Job Acquisition via a Shared Scale-Set Name.
 type DrainConfig struct {
 	// ScaleSetID is the recorded id. Required.
 	ScaleSetID int

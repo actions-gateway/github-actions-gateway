@@ -724,6 +724,13 @@ type RunnerGroupSpec struct {
     //
     // +optional
     MaxWorkerLifetime *metav1.Duration `json:"maxWorkerLifetime,omitempty"`
+
+    // ScaleSetDrainTimeout is how long the controller keeps running the jobs left on a
+    // scale set this runner set gives up, before it deletes that scale set at GitHub.
+    // "0s" deletes without waiting. Defaults to "24h" when omitted.
+    //
+    // +optional
+    ScaleSetDrainTimeout *metav1.Duration `json:"scaleSetDrainTimeout,omitempty"`
 }
 
 // WorkerPodTemplate is a corev1.PodTemplateSpec that defines the pod configuration

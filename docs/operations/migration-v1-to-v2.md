@@ -302,6 +302,9 @@ kubectl -n team-a delete actionsgateways.actions-gateway.github.com --all
 kubectl delete namespace team-a
 ```
 
+Step 1 waits for each set's running and queued jobs, for up to 24 hours, and then deletes its scale set at GitHub.
+To end them instead, [set `scaleSetDrainTimeout: "0s"`](troubleshooting.md#shorten-or-skip-the-drain) on the sets.
+
 Step 2 blocks briefly while the AGC reaps the tenant's worker pods and removes its finalizer from any `RunnerSet` you kept, for 90 seconds at most — deleting a v2 gateway kills any job still running on it, because the AGC is those pods' only reaper and is torn down with the gateway.
 Drain first if you need in-flight jobs to finish: see [Worker Pods Reaped on Gateway Teardown](troubleshooting.md#worker-pods-reaped-on-gateway-teardown-workerpodsreapedongatewayteardown).
 

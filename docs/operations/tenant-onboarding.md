@@ -880,10 +880,10 @@ The rules that follow from it, and the ones most likely to bite when you author 
 - **Every `runnerLabel` is a `runs-on` match target**, so a workflow may name the set with a single label or with an array (`runs-on: [linux, gpu]`).
   Concurrency is governed by `maxWorkers`/`priorityTiers` (advertised to GitHub as the scale set's capacity), not by a listener count.
 - **The first label names the scale set**, which makes it the set's identity at GitHub.
-  Reordering the list renames the scale set and orphans the old one, so append rather than prepend.
-  An orphan stays registered at GitHub, and another tenant bound to the same org can claim its name and adopt it, queued jobs and all, so [retire it](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) whenever you rename or delete a set.
-  After a rename the old name [stays reserved](troubleshooting.md#runnerset-reports-scalesetretiring) for 24 hours and 15 minutes.
-  After a delete the name is free at once.
+  Reordering the list renames the scale set, so append rather than prepend.
+- **Renaming or deleting a set drains its old scale set first.** The controller [runs the jobs left on it](troubleshooting.md#runnerset-reports-scalesetretiring), deletes it at GitHub, and only then lets another tenant use the name.
+  A deleted set stays `Terminating` until that is done: a little over a minute when it is idle, and 24 hours at most.
+  `scaleSetDrainTimeout` changes the limit, and `"0s"` [skips the wait](troubleshooting.md#shorten-or-skip-the-drain) at the risk of your queued jobs reaching whoever takes the name next.
 - **Write access to a set's status is worth about what write access to the set is.** Anyone who can `patch` or `update` `runnersets/status` can free a name the set gave up early, which exposes the set's own queued jobs.
   They cannot reserve another name or point the controller at another tenant's scale set, because the chart's `scaleset-record-guard` admission policy refuses it.
   With `admissionPolicy.enabled: false` nothing refuses it, so grant `runnersets/status` as carefully as you would the GitHub App key.
