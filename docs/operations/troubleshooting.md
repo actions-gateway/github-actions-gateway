@@ -443,7 +443,7 @@ The apply above is refused with a conflict on `.spec.conversion.strategy` and ch
 
 ## GMC Killed for Memory on a Cluster With Many Namespaces
 
-**Symptoms.** On `v2.2.0` and earlier, the GMC replica that becomes leader stalls or restarts, even with one tenant installed.
+**Symptoms.** On `v2.2.1` and earlier, the GMC replica that becomes leader stalls or restarts, even with one tenant installed.
 `kubectl describe pod` shows failed probes, or `OOMKilled` with exit code 137.
 
 **Cause.** Those releases cached every Deployment, Service, ServiceAccount, RoleBinding, ClusterRoleBinding, NetworkPolicy, HorizontalPodAutoscaler and PodDisruptionBudget in the cluster, whichever team owned it.
@@ -452,7 +452,7 @@ Later releases cache only the ones the GMC created.
 
 Measured with one gateway, one `EgressProxy` and 29 unrelated objects per namespace:
 
-| Unrelated namespaces | `v2.2.0` and earlier, 1 GiB limit | The same at the default `128Mi` limit | Later releases |
+| Unrelated namespaces | `v2.2.1` and earlier, 1 GiB limit | The same at the default `128Mi` limit | Later releases |
 |---|---|---|---|
 | 0 | 49 MiB | runs | 28 to 45 MiB |
 | 300 | 104 MiB | runs, with the limit nearly reached | 25 to 49 MiB |
@@ -462,7 +462,7 @@ Measured with one gateway, one `EgressProxy` and 29 unrelated objects per namesp
 The MiB figures are memory the kernel cannot reclaim, read about 15 seconds after start.
 The older releases' figures are one run each; the later releases' are the range over four or five runs.
 
-**Resolution.** Upgrade to a release after `v2.2.0`.
+**Resolution.** Upgrade to a release after `v2.2.1`.
 Until then, set `resources.limits.memory` to `512Mi` in the chart values; after the upgrade the default fits again.
 A GMC on a later release that still nears its limit is serving many tenants: see [Size the GMC's memory](install.md#size-the-gmcs-memory).
 
@@ -4759,10 +4759,10 @@ Clearing the field does **not** move the scale set back to the default group: wi
 **Symptom.** A new `EgressProxy` stays `Degraded` with no Deployment, Service or Secret, and its `ProvisioningFailed` Event contains `cannot set blockOwnerDeletion if an ownerReference refers to a resource you can't set finalizers on`.
 
 **Cause.** The cluster's API server runs the `OwnerReferencesPermissionEnforcement` admission plugin, which Kubernetes leaves off by default.
-Releases through `v2.2.0` mark every child as blocking its owner's deletion, and the plugin allows that only to a writer holding `update` on `egressproxies/finalizers`, which the chart does not grant the GMC.
+Releases through `v2.2.1` mark every child as blocking its owner's deletion, and the plugin allows that only to a writer holding `update` on `egressproxies/finalizers`, which the chart does not grant the GMC.
 An `ActionsGateway` is unaffected, because the chart does grant `actionsgateways/finalizers`.
 
-**Resolution.** Upgrade past `v2.2.0`.
+**Resolution.** Upgrade past `v2.2.1`.
 Until then, grant the GMC's ServiceAccount the missing verb, and delete both objects after the upgrade:
 
 ```yaml
@@ -5430,7 +5430,7 @@ On a single-node dev/kind cluster (e.g.
 
 ## Node Drain and a One-Replica Proxy Pool
 
-**Symptom, through `v2.2.0`.** `kubectl drain` or a managed node upgrade never finishes, repeating `Cannot evict pod as it would violate the pod's disruption budget` for a `<proxy>-proxy` pod.
+**Symptom, through `v2.2.1`.** `kubectl drain` or a managed node upgrade never finishes, repeating `Cannot evict pod as it would violate the pod's disruption budget` for a `<proxy>-proxy` pod.
 `kubectl get pdb -n <namespace> <proxy>-proxy` shows `ALLOWED DISRUPTIONS` at `0`.
 
 **Symptom, on later releases.** The drain finishes, and the tenant's GitHub traffic through that pool fails until the replacement pod is ready.
@@ -5443,7 +5443,7 @@ It now requires that only while the pool has two or more replicas, and allows a 
 **Resolution.**
 
 - To drain without losing egress, run two replicas on two nodes: set `spec.minReplicas: 2`, wait for both to be ready, then drain.
-- On `v2.2.0` and earlier, if an egress gap is acceptable, delete the pod the drain is waiting on: `kubectl delete pod -n <namespace> <pod>`.
+- On `v2.2.1` and earlier, if an egress gap is acceptable, delete the pod the drain is waiting on: `kubectl delete pod -n <namespace> <pod>`.
   A plain delete does not consult the budget.
 
 A pool of two or more still blocks a drain while only one of its replicas is ready, which is the budget doing its job.
@@ -5459,7 +5459,7 @@ If that lasts, a replica is probably stuck [`Pending`](#proxy-replica-stuck-pend
 reconcile proxy HPA: HorizontalPodAutoscaler.autoscaling "<name>-proxy" is invalid: spec.metrics[0].resource.target.averageUtilization: Invalid value: 0: must be greater than 0
 ```
 
-After `v2.2.0`, applying the object also prints a warning, and the apply still succeeds:
+After `v2.2.1`, applying the object also prints a warning, and the apply still succeeds:
 
 ```text
 Warning: spec.targetCPUUtilizationPercentage: 0 is below 1, the lowest target a HorizontalPodAutoscaler accepts, so the GMC cannot apply this pool's autoscaler and the EgressProxy goes Degraded. A later release, no earlier than v2.4.0, will reject this value. Set it to 1 or higher, or set spec.managedAutoscaling: false to bring your own autoscaler
