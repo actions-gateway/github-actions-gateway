@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -41,6 +42,8 @@ type retireRig struct {
 	refuse atomic.Int64
 	// onDelete runs before a scale-set delete reaches GitHub.
 	onDelete atomic.Pointer[func()]
+	// failDelete and failClient make the scale-set delete and the client build fail.
+	failDelete, failClient atomic.Bool
 }
 
 func newRetireRig(t *testing.T, objs ...client.Object) *retireRig {
@@ -56,6 +59,9 @@ func newRetireRig(t *testing.T, objs ...client.Object) *retireRig {
 		ScaleSetDrainReadingGap: 30 * time.Millisecond,
 		Now:                     func() time.Time { return recordNow.Add(time.Duration(g.offset.Load())) },
 		ScaleSetClientFactory: func(*v2.RunnerSet, *v2.ActionsGateway) (*scaleset.Client, error) {
+			if g.failClient.Load() {
+				return nil, errors.New("no credentials")
+			}
 			hc := g.srv.HTTPClient()
 			return scaleset.New(scaleset.Config{
 				TokenProvider: reapTokenProvider("install-token"), ConfigURL: recordURL, APIBase: g.srv.URL,
@@ -78,6 +84,9 @@ func (s refuseSessions) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	if hook := s.g.onDelete.Load(); hook != nil && req.Method == http.MethodDelete && !strings.Contains(req.URL.Path, "/sessions") {
 		(*hook)()
+	}
+	if s.g.failDelete.Load() && req.Method == http.MethodDelete && !strings.Contains(req.URL.Path, "/sessions") {
+		return &http.Response{StatusCode: http.StatusBadGateway, Body: http.NoBody, Header: http.Header{}, Request: req}, nil
 	}
 	return s.next.RoundTrip(req)
 }
@@ -171,6 +180,7 @@ func TestRetire_RenameDrainsAndDeletesTheOldScaleSet(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	require.True(t, g.registered("ci"), "a job is still assigned to it")
+	assert.Equal(t, map[string]bool{"ci": true, "": false}, g.savedJobs(job), "its saved state must move with it")
 	cond := meta.FindStatusCondition(storedSet(t, g.c).Status.Conditions, v2.ConditionScaleSetRetiring)
 	require.NotNil(t, cond)
 	assert.Equal(t, v2.ReasonScaleSetDraining, cond.Reason)
@@ -182,6 +192,186 @@ func TestRetire_RenameDrainsAndDeletesTheOldScaleSet(t *testing.T) {
 	assert.False(t, g.registered("ci"))
 	assert.True(t, g.registered("ci-large"))
 	assert.Equal(t, 1.0, g.retired(retiredDrained))
+	assert.Equal(t, map[string]bool{"": false}, g.savedJobs(job), "a released scale set leaves no state behind")
+}
+
+// savedJobs reports which saved states hold job: "ci" for the retired one's, "" for the
+// live listener's. It fails unless recovery sees every one of them.
+func (g *retireRig) savedJobs(job string) map[string]bool {
+	g.t.Helper()
+	ctx, rs := context.Background(), storedSet(g.t, g.c)
+	var cm corev1.ConfigMap
+	require.NoError(g.t, g.c.Get(ctx, types.NamespacedName{Namespace: "ns", Name: scaleSetGuardConfigMapName("set")}, &cm))
+	rec := liveRecord("ci", 0)
+	out, any := map[string]bool{}, false
+	for name, key := range map[string]string{"ci": retiredGuardKey(&rec), "": scaleSetGuardDataKey} {
+		if _, ok := cm.Data[key]; !ok && name != "" {
+			continue
+		}
+		out[name] = strings.Contains(cm.Data[key], job)
+		any = any || out[name]
+	}
+	inFlight, err := g.r.scaleSetGuardStore(rs).inFlight(ctx)
+	require.NoError(g.t, err)
+	require.Equal(g.t, any, len(inFlight) == 1, "recovery must read every listener's in-flight jobs")
+	return out
+}
+
+// Jobs of the old name come off what the live scale set offers, and the old name takes no
+// more than the live one leaves.
+func TestRetire_BothListenersShareTheCeiling(t *testing.T) {
+	rs := recordSet("ci")
+	workers := int32(3)
+	rs.Spec.MaxWorkers = &workers
+	g := newRetireRig(t, recordGateway(), tmplObj("tmpl", "ns"), rs)
+	g.r.ScaleSetDrainReadingGap = time.Hour
+	id := g.serve()
+	g.holdJob(id)
+	g.rename("ci-large")
+	var live int
+	g.until("the new name is served", func() bool {
+		var ok bool
+		live, ok = g.srv.ScaleSetIDByName("ci-large")
+		return ok && g.srv.HasActiveSession(live) && g.srv.HasActiveSession(id)
+	})
+	require.Eventually(t, func() bool {
+		return testutil.ToFloat64(g.r.ScaleSetMetrics.CapacityWithheld.WithLabelValues("ns", "set", withheldForRetiring)) == 1 &&
+			testutil.ToFloat64(g.r.ScaleSetMetrics.AdvertisedCapacity.WithLabelValues("ns", "set")) == 2
+	}, 5*time.Second, 5*time.Millisecond)
+
+	for range 3 {
+		g.srv.EnqueueJob(live)
+	}
+	require.Eventually(t, func() bool { return g.srv.AssignedJobCount(live) == 2 }, 5*time.Second, time.Millisecond)
+	g.srv.EnqueueJob(id)
+	require.Never(t, func() bool { return g.srv.AssignedJobCount(id)+g.srv.AssignedJobCount(live) > 3 }, 300*time.Millisecond, 5*time.Millisecond)
+}
+
+func TestRetire_WaitingRerunHoldsTheName(t *testing.T) {
+	const suffix = "-0f8fad5b-d9cb-469f-a165-70867728950e"
+	for name, tc := range map[string]struct {
+		runner string
+		held   bool
+	}{
+		"of the old name":  {"ci" + suffix, true},
+		"of nobody known":  {"somewhere", true},
+		"of the live name": {"ci-large" + suffix, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ledger := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: provisioner.OwnedConfigMapNames("set")[1]}}
+			ledger.Data = map[string]string{"failures.json": fmt.Sprintf(
+				`{"version":1,"minWriterVersion":1,"unstarted":{%q:{"expiresAt":%q,"cause":"vanished","disruption":"pod"}}}`,
+				tc.runner, time.Now().Add(time.Hour).Format(time.RFC3339))}
+			g := newRetireRig(t, recordGateway(), tmplObj("tmpl", "ns"), recordSet("ci"), ledger)
+			g.serve()
+			g.rename("ci-large")
+			if !tc.held {
+				g.until("the old name is released", func() bool { n := g.names(); return len(n) == 1 && n[0] == "ci-large" })
+				return
+			}
+			for range 60 {
+				g.reconcile("set")
+				time.Sleep(5 * time.Millisecond)
+			}
+			assert.True(t, g.registered("ci"))
+			assert.Len(t, g.names(), 2)
+		})
+	}
+}
+
+// Ten minutes past the deadline the name is released with the scale set left behind.
+func TestRetire_GivesUpAfterTheDeadline(t *testing.T) {
+	for name, fail := range map[string]func(*retireRig) *atomic.Bool{
+		"the delete fails":          func(g *retireRig) *atomic.Bool { return &g.failDelete },
+		"the drain can never start": func(g *retireRig) *atomic.Bool { return &g.failClient },
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newRetireRig(t, recordGateway(), tmplObj("tmpl", "ns"), recordSet("ci"))
+			g.holdJob(g.serve())
+			g.rename("ci-large")
+			g.until("both names are held", func() bool { return len(g.names()) == 2 && g.registered("ci-large") })
+			fail(g).Store(true)
+			g.r.stopDrains(func(drainKey, *scaleSetDrain) bool { return true })
+			g.offset.Store(int64(defaultScaleSetDrainTimeout + scaleSetDrainGiveUp - time.Second))
+			for range 20 {
+				g.reconcile("set")
+				time.Sleep(5 * time.Millisecond)
+			}
+			require.Len(t, g.names(), 2, "it must keep trying until then")
+			g.offset.Store(int64(defaultScaleSetDrainTimeout + scaleSetDrainGiveUp + scaleSetDrainRetry))
+			g.until("the old name is released", func() bool { return len(g.names()) == 1 })
+			assert.True(t, g.registered("ci"))
+			assert.Equal(t, 1.0, g.retired(retiredDeleteFailed))
+		})
+	}
+}
+
+// A cache that has not seen a sibling take the name must not start draining its scale set.
+func TestRetire_StaleCacheLeavesATakenNameAlone(t *testing.T) {
+	g := newRetireRig(t, recordGateway(), tmplObj("tmpl", "ns"), recordSet("ci"))
+	id := g.serve()
+	stale := recordSet("ci-large", retiringRecord("ci", int64(id), time.Hour))
+	stale.Name = "other"
+	next, err := g.r.reconcileDrains(context.Background(), slog.Default(), stale, recordGateway())
+	require.NoError(t, err)
+	assert.Equal(t, scaleSetDrainRetry, next)
+	assert.Nil(t, g.r.drainOf(drainKeyOf(client.ObjectKeyFromObject(stale), &stale.Status.ScaleSets[0])))
+}
+
+func TestDrainCheck(t *testing.T) {
+	rec := retiringRecord("ci", 29, time.Hour)
+	for name, tc := range map[string]struct {
+		stored  *v2.RunnerSet
+		advance time.Duration
+		want    scalesetlistener.DrainState
+	}{
+		"held":                {stored: recordSet("ci-large", rec), want: scalesetlistener.DrainState{Held: true}},
+		"due":                 {stored: recordSet("ci-large", rec), advance: time.Hour, want: scalesetlistener.DrainState{Held: true, Due: true}},
+		"lapsed":              {stored: recordSet("ci-large", rec), advance: 2 * time.Hour},
+		"the entry is gone":   {stored: recordSet("ci-large")},
+		"live again":          {stored: recordSet("ci", liveRecord("ci", 29))},
+		"another scale set":   {stored: recordSet("ci-large", retiringRecord("ci", 30, time.Hour))},
+		"a re-created set":    {stored: func() *v2.RunnerSet { rs := recordSet("ci-large", rec); rs.UID = "new"; return rs }()},
+		"the set has gone":    {},
+		"another set's entry": {stored: recordSet("ci-large", func() v2.ScaleSetRecord { r := rec; r.RunnerSetUID = "x"; return r }())},
+	} {
+		t.Run(name, func(t *testing.T) {
+			objs := []client.Object{recordGateway()}
+			if tc.stored != nil {
+				objs = append(objs, tc.stored)
+			}
+			r := recordReconciler(recordClient(t, interceptor.Funcs{}, objs...))
+			r.Now = func() time.Time { return recordNow.Add(tc.advance) }
+			got, err := r.drainCheck(recordSet("ci-large", rec), recordGateway(), &rec)(context.Background())
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+	t.Run("an unreadable gateway permits nothing", func(t *testing.T) {
+		r := recordReconciler(recordClient(t, interceptor.Funcs{}, recordSet("ci-large", rec)))
+		got, err := r.drainCheck(recordSet("ci-large", rec), recordGateway(), &rec)(context.Background())
+		require.Error(t, err)
+		assert.False(t, got.Held)
+	})
+}
+
+// A worker of the old name is deregistered through the listener that minted it.
+func TestScaleSetClientsFor_IncludesTheDrains(t *testing.T) {
+	set := types.NamespacedName{Namespace: "ns", Name: "set"}
+	live, old, elsewhere := &scaleset.Client{}, &scaleset.Client{}, &scaleset.Client{}
+	r := &RunnerSetReconciler{
+		scaleSetListeners: map[types.NamespacedName]*scaleSetListenerHandle{set: {client: live, scaleSetName: "ci-large"}},
+		drains: map[drainKey]*scaleSetDrain{
+			{set: set, name: "ci"}: {handle: &scaleSetListenerHandle{client: old, scaleSetName: "ci"}},
+			{set: set, name: "x"}:  {problem: errors.New("not started")},
+			{set: types.NamespacedName{Namespace: "ns", Name: "b"}, name: "b"}: {handle: &scaleSetListenerHandle{client: elsewhere, scaleSetName: "b"}},
+		},
+	}
+	clients := r.scaleSetClientsFor(set)
+	const suffix = "-0f8fad5b-d9cb-469f-a165-70867728950e"
+	assert.Same(t, live, mintingClientFor(clients, "ci-large"+suffix))
+	assert.Same(t, old, mintingClientFor(clients, "ci"+suffix))
+	assert.Nil(t, mintingClientFor(clients, "b"+suffix))
 }
 
 func TestRetire_DeletedSetGoesOnceItsQueueIsEmpty(t *testing.T) {

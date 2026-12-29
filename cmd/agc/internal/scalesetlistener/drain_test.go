@@ -138,12 +138,13 @@ func requireRegistered(t *testing.T, srv *scalesettest.Server, id int, want bool
 func TestDrain_DeletesAnEmptyScaleSetAfterTheGap(t *testing.T) {
 	srv := newQuickPollServer(t)
 	id := srv.AddScaleSet("linux", 1)
+	const gap = 400 * time.Millisecond
 	start := time.Now()
-	d := startDrain(t, srv, id, held())
+	d := startDrain(t, srv, id, held(), func(c *scalesetlistener.Config) { c.Drain.ReadingGap = gap })
 
 	d.awaitOutcome(t, scalesetlistener.DrainEmptied)
 	requireRegistered(t, srv, id, false)
-	assert.GreaterOrEqual(t, time.Since(start), testDrainGap)
+	assert.GreaterOrEqual(t, time.Since(start), gap)
 	assert.Zero(t, callCount(srv, "create-scaleset"))
 }
 
@@ -241,6 +242,144 @@ func TestDrain_AWaitingRerunKeepsTheScaleSet(t *testing.T) {
 
 	rec.set(func(r *drainRecord) { r.reruns = false })
 	d.awaitOutcome(t, scalesetlistener.DrainEmptied)
+}
+
+// hooked answers a request itself where it returns a status, and is told each read of the
+// scale set by id, which is where the job counts come from: read 1 is the start's.
+type hooked struct {
+	next   http.RoundTripper
+	reads  atomic.Int32
+	onRead func(n int32)
+	status func(*http.Request) int
+}
+
+func (h *hooked) RoundTrip(req *http.Request) (*http.Response, error) {
+	if h.status != nil {
+		if code := h.status(req); code != 0 {
+			return &http.Response{StatusCode: code, Body: http.NoBody, Header: http.Header{}, Request: req}, nil
+		}
+	}
+	resp, err := h.next.RoundTrip(req)
+	if h.onRead != nil && req.Method == http.MethodGet && scaleSetByID.MatchString(req.URL.Path) {
+		h.onRead(h.reads.Add(1))
+	}
+	return resp, err
+}
+
+var scaleSetByID = regexp.MustCompile(`/runnerscalesets/\d+$`)
+
+func withHook(t *testing.T, srv *scalesettest.Server, h *hooked) func(*scalesetlistener.Config) {
+	return func(c *scalesetlistener.Config) {
+		c.Client = newClientVia(t, srv, func(next http.RoundTripper) http.RoundTripper {
+			h.next = next
+			return h
+		})
+	}
+}
+
+// Two zero readings with every poll failing between them show nothing about the queue.
+func TestDrain_FailedPollIsNotAnUnansweredOne(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	d := startDrain(t, srv, id, held(), withHook(t, srv, &hooked{status: func(req *http.Request) int {
+		if req.Method == http.MethodGet && strings.HasSuffix(req.URL.Path, "/message") {
+			return http.StatusBadGateway
+		}
+		return 0
+	}}))
+	d.staysDraining(t, srv, id)
+}
+
+// GitHub assigns a job right after the first reading and its message never comes. Only the
+// second reading shows it.
+func TestDrain_JobAssignedBetweenTheReadings(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	h := &hooked{onRead: func(n int32) {
+		if n != 2 {
+			return
+		}
+		srv.Enqueue(id)
+		client, ctx := newClient(t, srv), context.Background()
+		srv.DropSession(id)
+		sess, err := client.CreateSession(ctx, id, "elsewhere")
+		if !assert.NoError(t, err) {
+			return
+		}
+		msg, err := client.GetMessage(ctx, sess, 1, 0)
+		if assert.NoError(t, err) && assert.NotNil(t, msg) {
+			_, err = client.DeleteMessage(ctx, sess, msg.MessageID)
+			assert.NoError(t, err)
+		}
+		assert.NoError(t, client.DeleteSession(ctx, id, sess.SessionID))
+	}}
+	d := startDrain(t, srv, id, held(), withHook(t, srv, h))
+	d.staysDraining(t, srv, id)
+	require.Equal(t, 1, srv.AssignedJobCount(id))
+}
+
+// A job that comes and goes between the readings starts the test again.
+func TestDrain_DeliveredJobRestartsTheTest(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	const gap = 400 * time.Millisecond
+	prov := &recordingProvisioner{srv: srv, scaleSetID: id}
+	d := startDrain(t, srv, id, held(), withProvision(prov.provision),
+		func(c *scalesetlistener.Config) { c.Drain.ReadingGap = gap })
+	time.Sleep(gap / 2)
+	queued := time.Now()
+	srv.Enqueue(id)
+	d.awaitOutcome(t, scalesetlistener.DrainEmptied)
+	assert.Equal(t, 1, prov.count())
+	assert.GreaterOrEqual(t, time.Since(queued), gap)
+}
+
+// A worker is lost between the readings, so its job now waits in the AGC alone.
+func TestDrain_RerunParkedBetweenTheReadings(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	rec := held()
+	d := startDrain(t, srv, id, rec, withHook(t, srv, &hooked{onRead: func(n int32) {
+		if n == 2 {
+			rec.set(func(r *drainRecord) { r.reruns = true })
+		}
+	}}))
+	d.staysDraining(t, srv, id)
+}
+
+// The last waiting re-run is made just before the ledger is read, which puts its job in
+// the queue. The poll that finds it has to come after that.
+func TestDrain_RerunMadeJustBeforeTheLedgerIsRead(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	var once sync.Once
+	d := startDrain(t, srv, id, held(), func(c *scalesetlistener.Config) {
+		c.Drain.RerunPending = func(context.Context) (bool, error) {
+			once.Do(func() { srv.Enqueue(id) })
+			return false, nil
+		}
+	})
+	d.staysDraining(t, srv, id)
+	require.Equal(t, 1, srv.AssignedJobCount(id))
+}
+
+// The poll goes on answering for a session GitHub has dropped, so only a refresh shows that
+// the scale set may be somebody else's by now.
+func TestDrain_DroppedSessionIsFoundBeforeTheDelete(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	var started atomic.Bool
+	d := startDrain(t, srv, id, held(), withHook(t, srv, &hooked{status: func(req *http.Request) int {
+		switch {
+		case req.Method == http.MethodPatch && strings.Contains(req.URL.Path, "/sessions/"):
+			return http.StatusNotFound
+		case started.Load() && req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, "/sessions"):
+			return http.StatusConflict
+		}
+		return 0
+	}}))
+	started.Store(true)
+	d.staysDraining(t, srv, id)
 }
 
 func TestDrain_DeadlineDeletesWithJobsLeft(t *testing.T) {

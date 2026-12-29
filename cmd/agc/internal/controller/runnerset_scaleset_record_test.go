@@ -55,6 +55,13 @@ func retiringRecord(name string, id int64, left time.Duration) v2.ScaleSetRecord
 	return rec
 }
 
+// deletedAnHourAgo is rs deleted an hour before recordNow.
+func deletedAnHourAgo(rs *v2.RunnerSet) *v2.RunnerSet {
+	at := metav1.NewTime(recordNow.Add(-time.Hour))
+	rs.DeletionTimestamp = &at
+	return rs
+}
+
 func TestScaleSetRecords(t *testing.T) {
 	other := func(rec v2.ScaleSetRecord, mut func(*v2.ScaleSetRecord)) v2.ScaleSetRecord {
 		mut(&rec)
@@ -98,6 +105,14 @@ func TestScaleSetRecords(t *testing.T) {
 				d := metav1.NewTime(recordNow)
 				r.Deadline = &d
 			}), liveRecord("ci-large", 31)},
+		},
+		"a delete gives the live name up from when it was made": {
+			rs: deletedAnHourAgo(recordSet("ci", liveRecord("ci", 29))), unserved: true,
+			want: []v2.ScaleSetRecord{retiringRecord("ci", 29, 23*time.Hour)},
+		},
+		"a delete does not restart a running clock": {
+			rs: deletedAnHourAgo(recordSet("ci-large", retiringRecord("ci", 29, time.Hour))), unserved: true,
+			want: []v2.ScaleSetRecord{retiringRecord("ci", 29, time.Hour)},
 		},
 		"a lapsed entry is dropped": {
 			rs:   recordSet("ci-large", retiringRecord("ci", 29, -15*time.Minute), liveRecord("ci-large", 31)),
@@ -160,10 +175,11 @@ func TestScaleSetRecords(t *testing.T) {
 					}
 					return false
 				},
-				timeout: scaleSetDrainTimeout(tc.rs),
-				serve:   !tc.unserved,
-				liveID:  tc.liveID,
-				now:     recordNow,
+				timeout:   scaleSetDrainTimeout(tc.rs),
+				deletedAt: tc.rs.DeletionTimestamp,
+				serve:     !tc.unserved,
+				liveID:    tc.liveID,
+				now:       recordNow,
 			})
 			require.Len(t, got, len(tc.want))
 			for i := range tc.want {

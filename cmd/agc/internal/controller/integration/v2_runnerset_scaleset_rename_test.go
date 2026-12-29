@@ -73,4 +73,9 @@ func TestV2_RunnerSet_ScaleSet_FirstLabelChangeMovesTheSession(t *testing.T) {
 	require.Eventually(t, func() bool { return !srv.HasActiveSession(oldID) },
 		10*time.Second, 100*time.Millisecond,
 		"the old scale set's session must be released, or the listener keeps taking jobs on a name admission has released")
+	require.Eventually(t, func() bool {
+		var cur v2.RunnerSet
+		_, left := srv.ScaleSetIDByName(oldName)
+		return !left && k8sClient.Get(ctx, key, &cur) == nil && len(cur.Status.ScaleSets) == 1 && cur.Status.ScaleSets[0].Name == newName
+	}, 20*time.Second, 100*time.Millisecond, "an empty old scale set must be deleted and its name released")
 }

@@ -220,7 +220,7 @@ func TestV2_RunnerSet_ScaleSet_ProvisionsWorkerOnJobAssigned(t *testing.T) {
 
 	// 2. A JobAssigned from the fake provisions exactly one worker pod carrying the
 	//    JIT-config Secret (the run.sh --jitconfig blob, no acquired payload — P3c).
-	srv.EnqueueJob(ssID)
+	_, jobID := srv.EnqueueJob(ssID)
 
 	var pod corev1.Pod
 	require.Eventually(t, func() bool {
@@ -302,8 +302,13 @@ func TestV2_RunnerSet_ScaleSet_ProvisionsWorkerOnJobAssigned(t *testing.T) {
 		return len(refs) == 1 && refs[0].Kind == "Pod" && refs[0].Name == pod.Name && refs[0].UID == pod.UID
 	}, 10*time.Second, 50*time.Millisecond, "the JIT-config Secret must be owned by the worker pod that mounts it")
 
-	// 3. Delete the RunnerSet: the listener stops and its session is deleted (no leak).
+	// 3. Delete the RunnerSet: it waits for its job, and then the scale set and its session
+	//    are deleted (no leak).
 	require.NoError(t, k8sClient.Delete(ctx, rs))
+	require.Never(t, func() bool {
+		return apierrors.IsNotFound(k8sClient.Get(ctx, client.ObjectKeyFromObject(rs), &v2.RunnerSet{}))
+	}, time.Second, 100*time.Millisecond, "its job has not ended")
+	require.True(t, srv.CompleteAssignedJob(ssID, jobID, "succeeded"))
 	require.Eventually(t, func() bool {
 		return !srv.HasActiveSession(ssID)
 	}, 20*time.Second, 100*time.Millisecond, "deleting the RunnerSet must stop the listener and delete its session")
@@ -314,6 +319,8 @@ func TestV2_RunnerSet_ScaleSet_ProvisionsWorkerOnJobAssigned(t *testing.T) {
 		err := k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "ss-set"}, &got)
 		return apierrors.IsNotFound(err)
 	}, 20*time.Second, 100*time.Millisecond, "the RunnerSet finalizer must be removed after teardown")
+	_, left := srv.ScaleSetIDByName(label)
+	assert.False(t, left, "its scale set must be deleted at GitHub")
 }
 
 // TestV2_RunnerSet_ScaleSet_SessionFailureConditionsReachStatus proves the session-failure
