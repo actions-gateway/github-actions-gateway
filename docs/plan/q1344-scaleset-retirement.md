@@ -633,14 +633,20 @@ It left nothing registered.
 
 ### What the unstarted arm found
 
-**The job goes back to the queue, five minutes after it was assigned, and the next scale set of that name receives it.** One job, measured once.
+**The job goes back to the queue, and the next scale set of that name receives it.** It took five minutes, for one job measured once.
 
 - GitHub accepted the delete with the session open and the job assigned, and the job still read `queued`.
 - A scale set of the same name was created one second later.
   Five polls of it in a row, each offering a slot, came back empty over four minutes.
 - The sixth delivered the job, 300 seconds after its first assignment, with a new `jobId`.
 
-So a delete under an assigned job does not lose the job, and it hides it: **for five minutes the name looks empty to a poll, and then the job arrives.** The drain has to see nothing assigned before it deletes, and unanswered polls alone would have been wrong here.
+So a delete under an assigned job does not lose the job, and it hides it.
+Here the name looked empty to a poll for five minutes, and then the job arrived.
+The drain has to see nothing assigned before it deletes, and unanswered polls alone would have been wrong here.
+
+**Five minutes is not a limit.** On a live scale set GitHub [withdrew an untaken assignment twice](q645-abandoned-completion.md#github-cancelled-nothing-in-41-minutes), after 5:01 and 5:00, and then let the third stand for 31 minutes.
+This run deleted under a first assignment.
+How long a later one hides its job is unmeasured.
 
 The run is [workflow run 52417198830](https://github.com/actions-gateway/github-actions-gateway/actions/runs/52417198830) on scale sets 41 and 42, from `edc535acc`.
 It left nothing registered.
