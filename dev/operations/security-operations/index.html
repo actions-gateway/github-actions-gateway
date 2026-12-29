@@ -5135,14 +5135,18 @@ That is deliberate: the fallback would widen the boundary at the moment the name
 Threat-model rationale: <a href="../../design/05-security/">design 5.2</a>.</p>
 <h3 id="retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted">Retire a scale set when its runner set is renamed or deleted<a class="headerlink" href="#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted" title="Permanent link">&para;</a></h3>
 <p>Changing a set's first <code>runnerLabel</code>, or deleting the <code>RunnerSet</code>, leaves its scale set registered at GitHub: GAG never deletes one.
-Admission releases the name as soon as the change is stored, so another tenant whose gateway binds the same org, enterprise, or repo can claim that label, and its AGC adopts the old scale set by name instead of creating one.
+Once the name is free, another tenant whose gateway binds the same org, enterprise, or repo can claim that label, and its AGC adopts the old scale set by name instead of creating one.
+After a delete the name is free at once.
+After a rename it stays reserved for 24 hours and 15 minutes, and the set reports <a href="../troubleshooting/#runnerset-reports-scalesetretiring"><code>ScaleSetRetiring</code></a> until then.
+A name given up before the upgrade to 2.3 was never recorded and is free already.
 The adopting tenant then receives:</p>
 <ul>
 <li><strong>jobs still queued on the old scale set</strong>, from workflows that name the old label;</li>
 <li><strong>the old scale set's runner group</strong>, when the adopting set declares no <code>runnerGroup</code>, so the repositories that group admits keep routing jobs into the new tenant's namespace.</li>
 </ul>
 <p>Retiring the old scale set is the operator step that prevents this.
-Do it before anyone else can claim the name, for every rename and every deleted set:</p>
+Do it before anyone else can claim the name, for every rename and every deleted set.
+For a delete, that means before you delete the <code>RunnerSet</code>:</p>
 <ol>
 <li><strong>Move every workflow off the old label</strong>, and let the old label's queued and running jobs finish.
    Do not skip this: deleting a scale set leaves its queued jobs queued, and the next scale set created under the same name receives them, whichever tenant creates it (<a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">design 5.2</a>).</li>

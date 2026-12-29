@@ -3169,6 +3169,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#scalesetrecord" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ScaleSetRecord
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#scaleupratelimit" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3700,6 +3711,17 @@
     <span class="md-ellipsis">
       
         RunnerTemplateStatus
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scalesetrecord" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ScaleSetRecord
       
     </span>
   </a>
@@ -5364,6 +5386,12 @@ missing object.</p>
 <td></td>
 <td>Optional: {}</td>
 </tr>
+<tr>
+<td><code>scaleSets</code> <em><a href="#scalesetrecord">ScaleSetRecord</a> array</em></td>
+<td>ScaleSets records the scale-set names this runner set holds at GitHub: the live one, which is its first runnerLabel, and any it gave up when that label or its gateway changed. While an entry is held, admission refuses its name to every other gateway on the same GitHub organization, enterprise or repository. The ScaleSetRetiring condition is True while any entry is for a name given up.<br />The gateway's controller writes an entry before it registers the scale set, so a rename leaves no moment in which the old name is free. With the chart's admission policies on, only that controller can add or change an entry. Anyone else who can write this status can remove one, which frees its name at once, or bring its deadline forward.</td>
+<td></td>
+<td>MaxItems: 64<br />Optional: {}</td>
+</tr>
 </tbody>
 </table>
 <h4 id="runnertemplate">RunnerTemplate<a class="headerlink" href="#runnertemplate" title="Permanent link">&para;</a></h4>
@@ -5478,6 +5506,70 @@ no condition type is set on a template today.</p>
 <tr>
 <td><code>observedGeneration</code> <em>integer</em></td>
 <td>ObservedGeneration is the .metadata.generation the most recent reconcile acted on.</td>
+<td></td>
+<td>Optional: {}</td>
+</tr>
+</tbody>
+</table>
+<h4 id="scalesetrecord">ScaleSetRecord<a class="headerlink" href="#scalesetrecord" title="Permanent link">&para;</a></h4>
+<p>ScaleSetRecord is one scale-set name a runner set holds at GitHub.</p>
+<p><em>Appears in:</em>
+- <a href="#runnersetstatus">RunnerSetStatus</a></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Description</th>
+<th>Default</th>
+<th>Validation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code> <em>string</em></td>
+<td>Name is the scale set's name at GitHub.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>githubURL</code> <em>string</em></td>
+<td>GitHubURL is the spec.githubURL of the gateway the scale set was registered through, which says where at GitHub the name is held.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>gatewayUID</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#uid-types-pkg">UID</a></em></td>
+<td>GatewayUID is the UID of that ActionsGateway object. An entry that is not retiring stops holding its name once no gateway with this UID exists, so deleting a gateway frees its live names and re-creating it does not revive them.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>runnerSetUID</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#uid-types-pkg">UID</a></em></td>
+<td>RunnerSetUID is the UID of the RunnerSet object the entry was written for. An entry carried into a re-created object, by a backup tool for example, holds nothing.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>id</code> <em>integer</em></td>
+<td>ID is the scale set's id at GitHub. Empty until GitHub has returned one.</td>
+<td></td>
+<td>Optional: {}</td>
+</tr>
+<tr>
+<td><code>retiringSince</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta">Time</a></em></td>
+<td>RetiringSince is when the controller saw that the runner set had given the name up. Empty on the live name.</td>
+<td></td>
+<td>Optional: {}</td>
+</tr>
+<tr>
+<td><code>drainTimeout</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#duration-v1-meta">Duration</a></em></td>
+<td>DrainTimeout is the timeout Deadline was worked out from.</td>
+<td></td>
+<td>Optional: {}</td>
+</tr>
+<tr>
+<td><code>deadline</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta">Time</a></em></td>
+<td>Deadline ends the retirement. The name is free 15 minutes after it, even when no controller is running to remove the entry.</td>
 <td></td>
 <td>Optional: {}</td>
 </tr>

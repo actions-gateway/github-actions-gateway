@@ -2813,8 +2813,8 @@ A pod whose containers have all ended is <code>Failed</code> with no deadline in
 </tbody>
 </table>
 <p>The failed run is the second row: its first read after the patch was not <code>Failed</code>, its second was, and the kubelet's <code>DeadlineExceeded</code> Event came after both.</p>
-<p>The fix waits for the reason (<code>cmd/oomreporter/e2e_test.go:150:return now.Status.Reason == "DeadlineExceeded", nil</code>), which covers the second row.
-A pod of the third row gets no later write of the kubelet's, so the test has nothing to require of it: it logs the kill as not counted and kills again, within the three kills a limit gets.
+<p>The fix waits for the reason (<code>cmd/oomreporter/e2e_test.go:155:return now.Status.Reason == "DeadlineExceeded", nil</code>), which covers the second row.
+A pod of the third row gets no later write of the kubelet's, so the test has nothing to require of it: it sets no deadline on a pod that already reads <code>Failed</code>, logs the kill as not counted and kills again, within the three kills a limit gets.
 The reporter's condition was kept through every one of these writes, so what the reporter rests on, that the kubelet keeps a condition it does not own, held.</p>
 <p><strong>This is not <a href="../Q1463/">Q1463</a>'s signature.</strong> That row is the same test reading a kernel-log reason where the counters' reason was expected, in <code>waitForCondition</code>.</p>
 

@@ -3094,10 +3094,10 @@ Prose copies of that list in <code>testing.md</code> and <code>e2e-calico.yml</c
 Grep the call sites rather than trusting any count, including this one.</p>
 <p><code>E2E_GMC_CrossTenantNetworkBlocked</code> looks like a sixth and is not: it asserts <em>ingress</em> blocking, which kindnet does enforce.</p>
 <h2 id="reproducing">Reproducing<a class="headerlink" href="#reproducing" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code>gh pr list --state merged --limit 40 --json number,createdAt,mergedAt
-gh pr view &lt;n&gt; --json statusCheckRollup
-gh api repos/{owner}/{repo}/actions/runs/&lt;id&gt;/jobs
-gh api repos/{owner}/{repo}/actions/artifacts/&lt;id&gt;/zip &gt; report.zip
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>gh pr list --state merged --limit 40 --json number,createdAt,mergedAt
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>gh pr view &lt;n&gt; --json statusCheckRollup
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>gh api repos/{owner}/{repo}/actions/runs/&lt;id&gt;/jobs
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>gh api repos/{owner}/{repo}/actions/artifacts/&lt;id&gt;/zip &gt; report.zip
 </code></pre></div>
 <p>The per-job breakdown is what distinguishes a real pole from a flat profile; the JUnit artifact gives per-spec times but see trap 3 before dividing anything by it.</p>
 

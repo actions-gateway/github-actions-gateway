@@ -1844,6 +1844,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#action-required-if-you-rename-runner-sets-or-grant-runnersetsstatus-an-old-scale-set-name-is-reserved-for-a-day" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Action required if you rename runner sets or grant runnersets/status: an old scale-set name is reserved for a day
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4699,6 +4710,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#action-required-if-you-rename-runner-sets-or-grant-runnersetsstatus-an-old-scale-set-name-is-reserved-for-a-day" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Action required if you rename runner sets or grant runnersets/status: an old scale-set name is reserved for a day
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6394,6 +6416,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels">Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels</a></li>
 <li><a href="#migration-notes">Migration Notes</a></li>
 <li><a href="#action-required-if-your-helm-release-stores-image-digests-clear-them-once">Action required if your Helm release stores image digests: clear them once</a></li>
+<li><a href="#action-required-if-you-rename-runner-sets-or-grant-runnersetsstatus-an-old-scale-set-name-is-reserved-for-a-day">Action required if you rename runner sets or grant runnersets/status: an old scale-set name is reserved for a day</a></li>
 <li><a href="#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress">Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress</a></li>
 <li><a href="#action-required-if-an-egressproxy-filters-by-hostname-azure-storage-narrows-to-githubs-own-accounts">Action required if an EgressProxy filters by hostname: Azure storage narrows to GitHub's own accounts</a></li>
 <li><a href="#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain">Non-breaking: a one-replica egress proxy no longer blocks a node drain</a></li>
@@ -6724,6 +6747,21 @@ Later upgrades pass no digest.</p>
 <a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">'.gmc, .agc, .proxy, .wrapper | .image.digest'</span>
 </code></pre></div>
 <p><strong>Rolling back</strong> with <code>helm rollback</code> brings back the old chart and the digests stored with it, so clear them again when you next upgrade.</p>
+<h3 id="action-required-if-you-rename-runner-sets-or-grant-runnersetsstatus-an-old-scale-set-name-is-reserved-for-a-day">Action required if you rename runner sets or grant runnersets/status: an old scale-set name is reserved for a day<a class="headerlink" href="#action-required-if-you-rename-runner-sets-or-grant-runnersetsstatus-an-old-scale-set-name-is-reserved-for-a-day" title="Permanent link">&para;</a></h3>
+<p><strong>What changed.</strong> From 2.3, a <code>RunnerSet</code> that changes its first <code>runnerLabel</code> keeps the old scale-set name reserved for 24 hours and 15 minutes.
+Until then, admission refuses that name to a set of any other gateway on the same GitHub org, enterprise, or repo.
+Before, it was free as soon as the edit was stored.
+The set shows it in <a href="../troubleshooting/#runnerset-reports-scalesetretiring"><code>ScaleSetRetiring</code></a>.</p>
+<p><strong>Who is affected:</strong></p>
+<ul>
+<li><strong>Anyone who moves a label between gateways by renaming one set and creating another.</strong> The second write is now refused for a day, unless you <a href="../troubleshooting/#free-a-reserved-name-early">free the name early</a>.
+  Moving it between two sets of one gateway still works at once.</li>
+<li><strong>Anyone who grants people or tools <code>runnersets/status</code>.</strong> The chart adds the <code>scaleset-record-guard</code> admission policy, which refuses most edits to <code>status.scaleSets</code> from anyone but the gateway's own AGC.
+  With <code>admissionPolicy.enabled: false</code> it is not installed, and whoever can write that status can reserve a name in another tenant's organization.</li>
+</ul>
+<p><strong>What to do.</strong> Apply the new CRDs with the upgrade.
+On the old ones the record is not stored, an old name is free at once as before, and the AGC logs <code>the scale-set record was not stored</code>.</p>
+<p><strong>Rolling back.</strong> An older AGC erases the record on its first status write, and an older GMC does not read it, so either one frees a reserved name early.</p>
 <h3 id="action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress">Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress<a class="headerlink" href="#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> operators running the GMC with <code>fqdnPolicyBackend: calico</code> on open-source Calico, with any <code>EgressProxy</code> at <code>egressPolicyMode: FQDN</code>.</p>
 <p><strong>What changed.</strong> Open-source Calico's <code>NetworkPolicy</code> has no <code>domains</code> field, and its API server dropped it from the policy the GMC wrote.

@@ -3898,11 +3898,11 @@ All three were classic-only, which the <code>v2.0.0</code> removal of classic ac
 11. <strong>Reclaim:</strong> The AGC deletes the associated job Secret immediately.
     The completed pod is retained for <code>completedPodTTL</code> (default 5m) and then deleted by the RunnerGroup reconciler's worker-pod reaper; <code>completedPodTTL: 0s</code> deletes it immediately on completion.
     Both the pod and the Secret also carry a controller <code>OwnerReference</code> to the RunnerGroup, so RunnerGroup or tenant deletion cascade-deletes anything still present.</p>
-<div class="highlight"><pre><span></span><code>On the **ScaleSet** protocol the same invariant holds — a credential-bearing per-job Secret never outlives its job — but the reclaim point differs, because the AGC does not wait on the worker there.
-The provisioner is fire-and-forget: any exit that fails *before* the worker pod exists deletes the Secret it just staged (a replay whose Secret an earlier delivery staged leaves it alone — that delivery's pod may be mounting it), and in steady state the Secret is deleted when the scale-set listener sees the job's terminal `JobCompleted` on its queue.
-Because the queue replays messages the listener has not deleted to a re-created session, an AGC that crashes between a job's completion and its Secret delete reclaims it on restart.
-That property survives the Q583 delete-ack precisely because the delete waits on the reclaim: a completion whose Secret delete failed is not treated as concluded, so its message stays in the queue and the next session retries it.
-A reclaim that fails outright is logged and falls back to the `OwnerReference` cascade-GC.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>On the **ScaleSet** protocol the same invariant holds — a credential-bearing per-job Secret never outlives its job — but the reclaim point differs, because the AGC does not wait on the worker there.
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>The provisioner is fire-and-forget: any exit that fails *before* the worker pod exists deletes the Secret it just staged (a replay whose Secret an earlier delivery staged leaves it alone — that delivery's pod may be mounting it), and in steady state the Secret is deleted when the scale-set listener sees the job's terminal `JobCompleted` on its queue.
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>Because the queue replays messages the listener has not deleted to a re-created session, an AGC that crashes between a job's completion and its Secret delete reclaims it on restart.
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>That property survives the Q583 delete-ack precisely because the delete waits on the reclaim: a completion whose Secret delete failed is not treated as concluded, so its message stays in the queue and the next session retries it.
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>A reclaim that fails outright is logged and falls back to the `OwnerReference` cascade-GC.
 </code></pre></div>
 <ol>
 <li><strong>Recycle (Q114):</strong> The acquisition in step 3 consumed the agent's single-use JIT runner record, so the session is dead.
