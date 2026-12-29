@@ -213,6 +213,7 @@ type Stub struct {
 	// condition paths.
 	failSessionRefresh bool
 	failSessionCreate  bool
+	hideJobCounts      bool
 	// failDeleteMessageStatus, when non-zero, is the status the message-DELETE ack
 	// answers instead of acting. The status matters rather than just the failure: the
 	// client reports a 404/410 as a benign ack, so 404 models a backend that does not
@@ -487,6 +488,13 @@ func (s *Stub) SetRateLimitPolls(on bool) {
 func (s *Stub) FailSessionRefresh(on bool) {
 	s.mu.Lock()
 	s.failSessionRefresh = on
+	s.mu.Unlock()
+}
+
+// HideJobCounts makes a fetch of a scale set by id leave its job counts out.
+func (s *Stub) HideJobCounts(on bool) {
+	s.mu.Lock()
+	s.hideJobCounts = on
 	s.mu.Unlock()
 }
 
@@ -1330,8 +1338,16 @@ func (s *Stub) handleGetScaleSet(w http.ResponseWriter, r *http.Request) {
 	}
 	// Labels, like the by-name route: a caller reading a set back to see which
 	// labels it carries reaches this route by id whenever it already holds one.
-	_ = json.NewEncoder(w).Encode(scaleset.RunnerScaleSet{
-		ID: ss.id, Name: ss.name, RunnerGroupID: ss.groupID, Labels: ss.labels})
+	out := struct {
+		scaleset.RunnerScaleSet
+		Statistics *scaleset.RunnerScaleSetStatistic `json:"statistics,omitempty"`
+	}{RunnerScaleSet: scaleset.RunnerScaleSet{ID: ss.id, Name: ss.name, RunnerGroupID: ss.groupID, Labels: ss.labels}}
+	if !s.hideJobCounts {
+		out.Statistics = ss.stats()
+		// github.com counts no job that is only queued (measured 2026-12-28).
+		out.Statistics.TotalAvailableJobs = 0
+	}
+	_ = json.NewEncoder(w).Encode(out)
 }
 
 func (s *Stub) handlePatchScaleSet(w http.ResponseWriter, r *http.Request) {

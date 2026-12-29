@@ -505,6 +505,9 @@ type Config struct {
 	// hard-kill half of the settle→DELETE gap. Nil disables persistence, leaving
 	// the guards process-scoped.
 	Guards GuardStore
+	// Drain makes this Listener drain and delete a scale set its owner has given up. Nil
+	// serves the scale set for as long as the Listener runs.
+	Drain *DrainConfig
 	// Metrics records job accounting. Nil is safe.
 	Metrics MetricsRecorder
 	// PollErrors counts GetMessage failures into the shared cross-tier poll-error
@@ -622,13 +625,19 @@ type Listener struct {
 	// so polling on would hide the failure until the next idle refresh.
 	sessionGone bool
 
+	// drain is the empty-queue test's progress, with the same ownership. drainGap is its
+	// configured wait.
+	drain    drainProgress
+	drainGap time.Duration
+
 	// identityWarnOnce bounds the "assignment carried no run identity" warning to one
 	// line per listener. Unlike the condition flags above it is touched from the
 	// per-job provision path, so it is a sync.Once rather than a plain bool.
 	identityWarnOnce sync.Once
 
-	mu         sync.Mutex
-	scaleSetID int
+	mu           sync.Mutex
+	scaleSetID   int
+	drainOutcome DrainOutcome
 	// registeredLabels is what the server said the scale set carries, recorded when
 	// ensureScaleSet created or found it. It is the server's answer rather than
 	// the ask, which is the whole point: a GHES appliance that dropped the extra
@@ -700,6 +709,11 @@ func New(cfg Config) (*Listener, error) {
 	if cfg.Capacity == nil {
 		return nil, errors.New("scalesetlistener: Config.Capacity is required")
 	}
+	if cfg.Drain != nil {
+		if err := cfg.Drain.validate(); err != nil {
+			return nil, err
+		}
+	}
 	l := &Listener{
 		cfg:                cfg,
 		log:                cfg.Log,
@@ -745,6 +759,11 @@ func New(cfg Config) (*Listener, error) {
 	}
 	if l.sessionInterval <= 0 {
 		l.sessionInterval = defaultSessionCheckInterval
+	}
+	if cfg.Drain != nil {
+		if l.drainGap = cfg.Drain.ReadingGap; l.drainGap <= 0 {
+			l.drainGap = defaultDrainReadingGap
+		}
 	}
 	return l, nil
 }
@@ -817,7 +836,11 @@ func (l *Listener) Start(ctx context.Context) (<-chan struct{}, error) {
 }
 
 func (l *Listener) start(ctx context.Context) (<-chan struct{}, error) {
-	ssID, err := l.ensureScaleSet(ctx)
+	find := l.ensureScaleSet
+	if l.cfg.Drain != nil {
+		find = l.checkDrainedScaleSet
+	}
+	ssID, err := find(ctx)
 	if err != nil {
 		if isUnauthorized(err) {
 			l.surfaceUnauthorized("EnsureScaleSet", err)
@@ -1091,6 +1114,15 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 			return
 		}
 		heartbeat.Stamp(ctx)
+		if l.cfg.Drain != nil {
+			switch l.advanceDrain(ctx, ssID, sess) {
+			case drainStop:
+				return
+			case drainAgain:
+				continue
+			case drainPoll:
+			}
+		}
 		// Drop what GitHub no longer holds before re-offering the rest, so a
 		// dangling assignment is never handed to the provisioner again.
 		l.reconcileDeferred(ctx, ssID, sess)
@@ -1113,6 +1145,7 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 		if capacity < 0 {
 			capacity = 0
 		}
+		capacity = l.drainCapacity(capacity)
 		l.mu.Lock()
 		cursor := l.lastMessageID
 		l.mu.Unlock()
@@ -1127,6 +1160,7 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 			continue
 		}
 		l.pollHealthy()
+		l.drainPolled(msg != nil, capacity)
 		if msg == nil { // 202 — nothing to deliver
 			// The queue is drained, so a guard no held message assigns has nothing left
 			// to answer.
@@ -1272,7 +1306,13 @@ func (l *Listener) reopenSession(ctx context.Context, ssID *int, sess *scaleset.
 	l.sessionGone = true
 	action := "CreateSession"
 	fresh, err := l.createSession(ctx, *ssID)
-	if scaleSetMayBeGone(err) {
+	if l.cfg.Drain != nil && isNotFound(err) {
+		if _, gone := l.checkDrainedScaleSet(ctx); errors.Is(gone, ErrScaleSetGone) {
+			l.endDrain(DrainGone)
+			return false
+		}
+	}
+	if l.cfg.Drain == nil && scaleSetMayBeGone(err) {
 		replaced, rerr := l.replaceScaleSet(ctx, ssID)
 		switch {
 		case rerr != nil:
@@ -1912,6 +1952,10 @@ func (l *Listener) provisionAssigned(ctx context.Context, ssID int, aj scaleset.
 		l.log.Debug("scaleset: skipping assignment for a job already completed",
 			"scaleSet", l.cfg.ScaleSetName, "jobID", aj.JobID)
 		return provisionAcked
+	}
+
+	if !l.mayStartWorker(ctx) {
+		return provisionRetry
 	}
 
 	// Capacity first, because minting the JIT config below registers a runner at GitHub:

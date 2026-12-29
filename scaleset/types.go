@@ -114,6 +114,18 @@ type RunnerScaleSetStatistic struct {
 	TotalIdleRunners       int `json:"totalIdleRunners"`
 }
 
+// JobCounts is what GitHub counts on one scale set, as Client.GetJobCounts reads it.
+type JobCounts struct {
+	// Name is the scale set's name at GitHub.
+	Name string
+	// Available is zero on github.com even while jobs are queued (measured 2026-12-28), so
+	// a zero says nothing about the queue. Only a poll that offers a slot shows a queued job.
+	Available int
+	// Assigned counts the jobs assigned and not finished.
+	Assigned int
+	Running  int
+}
+
 // MessageType is the type of a job message carried in a queue message's body.
 type MessageType string
 

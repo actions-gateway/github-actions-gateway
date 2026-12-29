@@ -1,0 +1,452 @@
+package scalesetlistener_test
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"regexp"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/actions-gateway/github-actions-gateway/agc/internal/scalesetlistener"
+	"github.com/actions-gateway/github-actions-gateway/scaleset"
+	"github.com/actions-gateway/github-actions-gateway/scaleset/scalesettest"
+)
+
+// drainRecord is the stored record and re-run ledger a draining listener reads.
+type drainRecord struct {
+	mu     sync.Mutex
+	state  scalesetlistener.DrainState
+	err    error
+	reruns bool
+	checks int
+	// after, when set, is applied once the record has been checked afterN times.
+	after  func(*drainRecord)
+	afterN int
+}
+
+func (r *drainRecord) set(f func(*drainRecord)) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	f(r)
+}
+
+func (r *drainRecord) check(context.Context) (scalesetlistener.DrainState, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.checks++
+	if r.after != nil && r.checks > r.afterN {
+		r.after(r)
+		r.after = nil
+	}
+	return r.state, r.err
+}
+
+func (r *drainRecord) checkCount() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.checks
+}
+
+func (r *drainRecord) rerunPending(context.Context) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.reruns, nil
+}
+
+func held() *drainRecord {
+	return &drainRecord{state: scalesetlistener.DrainState{Held: true}}
+}
+
+const testDrainGap = 60 * time.Millisecond
+
+// drainListener is a draining listener on a scale set named linux.
+type drainListener struct {
+	*scalesetlistener.Listener
+	done <-chan struct{}
+	stop context.CancelFunc
+}
+
+func newDrainListener(t *testing.T, srv *scalesettest.Server, id int, rec *drainRecord, opts ...func(*scalesetlistener.Config)) *scalesetlistener.Listener {
+	t.Helper()
+	cfg := scalesetlistener.Config{
+		Client: newClient(t, srv), ScaleSetName: "linux", OwnerName: "acme/linux",
+		Provision:   func(context.Context, scalesetlistener.Job) error { return nil },
+		Capacity:    fixedCapacity(1),
+		PollBackoff: 5 * time.Millisecond,
+		Drain: &scalesetlistener.DrainConfig{
+			ScaleSetID: id, Check: rec.check, RerunPending: rec.rerunPending, ReadingGap: testDrainGap,
+		},
+	}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	l, err := scalesetlistener.New(cfg)
+	require.NoError(t, err)
+	return l
+}
+
+func startDrain(t *testing.T, srv *scalesettest.Server, id int, rec *drainRecord, opts ...func(*scalesetlistener.Config)) drainListener {
+	t.Helper()
+	l := newDrainListener(t, srv, id, rec, opts...)
+	ctx, cancel := context.WithCancel(context.Background())
+	done, err := l.Start(ctx)
+	if err != nil {
+		cancel()
+		require.NoError(t, err)
+	}
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+	return drainListener{Listener: l, done: done, stop: cancel}
+}
+
+func (d drainListener) awaitOutcome(t *testing.T, want scalesetlistener.DrainOutcome) {
+	t.Helper()
+	select {
+	case <-d.done:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("the drain did not end; want %q", want)
+	}
+	require.Equal(t, want, d.DrainOutcome())
+}
+
+// staysDraining fails if the drain ends, or the scale set goes, within many reading gaps.
+func (d drainListener) staysDraining(t *testing.T, srv *scalesettest.Server, id int) {
+	t.Helper()
+	select {
+	case <-d.done:
+		t.Fatalf("the drain ended with %q", d.DrainOutcome())
+	case <-time.After(8 * testDrainGap):
+	}
+	requireRegistered(t, srv, id, true)
+}
+
+func requireRegistered(t *testing.T, srv *scalesettest.Server, id int, want bool) {
+	t.Helper()
+	_, ok := srv.ScaleSetGroupID(id)
+	require.Equal(t, want, ok, "scale set registered")
+}
+
+func TestDrain_DeletesAnEmptyScaleSetAfterTheGap(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	start := time.Now()
+	d := startDrain(t, srv, id, held())
+
+	d.awaitOutcome(t, scalesetlistener.DrainEmptied)
+	requireRegistered(t, srv, id, false)
+	assert.GreaterOrEqual(t, time.Since(start), testDrainGap)
+	assert.Zero(t, callCount(srv, "create-scaleset"))
+}
+
+func TestDrain_ServesQueuedJobsFirst(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	for range 3 {
+		srv.Enqueue(id)
+	}
+	prov := &recordingProvisioner{srv: srv, scaleSetID: id}
+	d := startDrain(t, srv, id, held(), withProvision(prov.provision))
+
+	d.awaitOutcome(t, scalesetlistener.DrainEmptied)
+	assert.Equal(t, 3, prov.count())
+}
+
+// A set with no room still finds a queued job, which no count shows.
+func TestDrain_FullOwnerStillFindsAQueuedJob(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	srv.Enqueue(id)
+	full := func(c *scalesetlistener.Config) {
+		c.Capacity = fixedCapacity(0)
+		c.CheckCapacity = func(context.Context) error { return scalesetlistener.ErrCapacityUnavailable }
+	}
+	d := startDrain(t, srv, id, held(), full)
+
+	require.Eventually(t, func() bool { return srv.AssignedJobCount(id) == 1 }, 5*time.Second, 5*time.Millisecond)
+	d.staysDraining(t, srv, id)
+}
+
+func TestDrain_WaitsForARunningJob(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	job := srv.Enqueue(id)
+	var provisioned atomic.Bool
+	d := startDrain(t, srv, id, held(), withProvision(func(context.Context, scalesetlistener.Job) error {
+		provisioned.Store(true)
+		return nil
+	}))
+	require.Eventually(t, provisioned.Load, 5*time.Second, 5*time.Millisecond)
+	d.staysDraining(t, srv, id)
+
+	srv.CompleteAssignedJob(id, job.JobID, "succeeded")
+	d.awaitOutcome(t, scalesetlistener.DrainEmptied)
+}
+
+// A job assigned to the scale set that this listener has no record of also hides the queued
+// one from a poll offering one slot.
+func TestDrain_ForgottenAssignedJobKeepsTheScaleSet(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	forgotten := srv.Enqueue(id)
+	client, ctx := newClient(t, srv), context.Background()
+	sess, err := client.CreateSession(ctx, id, "earlier")
+	require.NoError(t, err)
+	msg, err := client.GetMessage(ctx, sess, 1, 0)
+	require.NoError(t, err)
+	require.NotNil(t, msg)
+	_, err = client.DeleteMessage(ctx, sess, msg.MessageID)
+	require.NoError(t, err)
+	require.NoError(t, client.DeleteSession(ctx, id, sess.SessionID))
+	srv.Enqueue(id)
+
+	prov := &recordingProvisioner{srv: srv, scaleSetID: id}
+	d := startDrain(t, srv, id, held(), withProvision(prov.provision))
+	d.staysDraining(t, srv, id)
+	require.Zero(t, prov.count(), "the queued job must be hidden, or this test shows nothing")
+
+	srv.CompleteAssignedJob(id, forgotten.JobID, "succeeded")
+	d.awaitOutcome(t, scalesetlistener.DrainEmptied)
+	assert.Equal(t, 1, prov.count())
+}
+
+func TestDrain_MissingCountsAreNotZero(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	srv.HideJobCounts(true)
+	rec := held()
+	d := startDrain(t, srv, id, rec)
+	d.staysDraining(t, srv, id)
+
+	rec.set(func(r *drainRecord) { r.state.Due = true })
+	d.awaitOutcome(t, scalesetlistener.DrainDeadline)
+	requireRegistered(t, srv, id, false)
+}
+
+func TestDrain_AWaitingRerunKeepsTheScaleSet(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	rec := held()
+	rec.reruns = true
+	d := startDrain(t, srv, id, rec)
+	d.staysDraining(t, srv, id)
+
+	rec.set(func(r *drainRecord) { r.reruns = false })
+	d.awaitOutcome(t, scalesetlistener.DrainEmptied)
+}
+
+func TestDrain_DeadlineDeletesWithJobsLeft(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	srv.Enqueue(id)
+	rec := held()
+	rec.state.Due = true
+	var provisioned atomic.Int32
+	d := startDrain(t, srv, id, rec, withProvision(func(context.Context, scalesetlistener.Job) error {
+		provisioned.Add(1)
+		return nil
+	}))
+
+	d.awaitOutcome(t, scalesetlistener.DrainDeadline)
+	requireRegistered(t, srv, id, false)
+	assert.Zero(t, provisioned.Load())
+}
+
+func TestDrain_KeepScaleSetEndsWithoutADelete(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	rec := held()
+	rec.state.KeepScaleSet = true
+	d := startDrain(t, srv, id, rec)
+
+	d.awaitOutcome(t, scalesetlistener.DrainKept)
+	requireRegistered(t, srv, id, true)
+}
+
+func TestDrain_ErasedRecordTakesNothingAndDeletesNothing(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	srv.Enqueue(id)
+	var provisioned atomic.Int32
+	d := startDrain(t, srv, id, &drainRecord{}, withProvision(func(context.Context, scalesetlistener.Job) error {
+		provisioned.Add(1)
+		return nil
+	}))
+
+	d.awaitOutcome(t, scalesetlistener.DrainNotHeld)
+	requireRegistered(t, srv, id, true)
+	assert.Zero(t, provisioned.Load())
+	assert.Zero(t, srv.AssignedJobCount(id), "no poll may offer a slot")
+	assert.False(t, srv.HasActiveSession(id))
+}
+
+// The record is erased after the poll that delivers a job and before its worker starts.
+func TestDrain_RecordErasedDuringAPollStartsNoWorker(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	srv.Enqueue(id)
+	rec := held()
+	rec.afterN, rec.after = 1, func(r *drainRecord) { r.state.Held = false }
+	var provisioned atomic.Int32
+	d := startDrain(t, srv, id, rec, withProvision(func(context.Context, scalesetlistener.Job) error {
+		provisioned.Add(1)
+		return nil
+	}))
+
+	d.awaitOutcome(t, scalesetlistener.DrainNotHeld)
+	require.Equal(t, 1, srv.AssignedJobCount(id), "the poll must have delivered the job, or this test shows nothing")
+	assert.Zero(t, provisioned.Load())
+	requireRegistered(t, srv, id, true)
+}
+
+// The last check comes right before the delete.
+func TestDrain_RecordErasedJustBeforeTheDelete(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	rec := held()
+	rec.state.Due = true
+	rec.afterN, rec.after = 1, func(r *drainRecord) { r.state.Held = false }
+	d := startDrain(t, srv, id, rec)
+
+	d.awaitOutcome(t, scalesetlistener.DrainNotHeld)
+	requireRegistered(t, srv, id, true)
+}
+
+func TestDrain_UnreadableRecordTakesNothing(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	srv.Enqueue(id)
+	rec := held()
+	rec.err = errors.New("apiserver down")
+	d := startDrain(t, srv, id, rec)
+	require.Eventually(t, func() bool { return rec.checkCount() > 5 }, 5*time.Second, 5*time.Millisecond)
+	assert.Zero(t, srv.AssignedJobCount(id))
+	requireRegistered(t, srv, id, true)
+
+	rec.set(func(r *drainRecord) { r.err = nil })
+	require.Eventually(t, func() bool { return srv.AssignedJobCount(id) == 1 }, 5*time.Second, 5*time.Millisecond)
+	d.stop()
+}
+
+func TestDrain_StartRefusesWhatIsNotItsScaleSet(t *testing.T) {
+	srv := newQuickPollServer(t)
+	other := srv.AddScaleSet("other", 1)
+	id := srv.AddScaleSet("linux", 1)
+	_, err := newDrainListener(t, srv, other, held()).Start(context.Background())
+	require.ErrorIs(t, err, scalesetlistener.ErrScaleSetRenamed)
+	_, err = newDrainListener(t, srv, id+100, held()).Start(context.Background())
+	require.ErrorIs(t, err, scalesetlistener.ErrScaleSetGone)
+
+	client := newClient(t, srv)
+	_, err = client.CreateSession(context.Background(), id, "someone-else")
+	require.NoError(t, err)
+	rec := held()
+	rec.state.Due = true
+	_, err = newDrainListener(t, srv, id, rec).Start(context.Background())
+	var conflict *scaleset.SessionConflictError
+	require.ErrorAs(t, err, &conflict)
+	requireRegistered(t, srv, id, true)
+	assert.Zero(t, callCount(srv, "create-scaleset"))
+}
+
+// Someone else takes the session mid-drain. The deadline must not delete under them.
+func TestDrain_LostSessionNeverLeadsToADelete(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	rec := held()
+	d := startDrain(t, srv, id, rec, func(c *scalesetlistener.Config) {
+		c.Drain.ReadingGap = time.Hour
+	})
+	srv.DropSession(id)
+	client := newClient(t, srv)
+	require.Eventually(t, func() bool {
+		_, err := client.CreateSession(context.Background(), id, "someone-else")
+		if err != nil {
+			srv.DropSession(id)
+		}
+		return err == nil
+	}, 5*time.Second, time.Millisecond)
+	rec.set(func(r *drainRecord) { r.state.Due = true })
+	d.staysDraining(t, srv, id)
+}
+
+func TestDrain_ScaleSetDeletedByAnotherClient(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	d := startDrain(t, srv, id, held(), fastSessionCheck, func(c *scalesetlistener.Config) {
+		c.Drain.ReadingGap = time.Hour
+	})
+	deleteScaleSet(t, srv, id)
+
+	d.awaitOutcome(t, scalesetlistener.DrainGone)
+	assert.Zero(t, callCount(srv, "create-scaleset"), "a drain never registers a scale set again")
+}
+
+// A delete GitHub refuses is retried, and one that answers success without effect too.
+func TestDrain_RetriesADeleteThatDidNotTake(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		answer int
+	}{{"refused", http.StatusInternalServerError}, {"ignored", http.StatusNoContent}} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := newQuickPollServer(t)
+			id := srv.AddScaleSet("linux", 1)
+			block := &blockedDelete{answer: tc.answer}
+			block.left.Store(3)
+			rec := held()
+			rec.state.Due = true
+			d := startDrain(t, srv, id, rec, func(c *scalesetlistener.Config) {
+				c.Client = newClientVia(t, srv, func(next http.RoundTripper) http.RoundTripper {
+					block.next = next
+					return block
+				})
+			})
+			d.awaitOutcome(t, scalesetlistener.DrainDeadline)
+			assert.Zero(t, block.left.Load())
+			requireRegistered(t, srv, id, false)
+		})
+	}
+}
+
+var scaleSetPath = regexp.MustCompile(`/runnerscalesets/[0-9]+$`)
+
+// blockedDelete answers the first left scale-set deletes itself.
+type blockedDelete struct {
+	next   http.RoundTripper
+	answer int
+	left   atomic.Int32
+}
+
+func (b *blockedDelete) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Method == http.MethodDelete && scaleSetPath.MatchString(req.URL.Path) && b.left.Load() > 0 {
+		b.left.Add(-1)
+		return &http.Response{StatusCode: b.answer, Body: http.NoBody, Header: http.Header{}, Request: req}, nil
+	}
+	return b.next.RoundTrip(req)
+}
+
+func TestDrain_ConfigIsValidated(t *testing.T) {
+	srv := newQuickPollServer(t)
+	rec := held()
+	for name, drop := range map[string]func(*scalesetlistener.DrainConfig){
+		"id":     func(d *scalesetlistener.DrainConfig) { d.ScaleSetID = 0 },
+		"check":  func(d *scalesetlistener.DrainConfig) { d.Check = nil },
+		"reruns": func(d *scalesetlistener.DrainConfig) { d.RerunPending = nil },
+	} {
+		cfg := scalesetlistener.Config{
+			Client: newClient(t, srv), ScaleSetName: "linux", Capacity: fixedCapacity(1),
+			Provision: func(context.Context, scalesetlistener.Job) error { return nil },
+			Drain:     &scalesetlistener.DrainConfig{ScaleSetID: 1, Check: rec.check, RerunPending: rec.rerunPending},
+		}
+		drop(cfg.Drain)
+		_, err := scalesetlistener.New(cfg)
+		assert.Error(t, err, name)
+	}
+}

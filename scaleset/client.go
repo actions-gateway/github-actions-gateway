@@ -469,6 +469,32 @@ func (c *Client) GetRunnerScaleSet(ctx context.Context, id int) (*RunnerScaleSet
 	return &out, nil
 }
 
+// ErrNoJobCounts reports a scale set answered without one of its job counts, which is not
+// a count of zero.
+var ErrNoJobCounts = errors.New("scaleset: the response carries no job counts")
+
+// GetJobCounts reads the job counts of a scale set by id, without touching its session. A
+// session refresh carries none on github.com (measured 2026-12-28).
+func (c *Client) GetJobCounts(ctx context.Context, id int) (*JobCounts, error) {
+	var out struct {
+		Name       string `json:"name"`
+		Statistics struct {
+			Available *int `json:"totalAvailableJobs"`
+			Assigned  *int `json:"totalAssignedJobs"`
+			Running   *int `json:"totalRunningJobs"`
+		} `json:"statistics"`
+	}
+	if err := c.svcCall(ctx, http.MethodGet,
+		fmt.Sprintf("/_apis/runtime/runnerscalesets/%d", id), nil, &out); err != nil {
+		return nil, err
+	}
+	s := out.Statistics
+	if s.Available == nil || s.Assigned == nil || s.Running == nil {
+		return nil, ErrNoJobCounts
+	}
+	return &JobCounts{Name: out.Name, Available: *s.Available, Assigned: *s.Assigned, Running: *s.Running}, nil
+}
+
 // GetRunnerScaleSetByName looks a scale set up by name, returning (nil, nil) when
 // none matches. Used to reconcile against an already-registered scale set (and to
 // recover one leaked by an interrupted run).
