@@ -127,6 +127,9 @@ const (
 	ReasonLabelsNotRegistered      = apiconditions.ReasonLabelsNotRegistered
 	ReasonLabelsRegistered         = apiconditions.ReasonLabelsRegistered
 	ReasonNameReserved             = apiconditions.ReasonNameReserved
+	ReasonScaleSetDraining         = apiconditions.ReasonScaleSetDraining
+	ReasonScaleSetSessionHeld      = apiconditions.ReasonScaleSetSessionHeld
+	ReasonScaleSetDrainFailing     = apiconditions.ReasonScaleSetDrainFailing
 	ReasonNoNameRetiring           = apiconditions.ReasonNoNameRetiring
 	ReasonApplianceRangesRequired  = apiconditions.ReasonApplianceRangesRequired
 	ReasonGitHubHostNotAllowlisted = apiconditions.ReasonGitHubHostNotAllowlisted

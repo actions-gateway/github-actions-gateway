@@ -65,6 +65,7 @@ func (r *RunnerSetReconciler) reconcileGatewayTerminating(ctx context.Context, l
 	// client belongs to the listener handle, and stopScaleSetListener drops it.
 	deregister := r.deregisterScaleSetRunner(rs, log)
 	r.stopScaleSetListener(key)
+	r.stopDrains(func(id drainKey, _ *scaleSetDrain) bool { return id.set == key })
 
 	reaped, err := reapAllWorkerPodsByLabel(ctx, r.Client, rs.Namespace, rs.Name,
 		provisioner.LabelRunnerSet, reapReasonGatewayDeleted, log, r.Metrics,
@@ -84,6 +85,12 @@ func (r *RunnerSetReconciler) reconcileGatewayTerminating(ctx context.Context, l
 	// A retirement whose clock has started outlives the gateway, and one still waiting
 	// for its clock would end with it.
 	recordErr := r.recordUnservedScaleSets(ctx, log, rs)
+	if recordErr == nil && !rs.DeletionTimestamp.IsZero() && len(rs.Status.ScaleSets) > 0 {
+		var gw v2.ActionsGateway
+		if err := r.Get(ctx, types.NamespacedName{Namespace: rs.Namespace, Name: rs.Spec.GatewayRef.Name}, &gw); err == nil {
+			r.deleteScaleSetsAtTeardown(ctx, log, rs, &gw)
+		}
+	}
 	r.applyScaleSetRetiringCondition(rs)
 
 	r.setReadyCondition(rs, false, v2.ReasonGatewayTerminating,

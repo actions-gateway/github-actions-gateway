@@ -504,7 +504,7 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 	}
 	if !siblings {
 		w := workers[0]
-		d = rerunDisruption{key: w.Disruption, job: w.Job, runner: w.Runner, failedAttempt: e.FailedAttempt, with: workers[1:]}
+		d = rerunDisruption{key: w.Disruption, job: w.Job, runner: w.Runner, workerRunner: w.Runner, failedAttempt: e.FailedAttempt, with: workers[1:]}
 	}
 	log.Info("the run concluded; releasing its parked re-run", "runID", e.RunID, "job", d.job, "runner", d.runner,
 		"cause", e.Cause, "scope", scope, "siblings", siblings, "waited", age.Round(time.Second))

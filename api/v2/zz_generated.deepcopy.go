@@ -877,6 +877,11 @@ func (in *RunnerSetSpec) DeepCopyInto(out *RunnerSetSpec) {
 		*out = new(metav1.Duration)
 		**out = **in
 	}
+	if in.ScaleSetDrainTimeout != nil {
+		in, out := &in.ScaleSetDrainTimeout, &out.ScaleSetDrainTimeout
+		*out = new(metav1.Duration)
+		**out = **in
+	}
 	if in.ScaleUp != nil {
 		in, out := &in.ScaleUp, &out.ScaleUp
 		*out = new(ScaleUpRateLimit)

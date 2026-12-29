@@ -119,7 +119,7 @@ func (p *Provisioner) recoverAbandoned(ctx context.Context, target Target, pod *
 		p.reportUnplacedRaise(ctx, target, pod, runID, job, log)
 	}
 	return p.forceCancelInBackground(ctx, target, owner, repo, runID, log, rerunDisruption{key: pod.Name, job: job, needs: needs,
-		assignedAt: pod.CreationTimestamp.Time, placed: placedBeforeLoss(detection)})
+		assignedAt: pod.CreationTimestamp.Time, placed: placedBeforeLoss(detection), workerRunner: pod.Annotations[AnnotationRunnerName]})
 }
 
 // reportUnplacedRaise events a worker removed unschedulable while it requested the

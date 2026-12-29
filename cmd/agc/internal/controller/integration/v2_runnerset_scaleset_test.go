@@ -148,6 +148,8 @@ func startRunnerSetReconcilerWithScaleSetClients(t *testing.T, clients scaleSetC
 		// so tests may seed it while the manager runs.
 		Sizing:                &sizingStub{},
 		ScaleSetClientFactory: clients,
+		// A minute in production, for an assignment GitHub makes late.
+		ScaleSetDrainReadingGap: 50 * time.Millisecond,
 	}
 	for _, tweak := range tweaks {
 		tweak(r)

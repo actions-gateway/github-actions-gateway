@@ -61,7 +61,7 @@ func (s *listenerShutdown) NeedLeaderElection() bool { return false }
 // channel closes once the provisioner has flushed them.
 func (r *RunnerSetReconciler) stopListeners() <-chan struct{} {
 	r.stopped.Store(true)
-	drained := stopScaleSetHandles(snapshotScaleSetListeners(&r.scaleSetListenersMu, r.scaleSetListeners))
+	drained := stopScaleSetHandles(append(snapshotScaleSetListeners(&r.scaleSetListenersMu, r.scaleSetListeners), r.snapshotDrains()...))
 	if r.Provisioner == nil {
 		return drained
 	}

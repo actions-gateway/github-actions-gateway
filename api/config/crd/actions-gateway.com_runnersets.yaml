@@ -381,6 +381,23 @@ spec:
                   type: string
                 minItems: 1
                 type: array
+              scaleSetDrainTimeout:
+                description: |-
+                  ScaleSetDrainTimeout is how long the controller keeps running the jobs left on a
+                  scale set this runner set gives up, before it deletes that scale set at GitHub. A
+                  runner set gives its scale set up when its first runnerLabel changes and when the
+                  RunnerSet is deleted. The scale set is deleted as soon as no job is left, which
+                  takes at least a minute to establish.
+
+                  Until then the old name stays reserved: another gateway cannot take it, and a
+                  deleted RunnerSet stays Terminating. At the timeout the scale set is deleted
+                  anyway. A job still queued on it then goes to whichever runner set next takes the
+                  name, which may be another tenant's.
+
+                  It can be changed while a scale set is draining, on a Terminating RunnerSet too.
+                  Set to "0s" to delete without waiting. Must not be negative. Defaults to "24h"
+                  when omitted.
+                type: string
               scaleUp:
                 description: |-
                   ScaleUp optionally caps the RATE at which the AGC creates new worker pods for
@@ -575,6 +592,9 @@ spec:
                 >= duration(''1s'')'
             - message: maxWorkerLifetime must not be negative
               rule: '!has(self.maxWorkerLifetime) || duration(self.maxWorkerLifetime)
+                >= duration(''0s'')'
+            - message: scaleSetDrainTimeout must not be negative
+              rule: '!has(self.scaleSetDrainTimeout) || duration(self.scaleSetDrainTimeout)
                 >= duration(''0s'')'
           status:
             description: |-

@@ -161,7 +161,9 @@ func (l *Listener) advanceDrain(ctx context.Context, ssID int, sess *scaleset.Ru
 		return l.deleteDrained(ctx, ssID, sess, DrainDeadline)
 	}
 	if l.drain.zeroAt.IsZero() {
-		if l.nothingAssigned(ctx, ssID) {
+		// A re-run made just before this reading is a queued job the next poll finds, so none
+		// may be waiting when it is taken.
+		if l.holdsNothing(ctx) && l.nothingAssigned(ctx, ssID) {
 			l.drain.zeroAt = time.Now()
 		}
 		return drainPoll

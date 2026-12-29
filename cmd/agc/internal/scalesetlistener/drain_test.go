@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -361,20 +362,35 @@ func TestDrain_LostSessionNeverLeadsToADelete(t *testing.T) {
 	srv := newQuickPollServer(t)
 	id := srv.AddScaleSet("linux", 1)
 	rec := held()
+	taken := &takenSession{}
 	d := startDrain(t, srv, id, rec, func(c *scalesetlistener.Config) {
 		c.Drain.ReadingGap = time.Hour
+		c.Client = newClientVia(t, srv, func(next http.RoundTripper) http.RoundTripper {
+			taken.next = next
+			return taken
+		})
 	})
+	taken.on.Store(true)
 	srv.DropSession(id)
-	client := newClient(t, srv)
-	require.Eventually(t, func() bool {
-		_, err := client.CreateSession(context.Background(), id, "someone-else")
-		if err != nil {
-			srv.DropSession(id)
-		}
-		return err == nil
-	}, 5*time.Second, time.Millisecond)
+	require.Eventually(t, func() bool { return taken.refused.Load() > 1 }, 5*time.Second, time.Millisecond)
 	rec.set(func(r *drainRecord) { r.state.Due = true })
 	d.staysDraining(t, srv, id)
+}
+
+// takenSession refuses every session create while on, as GitHub does when another client
+// holds the scale set's session.
+type takenSession struct {
+	next    http.RoundTripper
+	on      atomic.Bool
+	refused atomic.Int32
+}
+
+func (s *takenSession) RoundTrip(req *http.Request) (*http.Response, error) {
+	if s.on.Load() && req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, "/sessions") {
+		s.refused.Add(1)
+		return &http.Response{StatusCode: http.StatusConflict, Body: http.NoBody, Header: http.Header{}, Request: req}, nil
+	}
+	return s.next.RoundTrip(req)
 }
 
 func TestDrain_ScaleSetDeletedByAnotherClient(t *testing.T) {

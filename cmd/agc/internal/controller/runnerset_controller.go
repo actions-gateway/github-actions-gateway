@@ -117,6 +117,17 @@ type RunnerSetReconciler struct {
 	scaleSetListenersMu sync.Mutex
 	scaleSetListeners   map[types.NamespacedName]*scaleSetListenerHandle
 
+	// drains holds the listener of each scale set a RunnerSet has given up and not
+	// released yet.
+	drainsMu sync.Mutex
+	drains   map[drainKey]*scaleSetDrain
+	// ScaleSetDrainReadingGap is the wait between the two readings that show a given-up
+	// scale set empty. Zero selects the listener's default.
+	ScaleSetDrainReadingGap time.Duration
+	// teardownDeleteFailed is set once a scale-set delete has failed under a gateway that is
+	// being deleted.
+	teardownDeleteFailed atomic.Bool
+
 	// ScaleSetClientFactory builds the scale-set protocol client for a RunnerSet. Nil selects the production factory (buildScaleSetClient), which derives
 	// the config URL/API base from the resolved gateway's githubURL and routes through
 	// the per-tenant egress proxy. Tests inject a factory pointing at the scalesettest
@@ -305,10 +316,6 @@ func (r *RunnerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 	// terminating.
 	r.restampConfigMapOwners(ctx, log, &rs)
 
-	if !rs.DeletionTimestamp.IsZero() {
-		return r.reconcileDelete(ctx, &rs)
-	}
-
 	// The gateway going away takes this AGC with it, and it is the only reaper the
 	// set's worker pods have. Checked before reference resolution so a set whose
 	// template or proxy is also missing still reaps.
@@ -318,6 +325,12 @@ func (r *RunnerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 	}
 	if gateway == gatewayTerminating {
 		return r.reconcileGatewayTerminating(ctx, log, &rs)
+	}
+	if !rs.DeletionTimestamp.IsZero() {
+		if gateway == gatewayLive && controllerutil.ContainsFinalizer(&rs, runnerSetFinalizer) {
+			return r.reconcileRetiringDelete(ctx, log, &rs)
+		}
+		return r.reconcileDelete(ctx, &rs)
 	}
 
 	// Only under a live gateway: one added after this AGC is gone has nothing to remove it.
@@ -377,7 +390,10 @@ func (r *RunnerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 		// The label or gateway can change while a template is missing, and the name given
 		// up is reserved from then on.
 		recordErr := r.recordUnservedScaleSets(ctx, log, &rs)
-		lapse := r.applyScaleSetRetiringCondition(&rs)
+		// A name already given up drains on: an empty queue needs no template.
+		drainNext, drainErr := r.reconcileUnservedDrains(ctx, log, &rs)
+		recordErr = errors.Join(recordErr, drainErr)
+		lapse := soonest(r.applyScaleSetRetiringCondition(&rs), drainNext)
 		if err := r.Status().Update(ctx, &rs); err != nil && !apierrors.IsConflict(err) {
 			return ctrl.Result{}, err
 		}
@@ -508,7 +524,69 @@ func (r *RunnerSetReconciler) withProxyShareRecheck(res ctrl.Result, refs *resol
 	return res
 }
 
-// reconcileDelete stops the set's listener and removes the finalizer.
+// reconcileUnservedDrains is reconcileDrains for a set with no live listener, whose
+// gateway has not been read. One that is missing drains nothing.
+func (r *RunnerSetReconciler) reconcileUnservedDrains(ctx context.Context, log *slog.Logger, rs *v2.RunnerSet) (time.Duration, error) {
+	if len(rs.Status.ScaleSets) == 0 {
+		return 0, nil
+	}
+	var gw v2.ActionsGateway
+	if err := r.Get(ctx, types.NamespacedName{Namespace: rs.Namespace, Name: rs.Spec.GatewayRef.Name}, &gw); err != nil {
+		return 0, client.IgnoreNotFound(err)
+	}
+	return r.reconcileDrains(ctx, log, rs, &gw)
+}
+
+// reconcileRetiringDelete drains and deletes the scale sets of a RunnerSet that is being
+// deleted, and removes its finalizer once it holds none. Until then its worker pods are
+// reaped and its lost jobs recovered as for any other set. It takes no new scale set.
+func (r *RunnerSetReconciler) reconcileRetiringDelete(ctx context.Context, log *slog.Logger, rs *v2.RunnerSet) (ctrl.Result, error) {
+	key := client.ObjectKeyFromObject(rs)
+	// Its saved state moves to the draining listener that replaces it.
+	r.stopScaleSetListener(key)
+	if err := r.recordUnservedScaleSets(ctx, log, rs); err != nil {
+		return ctrl.Result{}, err
+	}
+	if len(rs.Status.ScaleSets) == 0 {
+		return r.reconcileDelete(ctx, rs)
+	}
+
+	target := r.provisionerTarget(rs)
+	if err := r.Provisioner.AdoptPendingReruns(ctx, target); err != nil {
+		log.Warn("could not read the failure ledger for parked re-runs", "error", err)
+	}
+	if _, err := r.Provisioner.RecoverEvictedScaleSetWorkers(ctx, target); err != nil {
+		log.Warn("scale-set eviction recovery scan failed", "error", err)
+	}
+	_ = r.recoverOrphanedScaleSetWorkers(ctx, log, rs)
+	var observed observedRunner
+	reapAfter, podCounts, err := r.reapWorkerPods(ctx, log, rs, &observed)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+
+	next, err := r.reconcileUnservedDrains(ctx, log, rs)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	if len(rs.Status.ScaleSets) == 0 {
+		return r.reconcileDelete(ctx, rs)
+	}
+	lapse := r.applyScaleSetRetiringCondition(rs)
+	r.setReadyCondition(rs, false, v2.ReasonScaleSetDraining,
+		"the RunnerSet is being deleted and is waiting for the jobs left on its scale set; see the ScaleSetRetiring condition")
+	rs.Status.ActiveSessions = 0
+	rs.Status.ActiveJobs = podCounts.active
+	rs.Status.PendingJobs = podCounts.pending
+	clearAdvertisedCapacity(rs)
+	rs.Status.ObservedGeneration = rs.Generation
+	if err := r.Status().Update(ctx, rs); err != nil && !apierrors.IsConflict(err) {
+		return ctrl.Result{}, client.IgnoreNotFound(err)
+	}
+	return ctrl.Result{RequeueAfter: soonest(soonest(max(reapAfter, 0), next), lapse)}, nil
+}
+
+// reconcileDelete stops the set's listeners and removes the finalizer.
 func (r *RunnerSetReconciler) reconcileDelete(ctx context.Context, rs *v2.RunnerSet) (ctrl.Result, error) {
 	key := types.NamespacedName{Namespace: rs.Namespace, Name: rs.Name}
 
@@ -525,6 +603,7 @@ func (r *RunnerSetReconciler) reconcileDelete(ctx context.Context, rs *v2.Runner
 // touches the API server, so it is safe on both the deletion and NotFound paths.
 func (r *RunnerSetReconciler) cleanupLocalState(key types.NamespacedName) {
 	r.stopScaleSetListener(key)
+	r.stopDrains(func(id drainKey, _ *scaleSetDrain) bool { return id.set == key })
 	r.pendingConds.forget(key)
 	r.ownerRefsRestamped.Delete(key)
 	// Drop the reap-blocking-sidecar gauge series so a deleted (or foreign-gateway)
@@ -901,17 +980,17 @@ func (r *RunnerSetReconciler) reapWorkerPods(ctx context.Context, log *slog.Logg
 // failure is logged and left to the start-up sweep. None of them may stop the reap —
 // the pod is condemned either way, and a retained pod would hold its concurrency slot.
 func (r *RunnerSetReconciler) deregisterScaleSetRunner(rs *v2.RunnerSet, log *slog.Logger) func(context.Context, string) {
-	ssClient, scaleSetName := r.scaleSetClientFor(types.NamespacedName{Namespace: rs.Namespace, Name: rs.Name})
-	if ssClient == nil {
+	clients := r.scaleSetClientsFor(types.NamespacedName{Namespace: rs.Namespace, Name: rs.Name})
+	if len(clients) == 0 {
 		return nil
 	}
 	return func(ctx context.Context, runnerName string) {
 		// The annotation is a pod field, writable by anyone who can patch the pod, and
 		// the name resolves across the whole org or repo listing, so only a name this
 		// set's listener minted is deregistered — the sweep's ownership test.
-		if !scalesetlistener.MintedBy(scaleSetName, runnerName) {
-			log.Info("reaper: not deregistering a runner name this scale set did not mint",
-				"runner", runnerName, "scaleSet", scaleSetName)
+		ssClient := mintingClientFor(clients, runnerName)
+		if ssClient == nil {
+			log.Info("reaper: not deregistering a runner name this RunnerSet's scale sets did not mint", "runner", runnerName)
 			return
 		}
 		deleted, err := ssClient.DeregisterRunnerByName(ctx, runnerName)
@@ -933,14 +1012,14 @@ func (r *RunnerSetReconciler) deregisterScaleSetRunner(rs *v2.RunnerSet, log *sl
 // missed busy record read as gone would reap a live job. Any error, and a name this
 // set's listener did not mint, leaves the pod for a later pass.
 func (r *RunnerSetReconciler) releaseIdleScaleSetRunner(rs *v2.RunnerSet, log *slog.Logger) func(context.Context, string) idleRunnerVerdict {
-	ssClient, scaleSetName := r.scaleSetClientFor(types.NamespacedName{Namespace: rs.Namespace, Name: rs.Name})
-	if ssClient == nil {
+	clients := r.scaleSetClientsFor(types.NamespacedName{Namespace: rs.Namespace, Name: rs.Name})
+	if len(clients) == 0 {
 		return nil
 	}
 	return func(ctx context.Context, runnerName string) idleRunnerVerdict {
-		if !scalesetlistener.MintedBy(scaleSetName, runnerName) {
-			log.Debug("reaper: not checking a runner name this scale set did not mint",
-				"runner", runnerName, "scaleSet", scaleSetName)
+		ssClient := mintingClientFor(clients, runnerName)
+		if ssClient == nil {
+			log.Debug("reaper: not checking a runner name this RunnerSet's scale sets did not mint", "runner", runnerName)
 			return idleRunnerUnknown
 		}
 		deleted, err := ssClient.DeregisterRunnerByName(ctx, runnerName)

@@ -2657,6 +2657,17 @@ func (l *Listener) deleteSession(ssID int, sess *scaleset.RunnerScaleSetSession)
 // a UUID too (05-security.md).
 var mintedRunnerSuffix = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(-[0-9]+)?$`)
 
+// ScaleSetOf returns the scale set whose listener minted runnerName, and false for a name
+// no listener mints, which says nothing about where its job ran.
+func ScaleSetOf(runnerName string) (string, bool) {
+	for i, c := range runnerName {
+		if c == '-' && i > 0 && mintedRunnerSuffix.MatchString(runnerName[i+1:]) {
+			return runnerName[:i], true
+		}
+	}
+	return "", false
+}
+
 // MintedBy reports whether runnerName is one a listener on scaleSetName mints:
 // "<scale set>-<job UUID>[-attempt]". It is the ownership test for any delete of a
 // runner record by name, since the REST name lookup spans every runner in the org or

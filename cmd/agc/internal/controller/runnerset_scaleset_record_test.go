@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/actions-gateway/github-actions-gateway/agc/internal/provisioner"
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
 	"github.com/actions-gateway/github-actions-gateway/scaleset"
 	"github.com/stretchr/testify/assert"
@@ -159,9 +160,10 @@ func TestScaleSetRecords(t *testing.T) {
 					}
 					return false
 				},
-				serve:  !tc.unserved,
-				liveID: tc.liveID,
-				now:    recordNow,
+				timeout: scaleSetDrainTimeout(tc.rs),
+				serve:   !tc.unserved,
+				liveID:  tc.liveID,
+				now:     recordNow,
 			})
 			require.Len(t, got, len(tc.want))
 			for i := range tc.want {
@@ -351,6 +353,10 @@ func TestRunnerSetReconcile_UnresolvedSetStartsTheRetirement(t *testing.T) {
 	rs.Finalizers = []string{runnerSetFinalizer}
 	c := recordClient(t, interceptor.Funcs{}, recordGateway(), rs)
 	r := recordReconciler(c)
+	r.Provisioner = provisioner.NewProvisioner(c, nil, slog.Default())
+	r.ScaleSetClientFactory = func(*v2.RunnerSet, *v2.ActionsGateway) (*scaleset.Client, error) {
+		return nil, errors.New("no credentials")
+	}
 	res, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(rs)})
 	require.NoError(t, err)
 
@@ -358,6 +364,9 @@ func TestRunnerSetReconcile_UnresolvedSetStartsTheRetirement(t *testing.T) {
 	require.Len(t, got.Status.ScaleSets, 1, "the new name is not registered, so it is not recorded")
 	require.NotNil(t, got.Status.ScaleSets[0].Deadline)
 	assert.True(t, got.Status.ScaleSets[0].Deadline.Time.Equal(recordNow.Add(defaultScaleSetDrainTimeout)))
-	assert.True(t, meta.IsStatusConditionTrue(got.Status.Conditions, v2.ConditionScaleSetRetiring))
-	assert.Equal(t, defaultScaleSetDrainTimeout+15*time.Minute, res.RequeueAfter, "the set must wake when the entry lapses")
+	cond := meta.FindStatusCondition(got.Status.Conditions, v2.ConditionScaleSetRetiring)
+	require.NotNil(t, cond)
+	assert.Equal(t, v2.ReasonScaleSetDrainFailing, cond.Reason)
+	assert.Contains(t, cond.Message, "no credentials")
+	assert.Equal(t, scaleSetDrainRetry, res.RequeueAfter, "a drain that could not start is tried again")
 }
