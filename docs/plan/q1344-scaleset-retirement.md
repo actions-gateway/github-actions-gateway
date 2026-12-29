@@ -552,7 +552,7 @@ Each result is a `READING <n>` log line, with every call's HTTP status in the `w
 
 Reading 1 left the empty-queue signal without a source for its counts, and reading 5 covered a running job only.
 Two more arms take what is missing ([`ssdelete_counts.go`](../../cmd/probe/ssdelete_counts.go)).
-**Neither has run against github.com yet.**
+**Both ran on 2026-12-28.** [The counts arm](#what-the-counts-arm-found) settles where the counts come from, and [the unstarted arm](#what-the-unstarted-arm-found) that an assigned job goes back to the queue.
 
 - **`PROBE_SSDELETE_ARM=counts`** reads the counts from four calls: a session create, a session refresh, and a fetch of the scale set by `id` and by name.
   It does so with no job queued (reading 7), one queued (8), one assigned and not started (9), and once that job is cancelled (10).
@@ -566,6 +566,108 @@ Each counts reading names its source.
 `COUNTS-RIGHT` means the last answer matched the state, `COUNTS-WRONG` that it did not, and `COUNTS-MISSING` that no answer carried counts.
 A single absent field shows as `missing` and never counts as a zero.
 `firstRight` and `lastWrong` say how long the count took to follow the job, to the nearest `PROBE_SSDELETE_INTERVAL`.
+
+### What the counts arm found
+
+A session create, a fetch by `id` and a lookup by name gave the same counts in every sample that was answered:
+
+| # | State of the job | `totalAvailableJobs` | `totalAssignedJobs` |
+|---|---|---|---|
+| 7 | None queued | 0 | 0 |
+| 8 | One queued for two minutes, assigned to nobody | **0**, 22 samples of 22 | 0 |
+| 9 | Assigned, not started | 0 | 1, from the first sample, under half a second after the assignment |
+| 10 | Finished by a cancel | 0 | 0, from the first sample, under half a second after the cancel |
+
+- **A fetch by `id` carries the counts**, on one call and with no change to the session.
+- **`totalAvailableJobs` does not count a job that is only queued.** A zero there says nothing about the queue.
+  Only a poll that offers a free slot shows such a job.
+- **`totalAssignedJobs` follows an assigned job at once**, and an idle scale set answers an explicit zero, not a missing field.
+- **A session refresh carried no counts** in any state, 74 samples of 74.
+
+Not covered: a running job.
+[Investigation E2](archive/q264-scale-set-protocol-phases.md) saw one counted as assigned in the statistics on a queue message, which these calls may or may not match.
+
+The run is [workflow run 52416288897](https://github.com/actions-gateway/github-actions-gateway/actions/runs/52416288897) on scale set 40, from `edc535acc`.
+In reading 10, three of the eleven rounds lost some or all of their calls when the network connection of the machine running the probe dropped for about 75 seconds; the samples on either side agree.
+It left nothing registered.
+
+<details>
+<summary>The readings as logged (times are UTC-8)</summary>
+
+```text
+16:20:28 "counts" reading=7 source=create-session after=163ms counts="available=0 assigned=0 running=0"
+16:20:28 "counts" reading=7 source=get-by-id after=294ms counts="available=0 assigned=0 running=0"
+16:20:29 "counts" reading=7 source=get-by-name after=435ms counts="available=0 assigned=0 running=0"
+16:20:29 "counts" reading=7 source=refresh-session after=544ms counts=none
+16:22:28 "READING 7 COUNTS-RIGHT" state="no job queued yet" source=create-session last="available=0 assigned=0 running=0" samples=22 right=22 missing=0 failed=0 firstRight=163ms lastWrong=0s
+16:22:28 "READING 7 COUNTS-RIGHT" state="no job queued yet" source=get-by-id last="available=0 assigned=0 running=0" samples=22 right=22 missing=0 failed=0 firstRight=294ms lastWrong=0s
+16:22:28 "READING 7 COUNTS-RIGHT" state="no job queued yet" source=get-by-name last="available=0 assigned=0 running=0" samples=22 right=22 missing=0 failed=0 firstRight=435ms lastWrong=0s
+16:22:28 "READING 7 COUNTS-MISSING" state="no job queued yet" source=refresh-session last=none samples=22 right=0 missing=22 failed=0 firstRight=0s lastWrong=1m59.237s
+16:22:36 "counts" reading=8 source=create-session after=156ms counts="available=0 assigned=0 running=0"
+16:22:37 "counts" reading=8 source=get-by-id after=631ms counts="available=0 assigned=0 running=0"
+16:22:37 "counts" reading=8 source=get-by-name after=737ms counts="available=0 assigned=0 running=0"
+16:22:37 "counts" reading=8 source=refresh-session after=850ms counts=none
+16:24:36 "READING 8 COUNTS-WRONG" state="one job queued" source=create-session last="available=0 assigned=0 running=0" samples=22 right=0 missing=0 failed=0 firstRight=0s lastWrong=1m58.425s
+16:24:36 "READING 8 COUNTS-WRONG" state="one job queued" source=get-by-id last="available=0 assigned=0 running=0" samples=22 right=0 missing=0 failed=0 firstRight=0s lastWrong=1m58.561s
+16:24:36 "READING 8 COUNTS-WRONG" state="one job queued" source=get-by-name last="available=0 assigned=0 running=0" samples=22 right=0 missing=0 failed=0 firstRight=0s lastWrong=1m58.662s
+16:24:36 "READING 8 COUNTS-MISSING" state="one job queued" source=refresh-session last=none samples=22 right=0 missing=22 failed=0 firstRight=0s lastWrong=1m58.774s
+16:24:38 "counts" reading=9 source=create-session after=151ms counts="available=0 assigned=1 running=0"
+16:24:38 "counts" reading=9 source=get-by-id after=265ms counts="available=0 assigned=1 running=0"
+16:24:38 "counts" reading=9 source=get-by-name after=383ms counts="available=0 assigned=1 running=0"
+16:24:38 "counts" reading=9 source=refresh-session after=511ms counts=none
+16:26:37 "READING 9 COUNTS-RIGHT" state="the job assigned, not started" source=create-session last="available=0 assigned=1 running=0" samples=22 right=22 missing=0 failed=0 firstRight=151ms lastWrong=0s
+16:26:37 "READING 9 COUNTS-RIGHT" state="the job assigned, not started" source=get-by-id last="available=0 assigned=1 running=0" samples=22 right=22 missing=0 failed=0 firstRight=265ms lastWrong=0s
+16:26:37 "READING 9 COUNTS-RIGHT" state="the job assigned, not started" source=get-by-name last="available=0 assigned=1 running=0" samples=22 right=22 missing=0 failed=0 firstRight=383ms lastWrong=0s
+16:26:37 "READING 9 COUNTS-MISSING" state="the job assigned, not started" source=refresh-session last=none samples=22 right=0 missing=22 failed=0 firstRight=0s lastWrong=1m58.717s
+16:26:39 "counts" reading=10 source=create-session after=141ms counts="available=0 assigned=0 running=0"
+16:26:39 "counts" reading=10 source=get-by-id after=268ms counts="available=0 assigned=0 running=0"
+16:26:39 "counts" reading=10 source=get-by-name after=432ms counts="available=0 assigned=0 running=0"
+16:26:39 "counts" reading=10 source=refresh-session after=539ms counts=none
+16:28:38 "READING 10 COUNTS-RIGHT" state="the job finished" source=create-session last="available=0 assigned=0 running=0" samples=8 right=8 missing=0 failed=3 firstRight=141ms lastWrong=0s
+16:28:38 "READING 10 COUNTS-RIGHT" state="the job finished" source=get-by-id last="available=0 assigned=0 running=0" samples=9 right=9 missing=0 failed=2 firstRight=268ms lastWrong=0s
+16:28:38 "READING 10 COUNTS-RIGHT" state="the job finished" source=get-by-name last="available=0 assigned=0 running=0" samples=9 right=9 missing=0 failed=2 firstRight=432ms lastWrong=0s
+16:28:38 "READING 10 COUNTS-MISSING" state="the job finished" source=refresh-session last=none samples=8 right=0 missing=8 failed=3 firstRight=0s lastWrong=1m57.063s
+```
+
+</details>
+
+### What the unstarted arm found
+
+**The job goes back to the queue, five minutes after it was assigned, and the next scale set of that name receives it.** One job, measured once.
+
+- GitHub accepted the delete with the session open and the job assigned, and the job still read `queued`.
+- A scale set of the same name was created one second later.
+  Five polls of it in a row, each offering a slot, came back empty over four minutes.
+- The sixth delivered the job, 300 seconds after its first assignment, with a new `jobId`.
+
+So a delete under an assigned job does not lose the job, and it hides it: **for five minutes the name looks empty to a poll, and then the job arrives.** The drain has to see nothing assigned before it deletes, and unanswered polls alone would have been wrong here.
+
+The run is [workflow run 52417198830](https://github.com/actions-gateway/github-actions-gateway/actions/runs/52417198830) on scale sets 41 and 42, from `edc535acc`.
+It left nothing registered.
+
+<details>
+<summary>The log lines, shortened (times are UTC-8)</summary>
+
+```text
+16:29:09 "scale set created" id=41 name=gag-q1344-ssdelete runnerGroupId=1
+16:29:12 "wire" op=GetMessage method=GET path=/scalesets/message status=200 elapsed=688ms bodyLen=905
+16:29:12 "observed message" messageId=100000001 scaleSetAssignTime=2026-12-29T00:29:12.911893412Z jobId=59325254-0588-5bbf-a74a-56f88abba634
+16:29:12 "fixture job assigned" runId=52417198830 jobId=162143734509
+16:29:13 "READING 3 DELETE-ACCEPTED" scaleSetId=41 answer=accepted
+16:29:13 "the job after the delete" jobId=162143734509 status=queued conclusion=""
+16:29:14 "scale set created" id=42 name=gag-q1344-ssdelete runnerGroupId=1
+16:30:04 "wire" op=GetMessage method=GET path=/scalesets/message status=202 elapsed=50.218s bodyLen=0
+16:30:54 "wire" op=GetMessage method=GET path=/scalesets/message status=202 elapsed=50.221s bodyLen=0
+16:31:45 "wire" op=GetMessage method=GET path=/scalesets/message status=202 elapsed=50.236s bodyLen=0
+16:32:35 "wire" op=GetMessage method=GET path=/scalesets/message status=202 elapsed=50.329s bodyLen=0
+16:33:25 "wire" op=GetMessage method=GET path=/scalesets/message status=202 elapsed=50.203s bodyLen=0
+16:34:13 "wire" op=GetMessage method=GET path=/scalesets/message status=200 elapsed=47.529s bodyLen=905
+16:34:13 "observed message" messageId=100000001 scaleSetAssignTime=2026-12-29T00:34:13.181810659Z jobId=01cb5ec8-d1c4-5b0a-8a38-d1ae61ba9555
+16:34:13 "VERDICT 4 JOB-INHERITED" scaleSetId=42 runId=52417198830 jobId=01cb5ec8-d1c4-5b0a-8a38-d1ae61ba9555
+16:34:15 "scale set deleted" scaleSetId=42
+```
+
+</details>
 
 ### What makes a reading invalid
 
