@@ -452,7 +452,7 @@ Whether the poll is refused once the queue token expires is still unmeasured.
 - **The listener has to look for a missing scale set.** The poll never says so, so it refreshes an idle session on a timer and reads the 400 as a session that is gone ([#2745](https://github.com/actions-gateway/github-actions-gateway/pull/2745)).
 - **A repeated delete says nothing about whether the scale set was there.** The lookup by name stays the test.
 
-Run 1 is [workflow run 52239592517](https://github.com/actions-gateway/github-actions-gateway/actions/runs/52239592517) on scale set 38, and run 2 is [52241082637](https://github.com/actions-gateway/github-actions-gateway/actions/runs/52241082637) on scale set 39, both from `345a8a1f1`.
+Run 1 is [workflow run 52239592517](https://github.com/actions-gateway/github-actions-gateway/actions/runs/52239592517) on scale set 38, and run 2 is [52241082637](https://github.com/actions-gateway/github-actions-gateway/actions/runs/52241082637) on scale set 39, both from the branch of [#2746](https://github.com/actions-gateway/github-actions-gateway/pull/2746).
 Run 1 stopped before its delete: its wait for an empty queue reads the refresh's counts, so it timed out.
 Run 2's runner was the `ghcr.io/actions/actions-runner:2.339.1` image.
 Both left nothing registered.
@@ -585,7 +585,7 @@ A session create, a fetch by `id` and a lookup by name gave the same counts in e
 Not covered: a running job.
 [Investigation E2](archive/q264-scale-set-protocol-phases.md) saw one counted as assigned in the statistics on a queue message, which these calls may or may not match.
 
-The run is [workflow run 52416288897](https://github.com/actions-gateway/github-actions-gateway/actions/runs/52416288897) on scale set 40, from `edc535acc`.
+The run is [workflow run 52416288897](https://github.com/actions-gateway/github-actions-gateway/actions/runs/52416288897) on scale set 40, from the branch of [#2766](https://github.com/actions-gateway/github-actions-gateway/pull/2766).
 In reading 10, three of the eleven rounds lost some or all of their calls when the network connection of the machine running the probe dropped for about 75 seconds; the samples on either side agree.
 It left nothing registered.
 
@@ -646,7 +646,7 @@ The drain has to see nothing assigned before it deletes, and unanswered polls al
 This run deleted under a first assignment.
 How long a later one hides its job is unmeasured.
 
-The run is [workflow run 52417198830](https://github.com/actions-gateway/github-actions-gateway/actions/runs/52417198830) on scale sets 41 and 42, from `edc535acc`.
+The run is [workflow run 52417198830](https://github.com/actions-gateway/github-actions-gateway/actions/runs/52417198830) on scale sets 41 and 42, from the branch of [#2766](https://github.com/actions-gateway/github-actions-gateway/pull/2766).
 It left nothing registered.
 
 <details>
