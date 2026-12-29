@@ -327,7 +327,13 @@ func runV2GuardSubtests(t *testing.T, ns string) {
 		retier := deleting.DeepCopy()
 		retier.Spec.ScaleSetDrainTimeout = &metav1.Duration{}
 		retier.Spec.PriorityTiers[0].PriorityClassName = "other"
-		require.Error(t, k8sClient.Update(ctx, retier), "a timeout change must not carry a class change through")
+		require.ErrorContains(t, k8sClient.Update(ctx, retier), "gag-priorityclass-allowlist-guard",
+			"a timeout change must not carry a class change through")
+
+		delayed := deleting.DeepCopy()
+		delayed.Spec.EvictionRetryDelay = &metav1.Duration{Duration: 7 * time.Second}
+		require.ErrorContains(t, k8sClient.Update(ctx, delayed), "gag-priorityclass-allowlist-guard",
+			"only the timeout is exempt")
 
 		drain := deleting.DeepCopy()
 		drain.Spec.ScaleSetDrainTimeout = &metav1.Duration{}
