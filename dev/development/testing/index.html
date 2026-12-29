@@ -8205,7 +8205,7 @@ They are operator-run, never CI-run: they need live App credentials and, in one 
 <tr>
 <td>Investigation J</td>
 <td><code>PROBE_SSDELETE_TEST=true</code></td>
-<td>Does the Actions Service delete a scale set holding a queued or assigned job, what becomes of that job and the runner record minted under it, and does a scale set re-created under the same name receive the job? Run 2026-11-22: the delete is accepted and removes the runner record, but the job stays queued and the re-created scale set receives it, so only draining first protects the queue (Q1344).</td>
+<td>Does the Actions Service delete a scale set holding a queued or assigned job, what becomes of that job and the runner record minted under it, and does a scale set re-created under the same name receive the job? Run 2026-11-22: the delete is accepted and removes the runner record, but the job stays queued and the re-created scale set receives it, so only draining first protects the queue (Q1344). <code>PROBE_SSDELETE_ARM=drained</code> takes six more readings with a session open, for <a href="../../plan/q1344-scaleset-retirement/#measurements-to-take-before-the-delete-ships">the retirement design</a>. Run 2026-12-27: a session refresh carries no job counts, a second session is refused, a running job survives the delete, and only the refresh, not the poll, shows that a scale set is gone.</td>
 <td><a href="../../plan/q1344-scaleset-delete/">q1344-scaleset-delete.md</a></td>
 </tr>
 </tbody>

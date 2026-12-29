@@ -2790,7 +2790,7 @@ Sighted once, <code>make test-integration</code> run 2 of 4 on one unchanged tre
 Fixed by waiting on <code>prov.count()</code> and then holding it across a 500 ms window.
 The hold rather than the wait is what carries the property: a bound that merely accepts a provision is also cleared by a listener that provisions the rest of the batch a moment later.</p>
 <p><strong>Mode B, the wait could never be satisfied at all.</strong> A poll landing mid-enqueue assigned the first job and published the statistics riding on that message, counting only what GitHub held at that instant.
-Nothing republished: the slot was then full so no further message arrived, and <code>refreshDemand</code> returns early whenever advertised capacity is above zero, which <code>fixedCapacity(1)</code> always is.
+Nothing republished: the slot was then full so no further message arrived, and the demand refresh (now <code>refreshIdleSession</code>) ran only while the set advertised no capacity, and <code>fixedCapacity(1)</code> always advertises a slot.
 The gauge held the stale value for the rest of the run, so <code>n == queued-1</code> was not slow to come true; it never came true and the 5 s wait always elapsed.
 Fixed by advertising zero capacity while enqueueing and opening the slot afterwards, so the delivered message's statistics count the whole queue.</p>
 <p>Measured on the fixes, three runs each.
@@ -2800,7 +2800,7 @@ Instrumenting the failing wait gave <code>n=0 writes=2 prov=1</code>, the <code>
 <p>Idiom sweep over the 141 waits in <code>cmd/agc/internal/scalesetlistener</code> as <code>origin/main</code> holds it, per <a href="../../development/maintaining-backlog/#flake-fixes-go-first">sweep the idiom</a>: one instance of mode A, the one fixed.
 The gauge is the only test-visible signal established to precede what a following assertion names: <code>metricsIncProvisioned</code> fires after <code>Provision</code> returns and <code>metricsIncAbandoned</code> before <code>metricsSetDeferred</code>, so the waits keyed on those cover their assertions.
 The one other wait on the gauge, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/scalesetlistener/demand_q960_test.go"><code>TestListener_RefreshesDemandGaugeWhileWithholding</code></a>, is followed by <code>assert.Zero(prov.count())</code>: reading a negative early makes it pass, so it cannot flake in mode A's way.
-It advertises zero capacity throughout, so <code>refreshDemand</code> keeps its gauge current and mode B cannot reach it either.</p>
+It advertises zero capacity throughout, so <code>refreshIdleSession</code> keeps its gauge current and mode B cannot reach it either.</p>
 
 
 

@@ -4169,13 +4169,20 @@ The AGC's per-session and per-job request mix produces a predictable steady-stat
 <ul>
 <li><code>PATCH</code> session refresh, every 5 minutes while the set advertises no capacity, so ~12 requests/hour.
   It exists because such a set is delivered nothing and a 202 carries no statistics, so <code>actions_gateway_scaleset_jobs_available</code> would otherwise hold the reading it took at session open.
-  Only a set advertising zero pays: one with a free slot reads the same statistics off the work GitHub delivers it.
+  Only a set advertising zero pays this rate: one with a free slot reads the same statistics off the work GitHub delivers it.
   The interval is paced off the last reading rather than a clock of its own, so a set the once-a-minute assignment check (Q553) is already refreshing adds nothing on top.
   Five minutes rather than one: a minute would cost 60 requests an hour, comparable to the ~72 an idle session spends long-polling, to resolve a queue backing up, which is a minutes-scale state that no alert samples faster than every five minutes.</li>
+</ul>
+<p><strong>Per-idle-set cost</strong> (a scale set with a free slot that is delivered nothing, Q1344):</p>
+<ul>
+<li><code>PATCH</code> session refresh, every 15 minutes, so ~4 requests/hour.
+  The queue of a deleted scale set goes on answering 202, so this refresh is what shows the listener that its scale set is gone.
+  It shares the pacing above: any reading of the statistics restarts the wait.</li>
 </ul>
 <p><strong>Steady-state ceiling.</strong> A reasonable safe target is <strong>≤ 250 concurrent sessions per installation</strong>, leaving headroom for bursts:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>  250 sessions × 72 message-polls/hr   = 18,000  -- already exceeds 15K alone
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>  250 withholding × 12 refreshes/hr    =  3,000  -- only while every set advertises zero
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>  250 idle × 4 refreshes/hr            =  1,000  -- only while every set has a free slot and no work
 </code></pre></div>
 <p>In practice the empty-message poll budget dominates everything else.
 Tenants who need to operate at higher session counts MUST shard across multiple GitHub App installations (one installation per <code>ActionsGateway</code> CR, multiple CRs in separate namespaces).

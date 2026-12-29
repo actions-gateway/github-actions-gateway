@@ -7901,6 +7901,12 @@ An event is recorded on the owner's next reconcile, so it can trail the underlyi
 <td><a href="#agc-crashloopbackoff-or-not-acquiring-jobs">AGC CrashLoopBackOff or Not Acquiring Jobs</a></td>
 </tr>
 <tr>
+<td><code>ScaleSetReplaced</code></td>
+<td>Warning</td>
+<td>The scale set this <code>RunnerSet</code> was serving no longer exists at GitHub, so the listener registered the name again, or adopted the scale set that now has it. The note gives both ids. The listener can take up to about 15 minutes to notice. Jobs still queued under the label reach the new scale set. The AGC deletes no scale set itself, so find out who did: another tool, or <a href="../security-operations/#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted">an operator retiring a name</a> that is still in use.</td>
+<td><a href="../security-operations/#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted">Retire a scale set</a></td>
+</tr>
+<tr>
 <td><code>WorkerImageBelowMinimum</code></td>
 <td>Warning</td>
 <td>The effective <code>workerImage</code> ships a runner below GitHub's enforced minimum, read at reconcile and emitted once per transition, before GitHub rejects anything. Also sets the <code>RunnerVersionTooOld</code> condition.</td>

@@ -3075,6 +3075,56 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Measurements to take before the delete ships">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-github-answered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What GitHub answered
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-each-reading-was-for" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What each reading was for
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#running-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-makes-a-reading-invalid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What makes a reading invalid
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3438,7 +3488,7 @@ It does not give up earlier, because a session leaked by a hard-killed AGC looks
 <p><strong>While the gateway reports <code>ScaleSetNameCollision=True</code>, the AGC still drains but does not delete, and treats <code>Cancel</code> as <code>Release</code>.</strong> The scale set may be another tenant's too, and so may the jobs on it.
 The condition covers every set of the gateway and does not say in a machine-readable way which name is shared, so a drain beside an unrelated collision also ends without a delete.
 That leaves an empty scale set for the operator step, and never releases a name early.</p>
-<p><strong>The listener must also survive losing its scale set.</strong> On a 404 it re-creates the session on the <code>id</code> it started with, and retries that for as long as it runs (<code>handlePollError</code>).
+<p><strong>The listener must also survive losing its scale set.</strong> On a 404 it opens a new session, first on the <code>id</code> it already has (<code>reopenSession</code>).
 If the scale set itself is gone, no retry can succeed.
 It has to look the name up again and create the scale set if it is missing.
 This lands first, because it bounds the damage of every wrong delete, an operator's included.
@@ -3656,39 +3706,185 @@ The jobs belong to the same tenant, so nothing needs protecting, and refusing th
 <li><strong>Moving an unpinned adoption into the default runner group</strong> stays ruled out, for the reason in <a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">05-security.md</a>.</li>
 </ul>
 <h2 id="measurements-to-take-before-the-delete-ships">Measurements to take before the delete ships<a class="headerlink" href="#measurements-to-take-before-the-delete-ships" title="Permanent link">&para;</a></h2>
-<p>Nothing here has been run.
-These extend Investigation J's probe (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/probe/ssdelete.go"><code>ssdelete.go</code></a>) with a third arm, <code>drained</code>, against its existing fixture workflow.
-It is <a href="../../development/testing/">credential-gated</a> and needs the maintainer's go-ahead.</p>
+<p><strong>Taken on 2026-12-27 on github.com; reading 1 came back unreadable.</strong> The probe is a third arm of Investigation J, <code>drained</code> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/probe/ssdelete_drained.go"><code>ssdelete_drained.go</code></a>), against the same fixture workflow.
+It is <a href="../../development/testing/#the-credential-gated-probe-scenarios">credential-gated</a>, and each run needs the maintainer's go-ahead.</p>
+<h3 id="what-github-answered">What GitHub answered<a class="headerlink" href="#what-github-answered" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
-<th>Reading</th>
-<th>If the answer is no</th>
+<th>#</th>
+<th>Question</th>
+<th>Answer</th>
 </tr>
 </thead>
 <tbody>
 <tr>
+<td>1</td>
+<td>Does a session refresh count a job queued while no slot is offered?</td>
+<td><strong>Unreadable, in both runs.</strong> The refresh answered 200 with no statistics at all, 8 times of 8, while the job was queued</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Is a second session refused while the first is open?</td>
+<td><strong>Yes</strong>, with a 409, in both runs</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Is a delete accepted with the caller's session open?</td>
+<td><strong>Yes</strong>, 204, and the lookup by name then found nothing</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Does a second delete of the same <code>id</code> return 404?</td>
+<td><strong>No.</strong> It is accepted too, 204</td>
+</tr>
+<tr>
+<td>5</td>
+<td>What happens to a running job when its scale set is deleted?</td>
+<td><strong>It survives.</strong> It ran on for three and a half minutes and concluded <code>success</code>. Its <code>JobCompleted</code> still reached the old session</td>
+</tr>
+<tr>
+<td>6</td>
+<td>What do the poll, the refresh and a new session of a deleted scale set answer?</td>
+<td><strong>The poll never fails</strong>: in five minutes it delivered three messages and answered 202 twice. <strong>The refresh answers 400</strong>, <code>RunnerScaleSetSessionExpiredException</code>. <strong>A new session answers 404</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Readings 3 to 6 were taken once.
+Whether the poll is refused once the queue token expires is still unmeasured.</p>
+<p><strong>Three of these change what is written elsewhere on this page:</strong></p>
+<ul>
+<li><strong>The empty-queue signal cannot be read as designed.</strong> <a href="#two-zero-readings-and-an-unanswered-poll-say-the-queue-is-empty">Conditions 1 and 3</a> take their counts from a session refresh, which carries none.</li>
+<li><strong>The listener has to look for a missing scale set.</strong> The poll never says so, so it refreshes an idle session on a timer and reads the 400 as a session that is gone (<a href="https://github.com/actions-gateway/github-actions-gateway/pull/2745">#2745</a>).</li>
+<li><strong>A repeated delete says nothing about whether the scale set was there.</strong> The lookup by name stays the test.</li>
+</ul>
+<p>Run 1 is <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52239592517">workflow run 52239592517</a> on scale set 38, and run 2 is <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52241082637">52241082637</a> on scale set 39, both from <code>345a8a1f1</code>.
+Run 1 stopped before its delete: its wait for an empty queue reads the refresh's counts, so it timed out.
+Run 2's runner was the <code>ghcr.io/actions/actions-runner:2.339.1</code> image.
+Both left nothing registered.</p>
+<details>
+<summary>The log lines, shortened (times are UTC-8)</summary>
+
+Run 1:
+
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>22:28:09 "wire" op=ServiceCall method=POST path=runnerscalesets/38/sessions status=200 elapsed=157ms bodyLen=2293
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>22:28:09 "wire" op=ServiceCall method=PATCH path=runnerscalesets/38/sessions/99345198-4d1b-408c-b75c-29a691ce32e3 status=200 elapsed=135ms bodyLen=2104
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>22:33:10 "READING 1 UNREADABLE" reason="no statistics came back, or the job was no longer queued" jobStatus=queued refreshes=4 withStatistics=0
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>22:33:10 "wire" op=ServiceCall method=PATCH path=runnerscalesets/38/sessions/99345198-4d1b-408c-b75c-29a691ce32e3 status=200 elapsed=213ms bodyLen=2104
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>22:33:10 "wire" op=ServiceCall method=POST path=runnerscalesets/38/sessions status=409 elapsed=147ms bodyLen=316
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>22:33:10 "wire" op=ServiceCall method=PATCH path=runnerscalesets/38/sessions/99345198-4d1b-408c-b75c-29a691ce32e3 status=200 elapsed=143ms bodyLen=2104
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>22:33:10 "READING 2 SECOND-SESSION-REFUSED" answer="scaleset: session already exists (HTTP 409)" firstSessionRefresh=accepted
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>22:38:11 "probe failed" error="the queue was not empty within 5m0s of cancelling the run"
+</code></pre></div>
+
+Run 2, from the end of reading 1:
+
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>22:43:48 "READING 1 UNREADABLE" reason="no statistics came back, or the job was no longer queued" jobStatus=queued refreshes=4 withStatistics=0
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>22:43:48 "wire" op=ServiceCall method=PATCH path=runnerscalesets/39/sessions/8df24043-9af7-4a86-ac07-be6ef7588b14 status=200 elapsed=143ms bodyLen=2104
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>22:43:48 "wire" op=ServiceCall method=POST path=runnerscalesets/39/sessions status=409 elapsed=112ms bodyLen=316
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>22:43:48 "wire" op=ServiceCall method=PATCH path=runnerscalesets/39/sessions/8df24043-9af7-4a86-ac07-be6ef7588b14 status=200 elapsed=117ms bodyLen=2104
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>22:43:48 "READING 2 SECOND-SESSION-REFUSED" answer="scaleset: session already exists (HTTP 409)" firstSessionRefresh=accepted
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>22:43:49 "wire" op=GetMessage method=GET path=scalesets/message status=200 elapsed=418ms bodyLen=906
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>22:43:49 "message" messageId=100000001 body="[{\"messageType\":\"JobAssigned\",\"repositoryName\":\"github-actions-gateway\",\"ownerName\":\"actions-gateway\",\"jobWorkflowRef\":\"actions-gateway/github-actions-gateway/.github/workflows/q1344-ssdelete-probe.yml@refs/heads/claude/q1344-probe-drained\",\"requestLabels\":[\"gag-q1344-ssdelete\"],\"scaleSetAssignTime\":\"2026-12-28T06:43:48.950084334Z\",\"jobId\":\"bff87403-e564-5883-9a2e-21cf31d37fad\",\"runnerAssignTime\":\"0001-01-01T00:00:00Z\",\"finishTime\":\"0001-01-01T00:00:00Z\",\"jobDisplayName\":\"ssdelete-job\",\"workflowRunId\":52241...(truncated)"
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>22:44:20 "wire" op=ServiceCall method=PATCH path=runnerscalesets/39/sessions/8df24043-9af7-4a86-ac07-be6ef7588b14 status=200 elapsed=143ms bodyLen=2104
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>22:44:21 "wire" op=ServiceCall method=DELETE path=runnerscalesets/39 status=204 elapsed=142ms bodyLen=0
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>22:44:21 "wire" op=ServiceCall method=GET path=runnerscalesets status=200 elapsed=114ms bodyLen=22
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>22:44:21 "READING 3 DELETE-ACCEPTED" scaleSetId=39 answer=accepted
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>22:44:21 "wire" op=ServiceCall method=DELETE path=runnerscalesets/39 status=204 elapsed=126ms bodyLen=0
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>22:44:21 "READING 4 SECOND-DELETE-ACCEPTED" scaleSetId=39 answer=accepted
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>22:44:21 "wire" op=GetMessage method=GET path=scalesets/message status=200 elapsed=167ms bodyLen=906
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>22:44:21 "message" messageId=100000001 body="[{\"messageType\":\"JobAssigned\",\"repositoryName\":\"github-actions-gateway\",\"ownerName\":\"actions-gateway\",\"jobWorkflowRef\":\"actions-gateway/github-actions-gateway/.github/workflows/q1344-ssdelete-probe.yml@refs/heads/claude/q1344-probe-drained\",\"requestLabels\":[\"gag-q1344-ssdelete\"],\"scaleSetAssignTime\":\"2026-12-28T06:43:48.950084334Z\",\"jobId\":\"bff87403-e564-5883-9a2e-21cf31d37fad\",\"runnerAssignTime\":\"0001-01-01T00:00:00Z\",\"finishTime\":\"0001-01-01T00:00:00Z\",\"jobDisplayName\":\"ssdelete-job\",\"workflowRunId\":52241...(truncated)"
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>22:44:51 "wire" op=GetMessage method=GET path=scalesets/message status=200 elapsed=153ms bodyLen=981
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>22:44:51 "message" messageId=100000002 body="[{\"messageType\":\"JobStarted\",\"repositoryName\":\"github-actions-gateway\",\"ownerName\":\"actions-gateway\",\"jobWorkflowRef\":\"actions-gateway/github-actions-gateway/.github/workflows/q1344-ssdelete-probe.yml@refs/heads/claude/q1344-probe-drained\",\"requestLabels\":[\"gag-q1344-ssdelete\"],\"scaleSetAssignTime\":\"2026-12-28T06:43:48.950084334Z\",\"jobId\":\"bff87403-e564-5883-9a2e-21cf31d37fad\",\"runnerAssignTime\":\"2026-12-28T06:43:52.967803563Z\",\"finishTime\":\"0001-01-01T00:00:00Z\",\"jobDisplayName\":\"ssdelete-job\",\"workflowRun...(truncated)"
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>22:46:11 "wire" op=GetMessage method=GET path=scalesets/message status=202 elapsed=50.151s bodyLen=0
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>22:47:31 "wire" op=GetMessage method=GET path=scalesets/message status=202 elapsed=50.145s bodyLen=0
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>22:48:02 "wire" op=GetMessage method=GET path=scalesets/message status=200 elapsed=153ms bodyLen=1018
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>22:48:02 "message" messageId=100000003 body="[{\"messageType\":\"JobCompleted\",\"repositoryName\":\"github-actions-gateway\",\"ownerName\":\"actions-gateway\",\"jobWorkflowRef\":\"actions-gateway/github-actions-gateway/.github/workflows/q1344-ssdelete-probe.yml@refs/heads/claude/q1344-probe-drained\",\"requestLabels\":[\"gag-q1344-ssdelete\"],\"scaleSetAssignTime\":\"2026-12-28T06:43:48.950084334Z\",\"jobId\":\"bff87403-e564-5883-9a2e-21cf31d37fad\",\"runnerAssignTime\":\"2026-12-28T06:43:52.967803563Z\",\"finishTime\":\"2026-12-28T06:47:58.700506883Z\",\"jobDisplayName\":\"ssdelete-job\",...(truncated)"
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>22:49:22 "wire" op=ServiceCall method=PATCH path=runnerscalesets/39/sessions/8df24043-9af7-4a86-ac07-be6ef7588b14 status=400 elapsed=464ms bodyLen=310
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a>22:49:22 "wire" op=ServiceCall method=POST path=runnerscalesets/39/sessions status=404 elapsed=112ms bodyLen=270
+<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>22:49:22 "READING 6 DELETED-SCALE-SET-ANSWERS" poll="not refused before the timeout" noMessagePolls=2 messages=3 polledFor=5m0.000729375s refresh="scaleset: PATCH /_apis/runtime/runnerscalesets/39/sessions/8df24043-9af7-4a86-ac07-be6ef7588b14: unexpected status 400: {\"$id\":\"1\",\"errorCode\":0,\"eventId\":3000,\"innerException\":null,\"message\":\"The session identifier 8df24043-9af7-4a86-ac07-be6ef7588b14 is not valid.\",\"typeKey\":\"RunnerScaleSetSessionExpiredException\",\"typeName\":\"GitHub.Actions.Runtime.WebApi.RunnerScaleSetSessionExpiredException, GitHub.Actions.Runtime.WebApi\"}" createSession="scaleset: POST /_apis/runtime/runnerscalesets/39/sessions: scaleset: not found (HTTP 404)"
+<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>22:49:23 "READING 5 RUNNING-JOB-SURVIVED" jobId=161550481608 status=completed conclusion=success
+<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>22:49:23 "wire" op=ServiceCall method=DELETE path=runnerscalesets/39/sessions/8df24043-9af7-4a86-ac07-be6ef7588b14 status=400 elapsed=147ms bodyLen=310
+</code></pre></div>
+
+</details>
+
+<h3 id="what-each-reading-was-for">What each reading was for<a class="headerlink" href="#what-each-reading-was-for" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Reading</th>
+<th>If the answer was no</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
 <td>With a job queued and capacity zero, does a session refresh report <code>totalAvailableJobs</code> above zero?</td>
 <td>The poll alone decides, and a set with no room may take one job it cannot run</td>
 </tr>
 <tr>
+<td>2</td>
 <td>Does GitHub refuse a second session while the first is open? The repository asserts it from upstream behaviour and has <a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">not measured it</a></td>
 <td>Holding the session no longer proves nobody else is serving. The zero counts and the re-creating listener are what remain</td>
 </tr>
 <tr>
+<td>3</td>
 <td>Does GitHub accept a delete while the caller's session is open? Investigation J deleted with none</td>
 <td>The AGC closes the session and deletes at once, leaving a moment in which another client could adopt</td>
 </tr>
 <tr>
+<td>4</td>
 <td>Does a second delete of the same <code>id</code> return 404?</td>
 <td>Nothing changes: the lookup by name decides</td>
 </tr>
 <tr>
+<td>5</td>
 <td>What happens to a running job when its scale set is deleted at the deadline?</td>
 <td>If GitHub ends the job, the deadline has to say so</td>
 </tr>
+<tr>
+<td>6</td>
+<td>What do the poll, the token refresh and a new session of a deleted scale set answer?</td>
+<td>The listener re-creates a missing scale set only once a poll or a refresh fails. If every poll answers that there is no message, it notices nothing until the queue token expires and a poll is refused. It then refreshes the token, and a 404 there leads it to a new session. So the refresh's answer decides whether it waits one token lifetime or for ever</td>
+</tr>
 </tbody>
 </table>
+<h3 id="running-it">Running it<a class="headerlink" href="#running-it" title="Permanent link">&para;</a></h3>
+<p>Each run needs its own fixture job.
+Dispatch the fixture before each run.
+Until <a href="https://github.com/actions-gateway/github-actions-gateway/pull/2746">#2746</a> merges, <code>--ref</code> is required: the job on <code>main</code> is an <code>echo</code>, which ends too soon for reading 5.
+Leave it out afterwards.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>q1344-ssdelete-probe.yml<span class="w"> </span>--repo<span class="w"> </span>actions-gateway/github-actions-gateway<span class="w"> </span>--ref<span class="w"> </span>claude/q1344-probe-drained
+</code></pre></div>
+<p><strong>Without a runner</strong>, the arm empties the queue and then deletes.
+Against github.com it stops at the wait for an empty queue, so it gives readings 1 and 2 only.
+It passes the key as a file path, per <a href="../../development/github-app-credentials/">github-app-credentials.md</a>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nv">GITHUB_APP_ID</span><span class="o">=</span><span class="m">3752347</span><span class="w"> </span><span class="nv">GITHUB_APP_INSTALLATION_ID</span><span class="o">=</span><span class="m">135739122</span><span class="w"> </span><span class="nv">GITHUB_APP_PRIVATE_KEY</span><span class="o">=</span><span class="s2">"</span><span class="nv">$KEY_FILE</span><span class="s2">"</span><span class="w"> </span><span class="nv">GITHUB_ORG_URL</span><span class="o">=</span>https://github.com/actions-gateway/github-actions-gateway<span class="w"> </span><span class="nv">PROBE_SSDELETE_TEST</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span><span class="nv">PROBE_SSDELETE_ARM</span><span class="o">=</span>drained<span class="w"> </span>go<span class="w"> </span>run<span class="w"> </span>-C<span class="w"> </span>cmd/probe<span class="w"> </span>.
+</code></pre></div>
+<p><strong>With a runner</strong>, it deletes under a running job and gives all six.
+Add <code>PROBE_SSDELETE_JITCONFIG_FILE=&lt;absolute path of a file that does not exist&gt;</code>.
+When the log says <code>START A RUNNER NOW</code>, start one within five minutes, from an unpacked <a href="https://github.com/actions/runner/releases">actions/runner</a> in another terminal:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>./run.sh<span class="w"> </span>--jitconfig<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>cat<span class="w"> </span>&lt;that<span class="w"> </span>path&gt;<span class="k">)</span><span class="s2">"</span>
+</code></pre></div>
+<p>The file is a runner credential; the probe creates it readable by its owner alone and removes it at the end.</p>
+<p>Each result is a <code>READING &lt;n&gt;</code> log line, with every call's HTTP status in the <code>wire</code> lines beside it.</p>
+<h3 id="what-makes-a-reading-invalid">What makes a reading invalid<a class="headerlink" href="#what-makes-a-reading-invalid" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Reading 1</strong> reports <code>UNREADABLE</code> when no statistics came back, or the job was no longer queued when the count was read.
+  <code>QUEUED-JOB-NOT-COUNTED</code> with <code>assigned</code> above zero means GitHub counts the job there instead, and the drain counts that too.</li>
+<li><strong>Reading 2</strong> counts only if <code>firstSessionRefresh</code> says <code>accepted</code>.
+  Otherwise the first session was not open, and a refusal has another cause.</li>
+<li><strong>Reading 4</strong> says nothing if reading 3 did not delete the scale set.
+  The run stops there.</li>
+<li><strong>Reading 5</strong> needs the job <code>in_progress</code> at the delete, and the run fails if it was not.
+  <code>RUNNING-JOB-SURVIVED</code> means the job concluded <code>success</code>; any other conclusion reads <code>RUNNING-JOB-ENDED</code>, a runner stopped by hand included.</li>
+<li><strong>Reading 6</strong> is taken only when the scale set was deleted with the session open.
+  It polls until a poll fails, for at most <code>PROBE_SSDELETE_TIMEOUT</code> (5 min).
+  <code>noMessagePolls</code> counts the 202s before that, and <code>messages</code> the messages still delivered.
+  <code>not refused before the timeout</code> does not show that a later poll would answer the same.</li>
+</ul>
 <p>GitHub Enterprise Server offers queued jobs for claiming instead of assigning them.
 Every reading above is unmeasured there.</p>
 <h2 id="who-clears-a-set-and-where-the-record-lives">Who clears a set, and where the record lives<a class="headerlink" href="#who-clears-a-set-and-where-the-record-lives" title="Permanent link">&para;</a></h2>
@@ -3760,29 +3956,29 @@ They ran the real <code>RunnerSet</code> CRD with this list added, and <code>kub
 All 29 writes came out as expected on both: with no policy a status writer could record any name, and with these two rules the AGC's own writes passed, while anyone else could only remove an entry or bring its deadline forward.
 Where the CRD does not have the list yet, the AGC's write passes and the field is dropped.</p>
 <p>The rules as tested, for the build to start from:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">variables</span><span class="p">:</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">before</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="s">"has(oldObject.status)</span><span class="nv"> </span><span class="s">&amp;&amp;</span><span class="nv"> </span><span class="s">has(oldObject.status.scaleSets)</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">oldObject.status.scaleSets</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">[]"</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">after</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="s">"has(object.status)</span><span class="nv"> </span><span class="s">&amp;&amp;</span><span class="nv"> </span><span class="s">has(object.status.scaleSets)</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">object.status.scaleSets</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">[]"</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">isAGC</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="s">"request.userInfo.username</span><span class="nv"> </span><span class="s">==</span><span class="nv"> </span><span class="s">'system:serviceaccount:'</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">request.namespace</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">':'</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">object.spec.gatewayRef.name</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">'-agc'"</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="nt">validations</span><span class="p">:</span>
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;-</span>
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">      </span><span class="no">variables.after.all(n, n.name == object.spec.runnerLabels[0] ||</span>
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">      </span><span class="no">variables.before.exists(o, o.name == n.name &amp;&amp; o.githubURL == n.githubURL))</span>
-<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">"a</span><span class="nv"> </span><span class="s">scale</span><span class="nv"> </span><span class="s">set</span><span class="nv"> </span><span class="s">can</span><span class="nv"> </span><span class="s">be</span><span class="nv"> </span><span class="s">recorded</span><span class="nv"> </span><span class="s">only</span><span class="nv"> </span><span class="s">under</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">set's</span><span class="nv"> </span><span class="s">current</span><span class="nv"> </span><span class="s">first</span><span class="nv"> </span><span class="s">runnerLabel"</span>
-<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Forbidden</span>
-<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;-</span>
-<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">      </span><span class="no">variables.isAGC || variables.after.all(n, variables.before.exists(o,</span>
-<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">      </span><span class="no">o.name == n.name &amp;&amp; o.githubURL == n.githubURL &amp;&amp;</span>
-<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">      </span><span class="no">o.gatewayUID == n.gatewayUID &amp;&amp; o.runnerSetUID == n.runnerSetUID &amp;&amp;</span>
-<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">      </span><span class="no">has(o.id) == has(n.id) &amp;&amp; (!has(o.id) || o.id == n.id) &amp;&amp;</span>
-<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">      </span><span class="no">has(o.retiringSince) == has(n.retiringSince) &amp;&amp; (!has(o.retiringSince) || o.retiringSince == n.retiringSince) &amp;&amp;</span>
-<a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">      </span><span class="no">has(o.drainTimeout) == has(n.drainTimeout) &amp;&amp; (!has(o.drainTimeout) || o.drainTimeout == n.drainTimeout) &amp;&amp;</span>
-<a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">      </span><span class="no">has(o.deadline) == has(n.deadline) &amp;&amp; (!has(o.deadline) || timestamp(n.deadline) &lt;= timestamp(o.deadline))))</span>
-<a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="w">    </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">"only</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">gateway's</span><span class="nv"> </span><span class="s">AGC</span><span class="nv"> </span><span class="s">may</span><span class="nv"> </span><span class="s">add</span><span class="nv"> </span><span class="s">or</span><span class="nv"> </span><span class="s">change</span><span class="nv"> </span><span class="s">a</span><span class="nv"> </span><span class="s">recorded</span><span class="nv"> </span><span class="s">scale</span><span class="nv"> </span><span class="s">set;</span><span class="nv"> </span><span class="s">anyone</span><span class="nv"> </span><span class="s">else</span><span class="nv"> </span><span class="s">may</span><span class="nv"> </span><span class="s">remove</span><span class="nv"> </span><span class="s">one</span><span class="nv"> </span><span class="s">or</span><span class="nv"> </span><span class="s">bring</span><span class="nv"> </span><span class="s">its</span><span class="nv"> </span><span class="s">deadline</span><span class="nv"> </span><span class="s">forward"</span>
-<a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">    </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Forbidden</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">variables</span><span class="p">:</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">before</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="s">"has(oldObject.status)</span><span class="nv"> </span><span class="s">&amp;&amp;</span><span class="nv"> </span><span class="s">has(oldObject.status.scaleSets)</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">oldObject.status.scaleSets</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">[]"</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">after</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="s">"has(object.status)</span><span class="nv"> </span><span class="s">&amp;&amp;</span><span class="nv"> </span><span class="s">has(object.status.scaleSets)</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">object.status.scaleSets</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">[]"</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">isAGC</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">    </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="s">"request.userInfo.username</span><span class="nv"> </span><span class="s">==</span><span class="nv"> </span><span class="s">'system:serviceaccount:'</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">request.namespace</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">':'</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">object.spec.gatewayRef.name</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">'-agc'"</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="nt">validations</span><span class="p">:</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;-</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">      </span><span class="no">variables.after.all(n, n.name == object.spec.runnerLabels[0] ||</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">      </span><span class="no">variables.before.exists(o, o.name == n.name &amp;&amp; o.githubURL == n.githubURL))</span>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">    </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">"a</span><span class="nv"> </span><span class="s">scale</span><span class="nv"> </span><span class="s">set</span><span class="nv"> </span><span class="s">can</span><span class="nv"> </span><span class="s">be</span><span class="nv"> </span><span class="s">recorded</span><span class="nv"> </span><span class="s">only</span><span class="nv"> </span><span class="s">under</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">set's</span><span class="nv"> </span><span class="s">current</span><span class="nv"> </span><span class="s">first</span><span class="nv"> </span><span class="s">runnerLabel"</span>
+<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">    </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Forbidden</span>
+<a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;-</span>
+<a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="w">      </span><span class="no">variables.isAGC || variables.after.all(n, variables.before.exists(o,</span>
+<a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="w">      </span><span class="no">o.name == n.name &amp;&amp; o.githubURL == n.githubURL &amp;&amp;</span>
+<a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="w">      </span><span class="no">o.gatewayUID == n.gatewayUID &amp;&amp; o.runnerSetUID == n.runnerSetUID &amp;&amp;</span>
+<a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="w">      </span><span class="no">has(o.id) == has(n.id) &amp;&amp; (!has(o.id) || o.id == n.id) &amp;&amp;</span>
+<a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="w">      </span><span class="no">has(o.retiringSince) == has(n.retiringSince) &amp;&amp; (!has(o.retiringSince) || o.retiringSince == n.retiringSince) &amp;&amp;</span>
+<a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a><span class="w">      </span><span class="no">has(o.drainTimeout) == has(n.drainTimeout) &amp;&amp; (!has(o.drainTimeout) || o.drainTimeout == n.drainTimeout) &amp;&amp;</span>
+<a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a><span class="w">      </span><span class="no">has(o.deadline) == has(n.deadline) &amp;&amp; (!has(o.deadline) || timestamp(n.deadline) &lt;= timestamp(o.deadline))))</span>
+<a id="__codelineno-6-22" name="__codelineno-6-22" href="#__codelineno-6-22"></a><span class="w">    </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">"only</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">gateway's</span><span class="nv"> </span><span class="s">AGC</span><span class="nv"> </span><span class="s">may</span><span class="nv"> </span><span class="s">add</span><span class="nv"> </span><span class="s">or</span><span class="nv"> </span><span class="s">change</span><span class="nv"> </span><span class="s">a</span><span class="nv"> </span><span class="s">recorded</span><span class="nv"> </span><span class="s">scale</span><span class="nv"> </span><span class="s">set;</span><span class="nv"> </span><span class="s">anyone</span><span class="nv"> </span><span class="s">else</span><span class="nv"> </span><span class="s">may</span><span class="nv"> </span><span class="s">remove</span><span class="nv"> </span><span class="s">one</span><span class="nv"> </span><span class="s">or</span><span class="nv"> </span><span class="s">bring</span><span class="nv"> </span><span class="s">its</span><span class="nv"> </span><span class="s">deadline</span><span class="nv"> </span><span class="s">forward"</span>
+<a id="__codelineno-6-23" name="__codelineno-6-23" href="#__codelineno-6-23"></a><span class="w">    </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Forbidden</span>
 </code></pre></div>
 <p><strong>The AGC's own writes always fit.</strong> After a rename, one write adds the new label and marks the old entry, which is already there.
 The same holds when the AGC was down for the rename.
