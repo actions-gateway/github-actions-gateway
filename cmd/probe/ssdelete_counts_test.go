@@ -8,8 +8,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/actions-gateway/github-actions-gateway/scaleset"
 )
 
 // newCountsProbe is a counts-arm probe whose fixture job is queued when the probe asks for
@@ -184,24 +182,25 @@ func newUnstartedProbe(t *testing.T, log *bytes.Buffer) (*ssDeleteFixture, *ssDe
 func TestSSDelete_UnstartedArm(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
-		after        func(*ssDeleteFixture)
+		set, after   func(*ssDeleteFixture)
 		want, refute string
 	}{
-		{"goes back to the queue", func(f *ssDeleteFixture) {
-			f.stub.SeedMessage([]scaleset.JobMessage{{
-				MessageType: scaleset.MessageTypeJobAssigned, JobID: "job-again",
-				OwnerName: "test-org", RepositoryName: "test-repo", WorkflowRunID: 900001,
-			}})
-		}, "VERDICT 4 " + verdictJobInherited, verdictJobNotInherited},
-		{"never comes back", func(*ssDeleteFixture) {}, "VERDICT 4 " + verdictJobNotInherited, "VERDICT 4 " + verdictJobInherited},
-		{"concludes", func(f *ssDeleteFixture) { f.setJob("completed", "failure") },
+		{"goes back to the queue", nil, nil, "VERDICT 4 " + verdictJobInherited, verdictJobNotInherited},
+		{"never comes back", func(f *ssDeleteFixture) { f.loseJobsOnDelete.Store(true) }, nil,
+			"VERDICT 4 " + verdictJobNotInherited, "VERDICT 4 " + verdictJobInherited},
+		{"concludes", nil, func(f *ssDeleteFixture) { f.setJob("completed", "failure") },
 			"VERDICT 2 " + verdictJobConcluded + " (failure)", "VERDICT 4"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var log bytes.Buffer
 			f, p := newUnstartedProbe(t, &log)
 			p.cfg.Timeout = 500 * time.Millisecond
-			p.afterDelete = func() { tc.after(f) }
+			if tc.set != nil {
+				tc.set(f)
+			}
+			if tc.after != nil {
+				p.afterDelete = func() { tc.after(f) }
+			}
 
 			out := runDrainedProbe(t, p, &log)
 			requireLog(t, out, "fixture job assigned")

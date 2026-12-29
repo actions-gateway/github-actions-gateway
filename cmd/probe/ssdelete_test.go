@@ -51,6 +51,9 @@ type ssDeleteFixture struct {
 	ignoreDelete atomic.Bool
 	// refuseDeleteWithSession refuses a delete for as long as a session is open.
 	refuseDeleteWithSession atomic.Bool
+	// loseJobsOnDelete stops a deleted scale set's jobs from going back to the queue.
+	loseJobsOnDelete atomic.Bool
+	stubJobID        atomic.Value // the last job enqueueOnCreate queued
 	// repeatDeleteStatus, when set, answers a delete of a scale set already gone.
 	repeatDeleteStatus atomic.Int32
 	// allowSecondSession replaces the open session with a new one instead of refusing it.
@@ -165,7 +168,7 @@ func newSSDeleteFixture(t *testing.T) *ssDeleteFixture {
 	mux.HandleFunc("POST /_apis/runtime/runnerscalesets", func(w http.ResponseWriter, r *http.Request) {
 		f.stub.Handler().ServeHTTP(w, r)
 		if id, ok := f.stub.ScaleSetIDByName(f.enqueueOnCreate); ok {
-			f.stub.Enqueue(id)
+			f.stubJobID.Store(f.stub.Enqueue(id).JobID)
 		}
 	})
 	mux.HandleFunc("GET /_apis/runtime/runnerscalesets/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -201,6 +204,9 @@ func newSSDeleteFixture(t *testing.T) *ssDeleteFixture {
 			f.stub.Handler().ServeHTTP(httptest.NewRecorder(), r)
 			http.Error(w, `{"message":"broken after the delete"}`, http.StatusInternalServerError)
 			return
+		}
+		if f.loseJobsOnDelete.Load() && !f.stub.DropAssignedJob(id, f.stubJobID.Load().(string)) {
+			t.Error("no assigned job to lose at the delete")
 		}
 		f.stub.Handler().ServeHTTP(w, r)
 	})
