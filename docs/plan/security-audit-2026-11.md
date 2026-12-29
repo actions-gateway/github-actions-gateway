@@ -7,7 +7,7 @@ The first audit (2026-05) is [security.md](security.md) and the second (2026-06)
 > The fork pull request lead is closed by Q1330's default refusal once the dogfood cluster runs it.
 > Nothing reached high or critical.
 > Two rows gated `v2.0.0`, Q1321 and Q1322, and both have landed.
-> Of the rows filed from it, [Q1379](../queue/Q1379.md) and the follow-up [Q1344](../queue/Q1344.md) are open, Q1384 having made the projection names injective, Q1341 having stopped the Dependabot jobs running bumped tools, Q1343 and Q1373 having closed its two token routes and Q1378 the direct-egress policy; the Azure range lead closed with Q1253 as a [recorded residual](../design/05-security.md#worker-exfiltration-to-azure-hosted-endpoints-inside-githubs-published-ranges), and Q1350 narrowed it for FQDN mode.
+> The [disposition table](#disposition) says where each finding stands, and links every row that is still open.
 
 ## Method and limits
 
@@ -59,7 +59,7 @@ The recurring theme matches the second audit's: a documented isolation property 
 | [Bring-your-own-autoscaled EgressProxy lets the live Deployment replica count drive an unbounded repeated-addition loop on the GMC's single EgressProxy worker](#egress-proxy-sharing-leads) | confirmed by a local test, fixed | Q1324 |
 | [Transport-only proxy tunnels to its own loopback listeners, so a worker can replace its source address and arrival port with the proxy's](#egress-proxy-sharing-leads) | confirmed by a local test, fixed | Q1324 |
 | [Worker-pod reaper deletes whichever GitHub runner the pod's runner-name annotation names, with no ownership test](#scale-set-identity-leads) | confirmed by a local test, fixed | Q1325 |
-| [Editing runnerLabels[0] releases the scale-set name claim while the AGC keeps its live session on the old name](#scale-set-identity-leads) | confirmed by a local test, fixed | Q1325 |
+| [Editing runnerLabels[0] releases the scale-set name claim while the AGC keeps its live session on the old name](#scale-set-identity-leads) | confirmed by a local test, fixed | Q1325; the old scale set it leaves behind is [Q1344](../queue/Q1344.md) |
 | [Scale-set name uniqueness guard is check-then-act across two objects, so one tenant creating its RunnerSet and ActionsGateway concurrently may claim another tenant's scale-set name](#scale-set-identity-leads) | confirmed by a local test, accepted residual | Q1325 |
 | [AGC adopts the first scale set a server-side name filter returns without comparing its name, while admission compares first labels as exact case-sensitive strings](#scale-set-identity-leads) | confirmed by a local test, fixed | Q1325 |
 | [publish.yml dispatch `tag` input is never compared with the dispatch ref, so one tag's source can be published and signed under another version name while the stop-ship gates evaluate the named version](#release-and-ci-leads) | same-principal today, accepted residual | Q1326, in [05-security.md](../design/05-security.md#who-can-start-a-release-is-held-by-a-headcount-not-a-control) |
