@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -56,6 +57,41 @@ func TestReleasedScaleSet_JobIsNotReRun(t *testing.T) {
 	}
 }
 
+// The jobs GitHub cancelled beside a killed one are re-run on its label, after a restart too.
+func TestReleasedScaleSet_CancelledSiblingsAreNotReRun(t *testing.T) {
+	for name, held := range map[string]bool{"held": true, "released": false} {
+		t.Run(name, func(t *testing.T) {
+			p, api, stub, clock, newP := jobsFixture(t, matrixJobs("cancelled", "cancelled")...)
+			released := false
+			target := holderTarget{stub, func(runner string) (bool, error) { return !released || runner != "r-a", nil }}
+			evictScaleSet(p, target, "4242", 2, recoveryCauseOOM, rerunDisruption{key: "pod-a", job: "a", workerRunner: "r-a", park: true})
+			release(t, p, api, clock, 1)
+			require.Equal(t, []string{"r-a"}, api.accepted())
+
+			released = !held
+			p = newP()
+			require.NoError(t, p.AdoptPendingReruns(context.Background(), target))
+			release(t, p, api, clock, 1)
+			want := []string{"r-a"}
+			if held {
+				want = append(want, "failed-jobs")
+			}
+			assert.Equal(t, want, api.accepted())
+			assert.Equal(t, !held, slices.Contains(stub.events, "EvictionRerunWithheld"))
+		})
+	}
+}
+
+// A re-run of every failed job takes the jobs of the other killed workers with it.
+func TestReleasedScaleSet_AnotherKilledJobOfTheRun(t *testing.T) {
+	for scope, want := range map[string]error{rerunScopeFailedJobs: errScaleSetReleased, rerunScopeJob: nil} {
+		p, stub := futilityFixture(t, &futilityAPI{})
+		target := holderTarget{stub, func(runner string) (bool, error) { return runner == "ci-1", nil }}
+		err := p.scaleSetStillHeld(context.Background(), target, rerunDisruption{runner: "ci-1", scope: scope, with: []killedWorker{{Runner: "old-1"}}})
+		assert.Equal(t, want, err, scope)
+	}
+}
+
 func TestRerunPending(t *testing.T) {
 	ctx, soon := context.Background(), time.Now().Add(time.Hour)
 	ledger := func(mutate func(*rerunLedger)) func(*testing.T, *Provisioner, *stubTarget) {
@@ -79,6 +115,12 @@ func TestRerunPending(t *testing.T) {
 		})},
 		"one that names no worker": {want: true, park: ledger(func(l *rerunLedger) {
 			l.Pending = map[string]*pendingRerun{"a": {ExpiresAt: soon}}
+		})},
+		"the jobs cancelled beside one of its workers": {want: true, park: ledger(func(l *rerunLedger) {
+			l.Pending = map[string]*pendingRerun{"a": {ExpiresAt: soon, StartedAttempt: 2, StartedRunner: "mine"}}
+		})},
+		"the jobs cancelled beside another's": {park: ledger(func(l *rerunLedger) {
+			l.Pending = map[string]*pendingRerun{"a": {ExpiresAt: soon, StartedAttempt: 2, StartedRunner: "other"}}
 		})},
 		"a worker waiting for its job's start": {want: true, park: ledger(func(l *rerunLedger) {
 			l.Unstarted = map[string]*unstartedWorker{"mine": {ExpiresAt: soon}}

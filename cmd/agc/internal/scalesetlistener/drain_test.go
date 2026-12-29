@@ -1,8 +1,11 @@
 package scalesetlistener_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"regexp"
 	"strings"
@@ -251,6 +254,8 @@ type hooked struct {
 	reads  atomic.Int32
 	onRead func(n int32)
 	status func(*http.Request) int
+	// running is the count of running jobs each such read reports.
+	running int
 }
 
 func (h *hooked) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -260,6 +265,15 @@ func (h *hooked) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 	}
 	resp, err := h.next.RoundTrip(req)
+	if err == nil && h.running > 0 && req.Method == http.MethodGet && scaleSetByID.MatchString(req.URL.Path) {
+		body, rerr := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if rerr != nil {
+			return nil, rerr
+		}
+		body = bytes.Replace(body, []byte(`"totalRunningJobs":0`), fmt.Appendf(nil, `"totalRunningJobs":%d`, h.running), 1)
+		resp.Body, resp.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
+	}
 	if h.onRead != nil && req.Method == http.MethodGet && scaleSetByID.MatchString(req.URL.Path) {
 		h.onRead(h.reads.Add(1))
 	}
@@ -287,6 +301,14 @@ func TestDrain_FailedPollIsNotAnUnansweredOne(t *testing.T) {
 		}
 		return 0
 	}}))
+	d.staysDraining(t, srv, id)
+}
+
+// Whether GitHub counts a running job as assigned too is not known.
+func TestDrain_RunningCountAloneKeepsTheScaleSet(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	d := startDrain(t, srv, id, held(), withHook(t, srv, &hooked{running: 1}))
 	d.staysDraining(t, srv, id)
 }
 

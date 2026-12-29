@@ -1,6 +1,7 @@
 package provisioner
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -28,22 +29,29 @@ func scaleSetReleasedMessage(runID, cause string) string {
 }
 
 // scaleSetStillHeld returns errScaleSetReleased where target has released the scale set
-// d's job ran on. An answer that cannot be read is retried like an unreadable run.
+// a job that d's re-run takes ran on. An answer that cannot be read is retried like an unreadable run.
 func (p *Provisioner) scaleSetStillHeld(ctx context.Context, target Target, d rerunDisruption) error {
 	holder, ok := target.(ScaleSetHolder)
-	runner := d.runner
-	if runner == "" {
-		runner = d.workerRunner
-	}
-	if !ok || runner == "" {
+	if !ok {
 		return nil
 	}
-	held, err := holder.HoldsScaleSetOf(ctx, runner)
-	switch {
-	case err != nil:
-		return fmt.Errorf("%w: read which scale sets the owner holds: %w", errRunConclusionUnreadable, err)
-	case !held:
-		return errScaleSetReleased
+	runners := []string{cmp.Or(d.runner, d.workerRunner)}
+	if d.scope != rerunScopeJob {
+		for _, w := range d.with {
+			runners = append(runners, w.Runner)
+		}
+	}
+	for _, runner := range runners {
+		if runner == "" {
+			continue
+		}
+		held, err := holder.HoldsScaleSetOf(ctx, runner)
+		switch {
+		case err != nil:
+			return fmt.Errorf("%w: read which scale sets the owner holds: %w", errRunConclusionUnreadable, err)
+		case !held:
+			return errScaleSetReleased
+		}
 	}
 	return nil
 }
@@ -70,7 +78,7 @@ func (p *Provisioner) RerunPending(ctx context.Context, target Target, mine func
 		if e == nil {
 			continue
 		}
-		if len(e.Workers) == 0 && mine("") {
+		if len(e.Workers) == 0 && mine(e.StartedRunner) {
 			return true, nil
 		}
 		for _, w := range e.Workers {

@@ -227,10 +227,10 @@ func (p *Provisioner) ownCancels(ctx context.Context, owner, repo, runID string,
 }
 
 // startedJob is an accepted single-job re-run: the attempt GitHub started for it, and the
-// job's display name.
+// job's display name and the runner it was lost with.
 type startedJob struct {
-	attempt int
-	job     string
+	attempt     int
+	job, runner string
 }
 
 // redDependents returns the IDs of the jobs of now, run's latest attempt, that failed in it

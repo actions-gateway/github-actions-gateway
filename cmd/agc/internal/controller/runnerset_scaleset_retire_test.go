@@ -318,6 +318,27 @@ func TestRetire_StaleCacheLeavesATakenNameAlone(t *testing.T) {
 	assert.Nil(t, g.r.drainOf(drainKeyOf(client.ObjectKeyFromObject(stale), &stale.Status.ScaleSets[0])))
 }
 
+// A release that comes late must not remove an entry that has changed since.
+func TestReleaseScaleSet_RemovesOnlyItsOwnEntry(t *testing.T) {
+	rec := retiringRecord("ci", 29, time.Hour)
+	for name, tc := range map[string]struct {
+		stored v2.ScaleSetRecord
+		kept   int
+	}{
+		"its own":              {rec, 0},
+		"taken back":           {liveRecord("ci", 29), 1},
+		"another scale set":    {retiringRecord("ci", 30, time.Hour), 1},
+		"another organization": {func() v2.ScaleSetRecord { r := rec; r.GitHubURL = "https://github.com/other"; return r }(), 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := recordClient(t, interceptor.Funcs{}, recordSet("ci-large", tc.stored))
+			r := recordReconciler(c)
+			require.NoError(t, r.releaseScaleSet(context.Background(), slog.Default(), recordSet("ci-large", rec), &rec, retiredDrained, ""))
+			assert.Len(t, storedSet(t, c).Status.ScaleSets, tc.kept)
+		})
+	}
+}
+
 func TestDrainCheck(t *testing.T) {
 	rec := retiringRecord("ci", 29, time.Hour)
 	for name, tc := range map[string]struct {
