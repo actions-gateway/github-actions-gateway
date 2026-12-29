@@ -77,6 +77,57 @@ type ssDeleteFixture struct {
 	failDeleteAfterEffect atomic.Bool
 	// twoJobs makes the fixture run list two jobs where the fixture defines one.
 	twoJobs atomic.Bool
+	// finishOnCancel concludes the job at the REST API when its run is cancelled.
+	finishOnCancel atomic.Bool
+	// failGetByID answers every fetch of a scale set by id 500.
+	failGetByID atomic.Bool
+	// counts, when set, picks the statistics a call answers with, given the job counts the
+	// last session create read. nil leaves the statistics out.
+	counts     func(source string, now jobCounts) *jobCounts
+	lastCounts jobCounts // guarded by mu
+}
+
+// answerCounts serves the stub's answer with the statistics counts picks for source.
+func (f *ssDeleteFixture) answerCounts(w http.ResponseWriter, r *http.Request, source string) {
+	if f.counts == nil {
+		f.stub.Handler().ServeHTTP(w, r)
+		return
+	}
+	rec := httptest.NewRecorder()
+	f.stub.Handler().ServeHTTP(rec, r)
+	w.WriteHeader(rec.Code)
+	var body map[string]any
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &body) != nil {
+		_, _ = w.Write(rec.Body.Bytes())
+		return
+	}
+	object := body
+	if sets, ok := body["value"].([]any); ok {
+		if len(sets) == 0 {
+			_, _ = w.Write(rec.Body.Bytes())
+			return
+		}
+		object = sets[0].(map[string]any)
+	}
+	f.mu.Lock()
+	if source == countsFromCreate {
+		raw, _ := json.Marshal(object["statistics"])
+		f.lastCounts = jobCounts{}
+		_ = json.Unmarshal(raw, &f.lastCounts)
+	}
+	now := f.lastCounts
+	f.mu.Unlock()
+	delete(object, "statistics")
+	if c := f.counts(source, now); c != nil {
+		stats := map[string]int{}
+		for name, n := range map[string]*int{"totalAvailableJobs": c.Available, "totalAssignedJobs": c.Assigned, "totalRunningJobs": c.Running} {
+			if n != nil {
+				stats[name] = *n
+			}
+		}
+		object["statistics"] = stats
+	}
+	_ = json.NewEncoder(w).Encode(body)
 }
 
 func newSSDeleteFixture(t *testing.T) *ssDeleteFixture {
@@ -117,6 +168,16 @@ func newSSDeleteFixture(t *testing.T) *ssDeleteFixture {
 			f.stub.Enqueue(id)
 		}
 	})
+	mux.HandleFunc("GET /_apis/runtime/runnerscalesets/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if f.failGetByID.Load() {
+			http.Error(w, `{"message":"broken"}`, http.StatusInternalServerError)
+			return
+		}
+		f.answerCounts(w, r, countsFromID)
+	})
+	mux.HandleFunc("GET /_apis/runtime/runnerscalesets", func(w http.ResponseWriter, r *http.Request) {
+		f.answerCounts(w, r, countsFromName)
+	})
 	mux.HandleFunc("DELETE /_apis/runtime/runnerscalesets/{id}", func(w http.ResponseWriter, r *http.Request) {
 		f.deleted.Store(true)
 		if f.refuseDelete.CompareAndSwap(true, false) {
@@ -146,6 +207,9 @@ func newSSDeleteFixture(t *testing.T) *ssDeleteFixture {
 	mux.HandleFunc("POST /repos/{owner}/{repo}/actions/runs/{runid}/cancel", func(w http.ResponseWriter, r *http.Request) {
 		f.stub.Handler().ServeHTTP(w, r)
 		f.cancelled.Store(true)
+		if f.finishOnCancel.Load() {
+			f.setJob("completed", "cancelled")
+		}
 	})
 	mux.HandleFunc("GET /queue/{id}/message", func(w http.ResponseWriter, r *http.Request) {
 		id, _ := strconv.Atoi(r.PathValue("id"))
@@ -174,7 +238,7 @@ func newSSDeleteFixture(t *testing.T) *ssDeleteFixture {
 			f.stub.DropSession(id)
 		}
 		rec := httptest.NewRecorder()
-		f.stub.Handler().ServeHTTP(rec, r)
+		f.answerCounts(rec, r, countsFromCreate)
 		var out scaleset.RunnerScaleSetSession
 		if rec.Code == http.StatusOK && json.Unmarshal(rec.Body.Bytes(), &out) == nil {
 			f.sessionID.Store(out.SessionID)
@@ -199,7 +263,7 @@ func newSSDeleteFixture(t *testing.T) *ssDeleteFixture {
 			f.refreshesSinceBusy.Add(1)
 		}
 		if !f.hideQueued.Load() && !busy {
-			f.stub.Handler().ServeHTTP(w, r)
+			f.answerCounts(w, r, countsFromRefresh)
 			return
 		}
 		rec := httptest.NewRecorder()
@@ -310,6 +374,11 @@ func TestParseSSDeleteConfig(t *testing.T) {
 	}
 	if cfg, err = parseSSDeleteConfig(env(map[string]string{"PROBE_SSDELETE_RECREATE": "false"})); err != nil || cfg.Recreate {
 		t.Fatalf("PROBE_SSDELETE_RECREATE=false: recreate=%v err=%v", cfg.Recreate, err)
+	}
+	for _, arm := range []string{ssDeleteArmCounts, ssDeleteArmUnstarted} {
+		if cfg, err := parseSSDeleteConfig(env(map[string]string{"PROBE_SSDELETE_ARM": arm})); err != nil || cfg.Arm != arm {
+			t.Fatalf("arm %q parsed as %q, %v", arm, cfg.Arm, err)
+		}
 	}
 	if _, err := parseSSDeleteConfig(env(map[string]string{"PROBE_SSDELETE_ARM": "drain"})); err == nil {
 		t.Fatal("an unknown arm parsed")

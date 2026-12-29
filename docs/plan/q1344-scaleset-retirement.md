@@ -548,6 +548,25 @@ The file is a runner credential; the probe creates it readable by its owner alon
 
 Each result is a `READING <n>` log line, with every call's HTTP status in the `wire` lines beside it.
 
+### Two more arms, for the counts and the unstarted job
+
+Reading 1 left the empty-queue signal without a source for its counts, and reading 5 covered a running job only.
+Two more arms take what is missing ([`ssdelete_counts.go`](../../cmd/probe/ssdelete_counts.go)).
+**Neither has run against github.com yet.**
+
+- **`PROBE_SSDELETE_ARM=counts`** reads the counts from four calls: a session create, a session refresh, and a fetch of the scale set by `id` and by name.
+  It does so with no job queued (reading 7), one queued (8), one assigned and not started (9), and once that job is cancelled (10).
+  Dispatch the fixture when the log says `QUEUE THE FIXTURE JOB NOW`, not before.
+  `PROBE_SSDELETE_WINDOW` is the time spent on each reading.
+- **`PROBE_SSDELETE_ARM=unstarted`** deletes the scale set with its session open and the job assigned.
+  It then re-creates a scale set under the same name and reports, as `VERDICT 4`, whether that one receives the job within `PROBE_SSDELETE_TIMEOUT`.
+  Dispatch the fixture before the run.
+
+Each counts reading names its source.
+`COUNTS-RIGHT` means the last answer matched the state, `COUNTS-WRONG` that it did not, and `COUNTS-MISSING` that no answer carried counts.
+A single absent field shows as `missing` and never counts as a zero.
+`firstRight` and `lastWrong` say how long the count took to follow the job, to the nearest `PROBE_SSDELETE_INTERVAL`.
+
 ### What makes a reading invalid
 
 - **Reading 1** reports `UNREADABLE` when no statistics came back, or the job was no longer queued when the count was read.

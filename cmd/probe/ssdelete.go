@@ -28,6 +28,10 @@
 //	                              runner coming online.
 //	PROBE_SSDELETE_ARM=drained  — the readings the AGC's drain-then-delete rests on,
 //	                              taken with a session open; see ssdelete_drained.go.
+//	PROBE_SSDELETE_ARM=counts   — which calls carry GitHub's job counts, and how fast
+//	                              they follow one job; see ssdelete_counts.go.
+//	PROBE_SSDELETE_ARM=unstarted — a delete with the session open and the job assigned,
+//	                              not started; see ssdelete_counts.go.
 //
 // Then, for the first two:
 //
@@ -52,14 +56,16 @@
 //
 // Optional:
 //
-//	PROBE_SSDELETE_ARM        - queued (default), assigned or drained.
+//	PROBE_SSDELETE_ARM        - queued (default), assigned, drained, counts or
+//	                            unstarted.
 //	PROBE_SSDELETE_NAME       - Scale set name (default gag-q1344-ssdelete); the
 //	                            fixture's runs-on must match it.
 //	PROBE_SSDELETE_GROUP_NAME - Runner group (default Default).
 //	PROBE_SSDELETE_WORKFLOW   - Fixture workflow file (default q1344-ssdelete-probe.yml).
 //	PROBE_SSDELETE_TIMEOUT    - Wait for the fixture job, and for measurement 4's
 //	                            delivery (default 5m).
-//	PROBE_SSDELETE_WINDOW     - Post-delete observation window (default 20m).
+//	PROBE_SSDELETE_WINDOW     - Post-delete observation window (default 20m), or in the
+//	                            counts arm the time spent on each reading.
 //	PROBE_SSDELETE_INTERVAL   - Read cadence inside the window (default 30s).
 //	PROBE_SSDELETE_RECREATE   - "false" skips measurement 4 (default on).
 //
@@ -92,6 +98,9 @@ const (
 	ssDeleteArmQueued   = "queued"
 	ssDeleteArmAssigned = "assigned"
 	ssDeleteArmDrained  = "drained"
+	ssDeleteArmCounts   = "counts"
+	// ssDeleteArmUnstarted deletes under an assigned job no runner has started.
+	ssDeleteArmUnstarted = "unstarted"
 )
 
 // Session owner names. The re-created scale set's listener is a different owner, as a
@@ -174,10 +183,10 @@ func parseSSDeleteConfig(getenv func(string) string) (ssDeleteConfig, error) {
 		cfg.Arm = ssDeleteArmQueued
 	}
 	switch cfg.Arm {
-	case ssDeleteArmQueued, ssDeleteArmAssigned, ssDeleteArmDrained:
+	case ssDeleteArmQueued, ssDeleteArmAssigned, ssDeleteArmDrained, ssDeleteArmCounts, ssDeleteArmUnstarted:
 	default:
-		return ssDeleteConfig{}, fmt.Errorf("PROBE_SSDELETE_ARM %q: want %q, %q or %q",
-			cfg.Arm, ssDeleteArmQueued, ssDeleteArmAssigned, ssDeleteArmDrained)
+		return ssDeleteConfig{}, fmt.Errorf("PROBE_SSDELETE_ARM %q: want %q, %q, %q, %q or %q",
+			cfg.Arm, ssDeleteArmQueued, ssDeleteArmAssigned, ssDeleteArmDrained, ssDeleteArmCounts, ssDeleteArmUnstarted)
 	}
 	cfg.JITConfigFile = getenv("PROBE_SSDELETE_JITCONFIG_FILE")
 	if cfg.JITConfigFile != "" && cfg.Arm != ssDeleteArmDrained {
@@ -230,6 +239,8 @@ type ssDeleteProbe struct {
 	// operator starting a runner.
 	jitWritten     bool
 	afterJITConfig func()
+	// beforeFixture is the tests' stand-in for the operator queueing the job.
+	beforeFixture func()
 }
 
 // ssDeleteJob is the fixture job under measurement, by its REST identities.
@@ -287,8 +298,13 @@ func (p *ssDeleteProbe) run(ctx context.Context) error {
 	job := &ssDeleteJob{}
 	defer p.cleanup(context.WithoutCancel(ctx), job)
 
-	if p.cfg.Arm == ssDeleteArmDrained {
+	switch p.cfg.Arm {
+	case ssDeleteArmDrained:
 		return p.runDrained(ctx, ss.ID, job)
+	case ssDeleteArmCounts:
+		return p.runCounts(ctx, ss.ID, job)
+	case ssDeleteArmUnstarted:
+		return p.runUnstarted(ctx, ss.ID, job)
 	}
 	if err := p.stage(ctx, ss.ID, job); err != nil {
 		return err
