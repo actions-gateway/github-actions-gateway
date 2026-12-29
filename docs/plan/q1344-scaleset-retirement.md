@@ -521,11 +521,9 @@ Run 2, from the end of reading 1:
 
 Each run needs its own fixture job.
 Dispatch the fixture before each run.
-Until [#2746](https://github.com/actions-gateway/github-actions-gateway/pull/2746) merges, `--ref` is required: the job on `main` is an `echo`, which ends too soon for reading 5.
-Leave it out afterwards.
 
 ```bash
-gh workflow run q1344-ssdelete-probe.yml --repo actions-gateway/github-actions-gateway --ref claude/q1344-probe-drained
+gh workflow run q1344-ssdelete-probe.yml --repo actions-gateway/github-actions-gateway
 ```
 
 **Without a runner**, the arm empties the queue and then deletes.
