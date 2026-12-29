@@ -3569,7 +3569,7 @@ It is metadata for humans and tooling — do not build a <code>NetworkPolicy</co
 If a namespace you migrated on an earlier release shows either symptom, upgrading the GMC clears it — and recreates that <code>EgressProxy</code>'s pool once in the process.
 See <a href="../upgrade/#non-breaking-an-egressproxy-pools-pods-drop-the-app-actions-gateway-proxy-label-its-pool-is-recreated-once">the upgrade note</a>.</p>
 <p><strong>Rollback is "stay on v1."</strong> Nothing about the migration removes v1 capability, so if the v2 path misbehaves you simply keep using the v1 gateway and delete the v2 objects:</p>
-<p>Order matters — the <code>RunnerSet</code>s go <strong>before</strong> the <code>ActionsGateway</code> that owns their AGC, because deleting the gateway first removes the controller whose finalizer they are waiting on (see <a href="#teardown-order-is-load-bearing-never-delete-the-namespace-first">Teardown order is load-bearing</a>):</p>
+<p>Order matters — the <code>RunnerSet</code>s go <strong>before</strong> the <code>ActionsGateway</code> that owns their AGC, because only that AGC removes the finalizer they are waiting on, and a gateway deleted while its AGC is down leaves them stuck (see <a href="#teardown-order-is-load-bearing-never-delete-the-namespace-first">Teardown order is load-bearing</a>):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>kubectl<span class="w"> </span>-n<span class="w"> </span>team-a<span class="w"> </span>delete<span class="w"> </span>runnersets.actions-gateway.com<span class="w"> </span>--all
 <a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>kubectl<span class="w"> </span>-n<span class="w"> </span>team-a<span class="w"> </span>delete<span class="w"> </span>actionsgateways.actions-gateway.com<span class="w"> </span>--all
 <a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>kubectl<span class="w"> </span>-n<span class="w"> </span>team-a<span class="w"> </span>delete<span class="w"> </span>egressproxies.actions-gateway.com<span class="w"> </span>--all
@@ -3587,7 +3587,7 @@ The v1 controllers are still running during coexistence, so deleting the v1 <cod
 </code></pre></div>
 <h3 id="teardown-order-is-load-bearing-never-delete-the-namespace-first">Teardown order is load-bearing: never delete the namespace first<a class="headerlink" href="#teardown-order-is-load-bearing-never-delete-the-namespace-first" title="Permanent link">&para;</a></h3>
 <p>Whether you are rolling back, decommissioning v1, or retiring the tenant outright, <strong>delete the custom resources while their controllers are still running, and delete the namespace last.</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1"># 1. The CRs first — their finalizers run while the AGC is still up.</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1"># 1. The sets first, while the AGC is still up to clear their finalizers.</span>
 <a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>kubectl<span class="w"> </span>-n<span class="w"> </span>team-a<span class="w"> </span>delete<span class="w"> </span>runnersets.actions-gateway.com<span class="w"> </span>--all
 <a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>kubectl<span class="w"> </span>-n<span class="w"> </span>team-a<span class="w"> </span>delete<span class="w"> </span>runnergroups.actions-gateway.github.com<span class="w"> </span>--all
 <a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="c1"># 2. Then the gateways, which cascade their AGC, proxy, and RBAC children.</span>
@@ -3596,7 +3596,7 @@ The v1 controllers are still running during coexistence, so deleting the v1 <cod
 <a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="c1"># 3. Only now, if you are retiring the tenant, the namespace.</span>
 <a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>namespace<span class="w"> </span>team-a
 </code></pre></div>
-<p>Step 2 blocks briefly while the AGC reaps the tenant's worker pods — deleting a v2 gateway kills any job still running on it, because the AGC is those pods' only reaper and is torn down with the gateway.
+<p>Step 2 blocks briefly while the AGC reaps the tenant's worker pods and removes its finalizer from any <code>RunnerSet</code> you kept, for 90 seconds at most — deleting a v2 gateway kills any job still running on it, because the AGC is those pods' only reaper and is torn down with the gateway.
 Drain first if you need in-flight jobs to finish: see <a href="../troubleshooting/#worker-pods-reaped-on-gateway-teardown-workerpodsreapedongatewayteardown">Worker Pods Reaped on Gateway Teardown</a>.</p>
 <p>Deleting the namespace first <strong>deadlocks</strong>, and it is structural rather than a timing race: the AGC Deployments live <em>inside</em> the tenant namespace, so namespace deletion removes the very controllers whose finalizers must clear.
 The namespace then sits in <code>Terminating</code> indefinitely on</p>
@@ -3606,12 +3606,26 @@ The namespace then sits in <code>Terminating</code> indefinitely on</p>
 <li><code>actions-gateway.github.com/gmc-cleanup</code> (v1 <code>ActionsGateway</code>).</li>
 </ul>
 <p>Nothing will clear them on its own.
-Recovery, once you have confirmed the namespace is otherwise empty and no cluster-scoped object depends on it, is to drop the finalizers by hand — which <strong>skips the GitHub-side deregistration those finalizers exist to perform</strong>, so the tenant's runner records are left registered and must be removed from the GitHub runners page afterwards:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>kubectl<span class="w"> </span>-n<span class="w"> </span>team-a<span class="w"> </span>patch<span class="w"> </span>runnersets.actions-gateway.com<span class="w"> </span>&lt;name&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">  </span>--type<span class="w"> </span>merge<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{"metadata":{"finalizers":[]}}'</span>
+A <code>RunnerSet</code> can be left the same way when its AGC was not running while its gateway was deleted.
+If the namespace is not being deleted, create that gateway again with an AGC that can start, and it clears the sets that are being deleted.</p>
+<p>Otherwise, once you have confirmed the namespace is otherwise empty and no cluster-scoped object depends on it, recover by hand in this order:</p>
+<ol>
+<li>
+<p><strong>Deal with each set's scale sets at GitHub first.</strong> <code>status.scaleSets</code> lists them:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>kubectl<span class="w"> </span>-n<span class="w"> </span>team-a<span class="w"> </span>get<span class="w"> </span>runnersets.actions-gateway.com<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">  </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{range .items[*]}{.metadata.name}{"\t"}{.status.scaleSets[*].name}{"\n"}{end}'</span>
 </code></pre></div>
-<p>Repeat per stuck kind.
-Prefer the ordered teardown above; this is a recovery path, not an alternative.</p>
+<p><a href="../security-operations/#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted">Retire each one</a>.
+Removing the finalizer frees the names, and the next tenant to take one gets the jobs still queued on it.
+A live name is already free once its gateway is gone, so do this promptly.
+2. <strong>Remove the finalizers.</strong> This <strong>skips the GitHub-side deregistration they exist to perform</strong>, so the tenant's runner records are left registered and must be removed from the GitHub runners page afterwards:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>kubectl<span class="w"> </span>-n<span class="w"> </span>team-a<span class="w"> </span>patch<span class="w"> </span>runnersets.actions-gateway.com<span class="w"> </span>&lt;name&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">  </span>--type<span class="w"> </span>merge<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{"metadata":{"finalizers":[]}}'</span>
+</code></pre></div>
+<p>Repeat per stuck kind.</p>
+</li>
+</ol>
+<p>Prefer the ordered teardown above; this is a recovery path, not an alternative.</p>
 <p>If you later retire the tenant entirely, remember that any <code>ClusterRunnerTemplate</code> the migration emitted is cluster-scoped and survives deleting the namespace — reclaim it by its provenance label (<a href="#privileged-worker-shapes-dind-become-cluster-scoped-templates">detail</a>).</p>
 <p>The legacy <code>actions-gateway.github.com/*</code> namespace markers and finalizers are retired cluster-wide at <strong><code>v2.0.0</code></strong>; on 1.x the dual-read keeps both spellings working.</p>
 <h2 id="step-5--get-the-migrated-tenant-ready-for-v200">Step 5 — get the migrated tenant ready for <code>v2.0.0</code><a class="headerlink" href="#step-5--get-the-migrated-tenant-ready-for-v200" title="Permanent link">&para;</a></h2>
@@ -3634,7 +3648,7 @@ Before upgrading, while the 1.x controllers still run, finish the <a href="../v1
 <li>
 <p><strong>The dry-run warns the namespace "holds no privileged-eligibility grant on either label domain".</strong> The tenant migrates to <code>securityProfile: privileged</code> but carries the grant label on neither domain, or carries it with a value other than <code>allowed</code> (the match is exact — the legacy <code>"true"</code> is <em>not</em> a grant here).
   Apply the v2 label the warning names, as a platform administrator:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>kubectl<span class="w"> </span>label<span class="w"> </span>namespace<span class="w"> </span>team-a<span class="w"> </span>actions-gateway.com/privileged-profile<span class="o">=</span>allowed
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>kubectl<span class="w"> </span>label<span class="w"> </span>namespace<span class="w"> </span>team-a<span class="w"> </span>actions-gateway.com/privileged-profile<span class="o">=</span>allowed
 </code></pre></div>
 <p>The warning fires only when the grant is genuinely absent from both domains: a namespace holding it on either one is recognized, and the tool carries it forward onto the v2 domain without complaint.</p>
 </li>

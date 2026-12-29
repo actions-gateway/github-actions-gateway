@@ -1855,6 +1855,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-deleting-a-gateway-releases-its-runnersets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: deleting a gateway releases its RunnerSets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4721,6 +4732,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-deleting-a-gateway-releases-its-runnersets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: deleting a gateway releases its RunnerSets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6417,6 +6439,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#migration-notes">Migration Notes</a></li>
 <li><a href="#action-required-if-your-helm-release-stores-image-digests-clear-them-once">Action required if your Helm release stores image digests: clear them once</a></li>
 <li><a href="#action-required-if-you-rename-runner-sets-or-grant-runnersetsstatus-an-old-scale-set-name-is-reserved-for-a-day">Action required if you rename runner sets or grant runnersets/status: an old scale-set name is reserved for a day</a></li>
+<li><a href="#non-breaking-deleting-a-gateway-releases-its-runnersets">Non-breaking: deleting a gateway releases its RunnerSets</a></li>
 <li><a href="#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress">Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress</a></li>
 <li><a href="#action-required-if-an-egressproxy-filters-by-hostname-azure-storage-narrows-to-githubs-own-accounts">Action required if an EgressProxy filters by hostname: Azure storage narrows to GitHub's own accounts</a></li>
 <li><a href="#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain">Non-breaking: a one-replica egress proxy no longer blocks a node drain</a></li>
@@ -6762,6 +6785,14 @@ The set shows it in <a href="../troubleshooting/#runnerset-reports-scalesetretir
 <p><strong>What to do.</strong> Apply the new CRDs with the upgrade.
 On the old ones the record is not stored, an old name is free at once as before, and the AGC logs <code>the scale-set record was not stored</code>.</p>
 <p><strong>Rolling back.</strong> An older AGC erases the record on its first status write, and an older GMC does not read it, so either one frees a reserved name early.</p>
+<h3 id="non-breaking-deleting-a-gateway-releases-its-runnersets">Non-breaking: deleting a gateway releases its RunnerSets<a class="headerlink" href="#non-breaking-deleting-a-gateway-releases-its-runnersets" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> anyone who deletes an <code>ActionsGateway</code> and keeps its <code>RunnerSet</code>s, or deletes them afterwards.</p>
+<p><strong>What changed.</strong> A <code>RunnerSet</code> deleted after its gateway used to stay <code>Terminating</code> until someone removed its finalizer.
+Now the AGC removes that finalizer from every set of a gateway being deleted, and the gateway waits for it.
+Re-creating the gateway puts it back.</p>
+<p><strong>What you will see.</strong> Deleting a gateway that has <code>RunnerSet</code>s takes a few seconds longer.
+If its AGC is not running, it takes 90 seconds even when no worker is left, and the <a href="../troubleshooting/#actionsgateway-deletion-hangs-on-waitingforworkerdrain"><code>WorkerDrainTimeout</code></a> event names the sets that kept their finalizer.
+Deleting the namespace first still <a href="../troubleshooting/#tenant-namespace-stuck-terminating-on-agentpool-cleanup-finalizers">leaves them stuck</a>.</p>
 <h3 id="action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress">Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress<a class="headerlink" href="#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> operators running the GMC with <code>fqdnPolicyBackend: calico</code> on open-source Calico, with any <code>EgressProxy</code> at <code>egressPolicyMode: FQDN</code>.</p>
 <p><strong>What changed.</strong> Open-source Calico's <code>NetworkPolicy</code> has no <code>domains</code> field, and its API server dropped it from the policy the GMC wrote.

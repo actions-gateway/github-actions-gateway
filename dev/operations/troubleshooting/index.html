@@ -6807,11 +6807,18 @@ Give it a few seconds, then confirm the namespace is clean and delete anything l
 <h2 id="tenant-namespace-stuck-terminating-on-agentpool-cleanup-finalizers">Tenant Namespace Stuck Terminating on agentpool-cleanup Finalizers<a class="headerlink" href="#tenant-namespace-stuck-terminating-on-agentpool-cleanup-finalizers" title="Permanent link">&para;</a></h2>
 <p><strong>Symptoms.</strong> <code>kubectl delete namespace &lt;tenant&gt;</code> never completes.
 The namespace sits in <code>Terminating</code> with nothing left in it, and the remaining objects hold <code>actions-gateway.com/agentpool-cleanup</code>.</p>
-<p><strong>Cause.</strong> The teardown order was inverted.
-The AGC Deployments live <em>inside</em> the tenant namespace, so deleting the namespace (or an <code>ActionsGateway</code>, which cascades its AGC) before the <code>RunnerSet</code>s removes the very controllers whose finalizers have to clear.
-Nothing will clear them afterwards — this is structural, not a slow reconcile you can wait out.</p>
-<p><strong>Fix.</strong> Delete in dependency order next time: the CRs first, then the gateways, then the namespace.
-The ordered commands and the manual finalizer-drop recovery (including what that recovery skips — the GitHub-side runner deregistration) are in <a href="../migration-v1-to-v2/#teardown-order-is-load-bearing-never-delete-the-namespace-first">migration-v1-to-v2.md § Teardown order is load-bearing</a>.
+<p><strong>Cause.</strong> Only the gateway's AGC removes that finalizer, and it is gone.
+From 2.3, deleting an <code>ActionsGateway</code> waits up to 90 seconds for its AGC to clear every <code>RunnerSet</code> of the gateway, including the ones you keep.
+Two cases are left:</p>
+<ul>
+<li><strong>The namespace was deleted before its gateway.</strong> The AGC runs <em>inside</em> the namespace, so it is deleted along with everything else, and nothing can start there again.</li>
+<li><strong>The AGC was not running when the gateway was deleted</strong>, for example because its credential Secret was gone.
+  The gateway has a <a href="#actionsgateway-deletion-hangs-on-waitingforworkerdrain"><code>WorkerDrainTimeout</code></a> event naming the sets.</li>
+</ul>
+<p>Before 2.3, deleting the gateway before its <code>RunnerSet</code>s had the same result.</p>
+<p><strong>Fix.</strong> If the namespace is not being deleted, create the gateway again with an AGC that can start: it clears the sets that are waiting to be deleted.
+Otherwise remove the finalizers by hand, after dealing with the scale sets at GitHub.
+The commands, and the order that avoids this, are in <a href="../migration-v1-to-v2/#teardown-order-is-load-bearing-never-delete-the-namespace-first">migration-v1-to-v2.md § Teardown order is load-bearing</a>.
 The same order applies to any tenant teardown, migration or not.</p>
 <hr />
 <h2 id="tenant-namespace-stuck-terminating-after-narrowing-the-priorityclass-allowlist">Tenant Namespace Stuck Terminating After Narrowing the PriorityClass Allowlist<a class="headerlink" href="#tenant-namespace-stuck-terminating-after-narrowing-the-priorityclass-allowlist" title="Permanent link">&para;</a></h2>
@@ -7600,12 +7607,14 @@ Prefer setting <code>maxWorkers: 0</code> on the sets, which stops new jobs whil
 <hr />
 <h2 id="actionsgateway-deletion-hangs-on-waitingforworkerdrain">ActionsGateway Deletion Hangs on WaitingForWorkerDrain<a class="headerlink" href="#actionsgateway-deletion-hangs-on-waitingforworkerdrain" title="Permanent link">&para;</a></h2>
 <p><strong>Symptoms.</strong> <code>kubectl delete actionsgateway</code> does not return.
-The gateway sits <code>Terminating</code> on the <code>actions-gateway.com/gmc-cleanup</code> finalizer, and <code>kubectl describe</code> shows repeated <code>Normal</code> <code>WaitingForWorkerDrain</code> events naming the sets that still report workers, or <code>worker pods not yet deleted:</code> and the pods themselves.</p>
-<p><strong>What happened.</strong> Teardown deliberately deletes nothing until the AGC has reaped the tenant's worker pods (previous entry) — deleting its Deployment first would strand them.
-The wait normally lasts a second or two: the counts fall as soon as the AGC <em>issues</em> its deletes, because a pod that already carries a deletion timestamp is finished by the kubelet with no controller involved.
+The gateway sits <code>Terminating</code> on the <code>actions-gateway.com/gmc-cleanup</code> finalizer, and <code>kubectl describe</code> shows repeated <code>Normal</code> <code>WaitingForWorkerDrain</code> events naming the sets that still report workers, <code>worker pods not yet deleted:</code> and the pods themselves, or <code>RunnerSets still holding the actions-gateway.com/agentpool-cleanup finalizer:</code> and the sets.</p>
+<p><strong>What happened.</strong> Teardown deliberately deletes nothing until the AGC has reaped the tenant's worker pods (previous entry) and removed its finalizer from every <code>RunnerSet</code> of the gateway — deleting its Deployment first would strand both.
+The wait normally lasts a few seconds: the counts fall as soon as the AGC <em>issues</em> its deletes, because a pod that already carries a deletion timestamp is finished by the kubelet with no controller involved.
 A pod whose job already finished counts too, until the AGC deletes it, because it is in no job count and only the AGC's reaper would remove it.
 On GMC <code>v2.0.1</code> and earlier, teardown did not wait for such a pod, so a gateway deleted within <code>completedPodTTL</code> of its last job could sit <code>Terminating</code> until the pod's node was removed.</p>
-<p><strong>Likely cause of a long wait.</strong> The AGC is not running, so nothing is reaping and nothing is updating the counts — it is crash-looping, scaled to zero, or never became healthy.</p>
+<p><strong>Likely cause of a long wait.</strong> The AGC is not running, so nothing is reaping, updating the counts or removing finalizers — it is crash-looping, scaled to zero, or never became healthy.
+If only the finalizer line remains and the AGC is running, read its log for a refused update.
+A set you are keeping that still names a PriorityClass <a href="../security-operations/#narrowing-the-allowlist-drain-stored-references-first">removed from the allowlist</a> is refused every edit, this one included, until you move it off that class.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-95-1" name="__codelineno-95-1" href="#__codelineno-95-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>deploy<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>agc
 <a id="__codelineno-95-2" name="__codelineno-95-2" href="#__codelineno-95-2"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>deploy/&lt;gateway&gt;-agc<span class="w"> </span>--tail<span class="o">=</span><span class="m">50</span>
 </code></pre></div>
@@ -7615,6 +7624,7 @@ The gateway stays <code>Terminating</code> until they are gone, with a <code>Tea
 Delete them by hand to release the node and finish the teardown:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-96-1" name="__codelineno-96-1" href="#__codelineno-96-1"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>-l<span class="w"> </span>actions-gateway.com/runner-set<span class="o">=</span>&lt;set-name&gt;
 </code></pre></div>
+<p>A <code>RunnerSet</code> the event names keeps its finalizer, so deleting it later hangs unless a gateway of that name is back (<a href="#tenant-namespace-stuck-terminating-on-agentpool-cleanup-finalizers">what to do</a>).</p>
 <p>To avoid the wait entirely, fix or restore the AGC before deleting the gateway, or drain the sets first so there is nothing to wait for.</p>
 <hr />
 <h2 id="scale-set-job-stranded-by-a-stale-runner-record-runner-name-409">Scale-Set Job Stranded by a Stale Runner Record (Runner-Name 409)<a class="headerlink" href="#scale-set-job-stranded-by-a-stale-runner-record-runner-name-409" title="Permanent link">&para;</a></h2>
