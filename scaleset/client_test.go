@@ -736,3 +736,28 @@ func TestClient_ListRunnerScaleSets(t *testing.T) {
 		t.Fatalf("ListRunnerScaleSets after delete = %+v; want only the survivor", rest)
 	}
 }
+
+// A count the response leaves out is an error, never a zero.
+func TestClient_GetJobCounts(t *testing.T) {
+	srv := scalesettest.New()
+	defer srv.Close()
+	ctx := testContext(t)
+	c := newClient(t, srv, nil)
+	ss, sess := setupScaleSet(t, ctx, c)
+	srv.Enqueue(ss.ID)
+
+	got, err := c.GetJobCounts(ctx, ss.ID)
+	if err != nil || *got != (scaleset.JobCounts{Name: ss.Name}) {
+		t.Fatalf("counts with a job only queued = %+v, %v; want zeros", got, err)
+	}
+	if _, err := c.GetMessage(ctx, sess, 1, 0); err != nil {
+		t.Fatalf("GetMessage: %v", err)
+	}
+	if got, err = c.GetJobCounts(ctx, ss.ID); err != nil || got.Assigned != 1 {
+		t.Fatalf("counts with a job assigned = %+v, %v", got, err)
+	}
+	srv.HideJobCounts(true)
+	if got, err = c.GetJobCounts(ctx, ss.ID); !errors.Is(err, scaleset.ErrNoJobCounts) {
+		t.Fatalf("counts left out = %+v, %v; want ErrNoJobCounts", got, err)
+	}
+}

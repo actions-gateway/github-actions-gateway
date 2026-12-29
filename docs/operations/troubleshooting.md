@@ -1213,6 +1213,8 @@ Two cases are left:
 
 Before 2.3, deleting the gateway before its `RunnerSet`s had the same result.
 
+A set that is `Terminating` while its gateway and AGC are running is not stuck: it is [draining its scale set](#runnerset-reports-scalesetretiring).
+
 **Fix.** If the namespace is not being deleted, create the gateway again with an AGC that can start: it clears the sets that are waiting to be deleted.
 Otherwise remove the finalizers by hand, after dealing with the scale sets at GitHub.
 The commands, and the order that avoids this, are in [migration-v1-to-v2.md § Teardown order is load-bearing](migration-v1-to-v2.md#teardown-order-is-load-bearing-never-delete-the-namespace-first).
@@ -2619,7 +2621,12 @@ The API server refuses an Event whose note is over 1,024 bytes, so the Actions G
 | Reason | Type | Meaning | Where to look next |
 |---|---|---|---|
 | `ScaleSetListenerStartFailed` | Warning | The listener could not register the scale set or open its session; the note carries the error. Also sets `Ready=False`, with reason `NoActiveSessions` or `RunnerGroupNotFound`. | [AGC CrashLoopBackOff or Not Acquiring Jobs](#agc-crashloopbackoff-or-not-acquiring-jobs) |
-| `ScaleSetReplaced` | Warning | The scale set this `RunnerSet` was serving no longer exists at GitHub, so the listener registered the name again, or adopted the scale set that now has it. The note gives both ids. The listener can take up to about 15 minutes to notice. Jobs still queued under the label reach the new scale set. The AGC deletes no scale set itself, so find out who did: another tool, or [an operator retiring a name](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) that is still in use. | [Retire a scale set](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) |
+| `ScaleSetRetiring` | Normal | The set was renamed or is being deleted. The jobs left on its old scale set run until the time in the note, and then it is deleted at GitHub. | [RunnerSet Reports ScaleSetRetiring](#runnerset-reports-scalesetretiring) |
+| `ScaleSetRetired` | Normal | The old scale set had no job left, or no longer existed, and its name is free. | None needed |
+| `ScaleSetHandedOver` | Normal | Another `RunnerSet` of the same gateway serves the name now, so the scale set is kept. | None needed |
+| `ScaleSetDrainTimedOut` | Warning | The old scale set was deleted at its drain deadline without its queue being shown empty. Jobs still queued go to the next set that takes the name. | [Retire a scale set](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) |
+| `ScaleSetNotDeleted` | Warning | The old name was released without deleting its scale set at GitHub. The note gives the reason. | [Retire a scale set](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) |
+| `ScaleSetReplaced` | Warning | The scale set this `RunnerSet` was serving no longer exists at GitHub, so the listener registered the name again, or adopted the scale set that now has it. The note gives both ids. The listener can take up to about 15 minutes to notice. Jobs still queued under the label reach the new scale set. The AGC deletes a scale set only after its own set has given the name up, so unless this set was just renamed back, find out who did: another tool, or [an operator retiring a name](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) that is still in use. | [Retire a scale set](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) |
 | `WorkerImageBelowMinimum` | Warning | The effective `workerImage` ships a runner below GitHub's enforced minimum, read at reconcile and emitted once per transition, before GitHub rejects anything. Also sets the `RunnerVersionTooOld` condition. | [Worker Image Runner Version](#worker-image-runner-version) |
 | `SessionUnauthorized` | Warning | A session call was rejected as unauthorized: the GitHub App credentials are invalid or revoked. Also sets the `Degraded` condition. | [GitHub App Secret Misconfiguration](#github-app-secret-misconfiguration) |
 | `QuotaRetriesExhausted` | Warning | Worker pod creation was abandoned after exhausting the namespace `ResourceQuota` retry budget (`maxQuotaRetries`). | [Jobs Failing Due to Namespace ResourceQuota Exhaustion](#jobs-failing-due-to-namespace-resourcequota-exhaustion) |
@@ -3435,6 +3442,7 @@ The `EvictionRerunWithheld` Event names the reason and, where one is needed, the
 | <code class="gag-nowrap">already_rerun</code> | A later attempt of the run already re-ran the job | Nothing |
 | <code class="gag-nowrap">job_running</code> | A worker never started, and another job of its run is running, which the force-cancel ahead of the re-run would end | Nothing while the job is queued; if it still is once the run's other jobs finish, [cancel the run and re-run its failed jobs](#worker-pod-reaped-while-pending-workerpodstuckpending) |
 | <code class="gag-nowrap">run_unread</code> | A worker never started, and its run or the run's jobs could not be read, in five tries over two minutes where GitHub was not answering, so a job of it may be running where the AGC cannot see | Nothing while the job is queued; if it still is once the run's other jobs finish, [cancel the run and re-run its failed jobs](#worker-pod-reaped-while-pending-workerpodstuckpending) |
+| <code class="gag-nowrap">scale_set_released</code> | The set was renamed or deleted, and released the scale-set name the job ran under before the re-run came due | Re-run it by hand if that name is still yours; another tenant may have it |
 | <code class="gag-nowrap">run_succeeded</code> | The run concluded `success`, and GitHub refuses to re-run it | Nothing; seen after detection, it has spent its slot |
 | <code class="gag-nowrap">attempt_limit</code> | The run is past GitHub's 50 re-runs | Start a new run |
 | <code class="gag-nowrap">run_too_old</code> | The run was created more than 30 days ago | Start a new run |
@@ -4513,31 +4521,61 @@ scale-set names that GitHub scope already holds)
 
 ## `RunnerSet` Reports `ScaleSetRetiring`
 
-**Symptoms.** `kubectl get runnersets` shows `True` in the `Retiring` column, and the set carries:
+**Symptoms.** `kubectl get runnersets` shows `True` in the `Retiring` column, or a deleted `RunnerSet` stays `Terminating`, and the set carries:
 
 ```
 Type:    ScaleSetRetiring
 Status:  True
-Reason:  NameReserved
+Reason:  Draining
 Message: holding 1 scale-set name(s) this RunnerSet gave up: "ci" on
-         https://github.com/acme, deadline 2026-12-28T20:26:00Z. Another gateway can take
-         a name 15m0s after its deadline. Nothing serves jobs still queued on it
+         https://github.com/acme, deadline 2026-12-28T20:26:00Z, draining, 2 job(s)
+         assigned. Another gateway can take a name once it is released, at the latest
+         15m0s after its deadline
 ```
 
-**Likely cause.** The set's first `runnerLabel` changed, or the set moved to a gateway on another GitHub organization, in the last day.
-The set runs normally under its new name.
-The old scale set is still registered at GitHub, and the old name is refused to other gateways in the meantime.
+**Likely cause.** The set's first `runnerLabel` changed, the set moved to a gateway on another GitHub organization, or it is being deleted.
+The AGC is running the jobs left on the old scale set, and deletes it at GitHub once none is left.
+Meanwhile the old name is refused to other gateways, and a renamed set runs normally under its new name.
+An idle scale set takes a little over a minute, because the AGC checks twice, 60 seconds apart.
 
-**Resolution.** Usually none: the condition clears when the name lapses.
-Use the time to [retire the old scale set](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted), because once the name is free the next tenant to take it gets the jobs still queued on it.
+The reason says what is holding it:
+
+| Reason | Meaning | What to do |
+|---|---|---|
+| `Draining` | Jobs are still running or queued under the old label, or a lost job is waiting to be re-run | Usually nothing. If it does not finish, look for workflows that still name the old label |
+| `SessionHeld` | Another client is connected to the old scale set, so the AGC cannot drain or delete it. A rollout causes this for a few seconds | If it stays, find the other client: Actions Runner Controller, or a GAG install in another cluster. The AGC never deletes a scale set somebody else is serving |
+| `DrainFailing` | The drain could not start. The message gives the error | Fix the error, most often the GitHub App credential |
+| `NameReserved` | The AGC cannot drain this name, because the set's gateway now serves another organization | [Retire the old scale set by hand](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) |
+
+**Resolution.** Usually none: the condition clears, or the deleted set goes away, when the drain ends.
+A `ScaleSetRetired` Event says the scale set was empty and is deleted.
+A `ScaleSetDrainTimedOut` or `ScaleSetNotDeleted` Event says something may be [left at GitHub](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted).
 Renaming the set back ends the retirement and keeps the scale set.
 
 While the AGC is down the condition is out of date: it misses a rename, and stays `True` after a name has lapsed.
 The deadline in the message is a date and time, so compare it with the clock.
 
+### Shorten or skip the drain
+
+The drain ends at the deadline, 24 hours after the rename or delete unless `scaleSetDrainTimeout` says otherwise.
+To delete the old scale set now, with whatever is still queued on it:
+
+```bash
+kubectl patch runnerset <name> -n <tenant-namespace> --type merge -p '{"spec":{"scaleSetDrainTimeout":"0s"}}'
+```
+
+This works on a set that is already `Terminating`.
+Jobs still queued go to whichever runner set next takes the name, and deleting a set this way ends its running jobs.
+On a renamed set, a running job keeps running; set the field back afterwards, or the next rename will not drain either.
+
+A foreground delete, which an Argo CD prune uses by default, ends running jobs at once whatever this field says.
+Delete in the background, or set `PrunePropagationPolicy=background`, to let them finish.
+
 ### Free a reserved name early
 
-Deal with the old scale set first, since nothing protects its queued jobs afterwards.
+Prefer [shortening the drain](#shorten-or-skip-the-drain), which also deletes the scale set.
+Removing the record by hand is for when the AGC cannot run.
+[Deal with the old scale set](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) first, since nothing protects its queued jobs afterwards.
 The names are in the set's status:
 
 ```bash
@@ -4549,8 +4587,8 @@ That needs `get` and `patch` on `runnersets/status`, a separate permission from 
 
 | Edit | What happens |
 |---|---|
-| Remove the entry that has a `retiringSince` | The name is free at once, and the AGC does not write the entry back |
-| Set its `deadline` to the current time | The name is free in 15 minutes, even if no AGC is running |
+| Remove the entry that has a `retiringSince` | The name is free at once. The AGC stops the drain, deletes nothing at GitHub, and does not write the entry back |
+| Set its `deadline` to the current time | A running AGC deletes the scale set and frees the name. With no AGC running, the name is free in 15 minutes |
 | Remove the live name's entry | Nothing is freed, because the name is still in the spec. The AGC writes the entry again |
 
 Any other edit to an entry is refused by the `scaleset-record-guard` admission policy, whoever makes it:

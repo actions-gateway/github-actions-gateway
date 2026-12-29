@@ -300,6 +300,11 @@ Repeat steps 2–5 for each remaining scale set, then remove any bespoke Network
 Nothing in this flow removes ARC until step 5, so rollback during migration is trivial: if the GAG path misbehaves, **keep the ARC scale set running** and delete the GAG `RunnerSet` (or point `runs-on` back at the ARC scale-set name if you gave the GAG set a different label).
 Because both register independently with GitHub, there is no split-brain to untangle.
 
+**From 2.3, deleting a GAG `RunnerSet` deletes the scale set it was serving at GitHub**, so if that set had taken over ARC's scale set by name, ARC's goes with it.
+Whether ARC registers it again by itself is unmeasured.
+To hand a scale set back to ARC, start ARC's listener on it first: GitHub gives a scale set one session, and the AGC does not delete one it cannot open a session on.
+Confirm afterwards that ARC's listener is connected.
+
 ---
 
 ## Where to go next

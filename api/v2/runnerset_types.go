@@ -18,6 +18,7 @@ import (
 // +kubebuilder:validation:XValidation:rule="!has(self.completedPodTTL) || duration(self.completedPodTTL) >= duration('0s')",message="completedPodTTL must not be negative"
 // +kubebuilder:validation:XValidation:rule="!has(self.pendingPodDeadline) || duration(self.pendingPodDeadline) >= duration('1s')",message="pendingPodDeadline must be at least 1s"
 // +kubebuilder:validation:XValidation:rule="!has(self.maxWorkerLifetime) || duration(self.maxWorkerLifetime) >= duration('0s')",message="maxWorkerLifetime must not be negative"
+// +kubebuilder:validation:XValidation:rule="!has(self.scaleSetDrainTimeout) || duration(self.scaleSetDrainTimeout) >= duration('0s')",message="scaleSetDrainTimeout must not be negative"
 type RunnerSetSpec struct {
 	// GatewayRef names the ActionsGateway that supplies this runner set's GitHub
 	// binding and control plane. Under multi-gateway-per-namespace each AGC
@@ -197,6 +198,24 @@ type RunnerSetSpec struct {
 	//
 	// +optional
 	MaxWorkerLifetime *metav1.Duration `json:"maxWorkerLifetime,omitempty"`
+
+	// ScaleSetDrainTimeout is how long the controller keeps running the jobs left on a
+	// scale set this runner set gives up, before it deletes that scale set at GitHub. A
+	// runner set gives its scale set up when its first runnerLabel changes and when the
+	// RunnerSet is deleted. The scale set is deleted as soon as no job is left, which
+	// takes at least a minute to establish.
+	//
+	// Until then the old name stays reserved: another gateway cannot take it, and a
+	// deleted RunnerSet stays Terminating. At the timeout the scale set is deleted
+	// anyway. A job still queued on it then goes to whichever runner set next takes the
+	// name, which may be another tenant's.
+	//
+	// It can be changed while a scale set is draining, on a Terminating RunnerSet too.
+	// Set to "0s" to delete without waiting. Must not be negative. Defaults to "24h"
+	// when omitted.
+	//
+	// +optional
+	ScaleSetDrainTimeout *metav1.Duration `json:"scaleSetDrainTimeout,omitempty"`
 
 	// ScaleUp optionally caps the RATE at which the AGC creates new worker pods for
 	// this RunnerSet, smoothing cold-start stampedes on a shared, rate-sensitive

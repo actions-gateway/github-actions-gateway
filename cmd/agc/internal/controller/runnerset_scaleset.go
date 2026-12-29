@@ -153,18 +153,41 @@ func (c *capacityRecord) last() (provisioner.CapacityAdvertisement, bool) {
 	return c.adv, c.seen
 }
 
-// scaleSetClientFor returns the scale-set client of the listener running for key and
-// the scale-set name it runs on, or a nil client when none is running. The reaper runs
-// before the listener is ensured on any given reconcile, so a nil here is ordinary on
-// the first pass for a set — the records a reap could not deregister then are
-// collected by the next listener start's sweep.
-func (r *RunnerSetReconciler) scaleSetClientFor(key types.NamespacedName) (*scaleset.Client, string) {
-	r.scaleSetListenersMu.Lock()
-	defer r.scaleSetListenersMu.Unlock()
-	if h, ok := r.scaleSetListeners[key]; ok {
-		return h.client, h.scaleSetName
+// mintingClient is a running listener's client and the scale set it mints runners on.
+type mintingClient struct {
+	client       *scaleset.Client
+	scaleSetName string
+}
+
+// mintingClientFor returns the client whose scale set minted runnerName, or nil.
+func mintingClientFor(clients []mintingClient, runnerName string) *scaleset.Client {
+	for _, c := range clients {
+		if scalesetlistener.MintedBy(c.scaleSetName, runnerName) {
+			return c.client
+		}
 	}
-	return nil, ""
+	return nil
+}
+
+// scaleSetClientsFor returns the client of every listener running for key, the draining
+// ones included. The reaper runs before the listener is ensured on any given reconcile, so
+// none is ordinary on the first pass for a set: the records a reap could not deregister
+// then are collected by the next listener start's sweep.
+func (r *RunnerSetReconciler) scaleSetClientsFor(key types.NamespacedName) []mintingClient {
+	var out []mintingClient
+	r.scaleSetListenersMu.Lock()
+	if h, ok := r.scaleSetListeners[key]; ok {
+		out = append(out, mintingClient{h.client, h.scaleSetName})
+	}
+	r.scaleSetListenersMu.Unlock()
+	r.drainsMu.Lock()
+	defer r.drainsMu.Unlock()
+	for id, d := range r.drains {
+		if id.set == key && d.handle != nil {
+			out = append(out, mintingClient{d.handle.client, d.handle.scaleSetName})
+		}
+	}
+	return out
 }
 
 // scaleSetListenerRegistration returns the scale-set name and runner group the
@@ -198,6 +221,9 @@ func (r *RunnerSetReconciler) reconcileScaleSetListener(ctx context.Context, log
 		// teardown being waited on. Status is left alone: the set does have an active
 		// session, so NoActiveSessions would flap Ready=False through every rollout.
 		r.stopScaleSetListener(key)
+		if _, derr := r.reconcileDrains(ctx, log, rs, refs.gateway); derr != nil {
+			log.Warn("could not release a scale set this RunnerSet gave up; will retry", "error", derr)
+		}
 		log.Info("scale-set session still held by a predecessor; retrying shortly", "err", err)
 		return ctrl.Result{RequeueAfter: scaleSetSessionRetry}, nil
 	}
@@ -221,6 +247,9 @@ func (r *RunnerSetReconciler) reconcileScaleSetListener(ctx context.Context, log
 		rs.Status.ActiveJobs = podCounts.active
 		rs.Status.PendingJobs = podCounts.pending
 		clearAdvertisedCapacity(rs)
+		if _, derr := r.reconcileDrains(ctx, log, rs, refs.gateway); derr != nil {
+			log.Warn("could not release a scale set this RunnerSet gave up; will retry", "error", derr)
+		}
 		r.applyScaleSetRetiringCondition(rs)
 		rs.Status.ObservedGeneration = rs.Generation
 		if uerr := r.Status().Update(ctx, rs); uerr != nil && !apierrors.IsConflict(uerr) {
@@ -240,7 +269,8 @@ func (r *RunnerSetReconciler) reconcileScaleSetListener(ctx context.Context, log
 			recordErr = nil
 		}
 	}
-	lapse := r.applyScaleSetRetiringCondition(rs)
+	drainNext, drainErr := r.reconcileDrains(ctx, log, rs, refs.gateway)
+	lapse := soonest(r.applyScaleSetRetiringCondition(rs), drainNext)
 	rs.Status.ActiveSessions = 1
 	rs.Status.ActiveJobs = podCounts.active
 	rs.Status.PendingJobs = podCounts.pending
@@ -265,6 +295,9 @@ func (r *RunnerSetReconciler) reconcileScaleSetListener(ctx context.Context, log
 	}
 	if recordErr != nil {
 		return ctrl.Result{}, fmt.Errorf("record scale set: %w", recordErr)
+	}
+	if drainErr != nil {
+		return ctrl.Result{}, drainErr
 	}
 	return ctrl.Result{RequeueAfter: soonest(soonest(max(reapAfter, 0), capacityRequeue), lapse)}, nil
 }
@@ -342,14 +375,57 @@ func (r *RunnerSetReconciler) ensureScaleSetListener(ctx context.Context, log *s
 	// the first poll, and stored on the handle below so the reconcile can read it.
 	capacity := &capacityRecord{}
 
-	l, err := scalesetlistener.New(scalesetlistener.Config{
+	cfg := r.scaleSetListenerConfig(log, rs, ssClient, scaleSetName, target)
+	cfg.ExtraLabels = extraLabels
+	// The GitHub-side authorization boundary: which repositories may target this set's
+	// runners.
+	cfg.RunnerGroupName = runnerGroup
+	// Per-RunnerSet ConfigMap persisting the concluded-job guards, so a hard-killed AGC
+	// does not replay an assignment it concluded but had not yet deleted.
+	cfg.Guards = r.scaleSetGuardStore(rs)
+	cfg.Capacity = r.scaleSetCapacityFunc(key, target, capacity)
+	// Nil ScaleSetMetrics yields a nil recorder, which the listener treats as
+	// metrics-disabled.
+	cfg.Metrics = r.ScaleSetMetrics.RecorderFor(key.Namespace, key.Name)
+	cfg.Conditions, cfg.Events = sink, sink
+
+	l, err := scalesetlistener.New(cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	// Derive the listener's context from the manager-scoped reconcile ctx (which is
+	// cancelled on manager shutdown), so a stopped manager tears the loop down; the
+	// stored cancel stops it on RunnerSet delete without waiting for shutdown.
+	lctx, cancel := context.WithCancel(ctx)
+	done, err := l.Start(lctx)
+	if err != nil {
+		cancel()
+		// A refused session still learned the id, and an entry without one can never have
+		// its scale set deleted.
+		if id := l.Status().ScaleSetID; id != 0 {
+			if rerr := r.recordScaleSets(ctx, log, rs, refs.gateway, true, int64(id)); rerr != nil {
+				log.Warn("could not record the scale-set id", "scaleSetID", id, "err", rerr)
+			}
+		}
+		return nil, err
+	}
+	h := &scaleSetListenerHandle{
+		listener: l, client: ssClient, scaleSetName: scaleSetName, cancel: cancel, done: done,
+		runnerGroup: runnerGroup, capacity: capacity,
+	}
+	r.scaleSetListeners[key] = h
+	return h, nil
+}
+
+// scaleSetListenerConfig is what the live and the draining listeners of rs share: how a job
+// becomes a worker, and what its start and end do. The caller adds the rest.
+func (r *RunnerSetReconciler) scaleSetListenerConfig(log *slog.Logger, rs *v2.RunnerSet, ssClient *scaleset.Client, scaleSetName string, target *runnerSetTarget) scalesetlistener.Config {
+	key := client.ObjectKeyFromObject(rs)
+	return scalesetlistener.Config{
 		Client:       ssClient,
 		ScaleSetName: scaleSetName,
-		ExtraLabels:  extraLabels,
 		OwnerName:    key.Namespace + "/" + key.Name,
-		// The GitHub-side authorization boundary: which repositories may target this
-		// set's runners.
-		RunnerGroupName: runnerGroup,
 		// Asked before each assigned job's JIT config is minted, so a job the ceiling
 		// will reject registers no runner at GitHub. The ceiling verdict is
 		// translated into the listener's own vocabulary; every other error travels
@@ -430,21 +506,11 @@ func (r *RunnerSetReconciler) ensureScaleSetListener(ctx context.Context, log *s
 			}, result)
 			return err
 		},
-		// Per-RunnerSet ConfigMap persisting the concluded-job guards, so a hard-killed
-		// AGC does not replay an assignment it concluded but had not yet deleted.
-		Guards:   r.scaleSetGuardStore(rs),
-		Capacity: r.scaleSetCapacityFunc(key, target, capacity),
-		// Per-RunnerSet Prometheus recorder over the scale-set tier's counters.
-		// Nil ScaleSetMetrics yields a nil recorder, which
-		// the listener treats as metrics-disabled.
-		Metrics: r.ScaleSetMetrics.RecorderFor(key.Namespace, key.Name),
 		// The shared cross-tier poll-error counter, which is the classic tier's series
 		// rather than this tier's own: a namespace-bound recorder over
 		// actions_gateway_message_poll_errors_total, so poll health stays rate-able on
 		// the same query after classic is removed.
 		PollErrors: r.Metrics.PollErrors(key.Namespace),
-		Conditions: sink,
-		Events:     sink,
 		// The sweep's safety check: which runner records a live worker pod is relying
 		// on, so a record whose worker has not started yet — offline, and otherwise
 		// indistinguishable from a stale one — is never collected.
@@ -453,33 +519,7 @@ func (r *RunnerSetReconciler) ensureScaleSetListener(ctx context.Context, log *s
 		},
 		Liveness: r.Liveness,
 		Log:      log,
-	})
-	if err != nil {
-		return nil, err
 	}
-
-	// Derive the listener's context from the manager-scoped reconcile ctx (which is
-	// cancelled on manager shutdown), so a stopped manager tears the loop down; the
-	// stored cancel stops it on RunnerSet delete without waiting for shutdown.
-	lctx, cancel := context.WithCancel(ctx)
-	done, err := l.Start(lctx)
-	if err != nil {
-		cancel()
-		// A refused session still learned the id, and an entry without one can never have
-		// its scale set deleted.
-		if id := l.Status().ScaleSetID; id != 0 {
-			if rerr := r.recordScaleSets(ctx, log, rs, refs.gateway, true, int64(id)); rerr != nil {
-				log.Warn("could not record the scale-set id", "scaleSetID", id, "err", rerr)
-			}
-		}
-		return nil, err
-	}
-	h := &scaleSetListenerHandle{
-		listener: l, client: ssClient, scaleSetName: scaleSetName, cancel: cancel, done: done,
-		runnerGroup: runnerGroup, capacity: capacity,
-	}
-	r.scaleSetListeners[key] = h
-	return h, nil
 }
 
 // acceptsForkPullRequests reports whether the live RunnerSet sets spec.forkPullRequests
@@ -549,8 +589,14 @@ func (r *RunnerSetReconciler) scaleSetCapacityFunc(key types.NamespacedName, tar
 	// per poll from the listener's: the field is assigned by ensureMaps and the poll
 	// loop must not race it. Same capture channelConditionUpdater makes.
 	wake := r.wakeCh
+	drained := false
 	return func(ctx context.Context) int {
 		adv := advertise(ctx)
+		// Still reported once the last drain has ended, so the gauge returns to zero.
+		draining := r.drainAssigned(key, drainKey{})
+		if drained = drained || draining > 0; drained {
+			adv.Total = withholdForDrains(adv.Total, adv.Withheld, draining)
+		}
 		r.ScaleSetMetrics.SetAdvertisedCapacity(key.Namespace, key.Name, adv.Total)
 		for reason, slots := range adv.Withheld {
 			r.ScaleSetMetrics.SetCapacityWithheld(key.Namespace, key.Name, reason, slots)

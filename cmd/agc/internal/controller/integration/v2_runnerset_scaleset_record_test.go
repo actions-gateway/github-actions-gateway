@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/actions-gateway/github-actions-gateway/agc/internal/controller"
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
 	"github.com/actions-gateway/github-actions-gateway/scaleset"
 	"github.com/actions-gateway/github-actions-gateway/scaleset/scalesettest"
@@ -45,8 +46,18 @@ func newRecordFixture(t *testing.T, ns, label string, before ...func(*scalesette
 		t.Cleanup(func() { _ = client.IgnoreNotFound(k8sClient.Delete(context.Background(), obj)) })
 	}
 	f := &recordFixture{t: t, key: client.ObjectKeyFromObject(rs), srv: srv, gw: gw}
-	f.stop = startRunnerSetReconcilerWithScaleSet(t, srv)
+	f.stop = startRecordReconciler(t, srv)
 	return f
+}
+
+// startRecordReconciler starts an AGC whose drains never find a queue empty, so an entry
+// stays for the test to look at.
+func startRecordReconciler(t *testing.T, srv *scalesettest.Server) func() {
+	t.Helper()
+	_, stop := startRunnerSetReconcilerWithScaleSetClients(t, scaleSetClientsFor(srv), func(r *controller.RunnerSetReconciler) {
+		r.ScaleSetDrainReadingGap = time.Hour
+	})
+	return stop
 }
 
 func (f *recordFixture) get() *v2.RunnerSet {
@@ -124,7 +135,7 @@ func TestV2_ScaleSetRecord_RenameRestartAndHandEdits(t *testing.T) {
 	assert.WithinDuration(t, time.Now().Add(24*time.Hour), old.Deadline.Time, time.Minute)
 	require.Eventually(t, func() bool {
 		c := meta.FindStatusCondition(f.get().Status.Conditions, v2.ConditionScaleSetRetiring)
-		return c != nil && c.Status == metav1.ConditionTrue && c.Reason == v2.ReasonNameReserved
+		return c != nil && c.Status == metav1.ConditionTrue && c.Reason == v2.ReasonScaleSetDraining
 	}, 10*time.Second, 50*time.Millisecond)
 
 	// Written with the AGC stopped, so the restarted one meets a deadline it did not set.
@@ -134,7 +145,7 @@ func TestV2_ScaleSetRecord_RenameRestartAndHandEdits(t *testing.T) {
 	d := metav1.NewTime(time.Now().Add(2 * time.Hour).Truncate(time.Second))
 	forward.Deadline = &d
 	f.setEntries(*newLive, forward)
-	f.stop = startRunnerSetReconcilerWithScaleSet(t, f.srv)
+	f.stop = startRecordReconciler(t, f.srv)
 	f.waitServed("rec-new")
 	kept := f.waitRetiring("rec-old")
 	assert.True(t, kept.RetiringSince.Equal(old.RetiringSince), "a restart must not restart the clock")
@@ -180,7 +191,7 @@ func TestV2_ScaleSetRecord_GatewayRecreatedUnderARename(t *testing.T) {
 	require.NoError(t, k8sClient.Create(ctx, gw))
 	t.Cleanup(func() { _ = client.IgnoreNotFound(k8sClient.Delete(context.Background(), gw)) })
 
-	f.stop = startRunnerSetReconcilerWithScaleSet(t, f.srv)
+	f.stop = startRecordReconciler(t, f.srv)
 	rec := f.waitServed("regw-new")
 	assert.Equal(t, gw.UID, rec.GatewayUID)
 	assert.Nil(t, f.entry("regw-old"))

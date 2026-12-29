@@ -711,23 +711,30 @@ Threat-model rationale: [design 5.2](../design/05-security.md).
 
 ### Retire a scale set when its runner set is renamed or deleted
 
-Changing a set's first `runnerLabel`, or deleting the `RunnerSet`, leaves its scale set registered at GitHub: GAG never deletes one.
-Once the name is free, another tenant whose gateway binds the same org, enterprise, or repo can claim that label, and its AGC adopts the old scale set by name instead of creating one.
-After a delete the name is free at once.
-After a rename it stays reserved for 24 hours and 15 minutes, and the set reports [`ScaleSetRetiring`](troubleshooting.md#runnerset-reports-scalesetretiring) until then.
-A name given up before the upgrade to 2.3 was never recorded and is free already.
-The adopting tenant then receives:
+From 2.3 the AGC does this itself.
+When a set's first `runnerLabel` changes, or the `RunnerSet` is deleted, it keeps running the jobs left on the old scale set, deletes that scale set at GitHub once none is left, and only then frees the name for other tenants.
+The set reports [`ScaleSetRetiring`](troubleshooting.md#runnerset-reports-scalesetretiring) until then, and a deleted set stays `Terminating`.
 
-- **jobs still queued on the old scale set**, from workflows that name the old label;
-- **the old scale set's runner group**, when the adopting set declares no `runnerGroup`, so the repositories that group admits keep routing jobs into the new tenant's namespace.
+**Retire the scale set by hand when the AGC could not.** These cases leave jobs queued, a scale set registered, or both, and the next tenant to claim the name gets them:
 
-Retiring the old scale set is the operator step that prevents this.
-Do it before anyone else can claim the name, for every rename and every deleted set.
-For a delete, that means before you delete the `RunnerSet`:
+| How it shows | What is left |
+|---|---|
+| `ScaleSetNotDeleted` Event, or `actions_gateway_scaleset_retired_total` rising with outcome `served_elsewhere`, `delete_failed` or `not_held` | The scale set, and any job queued on it. The Event gives the name, the `id` and the reason |
+| `ScaleSetDrainTimedOut` Event, or outcome `deadline` | Any job still queued. The scale set is gone |
+| A set renamed or deleted before the upgrade to 2.3 | The scale set, and any job queued on it. No Event says so |
+| A gateway deleted while its sets were kept, or a namespace deleted before its gateway | The scale sets, and any job queued on them |
 
-1. **Move every workflow off the old label**, and let the old label's queued and running jobs finish.
+While a scale set is left, the adopting tenant also receives **its runner group**, when the adopting set declares no `runnerGroup`, so the repositories that group admits keep routing jobs into the new tenant's namespace.
+
+`served_elsewhere` means another client held the scale set's session, or the gateway reports [`ScaleSetNameCollision`](troubleshooting.md#actionsgateway-reports-scalesetnamecollision).
+Find out who uses that scale set before you delete it.
+
+Do these two steps before anyone else can claim the name:
+
+1. **Move every workflow off the old label**, and let the old label's queued and running jobs finish, or cancel their runs.
    Do not skip this: deleting a scale set leaves its queued jobs queued, and the next scale set created under the same name receives them, whichever tenant creates it ([design 5.2](../design/05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name)).
-2. **Delete the old scale set at GitHub.** The scale-set API is not reachable with `gh`; the probe's cleanup mode lists and deletes scale sets with the gateway's GitHub App credentials, from a checkout of this repository.
+2. **Delete the old scale set at GitHub**, if it is still there.
+   The scale-set API is not reachable with `gh`; the probe's cleanup mode lists and deletes scale sets with the gateway's GitHub App credentials, from a checkout of this repository.
    `PROBE_SCALESET_NAME` selects one scale set by its exact name, and `PROBE_SCALESET_DRY_RUN=true` reports what would be deleted without deleting it:
 
     ```bash
@@ -738,7 +745,7 @@ For a delete, that means before you delete the `RunnerSet`:
     Leave `PROBE_SCALESET_PRUNE_PREFIX` unset: a prefix also matches every longer label that starts with it, another tenant's included.
 
 **Bind every set to a runner group as well.** A set that declares `runnerGroup`, or inherits `defaultRunnerGroup`, moves an adopted scale set into its own group, so a name another tenant gave up cannot bring that tenant's group with it.
-The queued jobs are not covered by this; only draining them in step 1 does.
+The queued jobs are not covered by this; only draining them does.
 
 ### Fork pull requests choose their own runner label
 
@@ -1700,7 +1707,8 @@ The chart ships a `ValidatingAdmissionPolicy` (`<release>-priorityclass-allowlis
 Those kinds are also gated by `failurePolicy: Fail` GMC webhooks, so the policy is defense-in-depth: coverage while the webhook is unavailable or bypassed.
 Unlike a webhook, the policy also **re-validates every write to an existing object**, so a stored object naming an off-allowlist class is caught on its next update, not just its next re-create.
 The flip side: removing a class that stored objects still name freezes every later spec-changing write to them.
-Deletion-only updates (deletionTimestamp set, spec unchanged — the finalizer-removal write teardown depends on) are exempt via the policy's `exclude-deletion-only-updates` match condition (Q518), so narrowing can freeze a live object but can no longer wedge its deletion — see [Narrowing the allowlist](#narrowing-the-allowlist-drain-stored-references-first).
+Deletion-only updates (deletionTimestamp set, spec unchanged — the finalizer-removal write teardown depends on) are exempt via the policy's `exclude-deletion-only-updates` match condition (Q518), so narrowing can freeze a live object but can no longer wedge its deletion.
+A deleting `RunnerSet` can also change its `scaleSetDrainTimeout` — see [Narrowing the allowlist](#narrowing-the-allowlist-drain-stored-references-first).
 
 `ClusterRunnerTemplate` is exempt (cluster-scoped, platform-authored — its writers can create `PriorityClass` objects anyway).
 

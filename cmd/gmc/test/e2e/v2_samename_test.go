@@ -75,12 +75,10 @@ var _ = Describe("E2E_V2_SameNameAcrossNamespaces", Ordered, func() {
 	})
 
 	It("E2E_V2_SameNameDeletionLeavesTheOther: deleting one set leaves the same-named set serving", func() {
-		_, err := utils.Run(exec.Command("kubectl", "delete", "runnerset", setName, "-n", nsA, "--timeout=2m"))
+		_, err := utils.DeleteRunnerSet(nsA, setName)
 		Expect(err).NotTo(HaveOccurred())
 
-		Eventually(func(g Gomega) {
-			g.Expect(scaleSetState(g, labelA)["activeSession"]).To(BeFalse())
-		}, 2*time.Minute, time.Second).Should(Succeed(), "the deleted set's session must close")
+		expectScaleSetGone(labelA)
 
 		Expect(scaleSetState(Default, labelB)["activeSession"]).To(BeTrue())
 		assertSameNameJobYieldsWorker(nsB, setName, labelB, workerSA)

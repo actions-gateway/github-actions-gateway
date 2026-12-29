@@ -491,6 +491,24 @@ func TestRunnerSetWebhook_DeletionOnlyUpdateExemption(t *testing.T) {
 		_, err := v.ValidateUpdate(context.Background(), deleting("actions-gateway.com/agentpool-cleanup"), changed)
 		require.Error(t, err, "the exemption must not admit spec changes on a deleting object")
 	})
+
+	t.Run("a drain-timeout change on a deleting set is admitted", func(t *testing.T) {
+		changed := deleting("actions-gateway.com/agentpool-cleanup")
+		changed.Spec.ScaleSetDrainTimeout = &metav1.Duration{}
+		_, err := v.ValidateUpdate(context.Background(), deleting("actions-gateway.com/agentpool-cleanup"), changed)
+		require.NoError(t, err)
+
+		changed.Spec.RunnerLabels = append(changed.Spec.RunnerLabels, "extra")
+		_, err = v.ValidateUpdate(context.Background(), deleting("actions-gateway.com/agentpool-cleanup"), changed)
+		require.Error(t, err, "it must not carry another change through")
+	})
+
+	t.Run("a drain-timeout change on a live set is still judged", func(t *testing.T) {
+		changed := tieredRS("self", "removed-class")
+		changed.Spec.ScaleSetDrainTimeout = &metav1.Duration{}
+		_, err := v.ValidateUpdate(context.Background(), tieredRS("self", "removed-class"), changed)
+		require.Error(t, err)
+	})
 }
 
 func TestRunnerSetWebhook_SameNameAcrossNamespacesInOneScope(t *testing.T) {

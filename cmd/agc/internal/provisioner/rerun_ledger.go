@@ -168,7 +168,7 @@ var (
 		"context"}
 	memoryFloorNames  = []string{"expiresAt", "pod", "container", "killedLimit", "limit", "requestsFollow"}
 	pendingRerunNames = []string{"expiresAt", "firedAt", "cause", "repository", "runID", "job", "disruption",
-		"failedAttempt", "workers", "startedAttempt", "startedJob", "ownCancels", "dependents", "forceCancelled"}
+		"failedAttempt", "workers", "startedAttempt", "startedJob", "startedRunner", "ownCancels", "dependents", "forceCancelled"}
 	killedWorkerNames  = []string{"job", "runner", "disruption"}
 	abandonedWaitNames = []string{"expiresAt", "abandonedAt", "repository", "disruption", "job", "failedAttempt",
 		"requests"}
@@ -413,7 +413,7 @@ type rerunDisruption struct {
 	// runner is the GitHub runner that took the job, "" where no start was recorded.
 	runner string
 	// workerRunner is the runner registered for the worker, whether or not it started the
-	// job, "" where the pod names none. Only a parked re-run reads it.
+	// job, "" where the pod names none.
 	workerRunner string
 	// scope is what the re-run covers, rerunScopeFailedJobs where it is "". The reservation
 	// widens a rerunScopeJob that another disruption's re-run of the attempt rules out.

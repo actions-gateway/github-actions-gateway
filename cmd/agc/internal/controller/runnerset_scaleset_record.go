@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/actions-gateway/github-actions-gateway/api/scalesetrecord"
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -27,7 +29,7 @@ import (
 // holds. Admission reserves a name for as long as its entry is held.
 // See docs/design/05-security.md § Cross-tenant job acquisition via a shared scale-set name.
 
-// defaultScaleSetDrainTimeout is how long a name given up stays reserved.
+// defaultScaleSetDrainTimeout is spec.scaleSetDrainTimeout where it is unset.
 const defaultScaleSetDrainTimeout = 24 * time.Hour
 
 // errScaleSetRecordOutdated reports that the stored set or gateway is no longer the one
@@ -49,6 +51,11 @@ type recordInputs struct {
 	// liveID is the live scale set's id at GitHub, or 0 when it is not known.
 	liveID int64
 	now    time.Time
+	// deletedAt is when the set was deleted, nil for one that is not being deleted. A set
+	// being deleted gives up its live name too.
+	deletedAt *metav1.Time
+	// timeout is the drain timeout in effect.
+	timeout time.Duration
 }
 
 // scaleSetRecords returns the entries rs should carry, worked out from the ones it
@@ -65,7 +72,7 @@ func scaleSetRecords(rs *v2.RunnerSet, in recordInputs) []v2.ScaleSetRecord {
 		}
 		sameScope := scalesetrecord.GitHubScope(rec.GitHubURL) == scope
 		switch {
-		case rec.Name == name && sameScope:
+		case rec.Name == name && sameScope && in.deletedAt == nil:
 			live = true
 			rec.GatewayUID = in.gateway.UID
 			rec.RetiringSince, rec.DrainTimeout, rec.Deadline = nil, nil, nil
@@ -76,9 +83,13 @@ func scaleSetRecords(rs *v2.RunnerSet, in recordInputs) []v2.ScaleSetRecord {
 			continue
 		case rec.RetiringSince == nil:
 			since := metav1.NewTime(in.now).Rfc3339Copy()
-			deadline := metav1.NewTime(since.Add(defaultScaleSetDrainTimeout))
-			rec.RetiringSince, rec.Deadline = &since, &deadline
-			rec.DrainTimeout = &metav1.Duration{Duration: defaultScaleSetDrainTimeout}
+			if in.deletedAt != nil {
+				since = in.deletedAt.Rfc3339Copy()
+			}
+			rec.RetiringSince, rec.DrainTimeout = &since, &metav1.Duration{Duration: in.timeout}
+			rec.Deadline = drainDeadline(&rec, in)
+		default:
+			moveDrainDeadline(&rec, in)
 		}
 		out = append(out, rec)
 	}
@@ -94,6 +105,35 @@ func scaleSetRecords(rs *v2.RunnerSet, in recordInputs) []v2.ScaleSetRecord {
 	return out
 }
 
+// drainDeadline is when rec's drain ends under the timeout in effect: never before now, so
+// that a timeout already over still leaves the AGC its time to delete the scale set.
+func drainDeadline(rec *v2.ScaleSetRecord, in recordInputs) *metav1.Time {
+	at := metav1.NewTime(rec.RetiringSince.Add(in.timeout)).Rfc3339Copy()
+	if now := metav1.NewTime(in.now).Rfc3339Copy(); at.Before(&now) {
+		at = now
+	}
+	return &at
+}
+
+// moveDrainDeadline moves a retiring entry's deadline when the timeout in effect is no
+// longer the one it came from. A deadline somebody brought forward otherwise stays where
+// they put it. A longer timeout never moves it earlier, a shorter one never later, and
+// neither moves one the AGC has given up on.
+func moveDrainDeadline(rec *v2.ScaleSetRecord, in recordInputs) {
+	if rec.DrainTimeout == nil || rec.DrainTimeout.Duration == in.timeout || in.now.Sub(rec.Deadline.Time) >= scaleSetDrainGiveUp {
+		return
+	}
+	at := drainDeadline(rec, in)
+	if in.timeout > rec.DrainTimeout.Duration {
+		if rec.Deadline.Before(at) {
+			rec.Deadline = at
+		}
+	} else if in.now.Before(rec.Deadline.Time) && at.Before(rec.Deadline) {
+		rec.Deadline = at
+	}
+	rec.DrainTimeout = &metav1.Duration{Duration: in.timeout}
+}
+
 // recordScaleSets brings rs's stored entries up to date. serve records the live name,
 // and must be set, and have succeeded, before that name is registered at GitHub; liveID
 // is its id once known, else 0.
@@ -102,13 +142,21 @@ func scaleSetRecords(rs *v2.RunnerSet, in recordInputs) []v2.ScaleSetRecord {
 // undo an edit somebody else made. On success rs carries the stored entries and their
 // resourceVersion, which keeps the reconcile's later status write from undoing one
 // either.
+//
+// A name rs takes back, or takes from another set of its gateway, stops draining first,
+// since GitHub gives a scale set one session.
 func (r *RunnerSetReconciler) recordScaleSets(ctx context.Context, log *slog.Logger, rs *v2.RunnerSet, gw *v2.ActionsGateway, serve bool, liveID int64) error {
-	reader := client.Reader(r.Client)
-	if r.APIReader != nil {
-		reader = r.APIReader
-	}
+	reader := r.liveReader()
 	key := client.ObjectKeyFromObject(rs)
+	deleting := !rs.DeletionTimestamp.IsZero()
+	if !deleting {
+		name := scaleSetNameOf(rs)
+		r.stopDrains(func(id drainKey, _ *scaleSetDrain) bool {
+			return id.set.Namespace == rs.Namespace && id.name == name
+		})
+	}
 	var stored v2.RunnerSet
+	var before []v2.ScaleSetRecord
 	var want []v2.ScaleSetRecord
 	wrote := false
 	err := retry.RetryOnConflict(retry.DefaultRetry, func() error {
@@ -119,7 +167,7 @@ func (r *RunnerSetReconciler) recordScaleSets(ctx context.Context, log *slog.Log
 			}
 			return err
 		}
-		if stored.UID != rs.UID || !stored.DeletionTimestamp.IsZero() ||
+		if stored.UID != rs.UID || stored.DeletionTimestamp.IsZero() == deleting ||
 			stored.Spec.GatewayRef.Name != rs.Spec.GatewayRef.Name || scaleSetNameOf(&stored) != scaleSetNameOf(rs) {
 			return errScaleSetRecordOutdated
 		}
@@ -131,6 +179,10 @@ func (r *RunnerSetReconciler) recordScaleSets(ctx context.Context, log *slog.Log
 		want = scaleSetRecords(&stored, in)
 		if equality.Semantic.DeepEqual(want, stored.Status.ScaleSets) {
 			return nil
+		}
+		before = stored.Status.ScaleSets
+		if err := r.moveRetiredGuards(ctx, rs, newlyRetiring(before, want), takenBack(before, want)); err != nil {
+			return fmt.Errorf("move the saved job state of a scale set given up or taken back: %w", err)
 		}
 		stored.Status.ScaleSets = want
 		wrote = true
@@ -152,7 +204,71 @@ func (r *RunnerSetReconciler) recordScaleSets(ctx context.Context, log *slog.Log
 	}
 	rs.Status.ScaleSets = stored.Status.ScaleSets
 	rs.ResourceVersion = stored.ResourceVersion
+	if wrote && len(stored.Status.ScaleSets) >= len(want) {
+		r.reportRecordChanges(ctx, log, rs, before, want)
+	}
 	return nil
+}
+
+// newlyRetiring returns the entry after marks as given up and before did not, or nil. A
+// set has one live entry, so there is at most one.
+func newlyRetiring(before, after []v2.ScaleSetRecord) *v2.ScaleSetRecord {
+	for i := range after {
+		if after[i].RetiringSince == nil {
+			continue
+		}
+		if old := sameRecord(before, &after[i]); old != nil && old.RetiringSince == nil {
+			return &after[i]
+		}
+	}
+	return nil
+}
+
+// takenBack returns the live entry of after where before had given it up, or nil.
+func takenBack(before, after []v2.ScaleSetRecord) *v2.ScaleSetRecord {
+	for i := range after {
+		if after[i].RetiringSince != nil {
+			continue
+		}
+		if old := sameRecord(before, &after[i]); old != nil && old.RetiringSince != nil {
+			return &after[i]
+		}
+	}
+	return nil
+}
+
+// sameRecord returns the entry of records with rec's list keys, or nil.
+func sameRecord(records []v2.ScaleSetRecord, rec *v2.ScaleSetRecord) *v2.ScaleSetRecord {
+	for i := range records {
+		if records[i].Name == rec.Name && records[i].GitHubURL == rec.GitHubURL {
+			return &records[i]
+		}
+	}
+	return nil
+}
+
+// reportRecordChanges reports the retirement a write started and the ones it ended.
+func (r *RunnerSetReconciler) reportRecordChanges(ctx context.Context, log *slog.Logger, rs *v2.RunnerSet, before, after []v2.ScaleSetRecord) {
+	if rec := newlyRetiring(before, after); rec != nil {
+		r.recordEvent(rs, corev1.EventTypeNormal, "ScaleSetRetiring", "RetireScaleSet",
+			"this RunnerSet gave up scale set %q (id %d); its remaining jobs run until %s, then it is deleted at GitHub",
+			rec.Name, rec.ID, rec.Deadline.UTC().Format(time.RFC3339))
+	}
+	now := r.nowFunc()()
+	for i := range before {
+		rec := &before[i]
+		if rec.RetiringSince == nil || sameRecord(after, rec) != nil {
+			continue
+		}
+		if err := r.dropRetiredGuards(ctx, rs, rec); err != nil {
+			log.Warn("could not remove the saved job state of a released scale set", "error", err)
+		}
+		if scalesetrecord.Held(rec, rs.UID, func(types.UID) bool { return false }, now) {
+			r.reportRetired(log, rs, rec, retiredHandedOver, "")
+		} else {
+			r.reportRetired(log, rs, rec, retiredNotHeld, "the record of it had lapsed or belonged to another RunnerSet")
+		}
+	}
 }
 
 // scaleSetRecordsCurrent reports whether the entries on rs, as read from the cache,
@@ -221,20 +337,47 @@ func (r *RunnerSetReconciler) recordInputs(ctx context.Context, reader client.Re
 		gatewayStored:   func(uid types.UID) bool { return stored[uid] },
 		servedBySibling: func(name string) bool { return served[name] },
 		now:             r.nowFunc()(),
+		deletedAt:       rs.DeletionTimestamp,
+		timeout:         scaleSetDrainTimeout(rs),
 	}, nil
+}
+
+// scaleSetDrainTimeout is the drain timeout in effect for rs.
+func scaleSetDrainTimeout(rs *v2.RunnerSet) time.Duration {
+	if t := rs.Spec.ScaleSetDrainTimeout; t != nil {
+		return t.Duration
+	}
+	return defaultScaleSetDrainTimeout
+}
+
+// drainStateOf describes the drain of rec, and returns the condition reason it gives.
+func (r *RunnerSetReconciler) drainStateOf(rs *v2.RunnerSet, rec *v2.ScaleSetRecord) (state, reason string) {
+	switch d := r.drainOf(drainKeyOf(client.ObjectKeyFromObject(rs), rec)); {
+	case d == nil:
+		return "nothing serves jobs still queued on it", v2.ReasonNameReserved
+	case d.handle != nil:
+		return fmt.Sprintf("draining, %d job(s) assigned", d.handle.listener.Status().AssignedJobs), v2.ReasonScaleSetDraining
+	case scaleSetSessionHeld(d.problem):
+		return "another client holds its session, so it is not being drained", v2.ReasonScaleSetSessionHeld
+	default:
+		return fmt.Sprintf("not being drained: %v", d.problem), v2.ReasonScaleSetDrainFailing
+	}
 }
 
 // applyScaleSetRetiringCondition publishes ScaleSetRetiring from rs's entries, and
 // returns how long until the first of them lapses, or 0 when none is retiring.
 func (r *RunnerSetReconciler) applyScaleSetRetiringCondition(rs *v2.RunnerSet) time.Duration {
 	var names []string
+	var reasons []string
 	var next time.Duration
 	for i := range rs.Status.ScaleSets {
 		rec := &rs.Status.ScaleSets[i]
 		if rec.RetiringSince == nil || rec.Deadline == nil {
 			continue
 		}
-		names = append(names, fmt.Sprintf("%q on %s, deadline %s", rec.Name, rec.GitHubURL, rec.Deadline.UTC().Format(time.RFC3339)))
+		state, reason := r.drainStateOf(rs, rec)
+		names = append(names, fmt.Sprintf("%q on %s, deadline %s, %s", rec.Name, rec.GitHubURL, rec.Deadline.UTC().Format(time.RFC3339), state))
+		reasons = append(reasons, reason)
 		// At least a second, so an entry read just before it lapses cannot spin the queue.
 		left := max(scalesetrecord.LapsesAt(rec).Sub(r.nowFunc()()), time.Second)
 		next = soonest(next, left)
@@ -246,11 +389,18 @@ func (r *RunnerSetReconciler) applyScaleSetRetiringCondition(rs *v2.RunnerSet) t
 		Message:            "this RunnerSet holds no scale-set name but its live one",
 		ObservedGeneration: rs.Generation,
 	}
+	r.ScaleSetMetrics.SetScaleSetsRetiring(rs.Namespace, rs.Name, len(names))
 	if len(names) > 0 {
 		sort.Strings(names)
-		cond.Status, cond.Reason = metav1.ConditionTrue, v2.ReasonNameReserved
+		cond.Status = metav1.ConditionTrue
+		// The one that most needs somebody to look.
+		for _, reason := range []string{v2.ReasonScaleSetDraining, v2.ReasonNameReserved, v2.ReasonScaleSetSessionHeld, v2.ReasonScaleSetDrainFailing} {
+			if slices.Contains(reasons, reason) {
+				cond.Reason = reason
+			}
+		}
 		cond.Message = fmt.Sprintf("holding %d scale-set name(s) this RunnerSet gave up: %s. "+
-			"Another gateway can take a name %s after its deadline. Nothing serves jobs still queued on it",
+			"Another gateway can take a name once it is released, at the latest %s after its deadline",
 			len(names), strings.Join(names, "; "), scalesetrecord.LapseAfter)
 	}
 	meta.SetStatusCondition(&rs.Status.Conditions, cond)

@@ -431,6 +431,11 @@ func (p *Provisioner) rerunUntilAccepted(ctx context.Context, target Target, own
 				"runID", runID, "attempt", attempt, "cause", cause, "rerunCalls", call)
 			p.recordRerunWithheld(target, runID, cause, rerunWithheldReasonRunCancelled, runCancelledMessage(runID, cause))
 			return
+		case errors.Is(err, errScaleSetReleased):
+			log.Info("the job's scale-set name was released, so a re-run could reach another tenant's runners; the disruption auto-retry stands down",
+				"runID", runID, "attempt", attempt, "cause", cause)
+			p.recordRerunWithheld(target, runID, cause, rerunWithheldReasonScaleSetReleased, scaleSetReleasedMessage(runID, cause))
+			return
 		case errors.Is(err, errRunSucceeded):
 			log.Info("the run concluded success at GitHub, which refuses to re-run it; the disruption auto-retry stands down",
 				"runID", runID, "attempt", attempt, "cause", cause, "rerunCalls", call)
@@ -499,6 +504,11 @@ func (p *Provisioner) rerunUntilAccepted(ctx context.Context, target Target, own
 //
 // Design: docs/design/04-operational-flows.md, "Which disruptions are recovered".
 func (p *Provisioner) attemptRerun(ctx context.Context, target Target, owner, repo, runID string, log *slog.Logger, tier, cause string, d rerunDisruption) error {
+	if tier == evictionTierScaleSet {
+		if err := p.scaleSetStillHeld(ctx, target, d); err != nil {
+			return err
+		}
+	}
 	covering := d.failedAttempt > 0
 	checksCancel := cause == recoveryCauseDeletion || tier == evictionTierScaleSet
 	var run runState
@@ -567,7 +577,7 @@ func (p *Provisioner) canReadRun(owner, repo string) bool {
 // read before its force-cancel, run_succeeded from attemptRerun's conclusion
 // check (scale-set tier only), superseded from attemptRerun's merge-group check,
 // own_limit from withholdOwnLimitRerun (eviction only), job_not_found from a parked
-// re-run's release, retries_disabled from a scale-set budget of 0, and the scale-set
+// re-run's release, scale_set_released from scaleSetStillHeld, retries_disabled from a scale-set budget of 0, and the scale-set
 // tier's pre-reservation futility checks (futileRerun).
 func (p *Provisioner) recordRerunWithheld(target Target, runID, cause, reason, message string) {
 	key := target.Key()

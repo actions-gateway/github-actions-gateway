@@ -19,7 +19,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels](#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels)
 - [Migration Notes](#migration-notes)
   - [Action required if your Helm release stores image digests: clear them once](#action-required-if-your-helm-release-stores-image-digests-clear-them-once)
-  - [Action required if you rename runner sets or grant runnersets/status: an old scale-set name is reserved for a day](#action-required-if-you-rename-runner-sets-or-grant-runnersetsstatus-an-old-scale-set-name-is-reserved-for-a-day)
+  - [Action required if you rename or delete runner sets or grant runnersets/status: the AGC drains and deletes the old scale set](#action-required-if-you-rename-or-delete-runner-sets-or-grant-runnersetsstatus-the-agc-drains-and-deletes-the-old-scale-set)
   - [Non-breaking: deleting a gateway releases its RunnerSets](#non-breaking-deleting-a-gateway-releases-its-runnersets)
   - [Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress](#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress)
   - [Action required if an EgressProxy filters by hostname: Azure storage narrows to GitHub's own accounts](#action-required-if-an-egressproxy-filters-by-hostname-azure-storage-narrows-to-githubs-own-accounts)
@@ -379,24 +379,34 @@ helm get values gag --namespace gmc-system -o json \
 
 **Rolling back** with `helm rollback` brings back the old chart and the digests stored with it, so clear them again when you next upgrade.
 
-### Action required if you rename runner sets or grant runnersets/status: an old scale-set name is reserved for a day
+### Action required if you rename or delete runner sets or grant runnersets/status: the AGC drains and deletes the old scale set
 
-**What changed.** From 2.3, a `RunnerSet` that changes its first `runnerLabel` keeps the old scale-set name reserved for 24 hours and 15 minutes.
-Until then, admission refuses that name to a set of any other gateway on the same GitHub org, enterprise, or repo.
-Before, it was free as soon as the edit was stored.
+**What changed.** When a `RunnerSet` changes its first `runnerLabel` or is deleted, the AGC now runs the jobs left on its scale set and then deletes the scale set at GitHub.
+Before, it left the scale set registered, and the next tenant to use the name received its queued jobs.
+Until the drain ends, admission refuses the old name to a set of any other gateway on the same GitHub org, enterprise, or repo.
+The drain takes a little over a minute on an idle set and 24 hours at most, or what the new `scaleSetDrainTimeout` field says.
 The set shows it in [`ScaleSetRetiring`](troubleshooting.md#runnerset-reports-scalesetretiring).
 
 **Who is affected:**
 
-- **Anyone who moves a label between gateways by renaming one set and creating another.** The second write is now refused for a day, unless you [free the name early](troubleshooting.md#free-a-reserved-name-early).
-  Moving it between two sets of one gateway still works at once.
+- **Anyone who deletes `RunnerSet`s, by hand or through GitOps.** `kubectl delete runnerset` used to return in seconds and end running jobs.
+  It now waits for the set's running and queued jobs, for up to 24 hours.
+  Set [`scaleSetDrainTimeout: "0s"`](troubleshooting.md#shorten-or-skip-the-drain) for the old behaviour, before the delete or during it.
+  Deleting the gateway still ends its jobs at once.
+- **Anyone who moves a label between gateways.** The second write is refused until the first set's drain ends.
+  Moving it between two sets of one gateway still works at once, and keeps the scale set.
+- **Anyone who took over an ARC scale set by name.** Deleting that `RunnerSet` now deletes the scale set, ARC's included ([migration guide](migration-from-arc.md#rollback)).
 - **Anyone who grants people or tools `runnersets/status`.** The chart adds the `scaleset-record-guard` admission policy, which refuses most edits to `status.scaleSets` from anyone but the gateway's own AGC.
   With `admissionPolicy.enabled: false` it is not installed, and whoever can write that status can reserve a name in another tenant's organization.
 
 **What to do.** Apply the new CRDs with the upgrade.
-On the old ones the record is not stored, an old name is free at once as before, and the AGC logs `the scale-set record was not stored`.
+On the old ones the record is not stored, a rename or a delete behaves as before, and the AGC logs `the scale-set record was not stored`.
+A name given up before the upgrade is not covered: [retire its scale set by hand](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted).
+To hear about a scale set the AGC could not delete, add the [`ActionsGatewayScaleSetNotRetired`](observability-alerting.md) alert.
 
-**Rolling back.** An older AGC erases the record on its first status write, and an older GMC does not read it, so either one frees a reserved name early.
+**Rolling back.** Let the drains finish first, or end them with `scaleSetDrainTimeout: "0s"`: no `RunnerSet` should show `True` under `Retiring`.
+An older AGC erases the record on its first status write and leaves the old scale set at GitHub.
+An older GMC does not read the record, so another tenant can take the name while a newer AGC is still draining it.
 
 ### Non-breaking: deleting a gateway releases its RunnerSets
 

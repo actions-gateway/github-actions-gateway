@@ -60,10 +60,12 @@ type pendingRerun struct {
 	// every failed job.
 	Workers []killedWorker `json:"workers,omitempty"`
 	// StartedAttempt is the attempt the entry's last accepted single-job re-run started, and
-	// StartedJob the job it re-ran, by display name. An entry with neither Workers nor
+	// StartedJob the job it re-ran, by display name, for the killed worker StartedRunner,
+	// which names the scale set its siblings' turn puts jobs back on. An entry with neither Workers nor
 	// StartedAttempt is one an older AGC wrote.
 	StartedAttempt int    `json:"startedAttempt,omitempty"`
 	StartedJob     string `json:"startedJob,omitempty"`
+	StartedRunner  string `json:"startedRunner,omitempty"`
 	// OwnCancels names the jobs a release found GitHub had cancelled on their own account,
 	// a timeout or a concurrency group's, which stay another failure while a later attempt
 	// carries them.
@@ -497,19 +499,19 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 	var ran string
 	var refused bool
 	var started startedJob
-	d := rerunDisruption{key: e.siblingsKey(), failedAttempt: run.attempt, exhausted: fmt.Sprintf("the jobs GitHub cancelled beside a job of run %s that was lost to %s are not re-run, because the auto-retry budget is exhausted; re-run the run's failed jobs by hand", e.RunID, e.Cause)}
+	d := rerunDisruption{key: e.siblingsKey(), workerRunner: e.StartedRunner, failedAttempt: run.attempt, exhausted: fmt.Sprintf("the jobs GitHub cancelled beside a job of run %s that was lost to %s are not re-run, because the auto-retry budget is exhausted; re-run the run's failed jobs by hand", e.RunID, e.Cause)}
 	if alone != "" {
 		// Each job's turn is a re-run of its own, so each takes a slot of its own.
 		scope, d.key, d.job = rerunScopeJob, d.key+"/"+alone, alone
 	}
 	if !siblings {
 		w := workers[0]
-		d = rerunDisruption{key: w.Disruption, job: w.Job, runner: w.Runner, failedAttempt: e.FailedAttempt, with: workers[1:]}
+		d = rerunDisruption{key: w.Disruption, job: w.Job, runner: w.Runner, workerRunner: w.Runner, failedAttempt: e.FailedAttempt, with: workers[1:]}
 	}
 	log.Info("the run concluded; releasing its parked re-run", "runID", e.RunID, "job", d.job, "runner", d.runner,
 		"cause", e.Cause, "scope", scope, "siblings", siblings, "waited", age.Round(time.Second))
 	d.scope, d.onRerun = scope, func(scope string) { ran = scope }
-	d.onJobStarted = func(attempt int, job string) { started = startedJob{attempt, job} }
+	d.onJobStarted = func(attempt int, job string) { started = startedJob{attempt, job, d.workerRunner} }
 	if !final {
 		d.onRefused = func() { refused = true }
 	}
@@ -628,7 +630,7 @@ func (p *Provisioner) finishPendingRerun(ctx context.Context, target Target, key
 			r.Job, r.Disruption = left[0].Job, left[0].Disruption
 		}
 		if started.attempt > 0 {
-			r.StartedAttempt, r.StartedJob = started.attempt, started.job
+			r.StartedAttempt, r.StartedJob, r.StartedRunner = started.attempt, started.job, started.runner
 		}
 		r.OwnCancels, r.Dependents, r.ForceCancelled = read.ownCancels, read.dependents, read.forceCancelled
 		return true

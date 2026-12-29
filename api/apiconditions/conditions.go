@@ -768,17 +768,27 @@ const (
 )
 
 // Scale-set retirement condition. A runner set whose first runnerLabel changed, or
-// that moved to another GitHub organization, still holds the scale-set name it gave up
-// until that name's deadline passes. Advisory (abnormal-is-True): the live name is
+// that moved to another GitHub organization, or that is being deleted, still holds the
+// scale-set name it gave up until that scale set is deleted or the deadline passes. Advisory (abnormal-is-True): the live name is
 // served throughout, so it never gates Ready and is not in ImpairingConditionTypes.
 const (
 	// ConditionScaleSetRetiring is True while status.scaleSets holds a name the runner
 	// set gave up. The message gives each name and its deadline.
 	ConditionScaleSetRetiring = "ScaleSetRetiring"
 
-	// ReasonNameReserved is the ScaleSetRetiring=True reason: the old name is refused
-	// to other gateways until its deadline, and nothing serves jobs still queued on it.
+	// ReasonNameReserved is the ScaleSetRetiring=True reason for a name this gateway
+	// cannot drain: it is refused to other gateways until its deadline, and nothing
+	// serves jobs still queued on it.
 	ReasonNameReserved = "NameReserved"
+	// ReasonScaleSetDraining is the ScaleSetRetiring=True reason while the old scale
+	// set's remaining jobs are being run.
+	ReasonScaleSetDraining = "Draining"
+	// ReasonScaleSetSessionHeld is the ScaleSetRetiring=True reason while GitHub refuses
+	// a session on the old scale set because another client holds it.
+	ReasonScaleSetSessionHeld = "SessionHeld"
+	// ReasonScaleSetDrainFailing is the ScaleSetRetiring=True reason while the drain
+	// cannot be started for any other cause. The message gives the error.
+	ReasonScaleSetDrainFailing = "DrainFailing"
 	// ReasonNoNameRetiring is the ScaleSetRetiring=False reason: the runner set holds
 	// no name but its live one.
 	ReasonNoNameRetiring = "NoNameRetiring"

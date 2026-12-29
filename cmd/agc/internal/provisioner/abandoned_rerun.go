@@ -86,6 +86,9 @@ type abandonedWait struct {
 	Disruption    string `json:"disruption"`
 	Job           string `json:"job,omitempty"`
 	FailedAttempt int    `json:"failedAttempt,omitempty"`
+	// Runner is the runner registered for the worker, absent where an older AGC parked the
+	// wait or the pod names none.
+	Runner string `json:"runner,omitempty"`
 	// Requests is the abandoned worker's placementRequests, absent where an older AGC
 	// parked the wait or the worker's size is not known.
 	Requests corev1.ResourceList `json:"requests,omitempty"`
@@ -165,6 +168,7 @@ func (p *Provisioner) parkAbandonedWait(ctx context.Context, target Target, e pe
 			Disruption:    e.disruption.key,
 			Job:           e.disruption.job,
 			FailedAttempt: e.disruption.failedAttempt,
+			Runner:        e.disruption.workerRunner,
 			Requests:      e.disruption.needs,
 		}
 		return true
@@ -182,7 +186,7 @@ func (a *abandonedWait) entry(target Target, runID string) pendingAbandonedRerun
 		runID:       runID,
 		abandonedAt: a.AbandonedAt,
 		tier:        evictionTierScaleSet,
-		disruption:  rerunDisruption{key: a.Disruption, job: a.Job, failedAttempt: a.FailedAttempt, needs: a.Requests},
+		disruption:  rerunDisruption{key: a.Disruption, job: a.Job, failedAttempt: a.FailedAttempt, workerRunner: a.Runner, needs: a.Requests},
 		parked:      true,
 	}
 }

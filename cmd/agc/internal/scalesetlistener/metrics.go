@@ -66,6 +66,10 @@ type Metrics struct {
 	// actions_gateway_active_sessions, the one signal for a listener that never reaches
 	// the queue, which counts no poll error and is assigned nothing.
 	SessionOpen *prometheus.GaugeVec
+	// ScaleSetsRetiring is how many scale sets the RunnerSet has given up and still holds.
+	ScaleSetsRetiring *prometheus.GaugeVec
+	// ScaleSetsRetiredTotal counts the retirements that ended, by outcome.
+	ScaleSetsRetiredTotal *prometheus.CounterVec
 }
 
 // NewMetrics creates the scale-set tier's metrics and registers them with reg, which
@@ -127,6 +131,16 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 			Name: "actions_gateway_scaleset_session_open",
 			Help: "1 while the scale set's listener holds an open message session, 0 once opening one has failed (listener start, or the re-create after the session expired); a set at 0 receives no jobs.",
 		}, []string{"namespace", "runner_set"}),
+
+		ScaleSetsRetiring: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "actions_gateway_scaleset_retiring",
+			Help: "Scale sets the RunnerSet has given up, by a rename or its own deletion, and has not released yet.",
+		}, []string{"namespace", "runner_set"}),
+
+		ScaleSetsRetiredTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "actions_gateway_scaleset_retired_total",
+			Help: "Total scale-set retirements that ended, by outcome (drained, already_gone and handed_over need no action; deadline, served_elsewhere, not_held and delete_failed can leave jobs or a scale set behind at GitHub).",
+		}, []string{"namespace", "runner_set", "outcome"}),
 	}
 	reg.MustRegister(
 		m.JobsAssignedTotal,
@@ -139,6 +153,8 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		m.AvailableJobs,
 		m.JobsAbandonedTotal,
 		m.SessionOpen,
+		m.ScaleSetsRetiring,
+		m.ScaleSetsRetiredTotal,
 	)
 	return m
 }
@@ -181,7 +197,40 @@ func (m *Metrics) DeleteRunnerSet(namespace, runnerSet string) {
 	m.JobsDeferred.DeletePartialMatch(labels)
 	m.AvailableJobs.Delete(labels)
 	m.SessionOpen.Delete(labels)
+	m.ScaleSetsRetiring.Delete(labels)
 }
+
+// SetScaleSetsRetiring publishes how many given-up scale sets a RunnerSet still holds.
+// Nil-receiver-safe.
+func (m *Metrics) SetScaleSetsRetiring(namespace, runnerSet string, n int) {
+	if m == nil {
+		return
+	}
+	m.ScaleSetsRetiring.WithLabelValues(namespace, runnerSet).Set(float64(n))
+}
+
+// IncScaleSetsRetired counts one ended retirement. Nil-receiver-safe.
+func (m *Metrics) IncScaleSetsRetired(namespace, runnerSet, outcome string) {
+	if m == nil {
+		return
+	}
+	m.ScaleSetsRetiredTotal.WithLabelValues(namespace, runnerSet, outcome).Inc()
+}
+
+// DrainRecorderFor is RecorderFor for a draining Listener. It counts jobs and leaves the
+// gauges alone, which describe the RunnerSet's live scale set.
+func (m *Metrics) DrainRecorderFor(namespace, runnerSet string) MetricsRecorder {
+	if m == nil {
+		return nil
+	}
+	return drainRecorder{m.RecorderFor(namespace, runnerSet)}
+}
+
+type drainRecorder struct{ MetricsRecorder }
+
+func (drainRecorder) SetDeferredJobs(map[string]int) {}
+func (drainRecorder) SetAvailableJobs(int)           {}
+func (drainRecorder) SetSessionOpen(bool)            {}
 
 // RecorderFor returns a MetricsRecorder that records into m's vectors under the given
 // RunnerSet's (namespace, runner_set) labels. A nil *Metrics returns a nil recorder,
