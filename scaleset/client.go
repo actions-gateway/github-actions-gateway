@@ -412,9 +412,21 @@ func statusError(status int, header http.Header, body []byte) error {
 		return &NotFoundError{StatusCode: status}
 	case status == http.StatusTooManyRequests:
 		return httpx.ParseRateLimitError(errSource, header)
+	case status == http.StatusBadRequest && isSessionExpired(body):
+		return &NotFoundError{StatusCode: status}
 	default:
 		return fmt.Errorf("unexpected status %d: %s", status, githubapp.SanitizeBody(body, 512))
 	}
+}
+
+// isSessionExpired reports whether an error body says the session no longer exists.
+// github.com sends it with a 400 for a refresh or delete of a session whose scale set was
+// deleted (measured 2026-12-27).
+func isSessionExpired(body []byte) bool {
+	var e struct {
+		TypeKey string `json:"typeKey"`
+	}
+	return json.Unmarshal(body, &e) == nil && e.TypeKey == "RunnerScaleSetSessionExpiredException"
 }
 
 // ResolveRunnerGroup looks up a runner group's id by name, returning

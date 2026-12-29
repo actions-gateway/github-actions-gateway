@@ -247,6 +247,13 @@ type Stub struct {
 	pendingJobs     []*job
 	pendingMessages []seedMessage
 
+	// orphanedJobs holds the unfinished jobs of each deleted scale set by its name, for
+	// the next scale set of that name.
+	orphanedJobs map[string][]*job
+
+	// deletedScaleSets keeps each deleted scale set, whose session can still poll.
+	deletedScaleSets map[int]*scaleSet
+
 	scaleSets  map[int]*scaleSet
 	nextSSID   int
 	nextSessID int
@@ -277,6 +284,8 @@ func New(baseURL func(*http.Request) string) *Stub {
 		wake:             make(chan struct{}),
 		closed:           make(chan struct{}),
 		scaleSets:        make(map[int]*scaleSet),
+		orphanedJobs:     make(map[string][]*job),
+		deletedScaleSets: make(map[int]*scaleSet),
 		nextReqID:        1000,
 		conflictJITNames: make(map[string]bool),
 		runnerIDs:        make(map[string]int64),
@@ -846,6 +855,7 @@ func (s *Stub) StartAssignedJob(scaleSetID int, jobID, runnerName string) bool {
 	}
 	for _, j := range ss.jobs {
 		if j.jobID == jobID && !j.state.terminal() {
+			j.state = jobRunning
 			ss.appendMessage(s.newMsgID(), []scaleset.JobMessage{{
 				MessageType:    scaleset.MessageTypeJobStarted,
 				JobID:          j.jobID,
@@ -1064,7 +1074,8 @@ func (s *Stub) record(format string, args ...any) {
 }
 
 // newScaleSetLocked registers a scale set and gives it the pre-registration queue
-// state (PrequeueJobs, SeedMessage) every new scale set inherits. Caller holds s.mu.
+// state (PrequeueJobs, SeedMessage) every new scale set inherits, plus the jobs a deleted
+// scale set of the same name left queued. Caller holds s.mu.
 func (s *Stub) newScaleSetLocked(name string, groupID int) *scaleSet {
 	s.nextSSID++
 	ss := &scaleSet{id: s.nextSSID, name: name, groupID: groupID}
@@ -1072,6 +1083,8 @@ func (s *Stub) newScaleSetLocked(name string, groupID int) *scaleSet {
 		clone := *j
 		ss.jobs = append(ss.jobs, &clone)
 	}
+	ss.jobs = append(ss.jobs, s.orphanedJobs[name]...)
+	delete(s.orphanedJobs, name)
 	for _, m := range s.pendingMessages {
 		ss.messages = append(ss.messages, &qmessage{
 			id:      s.newMsgID(),
@@ -1376,6 +1389,10 @@ func hasScaleSetLabel(labels []scaleset.Label, name string) bool {
 	return false
 }
 
+// handleDeleteScaleSet removes the scale set and its session, and keeps its unfinished
+// jobs for the next scale set of that name, which receives them under new job IDs, as
+// github.com does (measured 2026-11-22). A job a runner had started is kept
+// too, which is a guess: that case is unmeasured.
 func (s *Stub) handleDeleteScaleSet(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1384,7 +1401,19 @@ func (s *Stub) handleDeleteScaleSet(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAdmin(w, r) {
 		return
 	}
-	delete(s.scaleSets, id)
+	if ss := s.scaleSets[id]; ss != nil {
+		for _, j := range ss.jobs {
+			// A running job finishes on the runner it has (measured on github.com, 2026-12-27).
+			if j.state.terminal() || j.state == jobRunning {
+				continue
+			}
+			next := s.newQueuedJobLocked()
+			next.owner, next.repo, next.runID, next.name = j.owner, j.repo, j.runID, j.displayName()
+			s.orphanedJobs[ss.name] = append(s.orphanedJobs[ss.name], next)
+		}
+		s.deletedScaleSets[id] = ss
+		delete(s.scaleSets, id)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -1442,8 +1471,12 @@ func (s *Stub) handleRefreshSession(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"message":"credentials revoked"}`, http.StatusUnauthorized)
 		return
 	}
+	if s.deletedScaleSets[id] != nil {
+		sessionExpired(w)
+		return
+	}
 	ss := s.scaleSets[id]
-	if ss == nil || ss.session == nil {
+	if ss == nil || ss.session == nil || ss.session.id != r.PathValue("sid") {
 		http.Error(w, `{"message":"not found"}`, http.StatusNotFound)
 		return
 	}
@@ -1458,6 +1491,14 @@ func (s *Stub) handleRefreshSession(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// sessionExpired answers as github.com does for the session of a deleted scale set
+// (measured 2026-12-27).
+func sessionExpired(w http.ResponseWriter) {
+	http.Error(w, `{"$id":"1","errorCode":0,"eventId":3000,"innerException":null,"message":"The session identifier is not valid.",`+
+		`"typeKey":"RunnerScaleSetSessionExpiredException","typeName":"GitHub.Actions.Runtime.WebApi.RunnerScaleSetSessionExpiredException, GitHub.Actions.Runtime.WebApi"}`,
+		http.StatusBadRequest)
+}
+
 func (s *Stub) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1466,7 +1507,11 @@ func (s *Stub) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAdmin(w, r) {
 		return
 	}
-	if ss := s.scaleSets[id]; ss != nil {
+	if s.deletedScaleSets[id] != nil {
+		sessionExpired(w)
+		return
+	}
+	if ss := s.scaleSets[id]; ss != nil && ss.session != nil && ss.session.id == r.PathValue("sid") {
 		ss.session = nil // the queue log persists; a re-created session replays it
 		s.notifyLocked() // release any poll still parked on the deleted session
 	}
@@ -1765,7 +1810,12 @@ func (s *Stub) handlePoll(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, `{"message":"rate limited"}`, http.StatusTooManyRequests)
 			return
 		}
-		ss := s.scaleSets[id]
+		ss, deleted := s.scaleSets[id], false
+		if ss == nil {
+			// github.com goes on answering the poll of a deleted scale set's session with
+			// what is on its queue, then 202 (measured for five minutes, 2026-12-27).
+			ss, deleted = s.deletedScaleSets[id], true
+		}
 		if ss == nil || ss.session == nil {
 			s.mu.Unlock()
 			http.Error(w, `{"message":"session not found"}`, http.StatusNotFound)
@@ -1780,9 +1830,11 @@ func (s *Stub) handlePoll(w http.ResponseWriter, r *http.Request) {
 		// Re-evaluate assignment on every poll against the advertised capacity — the
 		// dynamic gate the live probe proved (§2b-1). GHES instead offers each queued
 		// job as JobAvailable for the client to claim.
-		if s.ghesAcquireFlow {
+		switch {
+		case deleted:
+		case s.ghesAcquireFlow:
 			ss.offerAvailable(s.newMsgID, s.acquireURL(r, ss.id))
-		} else {
+		default:
 			ss.assignUnderCapacity(capacity, s.newMsgID)
 		}
 

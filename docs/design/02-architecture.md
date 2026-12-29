@@ -301,7 +301,7 @@ It runs with RBAC permissions limited to its own namespace and manages the lifec
   The readings are therefore every session open, the first and the re-create after a 404 alike (which is why the listener takes one there, so a set with nothing to deliver still publishes a baseline), every delivered message, and the once-a-minute assignment check while jobs are held.
   A set advertising `0` gets only the first of those, and that is the state the gauge exists to explain, so it would have held a stale zero exactly when an operator needed the number.
   It therefore takes a reading of its own on the empty-poll path, a `RefreshSession` every five minutes for as long as it advertises nothing (Q960).
-  Two things keep that affordable, and [§3.5](03-api-contracts.md#35-github-api-rate-limit-budget) is what sets the interval: only a set advertising zero pays, since one with a free slot reads the same statistics off the work GitHub delivers it, and the pacing runs off the last reading rather than a clock of its own, so a set the assignment check is already refreshing adds nothing on top.
+  Two things keep that affordable, and [§3.5](03-api-contracts.md#35-github-api-rate-limit-budget) is what sets the interval: only a set advertising zero pays that rate, since one with a free slot reads the same statistics off the work GitHub delivers it, and the pacing runs off the last reading rather than a clock of its own, so a set the assignment check is already refreshing adds nothing on top.
 
   **Acking is cursor advance plus a delete, and the delete waits (Q583).** The cursor stops a message being redelivered within a session, but it is session-scoped at the backend while the queue log is scale-set-scoped — so a cursor-only ack left every message a listener had ever handled to replay to the *next* session.
   Nothing pruned that queue, so the replay was not a recent window but the scale set's whole history, and a restarted AGC met it with empty `provisioned`/`completed`/`abandoned` guards: it provisioned a worker for every job the set had ever run.
@@ -353,6 +353,18 @@ It runs with RBAC permissions limited to its own namespace and manages the lifec
   Treated as a start failure that window is far more expensive than it looks: the reconciler requeues on the work queue's exponential backoff, whose ceiling is much longer than the teardown being waited on, so a single collision leaves the set idle long after the session is free: measured as a listener that never acquired again within thirty seconds of the session being released.
   The reconciler now recognises the conflict specifically and re-attempts on a short flat interval instead, with no Warning Event: nothing is wrong, and the thing it is waiting for is bounded by the exit teardown above.
   Every other start failure keeps the loud path.
+
+  **A scale set deleted under a running listener is registered again (Q1344).** A session GitHub no longer has, found by the poll or by a session refresh, makes the listener open a new one.
+  On github.com only the refresh finds it: for the five minutes measured, the poll of a deleted scale set kept delivering what was queued and then answered 202, while the refresh answered 400 with `RunnerScaleSetSessionExpiredException` (2026-12-27).
+  So a set that is delivered nothing refreshes its session on a timer, every 15 minutes, or every five while it advertises no capacity ([§3.5](03-api-contracts.md#35-github-api-rate-limit-budget)).
+  If opening it fails for any reason that leaves the scale set's existence open, the listener looks its name up again, creates the scale set if it is missing, and opens the session there.
+  A step that fails is retried after a short wait, in place of a poll, since the 202 of a deleted queue would pass for a healthy one.
+  Rejected credentials, a rate limit and a 409 do not lead to a lookup: a 409 means the scale set exists and another client holds its session.
+  The rule excludes those three rather than matching a 404, because GitHub Enterprise Server is unmeasured; github.com answers 404.
+  What the listener held for the old queue goes with it.
+  GitHub hands a job that outlived its scale set to the next one of that name under a new job ID ([Investigation J](../plan/q1344-scaleset-delete.md)), so a job still held under its old ID would get a second worker, and an old message ID could match a different message in the new queue.
+  It keeps the in-flight record of a job that had started: that job finished normally on its runner when measured, and GitHub sent its completion to the old session.
+  Each replacement records a `ScaleSetReplaced` Warning Event.
 
   **The same delete is what bounds the guards (Q597).** `provisioned`, `completed`, and `abandoned` never shrank: a listener accumulated one entry per job for as long as it ran, unbounded over its lifetime.
   They answer exactly one delivery — a replayed `JobAssigned` — and a replay can only carry a message still in the queue log.

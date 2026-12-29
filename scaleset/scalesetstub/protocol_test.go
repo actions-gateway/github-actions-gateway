@@ -5,6 +5,7 @@ package scalesetstub_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -337,6 +338,134 @@ func TestServer_CancelRunCompletesItsJobs(t *testing.T) {
 	// already-terminal run — the case the probe treats as success.
 	if status := cancelRun(t, srv, owner, repo, runID); status != http.StatusConflict {
 		t.Errorf("second cancel status = %d, want %d", status, http.StatusConflict)
+	}
+}
+
+// TestServer_DeletedScaleSetLeavesItsJobsToTheNextOfItsName covers what a client that
+// re-registers a deleted scale set is owed: the same run under a new job ID, and only on
+// a scale set of the same name.
+func TestServer_DeletedScaleSetLeavesItsJobsToTheNextOfItsName(t *testing.T) {
+	srv := scalesettest.New()
+	defer srv.Close()
+	srv.SetPollTimeout(0)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	c := newClient(t, srv)
+	ss, _ := setupSession(t, ctx, c)
+	job := srv.Enqueue(ss.ID)
+	if err := c.DeleteRunnerScaleSet(ctx, ss.ID); err != nil {
+		t.Fatalf("DeleteRunnerScaleSet: %v", err)
+	}
+
+	assignedTo := func(name string) []scaleset.JobMessage {
+		sess, err := c.CreateSession(ctx, srv.AddScaleSet(name, 1), "owner")
+		if err != nil {
+			t.Fatalf("CreateSession on %s: %v", name, err)
+		}
+		msg, err := c.GetMessage(ctx, sess, 1, 0)
+		if err != nil {
+			t.Fatalf("GetMessage on %s: %v", name, err)
+		}
+		if msg == nil {
+			return nil
+		}
+		jobs, err := msg.Jobs()
+		if err != nil {
+			t.Fatalf("Jobs: %v", err)
+		}
+		return scaleset.AssignedJobs(jobs)
+	}
+	if got := assignedTo(ss.Name + "-other"); len(got) != 0 {
+		t.Errorf("a scale set of another name received %+v", got)
+	}
+	got := assignedTo(ss.Name)
+	if len(got) != 1 || got[0].WorkflowRunID != job.WorkflowRunID || got[0].JobID == job.JobID {
+		t.Errorf("assigned = %+v, want run %d under a job ID other than %s", got, job.WorkflowRunID, job.JobID)
+	}
+}
+
+// TestServer_DeletedScaleSetKeepsAnsweringItsSessionsPoll pins what github.com answers
+// for a scale set deleted with its session open and a job running on it (measured
+// 2026-12-27).
+func TestServer_DeletedScaleSetKeepsAnsweringItsSessionsPoll(t *testing.T) {
+	srv := scalesettest.New()
+	defer srv.Close()
+	srv.SetPollTimeout(0)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	c := newClient(t, srv)
+	ss, sess := setupSession(t, ctx, c)
+	job := srv.Enqueue(ss.ID)
+	if _, err := c.GetMessage(ctx, sess, 1, 0); err != nil {
+		t.Fatalf("GetMessage: %v", err)
+	}
+	if !srv.StartAssignedJob(ss.ID, job.JobID, "runner") {
+		t.Fatal("the job did not start")
+	}
+	for range 2 {
+		if err := c.DeleteRunnerScaleSet(ctx, ss.ID); err != nil {
+			t.Fatalf("DeleteRunnerScaleSet: %v", err)
+		}
+	}
+
+	cursor, messages := int64(0), 0
+	for {
+		msg, err := c.GetMessage(ctx, sess, 1, cursor)
+		if err != nil {
+			t.Fatalf("poll after the delete: %v", err)
+		}
+		if msg == nil {
+			break
+		}
+		cursor, messages = msg.MessageID, messages+1
+	}
+	if messages != 2 {
+		t.Errorf("%d messages after the delete, want the assignment and the start", messages)
+	}
+	var gone *scaleset.NotFoundError
+	if err := c.RefreshSession(ctx, ss.ID, sess); !errors.As(err, &gone) || gone.StatusCode != http.StatusBadRequest {
+		t.Errorf("RefreshSession = %v, want a session-gone 400", err)
+	}
+	if err := c.DeleteSession(ctx, ss.ID, sess.SessionID); !errors.As(err, &gone) || gone.StatusCode != http.StatusBadRequest {
+		t.Errorf("DeleteSession = %v, want a session-gone 400", err)
+	}
+	if _, err := c.CreateSession(ctx, ss.ID, "owner"); !errors.As(err, &gone) || gone.StatusCode != http.StatusNotFound {
+		t.Errorf("CreateSession = %v, want 404", err)
+	}
+
+	next, err := c.CreateSession(ctx, srv.AddScaleSet(ss.Name, 1), "owner")
+	if err != nil {
+		t.Fatalf("CreateSession on the successor: %v", err)
+	}
+	if msg, err := c.GetMessage(ctx, next, 1, 0); err != nil || msg != nil {
+		t.Errorf("the successor was handed the running job: %+v, %v", msg, err)
+	}
+}
+
+// TestServer_SessionCallsAreScopedToTheirSession keeps one client from refreshing or
+// deleting the session another holds on the same scale set.
+func TestServer_SessionCallsAreScopedToTheirSession(t *testing.T) {
+	srv := scalesettest.New()
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	c := newClient(t, srv)
+	ss, stale := setupSession(t, ctx, c)
+	srv.DropSession(ss.ID)
+	if _, err := c.CreateSession(ctx, ss.ID, "someone-else"); err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+
+	staleID := stale.SessionID
+	var gone *scaleset.NotFoundError
+	if err := c.RefreshSession(ctx, ss.ID, stale); !errors.As(err, &gone) {
+		t.Errorf("RefreshSession on a replaced session = %v, want NotFoundError", err)
+	}
+	if err := c.DeleteSession(ctx, ss.ID, staleID); err != nil {
+		t.Errorf("DeleteSession: %v", err)
+	}
+	if !srv.HasActiveSession(ss.ID) {
+		t.Error("deleting a replaced session closed the live one")
 	}
 }
 

@@ -75,7 +75,7 @@ func TestHandlePollError_ReasonLabels(t *testing.T) {
 			})
 			require.NoError(t, err)
 
-			assert.True(t, l.handlePollError(context.Background(), 1, &scaleset.RunnerScaleSetSession{}, tc.err),
+			assert.True(t, l.handlePollError(context.Background(), new(int), &scaleset.RunnerScaleSetSession{}, tc.err),
 				"a transient poll error must keep the loop running")
 			assert.Equal(t, 1, rec.count(tc.want), "reason %q must be counted once", tc.want)
 		})
@@ -95,6 +95,6 @@ func TestHandlePollError_NoRecorderIsSafe(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	assert.True(t, l.handlePollError(context.Background(), 1, &scaleset.RunnerScaleSetSession{},
+	assert.True(t, l.handlePollError(context.Background(), new(int), &scaleset.RunnerScaleSetSession{},
 		errors.New("connection reset by peer")))
 }

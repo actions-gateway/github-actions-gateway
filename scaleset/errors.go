@@ -78,7 +78,7 @@ func (e *RunnerBusyError) Error() string {
 }
 
 // NotFoundError is returned when a scale set, session, or message no longer exists
-// server-side (404 Not Found or 410 Gone). For a session it signals recovery by
+// server-side (404 Not Found, 410 Gone, or a session's own 400). For a session it signals recovery by
 // re-create (the queue replays unacked messages to a fresh session — §2b-3).
 type NotFoundError struct {
 	StatusCode int
