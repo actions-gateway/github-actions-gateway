@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 	"time"
@@ -12,6 +14,9 @@ import (
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
 // holderTarget is a stubTarget that says which runners' scale sets it still holds.
@@ -89,6 +94,54 @@ func TestReleasedScaleSet_AnotherKilledJobOfTheRun(t *testing.T) {
 		target := holderTarget{stub, func(runner string) (bool, error) { return runner == "ci-1", nil }}
 		err := p.scaleSetStillHeld(context.Background(), target, rerunDisruption{runner: "ci-1", scope: scope, with: []killedWorker{{Runner: "old-1"}}})
 		assert.Equal(t, want, err, scope)
+	}
+}
+
+func TestCancelLeftJob(t *testing.T) {
+	job := ScaleSetJob{JobID: "j", Owner: "myorg", Repository: "myrepo", RunID: "4242"}
+	for name, tc := range map[string]struct {
+		job     ScaleSetJob
+		status  []string
+		cancel  int
+		cancels int
+		wantErr string
+	}{
+		"cancelled":                      {job: job, status: []string{"queued"}, cancel: http.StatusAccepted, cancels: 1},
+		"already over":                   {job: job, status: []string{"completed"}, cancel: http.StatusConflict},
+		"over since it was read":         {job: job, status: []string{"queued", "completed"}, cancel: http.StatusConflict, cancels: 1},
+		"refused":                        {job: job, status: []string{"queued", "queued"}, cancel: http.StatusForbidden, cancels: 1, wantErr: "403"},
+		"no run in the assignment":       {job: ScaleSetJob{JobID: "j", Owner: "myorg", Repository: "myrepo"}, wantErr: "names no run"},
+		"no repository in the assigment": {job: ScaleSetJob{JobID: "j", RunID: "4242"}, wantErr: "names no run"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			reads, cancels := 0, 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case r.Method == http.MethodPost && r.URL.Path == "/repos/myorg/myrepo/actions/runs/4242/force-cancel":
+					cancels++
+					w.WriteHeader(tc.cancel)
+				case r.Method == http.MethodGet && r.URL.Path == "/repos/myorg/myrepo/actions/runs/4242":
+					w.Header().Set("Content-Type", "application/json")
+					_ = json.NewEncoder(w).Encode(map[string]any{"status": tc.status[reads], "run_attempt": 1})
+					reads++
+				default:
+					t.Errorf("unexpected call: %s %s", r.Method, r.URL.Path)
+				}
+			}))
+			defer srv.Close()
+			p := ledgerProvisioner(fake.NewClientBuilder().WithScheme(clientgoscheme.Scheme).Build(), srv)
+			target := &stubTarget{key: client.ObjectKey{Namespace: "team-a", Name: "gpu"}}
+			err := p.CancelLeftJob(context.Background(), target, tc.job)
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+			} else {
+				require.ErrorContains(t, err, tc.wantErr)
+			}
+			assert.Equal(t, tc.cancels, cancels)
+			l, _, err := p.readRerunLedger(context.Background(), target)
+			require.NoError(t, err)
+			assert.Empty(t, l.Reruns, "recovery must read the cancel as somebody's own")
+		})
 	}
 }
 

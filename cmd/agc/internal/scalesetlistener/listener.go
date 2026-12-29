@@ -629,6 +629,10 @@ type Listener struct {
 	// configured wait.
 	drain    drainProgress
 	drainGap time.Duration
+	// toCancel holds the jobs whose run a drain past its deadline has still to cancel.
+	toCancel map[string]scaleset.JobMessage
+	// cancelled is the jobs whose run it has cancelled.
+	cancelled map[string]bool
 
 	// identityWarnOnce bounds the "assignment carried no run identity" warning to one
 	// line per listener. Unlike the condition flags above it is touched from the
@@ -638,6 +642,7 @@ type Listener struct {
 	mu           sync.Mutex
 	scaleSetID   int
 	drainOutcome DrainOutcome
+	cancelReport CancelReport
 	// registeredLabels is what the server said the scale set carries, recorded when
 	// ensureScaleSet created or found it. It is the server's answer rather than
 	// the ask, which is the whole point: a GHES appliance that dropped the extra
@@ -1954,6 +1959,11 @@ func (l *Listener) provisionAssigned(ctx context.Context, ssID int, aj scaleset.
 		return provisionAcked
 	}
 
+	if l.drain.cancelling {
+		// Cancelled before the next poll. The message stays held until then.
+		l.toCancel[aj.JobID] = aj
+		return provisionAcked
+	}
 	if !l.mayStartWorker(ctx) {
 		return provisionRetry
 	}

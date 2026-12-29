@@ -29,7 +29,11 @@ type DrainState struct {
 	// Due reports whether the deadline has passed: the scale set is deleted with whatever
 	// is left on it.
 	Due bool
-	// KeepScaleSet ends the drain without deleting.
+	// Cancel, with Due, first cancels the runs of the jobs that have not started. The scale
+	// set is deleted as Due says once Cancel is false again.
+	Cancel bool
+	// KeepScaleSet ends the drain without deleting, and cancels nothing: the jobs may be
+	// another tenant's.
 	KeepScaleSet bool
 }
 
@@ -43,6 +47,9 @@ const (
 	DrainEmptied DrainOutcome = "drained"
 	// DrainDeadline deleted the scale set at the deadline.
 	DrainDeadline DrainOutcome = "deadline"
+	// DrainCancelled deleted the scale set after cancelling the run of every job that had not
+	// started.
+	DrainCancelled DrainOutcome = "cancelled"
 	// DrainNotHeld stopped because the record was gone, and deleted nothing.
 	DrainNotHeld DrainOutcome = "not_held"
 	// DrainKept ended the drain and left the scale set, as DrainState.KeepScaleSet asked.
@@ -63,6 +70,8 @@ type DrainConfig struct {
 	// RerunPending reports whether a job that ran under this name is waiting to be run
 	// again, which GitHub does not count. Required.
 	RerunPending func(ctx context.Context) (bool, error)
+	// CancelRun cancels job's run, and succeeds where the run is already over. Required.
+	CancelRun func(ctx context.Context, job Job) error
 	// ReadingGap is the least time between the two zero readings. Non-positive selects
 	// defaultDrainReadingGap.
 	ReadingGap time.Duration
@@ -74,6 +83,10 @@ type drainProgress struct {
 	zeroAt time.Time
 	// unanswered is set once a poll that offered a slot after zeroAt delivered nothing.
 	unanswered bool
+	// cancelling is set once DrainState.Cancel asked for it. zeroAt is then unused, and
+	// slots is what the next poll offers.
+	cancelling bool
+	slots      int
 }
 
 type drainStep int
@@ -92,6 +105,8 @@ func (cfg *DrainConfig) validate() error {
 		return errors.New("scalesetlistener: Config.Drain.Check is required")
 	case cfg.RerunPending == nil:
 		return errors.New("scalesetlistener: Config.Drain.RerunPending is required")
+	case cfg.CancelRun == nil:
+		return errors.New("scalesetlistener: Config.Drain.CancelRun is required")
 	}
 	return nil
 }
@@ -157,8 +172,14 @@ func (l *Listener) advanceDrain(ctx context.Context, ssID int, sess *scaleset.Ru
 		l.drain = drainProgress{}
 		return drainPoll
 	}
+	if state.Due && state.Cancel && !state.KeepScaleSet {
+		return l.advanceCancel(ctx, ssID, sess)
+	}
 	if state.Due {
 		return l.deleteDrained(ctx, ssID, sess, DrainDeadline)
+	}
+	if l.drain.cancelling || len(l.toCancel) > 0 {
+		l.stopCancelling()
 	}
 	if l.drain.zeroAt.IsZero() {
 		// A re-run made just before this reading is a queued job the next poll finds, so none
@@ -182,6 +203,8 @@ func (l *Listener) advanceDrain(ctx context.Context, ssID int, sess *scaleset.Ru
 // drainPolled records what a poll that offered capacity slots found.
 func (l *Listener) drainPolled(delivered bool, capacity int) {
 	switch {
+	case l.drain.cancelling:
+		l.drain.unanswered = !delivered
 	case delivered:
 		l.drain = drainProgress{}
 	case capacity > 0 && !l.drain.zeroAt.IsZero():
@@ -193,6 +216,9 @@ func (l *Listener) drainPolled(delivered bool, capacity int) {
 // it offers at least one slot, even for an owner with no room, because no other call shows
 // a queued job.
 func (l *Listener) drainCapacity(capacity int) int {
+	if l.drain.cancelling {
+		return l.drain.slots
+	}
 	if !l.drain.zeroAt.IsZero() {
 		return max(capacity, 1)
 	}
@@ -201,16 +227,23 @@ func (l *Listener) drainCapacity(capacity int) int {
 
 // nothingAssigned reads GitHub's counts. Counts that cannot be read are not zero.
 func (l *Listener) nothingAssigned(ctx context.Context, ssID int) bool {
+	assigned, known := l.countAssigned(ctx, ssID)
+	return known && assigned == 0
+}
+
+// countAssigned reads how many jobs GitHub has given the scale set. known is false where it
+// did not say.
+func (l *Listener) countAssigned(ctx context.Context, ssID int) (assigned int, known bool) {
 	counts, err := l.cfg.Client.GetJobCounts(ctx, ssID)
 	if err != nil {
 		l.log.Warn("scaleset: could not read the job counts of a draining scale set",
 			"scaleSet", l.cfg.ScaleSetName, "err", err)
-		return false
+		return 0, false
 	}
 	l.mu.Lock()
 	l.lastStats.TotalAssignedJobs, l.lastStats.TotalRunningJobs = counts.Assigned, counts.Running
 	l.mu.Unlock()
-	return counts.Assigned == 0 && counts.Running == 0 && counts.Available == 0
+	return max(counts.Assigned, counts.Running, counts.Available), true
 }
 
 // holdsNothing reports whether neither this Listener nor its owner still has a job of the

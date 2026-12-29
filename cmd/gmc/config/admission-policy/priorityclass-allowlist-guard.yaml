@@ -44,16 +44,19 @@ spec:
     # object stays validated. The GMC webhooks carry the same exemption
     # (validation.DeletionOnlyUpdate); see docs/design/05-security.md § Deletion-only
     # updates are exempt from re-validation.
-    # So is a change of scaleSetDrainTimeout on a deleting RunnerSet that leaves its tiers
-    # alone, which is how an operator shortens the drain that delete waits for.
+    # So is a change of scaleSetDrainTimeout or scaleSetDrainTimeoutAction on a deleting
+    # RunnerSet that leaves its tiers alone, which is how an operator ends the drain that
+    # delete waits for.
     - name: exclude-deletion-only-updates
       expression: >-
         oldObject == null || !has(object.metadata.deletionTimestamp)
         || !has(object.spec) || !has(oldObject.spec)
         || (object.spec != oldObject.spec && !(
         object.kind == 'RunnerSet'
-        && (has(object.spec.scaleSetDrainTimeout) ? object.spec.scaleSetDrainTimeout : '')
+        && ((has(object.spec.scaleSetDrainTimeout) ? object.spec.scaleSetDrainTimeout : '')
         != (has(oldObject.spec.scaleSetDrainTimeout) ? oldObject.spec.scaleSetDrainTimeout : '')
+        || (has(object.spec.scaleSetDrainTimeoutAction) ? object.spec.scaleSetDrainTimeoutAction : '')
+        != (has(oldObject.spec.scaleSetDrainTimeoutAction) ? oldObject.spec.scaleSetDrainTimeoutAction : ''))
         && (has(object.spec.priorityTiers) ? object.spec.priorityTiers : [])
         == (has(oldObject.spec.priorityTiers) ? oldObject.spec.priorityTiers : [])))
   variables:

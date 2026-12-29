@@ -498,6 +498,10 @@ func TestRunnerSetWebhook_DeletionOnlyUpdateExemption(t *testing.T) {
 		_, err := v.ValidateUpdate(context.Background(), deleting("actions-gateway.com/agentpool-cleanup"), changed)
 		require.NoError(t, err)
 
+		changed.Spec.ScaleSetDrainTimeout, changed.Spec.ScaleSetDrainTimeoutAction = nil, agcv2.ScaleSetDrainTimeoutCancel
+		_, err = v.ValidateUpdate(context.Background(), deleting("actions-gateway.com/agentpool-cleanup"), changed)
+		require.NoError(t, err)
+
 		changed.Spec.RunnerLabels = append(changed.Spec.RunnerLabels, "extra")
 		_, err = v.ValidateUpdate(context.Background(), deleting("actions-gateway.com/agentpool-cleanup"), changed)
 		require.Error(t, err, "it must not carry another change through")

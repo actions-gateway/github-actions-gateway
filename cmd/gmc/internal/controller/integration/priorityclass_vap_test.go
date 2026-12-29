@@ -338,6 +338,8 @@ func runV2GuardSubtests(t *testing.T, ns string) {
 		drain := deleting.DeepCopy()
 		drain.Spec.ScaleSetDrainTimeout = &metav1.Duration{}
 		require.NoError(t, k8sClient.Update(ctx, drain), "an operator must be able to shorten a deleting set's drain")
+		drain.Spec.ScaleSetDrainTimeoutAction = agcv2.ScaleSetDrainTimeoutCancel
+		require.NoError(t, k8sClient.Update(ctx, drain), "and to choose what happens to the jobs left on it")
 		deleting = *drain
 
 		deleting.Finalizers = nil

@@ -350,13 +350,22 @@ func scaleSetDrainTimeout(rs *v2.RunnerSet) time.Duration {
 	return defaultScaleSetDrainTimeout
 }
 
+// cancelsLeftJobs reports whether rs cancels the jobs left at a drain deadline.
+func cancelsLeftJobs(rs *v2.RunnerSet) bool {
+	return rs.Spec.ScaleSetDrainTimeoutAction == v2.ScaleSetDrainTimeoutCancel
+}
+
 // drainStateOf describes the drain of rec, and returns the condition reason it gives.
 func (r *RunnerSetReconciler) drainStateOf(rs *v2.RunnerSet, rec *v2.ScaleSetRecord) (state, reason string) {
 	switch d := r.drainOf(drainKeyOf(client.ObjectKeyFromObject(rs), rec)); {
 	case d == nil:
 		return "nothing serves jobs still queued on it", v2.ReasonNameReserved
 	case d.handle != nil:
-		return fmt.Sprintf("draining, %d job(s) assigned", d.handle.listener.Status().AssignedJobs), v2.ReasonScaleSetDraining
+		state := fmt.Sprintf("draining, %d job(s) assigned", d.handle.listener.Status().AssignedJobs)
+		if report := d.handle.listener.CancelReport(); report.Cancelled+report.Failed > 0 {
+			state += fmt.Sprintf(", %d cancelled, %d not yet", report.Cancelled, report.Failed)
+		}
+		return state, v2.ReasonScaleSetDraining
 	case scaleSetSessionHeld(d.problem):
 		return "another client holds its session, so it is not being drained", v2.ReasonScaleSetSessionHeld
 	default:

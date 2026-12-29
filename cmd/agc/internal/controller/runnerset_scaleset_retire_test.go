@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -26,6 +28,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -195,6 +198,11 @@ func TestRetire_RenameDrainsAndDeletesTheOldScaleSet(t *testing.T) {
 	assert.Equal(t, map[string]bool{"": false}, g.savedJobs(job), "a released scale set leaves no state behind")
 }
 
+func cancelling(rs *v2.RunnerSet) *v2.RunnerSet {
+	rs.Spec.ScaleSetDrainTimeoutAction = v2.ScaleSetDrainTimeoutCancel
+	return rs
+}
+
 // savedJobs reports which saved states hold job: "ci" for the retired one's, "" for the
 // live listener's. It fails unless recovery sees every one of them.
 func (g *retireRig) savedJobs(job string) map[string]bool {
@@ -339,6 +347,115 @@ func TestReleaseScaleSet_RemovesOnlyItsOwnEntry(t *testing.T) {
 	}
 }
 
+// runsAPI is the REST side of a run: a force-cancel ends its job on the scale-set service.
+func (g *retireRig) runsAPI(id int, jobOf map[string]string, refuse bool) *atomic.Int32 {
+	var cancels atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"status":"queued","run_attempt":1}`))
+			return
+		}
+		if refuse {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		cancels.Add(1)
+		parts := strings.Split(r.URL.Path, "/")
+		g.srv.CompleteAssignedJob(id, jobOf[parts[len(parts)-2]], "canceled")
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	g.t.Cleanup(srv.Close)
+	g.r.Provisioner.GitHubAPIURL, g.r.Provisioner.HTTPClient = srv.URL, srv.Client()
+	g.r.Provisioner.TokenFunc = func(context.Context) (string, error) { return "install-token", nil }
+	return &cancels
+}
+
+func (g *retireRig) setAction(timeout time.Duration, action string) {
+	g.t.Helper()
+	rs := storedSet(g.t, g.c)
+	rs.Spec.ScaleSetDrainTimeout = &metav1.Duration{Duration: timeout}
+	rs.Spec.ScaleSetDrainTimeoutAction = action
+	require.NoError(g.t, g.c.Update(context.Background(), rs))
+}
+
+func TestRetire_CancelsWhatIsLeftAtTheDeadline(t *testing.T) {
+	for name, tc := range map[string]struct {
+		action  string
+		refuse  bool
+		cancels int32
+		outcome string
+	}{
+		"Cancel":                    {action: v2.ScaleSetDrainTimeoutCancel, cancels: 1, outcome: retiredCancelled},
+		"Release":                   {action: v2.ScaleSetDrainTimeoutRelease, outcome: retiredDeadline},
+		"unset":                     {outcome: retiredDeadline},
+		"Cancel, refused by GitHub": {action: v2.ScaleSetDrainTimeoutCancel, refuse: true, outcome: retiredDeadline},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rs := recordSet("ci")
+			g := newRetireRig(t, recordGateway(), tmplObj("tmpl", "ns"), rs)
+			rec := events.NewFakeRecorder(256)
+			g.r.Recorder = rec
+			id := g.serve()
+			jobs := map[string]string{}
+			cancels := g.runsAPI(id, jobs, tc.refuse)
+			g.r.ScaleSetDrainReadingGap = time.Hour
+			g.setAction(time.Hour, tc.action)
+			g.rename("ci-large")
+			g.until("the old name drains", func() bool { return len(g.names()) == 2 && g.registered("ci-large") })
+			g.r.stopDrains(func(drainKey, *scaleSetDrain) bool { return true })
+			job := g.srv.Enqueue(id)
+			jobs[strconv.FormatInt(job.WorkflowRunID, 10)] = job.JobID
+
+			g.offset.Store(int64(time.Hour))
+			if tc.refuse {
+				g.until("the refusal shows", func() bool {
+					c := meta.FindStatusCondition(storedSet(t, g.c).Status.Conditions, v2.ConditionScaleSetRetiring)
+					return c != nil && strings.Contains(c.Message, "0 cancelled, 1 not yet")
+				})
+				require.Len(t, g.names(), 2)
+				g.offset.Store(int64(time.Hour + scaleSetDrainCancelFor))
+			}
+			g.until("the old name is released", func() bool { return len(g.names()) == 1 })
+			assert.False(t, g.registered("ci"))
+			assert.Equal(t, tc.cancels, cancels.Load())
+			assert.Equal(t, 1.0, g.retired(tc.outcome))
+			assert.Equal(t, tc.refuse, strings.Contains(drainEvents(rec), "1 could not be cancelled"))
+		})
+	}
+}
+
+// A gateway being torn down has no time to cancel anything.
+func TestRetire_GatewayTeardownCancelsNothing(t *testing.T) {
+	g := newRetireRig(t, recordGateway(), tmplObj("tmpl", "ns"), recordSet("ci"))
+	id := g.serve()
+	job := g.srv.Enqueue(id)
+	cancels := g.runsAPI(id, map[string]string{strconv.FormatInt(job.WorkflowRunID, 10): job.JobID}, false)
+	rs := recordSet("ci-large", retiringRecord("ci", int64(id), -time.Second))
+	rs.Spec.ScaleSetDrainTimeoutAction = v2.ScaleSetDrainTimeoutCancel
+	require.NoError(t, g.c.Delete(context.Background(), storedSet(t, g.c)))
+	<-g.r.stopListeners()
+	g.r.stopped.Store(false)
+	c := recordClient(t, interceptor.Funcs{}, rs, recordGateway())
+	g.r.Client, g.r.APIReader = c, c
+
+	g.r.deleteScaleSetsAtTeardown(context.Background(), slog.Default(), storedSet(t, c), recordGateway())
+	assert.False(t, g.registered("ci"))
+	assert.Zero(t, cancels.Load())
+}
+
+func drainEvents(rec *events.FakeRecorder) string {
+	var all []string
+	for {
+		select {
+		case e := <-rec.Events:
+			all = append(all, e)
+		default:
+			return strings.Join(all, "\n")
+		}
+	}
+}
+
 func TestDrainCheck(t *testing.T) {
 	rec := retiringRecord("ci", 29, time.Hour)
 	for name, tc := range map[string]struct {
@@ -346,15 +463,17 @@ func TestDrainCheck(t *testing.T) {
 		advance time.Duration
 		want    scalesetlistener.DrainState
 	}{
-		"held":                {stored: recordSet("ci-large", rec), want: scalesetlistener.DrainState{Held: true}},
-		"due":                 {stored: recordSet("ci-large", rec), advance: time.Hour, want: scalesetlistener.DrainState{Held: true, Due: true}},
-		"lapsed":              {stored: recordSet("ci-large", rec), advance: 2 * time.Hour},
-		"the entry is gone":   {stored: recordSet("ci-large")},
-		"live again":          {stored: recordSet("ci", liveRecord("ci", 29))},
-		"another scale set":   {stored: recordSet("ci-large", retiringRecord("ci", 30, time.Hour))},
-		"a re-created set":    {stored: func() *v2.RunnerSet { rs := recordSet("ci-large", rec); rs.UID = "new"; return rs }()},
-		"the set has gone":    {},
-		"another set's entry": {stored: recordSet("ci-large", func() v2.ScaleSetRecord { r := rec; r.RunnerSetUID = "x"; return r }())},
+		"held":                  {stored: cancelling(recordSet("ci-large", rec)), want: scalesetlistener.DrainState{Held: true, Cancel: true}},
+		"due":                   {stored: recordSet("ci-large", rec), advance: time.Hour, want: scalesetlistener.DrainState{Held: true, Due: true}},
+		"due, to be cancelled":  {stored: cancelling(recordSet("ci-large", rec)), advance: time.Hour, want: scalesetlistener.DrainState{Held: true, Due: true, Cancel: true}},
+		"out of time to cancel": {stored: cancelling(recordSet("ci-large", rec)), advance: time.Hour + scaleSetDrainCancelFor, want: scalesetlistener.DrainState{Held: true, Due: true}},
+		"lapsed":                {stored: recordSet("ci-large", rec), advance: 2 * time.Hour},
+		"the entry is gone":     {stored: recordSet("ci-large")},
+		"live again":            {stored: recordSet("ci", liveRecord("ci", 29))},
+		"another scale set":     {stored: recordSet("ci-large", retiringRecord("ci", 30, time.Hour))},
+		"a re-created set":      {stored: func() *v2.RunnerSet { rs := recordSet("ci-large", rec); rs.UID = "new"; return rs }()},
+		"the set has gone":      {},
+		"another set's entry":   {stored: recordSet("ci-large", func() v2.ScaleSetRecord { r := rec; r.RunnerSetUID = "x"; return r }())},
 	} {
 		t.Run(name, func(t *testing.T) {
 			objs := []client.Object{recordGateway()}
