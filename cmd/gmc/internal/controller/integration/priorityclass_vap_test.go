@@ -324,6 +324,16 @@ func runV2GuardSubtests(t *testing.T, ns string) {
 		require.Error(t, err, "a spec change on a deleting RunnerSet must still be denied")
 		require.ErrorContains(t, err, "gag-priorityclass-allowlist-guard")
 
+		retier := deleting.DeepCopy()
+		retier.Spec.ScaleSetDrainTimeout = &metav1.Duration{}
+		retier.Spec.PriorityTiers[0].PriorityClassName = "other"
+		require.Error(t, k8sClient.Update(ctx, retier), "a timeout change must not carry a class change through")
+
+		drain := deleting.DeepCopy()
+		drain.Spec.ScaleSetDrainTimeout = &metav1.Duration{}
+		require.NoError(t, k8sClient.Update(ctx, drain), "an operator must be able to shorten a deleting set's drain")
+		deleting = *drain
+
 		deleting.Finalizers = nil
 		require.NoError(t, k8sClient.Update(ctx, &deleting),
 			"the finalizer-removal update on a deleting RunnerSet must be admitted")

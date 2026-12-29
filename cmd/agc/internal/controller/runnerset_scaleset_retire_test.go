@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -37,6 +39,8 @@ type retireRig struct {
 	offset atomic.Int64
 	// refuse is the scale set on which GitHub answers 409 to a new session.
 	refuse atomic.Int64
+	// onDelete runs before a scale-set delete reaches GitHub.
+	onDelete atomic.Pointer[func()]
 }
 
 func newRetireRig(t *testing.T, objs ...client.Object) *retireRig {
@@ -71,6 +75,9 @@ type refuseSessions struct {
 func (s refuseSessions) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, fmt.Sprintf("/%d/sessions", s.g.refuse.Load())) {
 		return &http.Response{StatusCode: http.StatusConflict, Body: http.NoBody, Header: http.Header{}, Request: req}, nil
+	}
+	if hook := s.g.onDelete.Load(); hook != nil && req.Method == http.MethodDelete && !strings.Contains(req.URL.Path, "/sessions") {
+		(*hook)()
 	}
 	return s.next.RoundTrip(req)
 }
@@ -332,6 +339,85 @@ func TestRetire_RenameBackKeepsTheScaleSet(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, inFlight.InFlight, 1, "the job's saved state must follow the scale set there and back")
 	assert.Equal(t, job, inFlight.InFlight[0].JobID)
+}
+
+// The rename back finds the delete already on its way. The set must end up served.
+func TestRetire_RenameBackDuringTheDelete(t *testing.T) {
+	g := newRetireRig(t, recordGateway(), tmplObj("tmpl", "ns"), recordSet("ci"))
+	g.serve()
+	deleting, proceed := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	hook := func() { once.Do(func() { close(deleting); <-proceed }) }
+	g.onDelete.Store(&hook)
+	g.rename("ci-large")
+	g.until("the delete is on its way", func() bool {
+		select {
+		case <-deleting:
+			return true
+		default:
+			return false
+		}
+	})
+	g.rename("ci")
+	time.AfterFunc(20*time.Millisecond, func() { close(proceed) })
+	g.until("the set is served under the old name", func() bool {
+		now, ok := g.srv.ScaleSetIDByName("ci")
+		recs := storedSet(t, g.c).Status.ScaleSets
+		return ok && g.srv.HasActiveSession(now) && len(recs) == 1 && recs[0].Name == "ci" && recs[0].ID == int64(now)
+	})
+}
+
+// An AGC that replaces another mid-drain picks the drain up where the record says it is.
+func TestRetire_RestartKeepsTheDeadline(t *testing.T) {
+	g := newRetireRig(t, recordGateway(), tmplObj("tmpl", "ns"), recordSet("ci"))
+	id := g.serve()
+	job := g.holdJob(id)
+	g.rename("ci-large")
+	g.until("both names are held", func() bool { return len(g.names()) == 2 })
+	before := storedSet(t, g.c).Status.ScaleSets[0]
+	<-g.r.stopListeners()
+
+	old := g.r
+	g.r = &RunnerSetReconciler{Client: g.c, APIReader: g.c, Provisioner: provisioner.NewProvisioner(g.c, nil, slog.Default()),
+		ScaleSetMetrics: old.ScaleSetMetrics, ScaleSetDrainReadingGap: old.ScaleSetDrainReadingGap,
+		Now: old.Now, ScaleSetClientFactory: old.ScaleSetClientFactory}
+	g.offset.Store(int64(time.Hour))
+	g.until("the drain is running again", func() bool { return g.srv.HasActiveSession(id) })
+	assert.Equal(t, before, storedSet(t, g.c).Status.ScaleSets[0])
+	require.True(t, g.srv.CompleteAssignedJob(id, job, "succeeded"))
+	g.until("the old name is released", func() bool { return len(g.names()) == 1 })
+	assert.False(t, g.registered("ci"))
+}
+
+// A job queued on a set that is being deleted still runs, after a foreground delete too.
+func TestRetire_DeletedSetStillStartsWorkers(t *testing.T) {
+	rs := finalized(recordSet("ci"))
+	rs.Finalizers = append(rs.Finalizers, metav1.FinalizerDeleteDependents)
+	g := newRetireRig(t, recordGateway(), tmplObj("tmpl", "ns"), rs)
+	id := g.serve()
+	require.NoError(t, g.c.Delete(context.Background(), storedSet(t, g.c)))
+	g.srv.EnqueueJob(id)
+	g.until("a worker is created", func() bool {
+		var pods corev1.PodList
+		require.NoError(t, g.c.List(context.Background(), &pods, client.InNamespace("ns")))
+		return len(pods.Items) == 1
+	})
+	assert.True(t, g.registered("ci"))
+}
+
+// Clearing a deleting set's record by hand gives the scale set up, so nothing is deleted.
+func TestRetire_RecordClearedByHandReleasesADeletedSet(t *testing.T) {
+	g := newRetireRig(t, recordGateway(), tmplObj("tmpl", "ns"), finalized(recordSet("ci")))
+	g.holdJob(g.serve())
+	require.NoError(t, g.c.Delete(context.Background(), storedSet(t, g.c)))
+	g.until("the drain is running", func() bool {
+		return g.r.drainAssigned(types.NamespacedName{Namespace: "ns", Name: "set"}, drainKey{}) == 1
+	})
+	rs := storedSet(t, g.c)
+	rs.Status.ScaleSets = nil
+	require.NoError(t, g.c.Status().Update(context.Background(), rs))
+	g.until("the finalizer is removed", g.setGone)
+	assert.True(t, g.registered("ci"))
 }
 
 func TestRetire_SiblingTakesTheNameOver(t *testing.T) {

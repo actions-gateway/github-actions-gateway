@@ -201,7 +201,7 @@ func (r *RunnerSetReconciler) reconcileDrain(ctx context.Context, log *slog.Logg
 
 	d := r.drainOf(id)
 	if d != nil && d.ended() {
-		outcome, why := retirementOf(d.handle.listener.DrainOutcome())
+		outcome, why := retirementOf(d.handle.listener)
 		if outcome != "" {
 			if err := r.releaseScaleSet(ctx, log, rs, rec, outcome, why); err != nil {
 				return scaleSetDrainRetry, err
@@ -254,16 +254,16 @@ func (r *RunnerSetReconciler) reconcileDrain(ctx context.Context, log *slog.Logg
 	return scaleSetDrainRetry, nil
 }
 
-// retirementOf maps how a drain ended to a retirement outcome, "" for a drain that was
+// retirementOf maps how l's drain ended to a retirement outcome, "" for a drain that was
 // stopped and has to start again.
-func retirementOf(end scalesetlistener.DrainOutcome) (outcome, why string) {
-	switch end {
+func retirementOf(l *scalesetlistener.Listener) (outcome, why string) {
+	switch l.DrainOutcome() {
 	case scalesetlistener.DrainEmptied:
 		return retiredDrained, ""
 	case scalesetlistener.DrainGone:
 		return retiredAlreadyGone, ""
 	case scalesetlistener.DrainDeadline:
-		return retiredDeadline, ""
+		return retiredDeadline, fmt.Sprintf("%d job(s) were assigned to it when last read", l.Status().AssignedJobs)
 	case scalesetlistener.DrainKept:
 		return retiredServedElsewhere, "the gateway reports ScaleSetNameCollision, so it may be another tenant's too"
 	case scalesetlistener.DrainNotHeld:
@@ -441,8 +441,8 @@ func (r *RunnerSetReconciler) reportRetired(log *slog.Logger, rs *v2.RunnerSet, 
 			"scale set %q (id %d) is kept: another RunnerSet of this gateway serves the name now", rec.Name, rec.ID)
 	case retiredDeadline:
 		r.recordEvent(rs, corev1.EventTypeWarning, "ScaleSetDrainTimedOut", "RetireScaleSet",
-			"scale set %q (id %d) was deleted at GitHub at its drain deadline with its queue not shown empty, and its name is free. "+
-				"A job still queued on it goes to whichever runner set next takes the name", rec.Name, rec.ID)
+			"scale set %q (id %d) was deleted at GitHub without waiting any longer for its queue to empty, and its name is free: %s. "+
+				"GitHub does not count jobs still queued, and any there go to whichever runner set next takes the name", rec.Name, rec.ID, why)
 	default:
 		r.recordEvent(rs, corev1.EventTypeWarning, "ScaleSetNotDeleted", "RetireScaleSet",
 			"the name of scale set %q (id %d on %s) was released without deleting it at GitHub: %s. "+
@@ -470,7 +470,7 @@ func (r *RunnerSetReconciler) deleteScaleSetsAtTeardown(ctx context.Context, log
 		default:
 			<-h.done
 			h.cancel()
-			if end, reason := retirementOf(h.listener.DrainOutcome()); end != "" {
+			if end, reason := retirementOf(h.listener); end != "" {
 				outcome, why = end, reason
 			} else {
 				why = "GitHub did not confirm the delete before the gateway was torn down"
