@@ -1,6 +1,6 @@
 # Q1344: Drain, then delete, the scale set a rename or delete leaves behind
 
-**Status:** built for `v2.3.0`, except `Cancel` and its field `scaleSetDrainTimeoutAction`, which [Q1344](../queue/Q1344.md) still carries.
+**Status:** built for `v2.3.0`.
 Where the build differs from the design, [What changed in the build](#what-changed-in-the-build) says so and why.
 Decided on 2026-12-27: the [24-hour deadline and the choice of action at it](#a-deadline-ends-a-drain-that-cannot-finish), [who clears a stuck `RunnerSet`](#who-clears-a-stuck-runnerset), [where the record of a name lives](#where-the-record-of-a-name-lives), and [who may change it](#who-may-change-the-record).
 Statements about what GAG's code "does today" were read at `c328e71ab` on 2026-12-27, before the build.
@@ -40,7 +40,14 @@ The readings of 2026-12-28 ([what GitHub answered](#what-github-answered)) and t
   A longer value never moves it earlier, a shorter one never later.
 - **A set deleted together with its gateway gets one delete attempt per scale set, and none after the first failure**, because the GMC waits 90 seconds for all of the gateway's sets.
 
-For `Cancel`: the event at the deadline can give the assigned count but not how many jobs are still queued, and `Cancel` has to cover jobs that are already assigned and not started.
+`Cancel` differs from its design in five ways:
+
+- **It offers ten slots more than GitHub counts jobs**, not one at a time, because an assigned job uses a slot and would otherwise hide the queued ones behind it.
+- **It covers jobs already assigned and not started**, those with an idle worker included, not only queued ones.
+- **A job a runner has started is left alone, and does not hold the delete.** It is still cancelled if its run has another job that is waiting, because GitHub cancels a run and not a job.
+- **It has eight minutes past the deadline**, which leaves two of the release's ten for the delete.
+- **It ends as `cancelled` only when a poll that offered free slots delivered nothing.** A failed cancel, or an assigned job the AGC has no record of, makes it `deadline`, and the Event says how many were cancelled and how many were not.
+  The number still queued is not known, so it is not reported.
 
 ## What the code does today
 
@@ -284,7 +291,7 @@ A second optional field, `scaleSetDrainTimeoutAction`, picks one of two actions:
 | Value | At the deadline | What it leaves |
 |---|---|---|
 | `Release` (default) | Deletes the scale set, frees the name, and records a Warning Event with the counts last read | Jobs still queued can reach the next tenant to take the name |
-| `Cancel` | Force-cancels the runs of the jobs still queued, then does the same | Nothing, unless a cancel fails or time runs out |
+| `Cancel` | Force-cancels the runs of the jobs that have not started, then does the same | Nothing, unless a cancel fails or time runs out |
 
 `Release` leaves the exposure every rename and delete has today, reduced to drains that failed and said so.
 It is the default because `Cancel` cannot be undone, and it ends the whole run, jobs on other runners included.
@@ -864,7 +871,7 @@ Each step can merge on its own, and nothing is deleted before the last.
    Today the AGC adds a missing finalizer before it checks whether the gateway is terminating, so those two have to swap or it would put each one back.
    The GMC's wait has to skip a namespace that is being deleted, as its wait for pods does.
 5. The draining listener, the empty-queue signal, the two spec fields, and the delete.
-   `Cancel` can follow separately.
+   `Cancel` followed separately.
 
 Each behaviour needs a test that fails without it.
 The ones easy to miss:

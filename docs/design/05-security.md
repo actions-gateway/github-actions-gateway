@@ -797,8 +797,8 @@ A write is exempt only when *both* hold:
 - **`metadata.deletionTimestamp` is set.** It is written only by the API server in response to a delete, is immutable once set, and cannot be smuggled in by a client (a client-supplied value on create/update is ignored), so "deleting" is not a state a tenant can enter to dodge validation — and it is a one-way state: the object can only proceed to removal.
 - **The incoming spec is identical to the stored spec** (CEL `object.spec == oldObject.spec`; `apiequality.Semantic.DeepEqual` in the webhooks).
   This is what makes the exemption provably unable to widen anything: the admitted object can reference exactly what the already-stored object references, nothing more.
-  One field is excepted on a `RunnerSet`: `scaleSetDrainTimeout`, which names nothing either layer judges and which an operator must be able to shorten while a delete waits for its drain (Q1344).
-  The policy admits it only with `priorityTiers` unchanged, and the webhook only with every other field unchanged.
+  Two fields are excepted on a `RunnerSet`, `scaleSetDrainTimeout` and `scaleSetDrainTimeoutAction`: they name nothing either layer judges, and an operator must be able to change them while a delete waits for its drain (Q1344).
+  The policy admits them only with `priorityTiers` unchanged, and the webhook only with every other field unchanged.
   Any other *spec change on a deleting object* stays fully validated, so even a deleting object can never acquire a new class name (or any other newly-forbidden spec state) through the exemption — no reasoning about controller behavior on deleting objects is needed.
 
 The simple `deletionTimestamp`-only form was considered and rejected: it would admit spec changes on deleting objects, whose safety rests on the claim that no controller provisions from a deleting object — true of ours today, but a behavioral invariant rather than an admission invariant, and the narrow form costs one extra CEL disjunct.
@@ -959,6 +959,9 @@ Before this the listener kept its session on the old name until the AGC restarte
 So neither a rename nor a delete of the `RunnerSet` frees the old name, whether or not an AGC is running at that moment.
 The AGC marks the old entry with a deadline (`scaleSetDrainTimeout`, 24 hours by default), keeps running the jobs on the old scale set, deletes it at GitHub once no job is left, and then removes the entry.
 At the deadline it deletes the scale set anyway.
+With `scaleSetDrainTimeoutAction: Cancel` it first force-cancels the runs of the jobs that have not started, so that none is left for the next tenant.
+That is not the default, because a cancel cannot be undone and ends the whole run, jobs on other runner sets included.
+It cancels only a run it was given by a session it holds on the recorded `id`, and cancels nothing while the gateway reports `ScaleSetNameCollision`.
 
 Three rules bound what an entry can do ([full reasoning](../plan/q1344-scaleset-retirement.md)):
 
@@ -987,7 +990,7 @@ Deleting without draining would not protect the queued jobs, measured by [Invest
 **Residual: some names are still released with jobs or a scale set behind them.** The next tenant to claim such a name in the same GitHub scope gets the jobs still queued on it.
 If the old scale set still exists, that tenant's AGC adopts it by exact name, with its runner group unless the adopting set declares one (`resolveRunnerGroup` leaves an existing scale set where it is, because an operator may have moved it into a narrower group).
 
-- **The deadline passed first.** The scale set is deleted with its queue not shown empty.
+- **The deadline passed first.** The scale set is deleted with its queue not shown empty, under `Release`, or under `Cancel` when GitHub refused a cancel or eight minutes were not enough.
 - **The AGC could not delete it**: the session was refused, the gateway reports a name collision, the set moved to another organization, GitHub never confirmed the delete, or the AGC never learned the scale set's `id`.
   Each records a `ScaleSetNotDeleted` Warning Event naming the reason.
 - **The gateway or the namespace was deleted.** The live names are free at once and nothing is drained; the AGC tries one delete for each set that is being deleted too.
