@@ -15,8 +15,8 @@
 
 # A released chart and that release's oomreporter image, moved together and by
 # hand: the digest is the one the release's notes list (docs/releases/).
-OOM_REPORTER_VERSION="${OOM_REPORTER_VERSION:-2.1.0}"
-OOM_REPORTER_DIGEST="${OOM_REPORTER_DIGEST:-sha256:898ac2ea02a357d5e9e2cc0723ac325a709302e1e01a3bfae139da98d16a6270}"
+OOM_REPORTER_VERSION="${OOM_REPORTER_VERSION:-2.2.1}"
+OOM_REPORTER_DIGEST="${OOM_REPORTER_DIGEST:-sha256:1ddde56ee6a6c38307edd7c64c7f7cb5c9614a0ea870062fef461d605ab0dbff}"
 OOM_REPORTER_CHART="oci://ghcr.io/actions-gateway/charts/oom-reporter"
 OOM_REPORTER_NAMESPACE="oom-reporter"
 
