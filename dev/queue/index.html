@@ -3300,6 +3300,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>On github.com a session refresh answers 200 with no <code>statistics</code>: 8 of 8 refreshes on 2026-12-27, each while a job was queued …</td>
 </tr>
 <tr>
+<td><a href="Q1554/">Q1554</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/scalesetlistener/listener.go">Dogfood's scale set assigns jobs its runners never receive</a></td>
+<td><code>bug</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>On dogfood, the <code>ci</code> set's scale set (<code>gag-ci-scaleset</code>, scale set ID 24) takes jobs and starts workers for them, and no worker ever …</td>
+</tr>
+<tr>
 <td><a href="Q822/">Q822</a></td>
 <td><a href="../development/testing/#the-fast-gates-fan-out-past-the-heavy-build-semaphore">Three unrelated suites fail under concurrent load and pass on rerun</a></td>
 <td><code>flake</code> <code>ci</code> <code>tests</code></td>
