@@ -3,10 +3,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -45,6 +49,32 @@ type ssDeleteFixture struct {
 	refuseDelete atomic.Bool
 	// ignoreDelete answers the next delete 204 without deleting anything.
 	ignoreDelete atomic.Bool
+	// refuseDeleteWithSession refuses a delete for as long as a session is open.
+	refuseDeleteWithSession atomic.Bool
+	// repeatDeleteStatus, when set, answers a delete of a scale set already gone.
+	repeatDeleteStatus atomic.Int32
+	// allowSecondSession replaces the open session with a new one instead of refusing it.
+	allowSecondSession atomic.Bool
+	// hideQueued makes every refresh report no available jobs.
+	hideQueued atomic.Bool
+	// busyAfterEmptyPoll makes that many of the refreshes that directly follow a 202 poll,
+	// once the run is cancelled, report an available job; negative is every one.
+	busyAfterEmptyPoll atomic.Int64
+	cancelled          atomic.Bool
+	lastPollEmpty      atomic.Bool
+	// refreshesSinceBusy counts the refreshes between the last of those and the delete.
+	refreshesSinceBusy atomic.Int64
+	deleted            atomic.Bool
+	// sessionID is the open session's id. A delete naming another answers 404.
+	sessionID atomic.Value
+	// noMessageAfterDelete answers that many polls of a deleted scale set's queue 202
+	// instead of 404; negative is every one.
+	noMessageAfterDelete atomic.Int64
+	// messageAfterDelete leaves message 7 on a deleted scale set's queue, ahead of those,
+	// until a poll's cursor passes it.
+	messageAfterDelete atomic.Bool
+	// failDeleteAfterEffect deletes the scale set and answers 500.
+	failDeleteAfterEffect atomic.Bool
 	// twoJobs makes the fixture run list two jobs where the fixture defines one.
 	twoJobs atomic.Bool
 }
@@ -88,15 +118,102 @@ func newSSDeleteFixture(t *testing.T) *ssDeleteFixture {
 		}
 	})
 	mux.HandleFunc("DELETE /_apis/runtime/runnerscalesets/{id}", func(w http.ResponseWriter, r *http.Request) {
+		f.deleted.Store(true)
 		if f.refuseDelete.CompareAndSwap(true, false) {
 			http.Error(w, `{"message":"scale set has jobs"}`, http.StatusConflict)
+			return
+		}
+		id, _ := strconv.Atoi(r.PathValue("id"))
+		if f.refuseDeleteWithSession.Load() && f.stub.HasActiveSession(id) {
+			http.Error(w, `{"message":"scale set has a session"}`, http.StatusConflict)
+			return
+		}
+		if _, ok := f.stub.ScaleSetGroupID(id); !ok && f.repeatDeleteStatus.Load() != 0 {
+			w.WriteHeader(int(f.repeatDeleteStatus.Load()))
 			return
 		}
 		if f.ignoreDelete.CompareAndSwap(true, false) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		if f.failDeleteAfterEffect.CompareAndSwap(true, false) {
+			f.stub.Handler().ServeHTTP(httptest.NewRecorder(), r)
+			http.Error(w, `{"message":"broken after the delete"}`, http.StatusInternalServerError)
+			return
+		}
 		f.stub.Handler().ServeHTTP(w, r)
+	})
+	mux.HandleFunc("POST /repos/{owner}/{repo}/actions/runs/{runid}/cancel", func(w http.ResponseWriter, r *http.Request) {
+		f.stub.Handler().ServeHTTP(w, r)
+		f.cancelled.Store(true)
+	})
+	mux.HandleFunc("GET /queue/{id}/message", func(w http.ResponseWriter, r *http.Request) {
+		id, _ := strconv.Atoi(r.PathValue("id"))
+		if _, ok := f.stub.ScaleSetGroupID(id); !ok {
+			if f.messageAfterDelete.Load() && r.URL.Query().Get("lastMessageId") != "7" {
+				_, _ = fmt.Fprint(w, `{"messageId":7,"messageType":"RunnerScaleSetJobMessages","body":"[]"}`)
+				return
+			}
+			if n := f.noMessageAfterDelete.Load(); n != 0 {
+				f.noMessageAfterDelete.Store(max(n-1, -1))
+				w.WriteHeader(http.StatusAccepted)
+				return
+			}
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		rec := httptest.NewRecorder()
+		f.stub.Handler().ServeHTTP(rec, r)
+		f.lastPollEmpty.Store(rec.Code == http.StatusAccepted)
+		w.WriteHeader(rec.Code)
+		_, _ = w.Write(rec.Body.Bytes())
+	})
+	mux.HandleFunc("POST /_apis/runtime/runnerscalesets/{id}/sessions", func(w http.ResponseWriter, r *http.Request) {
+		id, _ := strconv.Atoi(r.PathValue("id"))
+		if f.allowSecondSession.Load() && f.stub.HasActiveSession(id) {
+			f.stub.DropSession(id)
+		}
+		rec := httptest.NewRecorder()
+		f.stub.Handler().ServeHTTP(rec, r)
+		var out scaleset.RunnerScaleSetSession
+		if rec.Code == http.StatusOK && json.Unmarshal(rec.Body.Bytes(), &out) == nil {
+			f.sessionID.Store(out.SessionID)
+		}
+		w.WriteHeader(rec.Code)
+		_, _ = w.Write(rec.Body.Bytes())
+	})
+	mux.HandleFunc("DELETE /_apis/runtime/runnerscalesets/{id}/sessions/{sid}", func(w http.ResponseWriter, r *http.Request) {
+		if f.sessionID.Load() != r.PathValue("sid") {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		f.stub.Handler().ServeHTTP(w, r)
+	})
+	mux.HandleFunc("PATCH /_apis/runtime/runnerscalesets/{id}/sessions/{sid}", func(w http.ResponseWriter, r *http.Request) {
+		var busy bool
+		if n := f.busyAfterEmptyPoll.Load(); n != 0 && f.cancelled.Load() && f.lastPollEmpty.Swap(false) {
+			busy = true
+			f.busyAfterEmptyPoll.Store(max(n-1, -1))
+			f.refreshesSinceBusy.Store(0)
+		} else if !f.deleted.Load() {
+			f.refreshesSinceBusy.Add(1)
+		}
+		if !f.hideQueued.Load() && !busy {
+			f.stub.Handler().ServeHTTP(w, r)
+			return
+		}
+		rec := httptest.NewRecorder()
+		f.stub.Handler().ServeHTTP(rec, r)
+		var out scaleset.RunnerScaleSetSession
+		if rec.Code == http.StatusOK && json.Unmarshal(rec.Body.Bytes(), &out) == nil && out.Statistics != nil {
+			out.Statistics.TotalAvailableJobs = 0
+			if busy {
+				out.Statistics.TotalAvailableJobs = 1
+			}
+			_ = json.NewEncoder(w).Encode(out)
+			return
+		}
+		w.WriteHeader(rec.Code)
 	})
 	mux.Handle("/", f.stub.Handler())
 
@@ -194,7 +311,7 @@ func TestParseSSDeleteConfig(t *testing.T) {
 	if cfg, err = parseSSDeleteConfig(env(map[string]string{"PROBE_SSDELETE_RECREATE": "false"})); err != nil || cfg.Recreate {
 		t.Fatalf("PROBE_SSDELETE_RECREATE=false: recreate=%v err=%v", cfg.Recreate, err)
 	}
-	if _, err := parseSSDeleteConfig(env(map[string]string{"PROBE_SSDELETE_ARM": "drained"})); err == nil {
+	if _, err := parseSSDeleteConfig(env(map[string]string{"PROBE_SSDELETE_ARM": "drain"})); err == nil {
 		t.Fatal("an unknown arm parsed")
 	}
 	for name, over := range map[string]map[string]string{
@@ -203,6 +320,7 @@ func TestParseSSDeleteConfig(t *testing.T) {
 		"non-numeric installation":  {"GITHUB_APP_INSTALLATION_ID": "abc"},
 		"missing private key":       {"GITHUB_APP_PRIVATE_KEY": ""},
 		"missing repository URL":    {"GITHUB_ORG_URL": ""},
+		"JIT file on another arm":   {"PROBE_SSDELETE_JITCONFIG_FILE": "jit"},
 		"bad timeout":               {"PROBE_SSDELETE_TIMEOUT": "soon"},
 		"bad window":                {"PROBE_SSDELETE_WINDOW": "soon"},
 		"bad interval":              {"PROBE_SSDELETE_INTERVAL": "soon"},
@@ -436,4 +554,211 @@ func hasCall(calls []string, prefix string) bool {
 		}
 	}
 	return false
+}
+
+// newDrainedProbe is a drained-arm probe whose fixture job is queued at the scale set and
+// at the REST API, on the run the stub gave it.
+func newDrainedProbe(t *testing.T, log *bytes.Buffer) (*ssDeleteFixture, *ssDeleteProbe) {
+	t.Helper()
+	f := newSSDeleteFixture(t)
+	p := newSSDeleteProbeForTest(t, f, ssDeleteArmDrained, log)
+	f.enqueueOnCreate = p.cfg.ScaleSetName
+	f.setRun(900001) // the stub's first job
+	return f, p
+}
+
+func runDrainedProbe(t *testing.T, p *ssDeleteProbe, log *bytes.Buffer) string {
+	t.Helper()
+	if err := p.run(context.Background()); err != nil {
+		t.Fatalf("run: %v\n%s", err, log.String())
+	}
+	return log.String()
+}
+
+func TestSSDelete_DrainedArm_ReadsAnEmptyScaleSet(t *testing.T) {
+	var log bytes.Buffer
+	f, p := newDrainedProbe(t, &log)
+	f.repeatDeleteStatus.Store(http.StatusNotFound)
+
+	out := runDrainedProbe(t, p, &log)
+	requireLog(t, out, "READING 1 "+verdictQueuedCounted)
+	requireLog(t, out, "READING 2 "+verdictSecondRefused)
+	requireLog(t, out, "DRAINED")
+	requireLog(t, out, "READING 3 "+verdictSSDeleteAccepted)
+	requireLog(t, out, "READING 4 "+verdictSecondDelete404)
+	requireLog(t, out, "READING 6 DELETED-SCALE-SET-ANSWERS")
+	requireLog(t, out, "noMessagePolls=0")
+	requireLog(t, out, "READING 1 "+verdictQueuedCounted+"\" available=1 assigned=0")
+	refuteLog(t, out, "READING 5")
+	if strings.Contains(out[strings.Index(out, "READING 6"):], "accepted") {
+		t.Fatalf("reading 6 reports a call on the deleted scale set as accepted:\n%s", out)
+	}
+	requireNoScaleSet(t, f, p.cfg.ScaleSetName)
+}
+
+// Each reading reports the other answer when GitHub gives it.
+func TestSSDelete_DrainedArm_OtherAnswers(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		set          func(*ssDeleteFixture)
+		want, refute string
+	}{
+		{"queued job not counted", func(f *ssDeleteFixture) { f.hideQueued.Store(true) },
+			"READING 1 " + verdictQueuedNotCounted, "READING 1 " + verdictQueuedCounted},
+		{"second session accepted", func(f *ssDeleteFixture) { f.allowSecondSession.Store(true) },
+			"READING 2 " + verdictSecondAccepted, "READING 2 " + verdictSecondRefused},
+		{"delete refused with the session open", func(f *ssDeleteFixture) { f.refuseDeleteWithSession.Store(true) },
+			"READING 3 " + verdictDeleteAfterClose, "READING 6"},
+		{"second delete accepted", func(*ssDeleteFixture) {},
+			"READING 4 " + verdictSecondDeleteOK, "READING 4 " + verdictSecondDelete404},
+		{"second delete refused", func(f *ssDeleteFixture) { f.repeatDeleteStatus.Store(http.StatusBadRequest) },
+			"READING 4 " + verdictSecondDeleteOther, "READING 4 " + verdictSecondDelete404},
+		{"delete done but answered with an error", func(f *ssDeleteFixture) { f.failDeleteAfterEffect.Store(true) },
+			"READING 3 " + verdictSSDeleteAccepted, "READING 3 " + verdictSSDeleteAccepted + "\" scaleSetId=1 answer=accepted"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var log bytes.Buffer
+			f, p := newDrainedProbe(t, &log)
+			p.cfg.Timeout = 500 * time.Millisecond
+			tc.set(f)
+			out := runDrainedProbe(t, p, &log)
+			requireLog(t, out, tc.want)
+			refuteLog(t, out, tc.refute)
+			requireNoScaleSet(t, f, p.cfg.ScaleSetName)
+		})
+	}
+}
+
+// Reading 6 tells a queue that starts refusing after some empty polls from one that never
+// does.
+func TestSSDelete_DrainedArm_PollsADeletedQueueUntilItRefuses(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		message      bool
+		noMessage    int64
+		want, refute string
+	}{
+		{"refuses on the third poll", false, 2, "noMessagePolls=2 messages=0 ", pollNeverRefused},
+		{"never refuses", false, -1, pollNeverRefused, "noMessagePolls=0 "},
+		{"delivers a message, then refuses", true, 2, "noMessagePolls=2 messages=1 ", pollNeverRefused},
+		{"delivers a message, then never refuses", true, -1, pollNeverRefused, "messages=0 "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var log bytes.Buffer
+			f, p := newDrainedProbe(t, &log)
+			p.cfg.Timeout = 500 * time.Millisecond
+			f.noMessageAfterDelete.Store(tc.noMessage)
+			f.messageAfterDelete.Store(tc.message)
+			out := runDrainedProbe(t, p, &log)
+			reading := out[strings.Index(out, "READING 6"):]
+			requireLog(t, reading, tc.want)
+			refuteLog(t, reading, tc.refute)
+		})
+	}
+}
+
+// A job that turns up between the two zero readings keeps the scale set.
+func TestSSDelete_DrainedArm_NeedsTheSecondZeroReading(t *testing.T) {
+	var log bytes.Buffer
+	f, p := newDrainedProbe(t, &log)
+	f.busyAfterEmptyPoll.Store(1)
+
+	requireLog(t, runDrainedProbe(t, p, &log), "DRAINED")
+	if f.busyAfterEmptyPoll.Load() != 0 {
+		t.Fatal("no refresh reported the job")
+	}
+	// Two more readings and the one before the delete.
+	if got := f.refreshesSinceBusy.Load(); got != 3 {
+		t.Fatalf("%d refreshes between the busy reading and the delete, want 3", got)
+	}
+}
+
+// An early error closes the session reading 2 left open, not the one it replaced.
+func TestSSDelete_DrainedArm_ClosesAReplacedSession(t *testing.T) {
+	var log bytes.Buffer
+	f, p := newDrainedProbe(t, &log)
+	p.cfg.Timeout = 300 * time.Millisecond
+	f.allowSecondSession.Store(true)
+	f.refuseDeleteWithSession.Store(true)
+	f.busyAfterEmptyPoll.Store(-1)
+
+	if err := p.run(context.Background()); err == nil {
+		t.Fatal("run succeeded with a queue that never emptied")
+	}
+	requireNoScaleSet(t, f, p.cfg.ScaleSetName)
+}
+
+// With no job left queued, a zero count says nothing about how GitHub counts one.
+func TestSSDelete_DrainedArm_ReadingOneNeedsAQueuedJob(t *testing.T) {
+	var log bytes.Buffer
+	f, p := newDrainedProbe(t, &log)
+	p.cfg.Timeout = 300 * time.Millisecond
+	f.hideQueued.Store(true)
+	time.AfterFunc(150*time.Millisecond, func() { f.setJob("completed", "cancelled") })
+
+	out := runDrainedProbe(t, p, &log)
+	requireLog(t, out, "READING 1 "+verdictUnreadable)
+}
+
+// A delete that is refused with and without a session still reports both, and cleanup
+// removes what is left.
+func TestSSDelete_DrainedArm_IgnoredDelete(t *testing.T) {
+	var log bytes.Buffer
+	f, p := newDrainedProbe(t, &log)
+	f.ignoreDelete.Store(true)
+
+	out := runDrainedProbe(t, p, &log)
+	requireLog(t, out, "READING 3 "+verdictSSDeleteNoEffect)
+	requireLog(t, out, "READING 3 "+verdictDeleteAfterClose)
+	requireNoScaleSet(t, f, p.cfg.ScaleSetName)
+}
+
+func TestSSDelete_DrainedArm_RunningJob(t *testing.T) {
+	for _, tc := range []struct{ name, status, conclusion, want string }{
+		{"survives", "completed", "success", verdictRunningSurvived},
+		{"ended", "completed", "failure", verdictRunningEnded},
+		{"unresolved", "in_progress", "", verdictRunningOpen},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var log bytes.Buffer
+			f, p := newDrainedProbe(t, &log)
+			p.cfg.JITConfigFile = filepath.Join(t.TempDir(), "jit")
+			p.afterJITConfig = func() {
+				info, err := os.Stat(p.cfg.JITConfigFile)
+				if err != nil || info.Mode().Perm() != 0o600 {
+					t.Errorf("JIT config file = %v, %v; want mode 0600", info, err)
+				}
+				f.setJob("in_progress", "")
+				time.AfterFunc(100*time.Millisecond, func() { f.setJob(tc.status, tc.conclusion) })
+			}
+			p.cfg.Window = 400 * time.Millisecond
+
+			out := runDrainedProbe(t, p, &log)
+			requireLog(t, out, "fixture job running")
+			requireLog(t, out, "READING 3 "+verdictSSDeleteAccepted)
+			requireLog(t, out, "READING 5 "+tc.want)
+			refuteLog(t, out, "DRAINED")
+			if _, err := os.Stat(p.cfg.JITConfigFile); !os.IsNotExist(err) {
+				t.Errorf("the JIT config file outlived the run: %v", err)
+			}
+			requireNoScaleSet(t, f, p.cfg.ScaleSetName)
+		})
+	}
+}
+
+// The probe neither writes a credential into a file it did not create nor removes it.
+func TestSSDelete_DrainedArm_LeavesAnExistingFileAlone(t *testing.T) {
+	var log bytes.Buffer
+	f, p := newDrainedProbe(t, &log)
+	p.cfg.JITConfigFile = filepath.Join(t.TempDir(), "jit")
+	if err := os.WriteFile(p.cfg.JITConfigFile, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.run(context.Background()); err == nil {
+		t.Fatal("run accepted a JIT config path that already exists")
+	}
+	if got, err := os.ReadFile(p.cfg.JITConfigFile); err != nil || string(got) != "mine" {
+		t.Fatalf("file = %q, %v; want it untouched", got, err)
+	}
+	requireNoScaleSet(t, f, p.cfg.ScaleSetName)
 }

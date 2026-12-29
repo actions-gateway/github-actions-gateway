@@ -429,17 +429,139 @@ An alert on any outcome other than `drained`, `cancelled` or `handed_over` finds
 
 ## Measurements to take before the delete ships
 
-Nothing here has been run.
-These extend Investigation J's probe ([`ssdelete.go`](../../cmd/probe/ssdelete.go)) with a third arm, `drained`, against its existing fixture workflow.
-It is [credential-gated](../development/testing.md) and needs the maintainer's go-ahead.
+**Taken on 2026-12-27 on github.com; reading 1 came back unreadable.** The probe is a third arm of Investigation J, `drained` ([`ssdelete_drained.go`](../../cmd/probe/ssdelete_drained.go)), against the same fixture workflow.
+It is [credential-gated](../development/testing.md#the-credential-gated-probe-scenarios), and each run needs the maintainer's go-ahead.
 
-| Reading | If the answer is no |
-|---|---|
-| With a job queued and capacity zero, does a session refresh report `totalAvailableJobs` above zero? | The poll alone decides, and a set with no room may take one job it cannot run |
-| Does GitHub refuse a second session while the first is open? The repository asserts it from upstream behaviour and has [not measured it](../design/05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name) | Holding the session no longer proves nobody else is serving. The zero counts and the re-creating listener are what remain |
-| Does GitHub accept a delete while the caller's session is open? Investigation J deleted with none | The AGC closes the session and deletes at once, leaving a moment in which another client could adopt |
-| Does a second delete of the same `id` return 404? | Nothing changes: the lookup by name decides |
-| What happens to a running job when its scale set is deleted at the deadline? | If GitHub ends the job, the deadline has to say so |
+### What GitHub answered
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Does a session refresh count a job queued while no slot is offered? | **Unreadable, in both runs.** The refresh answered 200 with no statistics at all, 8 times of 8, while the job was queued |
+| 2 | Is a second session refused while the first is open? | **Yes**, with a 409, in both runs |
+| 3 | Is a delete accepted with the caller's session open? | **Yes**, 204, and the lookup by name then found nothing |
+| 4 | Does a second delete of the same `id` return 404? | **No.** It is accepted too, 204 |
+| 5 | What happens to a running job when its scale set is deleted? | **It survives.** It ran on for three and a half minutes and concluded `success`. Its `JobCompleted` still reached the old session |
+| 6 | What do the poll, the refresh and a new session of a deleted scale set answer? | **The poll never fails**: in five minutes it delivered three messages and answered 202 twice. **The refresh answers 400**, `RunnerScaleSetSessionExpiredException`. **A new session answers 404** |
+
+Readings 3 to 6 were taken once.
+Whether the poll is refused once the queue token expires is still unmeasured.
+
+**Three of these change what is written elsewhere on this page:**
+
+- **The empty-queue signal cannot be read as designed.** [Conditions 1 and 3](#two-zero-readings-and-an-unanswered-poll-say-the-queue-is-empty) take their counts from a session refresh, which carries none.
+- **The listener has to look for a missing scale set.** The poll never says so, so it refreshes an idle session on a timer and reads the 400 as a session that is gone ([#2745](https://github.com/actions-gateway/github-actions-gateway/pull/2745)).
+- **A repeated delete says nothing about whether the scale set was there.** The lookup by name stays the test.
+
+Run 1 is [workflow run 52239592517](https://github.com/actions-gateway/github-actions-gateway/actions/runs/52239592517) on scale set 38, and run 2 is [52241082637](https://github.com/actions-gateway/github-actions-gateway/actions/runs/52241082637) on scale set 39, both from `345a8a1f1`.
+Run 1 stopped before its delete: its wait for an empty queue reads the refresh's counts, so it timed out.
+Run 2's runner was the `ghcr.io/actions/actions-runner:2.339.1` image.
+Both left nothing registered.
+
+<details>
+<summary>The log lines, shortened (times are UTC-8)</summary>
+
+Run 1:
+
+```text
+22:28:09 "wire" op=ServiceCall method=POST path=runnerscalesets/38/sessions status=200 elapsed=157ms bodyLen=2293
+22:28:09 "wire" op=ServiceCall method=PATCH path=runnerscalesets/38/sessions/99345198-4d1b-408c-b75c-29a691ce32e3 status=200 elapsed=135ms bodyLen=2104
+22:33:10 "READING 1 UNREADABLE" reason="no statistics came back, or the job was no longer queued" jobStatus=queued refreshes=4 withStatistics=0
+22:33:10 "wire" op=ServiceCall method=PATCH path=runnerscalesets/38/sessions/99345198-4d1b-408c-b75c-29a691ce32e3 status=200 elapsed=213ms bodyLen=2104
+22:33:10 "wire" op=ServiceCall method=POST path=runnerscalesets/38/sessions status=409 elapsed=147ms bodyLen=316
+22:33:10 "wire" op=ServiceCall method=PATCH path=runnerscalesets/38/sessions/99345198-4d1b-408c-b75c-29a691ce32e3 status=200 elapsed=143ms bodyLen=2104
+22:33:10 "READING 2 SECOND-SESSION-REFUSED" answer="scaleset: session already exists (HTTP 409)" firstSessionRefresh=accepted
+22:38:11 "probe failed" error="the queue was not empty within 5m0s of cancelling the run"
+```
+
+Run 2, from the end of reading 1:
+
+```text
+22:43:48 "READING 1 UNREADABLE" reason="no statistics came back, or the job was no longer queued" jobStatus=queued refreshes=4 withStatistics=0
+22:43:48 "wire" op=ServiceCall method=PATCH path=runnerscalesets/39/sessions/8df24043-9af7-4a86-ac07-be6ef7588b14 status=200 elapsed=143ms bodyLen=2104
+22:43:48 "wire" op=ServiceCall method=POST path=runnerscalesets/39/sessions status=409 elapsed=112ms bodyLen=316
+22:43:48 "wire" op=ServiceCall method=PATCH path=runnerscalesets/39/sessions/8df24043-9af7-4a86-ac07-be6ef7588b14 status=200 elapsed=117ms bodyLen=2104
+22:43:48 "READING 2 SECOND-SESSION-REFUSED" answer="scaleset: session already exists (HTTP 409)" firstSessionRefresh=accepted
+22:43:49 "wire" op=GetMessage method=GET path=scalesets/message status=200 elapsed=418ms bodyLen=906
+22:43:49 "message" messageId=100000001 body="[{\"messageType\":\"JobAssigned\",\"repositoryName\":\"github-actions-gateway\",\"ownerName\":\"actions-gateway\",\"jobWorkflowRef\":\"actions-gateway/github-actions-gateway/.github/workflows/q1344-ssdelete-probe.yml@refs/heads/claude/q1344-probe-drained\",\"requestLabels\":[\"gag-q1344-ssdelete\"],\"scaleSetAssignTime\":\"2026-12-28T06:43:48.950084334Z\",\"jobId\":\"bff87403-e564-5883-9a2e-21cf31d37fad\",\"runnerAssignTime\":\"0001-01-01T00:00:00Z\",\"finishTime\":\"0001-01-01T00:00:00Z\",\"jobDisplayName\":\"ssdelete-job\",\"workflowRunId\":52241...(truncated)"
+22:44:20 "wire" op=ServiceCall method=PATCH path=runnerscalesets/39/sessions/8df24043-9af7-4a86-ac07-be6ef7588b14 status=200 elapsed=143ms bodyLen=2104
+22:44:21 "wire" op=ServiceCall method=DELETE path=runnerscalesets/39 status=204 elapsed=142ms bodyLen=0
+22:44:21 "wire" op=ServiceCall method=GET path=runnerscalesets status=200 elapsed=114ms bodyLen=22
+22:44:21 "READING 3 DELETE-ACCEPTED" scaleSetId=39 answer=accepted
+22:44:21 "wire" op=ServiceCall method=DELETE path=runnerscalesets/39 status=204 elapsed=126ms bodyLen=0
+22:44:21 "READING 4 SECOND-DELETE-ACCEPTED" scaleSetId=39 answer=accepted
+22:44:21 "wire" op=GetMessage method=GET path=scalesets/message status=200 elapsed=167ms bodyLen=906
+22:44:21 "message" messageId=100000001 body="[{\"messageType\":\"JobAssigned\",\"repositoryName\":\"github-actions-gateway\",\"ownerName\":\"actions-gateway\",\"jobWorkflowRef\":\"actions-gateway/github-actions-gateway/.github/workflows/q1344-ssdelete-probe.yml@refs/heads/claude/q1344-probe-drained\",\"requestLabels\":[\"gag-q1344-ssdelete\"],\"scaleSetAssignTime\":\"2026-12-28T06:43:48.950084334Z\",\"jobId\":\"bff87403-e564-5883-9a2e-21cf31d37fad\",\"runnerAssignTime\":\"0001-01-01T00:00:00Z\",\"finishTime\":\"0001-01-01T00:00:00Z\",\"jobDisplayName\":\"ssdelete-job\",\"workflowRunId\":52241...(truncated)"
+22:44:51 "wire" op=GetMessage method=GET path=scalesets/message status=200 elapsed=153ms bodyLen=981
+22:44:51 "message" messageId=100000002 body="[{\"messageType\":\"JobStarted\",\"repositoryName\":\"github-actions-gateway\",\"ownerName\":\"actions-gateway\",\"jobWorkflowRef\":\"actions-gateway/github-actions-gateway/.github/workflows/q1344-ssdelete-probe.yml@refs/heads/claude/q1344-probe-drained\",\"requestLabels\":[\"gag-q1344-ssdelete\"],\"scaleSetAssignTime\":\"2026-12-28T06:43:48.950084334Z\",\"jobId\":\"bff87403-e564-5883-9a2e-21cf31d37fad\",\"runnerAssignTime\":\"2026-12-28T06:43:52.967803563Z\",\"finishTime\":\"0001-01-01T00:00:00Z\",\"jobDisplayName\":\"ssdelete-job\",\"workflowRun...(truncated)"
+22:46:11 "wire" op=GetMessage method=GET path=scalesets/message status=202 elapsed=50.151s bodyLen=0
+22:47:31 "wire" op=GetMessage method=GET path=scalesets/message status=202 elapsed=50.145s bodyLen=0
+22:48:02 "wire" op=GetMessage method=GET path=scalesets/message status=200 elapsed=153ms bodyLen=1018
+22:48:02 "message" messageId=100000003 body="[{\"messageType\":\"JobCompleted\",\"repositoryName\":\"github-actions-gateway\",\"ownerName\":\"actions-gateway\",\"jobWorkflowRef\":\"actions-gateway/github-actions-gateway/.github/workflows/q1344-ssdelete-probe.yml@refs/heads/claude/q1344-probe-drained\",\"requestLabels\":[\"gag-q1344-ssdelete\"],\"scaleSetAssignTime\":\"2026-12-28T06:43:48.950084334Z\",\"jobId\":\"bff87403-e564-5883-9a2e-21cf31d37fad\",\"runnerAssignTime\":\"2026-12-28T06:43:52.967803563Z\",\"finishTime\":\"2026-12-28T06:47:58.700506883Z\",\"jobDisplayName\":\"ssdelete-job\",...(truncated)"
+22:49:22 "wire" op=ServiceCall method=PATCH path=runnerscalesets/39/sessions/8df24043-9af7-4a86-ac07-be6ef7588b14 status=400 elapsed=464ms bodyLen=310
+22:49:22 "wire" op=ServiceCall method=POST path=runnerscalesets/39/sessions status=404 elapsed=112ms bodyLen=270
+22:49:22 "READING 6 DELETED-SCALE-SET-ANSWERS" poll="not refused before the timeout" noMessagePolls=2 messages=3 polledFor=5m0.000729375s refresh="scaleset: PATCH /_apis/runtime/runnerscalesets/39/sessions/8df24043-9af7-4a86-ac07-be6ef7588b14: unexpected status 400: {\"$id\":\"1\",\"errorCode\":0,\"eventId\":3000,\"innerException\":null,\"message\":\"The session identifier 8df24043-9af7-4a86-ac07-be6ef7588b14 is not valid.\",\"typeKey\":\"RunnerScaleSetSessionExpiredException\",\"typeName\":\"GitHub.Actions.Runtime.WebApi.RunnerScaleSetSessionExpiredException, GitHub.Actions.Runtime.WebApi\"}" createSession="scaleset: POST /_apis/runtime/runnerscalesets/39/sessions: scaleset: not found (HTTP 404)"
+22:49:23 "READING 5 RUNNING-JOB-SURVIVED" jobId=161550481608 status=completed conclusion=success
+22:49:23 "wire" op=ServiceCall method=DELETE path=runnerscalesets/39/sessions/8df24043-9af7-4a86-ac07-be6ef7588b14 status=400 elapsed=147ms bodyLen=310
+```
+
+</details>
+
+### What each reading was for
+
+| # | Reading | If the answer was no |
+|---|---|---|
+| 1 | With a job queued and capacity zero, does a session refresh report `totalAvailableJobs` above zero? | The poll alone decides, and a set with no room may take one job it cannot run |
+| 2 | Does GitHub refuse a second session while the first is open? The repository asserts it from upstream behaviour and has [not measured it](../design/05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name) | Holding the session no longer proves nobody else is serving. The zero counts and the re-creating listener are what remain |
+| 3 | Does GitHub accept a delete while the caller's session is open? Investigation J deleted with none | The AGC closes the session and deletes at once, leaving a moment in which another client could adopt |
+| 4 | Does a second delete of the same `id` return 404? | Nothing changes: the lookup by name decides |
+| 5 | What happens to a running job when its scale set is deleted at the deadline? | If GitHub ends the job, the deadline has to say so |
+| 6 | What do the poll, the token refresh and a new session of a deleted scale set answer? | The listener re-creates a missing scale set only once a poll or a refresh fails. If every poll answers that there is no message, it notices nothing until the queue token expires and a poll is refused. It then refreshes the token, and a 404 there leads it to a new session. So the refresh's answer decides whether it waits one token lifetime or for ever |
+
+### Running it
+
+Each run needs its own fixture job.
+Dispatch the fixture before each run.
+Until [#2746](https://github.com/actions-gateway/github-actions-gateway/pull/2746) merges, `--ref` is required: the job on `main` is an `echo`, which ends too soon for reading 5.
+Leave it out afterwards.
+
+```bash
+gh workflow run q1344-ssdelete-probe.yml --repo actions-gateway/github-actions-gateway --ref claude/q1344-probe-drained
+```
+
+**Without a runner**, the arm empties the queue and then deletes.
+Against github.com it stops at the wait for an empty queue, so it gives readings 1 and 2 only.
+It passes the key as a file path, per [github-app-credentials.md](../development/github-app-credentials.md):
+
+```bash
+GITHUB_APP_ID=3752347 GITHUB_APP_INSTALLATION_ID=135739122 GITHUB_APP_PRIVATE_KEY="$KEY_FILE" GITHUB_ORG_URL=https://github.com/actions-gateway/github-actions-gateway PROBE_SSDELETE_TEST=true PROBE_SSDELETE_ARM=drained go run -C cmd/probe .
+```
+
+**With a runner**, it deletes under a running job and gives all six.
+Add `PROBE_SSDELETE_JITCONFIG_FILE=<absolute path of a file that does not exist>`.
+When the log says `START A RUNNER NOW`, start one within five minutes, from an unpacked [actions/runner](https://github.com/actions/runner/releases) in another terminal:
+
+```bash
+./run.sh --jitconfig "$(cat <that path>)"
+```
+
+The file is a runner credential; the probe creates it readable by its owner alone and removes it at the end.
+
+Each result is a `READING <n>` log line, with every call's HTTP status in the `wire` lines beside it.
+
+### What makes a reading invalid
+
+- **Reading 1** reports `UNREADABLE` when no statistics came back, or the job was no longer queued when the count was read.
+  `QUEUED-JOB-NOT-COUNTED` with `assigned` above zero means GitHub counts the job there instead, and the drain counts that too.
+- **Reading 2** counts only if `firstSessionRefresh` says `accepted`.
+  Otherwise the first session was not open, and a refusal has another cause.
+- **Reading 4** says nothing if reading 3 did not delete the scale set.
+  The run stops there.
+- **Reading 5** needs the job `in_progress` at the delete, and the run fails if it was not.
+  `RUNNING-JOB-SURVIVED` means the job concluded `success`; any other conclusion reads `RUNNING-JOB-ENDED`, a runner stopped by hand included.
+- **Reading 6** is taken only when the scale set was deleted with the session open.
+  It polls until a poll fails, for at most `PROBE_SSDELETE_TIMEOUT` (5 min).
+  `noMessagePolls` counts the 202s before that, and `messages` the messages still delivered.
+  `not refused before the timeout` does not show that a later poll would answer the same.
 
 GitHub Enterprise Server offers queued jobs for claiming instead of assigning them.
 Every reading above is unmeasured there.
