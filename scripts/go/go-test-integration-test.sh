@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Assertions for the envtest suite wrapper: the -timeout budget and the
-# zero-match guard on the `-run` filter. Every case asserts presence and
+# Assertions for the envtest suite wrapper: the -timeout budget, the missing
+# binaries check, and the zero-match guard on the `-run` filter. Every case asserts presence and
 # absence: a run inside its budget reports the total and nothing alarming, a run
 # that exceeds it says the SUITE ran out of time and names the panic's test as
 # a bystander, and the guard fails a `-run` that selected nothing while staying
@@ -19,7 +19,9 @@ cd "$REPO_ROOT"
 fails=0
 WORK="$REPO_ROOT/tmp/go-test-integration-test.$$"
 trap 'rm -rf "$WORK"' EXIT INT TERM
-mkdir -p "$WORK/bin" "$WORK/out"
+mkdir -p "$WORK/bin" "$WORK/out" "$WORK/assets" "$WORK/no-assets"
+printf '#!/bin/sh\n' >"$WORK/assets/etcd"
+chmod +x "$WORK/assets/etcd"
 
 REAL_GO="$(command -v go)"
 ARGV_LOG="$WORK/argv.txt"
@@ -90,6 +92,7 @@ run_gate() {
 	: >"$ARGV_LOG"
 	rc=0
 	env PATH="$WORK/bin:$PATH" GAG_HEAVY_BUILD_LOCK_HELD=1 GITHUB_ACTIONS= \
+		KUBEBUILDER_ASSETS="$WORK/assets" \
 		STUB_OUT="$out" STUB_RC="$status" "${env_args[@]}" \
 		scripts/go/go-test-integration.sh "${script_args[@]}" \
 		>"$WORK/stdout" 2>"$WORK/stderr" || rc=$?
@@ -204,6 +207,19 @@ expect_argv default-pattern-oomreporter './internal' no
 run_gate fast 0 -- cmd/proxy
 expect_status unknown-module 2
 expect_argv unknown-module 'go test' no
+
+# --- missing envtest binaries -------------------------------------------------
+# An empty path is what a failed `setup-envtest use` leaves behind; a directory
+# without etcd is what an interrupted download could.
+run_gate fast 0 KUBEBUILDER_ASSETS=
+expect_status assets-empty 2
+expect_argv assets-empty 'test' no
+expect_output assets-empty stderr "no envtest binaries at KUBEBUILDER_ASSETS=''" yes
+run_gate fast 0 KUBEBUILDER_ASSETS="$WORK/no-assets"
+expect_status assets-without-etcd 2
+expect_argv assets-without-etcd 'test' no
+run_gate fast 0
+expect_output assets-present stderr 'no envtest binaries' no
 
 # --- the zero-match guard on `-run` -------------------------------------------
 # A filter that selects something: it reaches `go test`, and -v -count=1 ride
