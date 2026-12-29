@@ -39,7 +39,7 @@ import (
 // runnerSetFinalizer is set on a RunnerSet so its in-process listener state is
 // cleaned up before the CR is removed. The name predates the scale-set tier and is
 // kept because every existing set already carries it.
-const runnerSetFinalizer = "actions-gateway.com/agentpool-cleanup"
+const runnerSetFinalizer = v2.RunnerSetFinalizer
 
 // RunnerSetReconciler reconciles v2 RunnerSet objects in the AGC. It is the
 // v2 counterpart of RunnerGroupReconciler: it resolves the RunnerSet's references
@@ -309,7 +309,19 @@ func (r *RunnerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 		return r.reconcileDelete(ctx, &rs)
 	}
 
-	if !controllerutil.ContainsFinalizer(&rs, runnerSetFinalizer) {
+	// The gateway going away takes this AGC with it, and it is the only reaper the
+	// set's worker pods have. Checked before reference resolution so a set whose
+	// template or proxy is also missing still reaps.
+	gateway, err := gatewayPhaseOf(ctx, r.Client, &rs)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	if gateway == gatewayTerminating {
+		return r.reconcileGatewayTerminating(ctx, log, &rs)
+	}
+
+	// Only under a live gateway: one added after this AGC is gone has nothing to remove it.
+	if gateway == gatewayLive && !controllerutil.ContainsFinalizer(&rs, runnerSetFinalizer) {
 		controllerutil.AddFinalizer(&rs, runnerSetFinalizer)
 		if err := r.Update(ctx, &rs); err != nil {
 			return ctrl.Result{}, err
@@ -317,17 +329,6 @@ func (r *RunnerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 		// The Update fires the primary watch, which carries no predicate, so the
 		// next reconcile is already queued.
 		return ctrl.Result{}, nil
-	}
-
-	// The gateway going away takes this AGC with it, and it is the only reaper the
-	// set's worker pods have. Checked before reference resolution so a set whose
-	// template or proxy is also missing still reaps.
-	terminating, err := gatewayTerminating(ctx, r.Client, &rs)
-	if err != nil {
-		return ctrl.Result{}, err
-	}
-	if terminating {
-		return r.reconcileGatewayTerminating(ctx, log, &rs)
 	}
 
 	// Hand the set to the pending sweep where a previous process left re-runs parked in

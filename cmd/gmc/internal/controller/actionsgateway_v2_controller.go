@@ -1212,6 +1212,29 @@ func (r *ActionsGatewayV2Reconciler) undrainedRunnerSets(ctx context.Context, ag
 	return undrained
 }
 
+// unreleasedRunnerSets names the RunnerSets bound to ag that still carry the AGC's
+// finalizer. The AGC removes it from each once it sees the gateway terminating, and
+// nothing else does, so a set left with one hangs when it is deleted. A read failure
+// or a terminating namespace yields nothing, as in unreapedWorkerPods.
+func (r *ActionsGatewayV2Reconciler) unreleasedRunnerSets(ctx context.Context, ag *gmcv2.ActionsGateway) []string {
+	if terminating, err := r.namespaceTerminating(ctx, ag); err != nil || terminating {
+		return nil
+	}
+	var rsList gmcv2.RunnerSetList
+	if err := r.List(ctx, &rsList, client.InNamespace(ag.Namespace)); err != nil {
+		logf.FromContext(ctx).Error(err, "could not read bound RunnerSets for the teardown finalizer wait")
+		return nil
+	}
+	var names []string
+	for i := range rsList.Items {
+		rs := &rsList.Items[i]
+		if rs.Spec.GatewayRef.Name == ag.Name && controllerutil.ContainsFinalizer(rs, gmcv2.RunnerSetFinalizer) {
+			names = append(names, rs.Name)
+		}
+	}
+	return names
+}
+
 // unreapedWorkerPods names the bound worker pods that carry no deletion timestamp.
 // The AGC deletes every worker pod once it sees the gateway terminating, so a
 // pod without one is a pod it has not reached yet. A finished pod is in no job count,
@@ -1290,33 +1313,35 @@ func (r *ActionsGatewayV2Reconciler) namespaceTerminating(ctx context.Context, a
 // an owner ref to a namespaced object, so this delete is its ONLY cleanup. The
 // metrics mTLS Secrets are left to owner-ref GC, since the GMC holds no delete
 // verb on secrets. RunnerSets are not owned and not deleted, but teardown holds
-// until the AGC has reaped their worker pods (undrainedRunnerSets). The sequence
-// is in docs/design/04-operational-flows.md § 4.1.1.
+// until the AGC has reaped their worker pods and removed their finalizers. The
+// sequence is in docs/design/04-operational-flows.md § 4.1.1.
 func (r *ActionsGatewayV2Reconciler) reconcileDelete(ctx context.Context, ag *gmcv2.ActionsGateway) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
 
 	// Worker drain, before any child is deleted: this AGC is the only reaper of the
-	// RunnerSets' worker pods, so deleting it first would strand them until
-	// maxWorkerLifetime (docs/design/04-operational-flows.md § 4.1.1).
+	// RunnerSets' worker pods and the only remover of their finalizers, so deleting it
+	// first would strand both (docs/design/04-operational-flows.md § 4.1.1).
 	undrained := r.undrainedRunnerSets(ctx, ag)
 	if unreaped := r.unreapedWorkerPods(ctx, ag); len(unreaped) > 0 {
 		undrained = append(undrained, "worker pods not yet deleted: "+strings.Join(unreaped, ", "))
 	}
+	if unreleased := r.unreleasedRunnerSets(ctx, ag); len(unreleased) > 0 {
+		undrained = append(undrained, "RunnerSets still holding the "+gmcv2.RunnerSetFinalizer+" finalizer: "+strings.Join(unreleased, ", "))
+	}
 	if len(undrained) > 0 {
 		if r.nowFunc()().Before(ag.DeletionTimestamp.Add(workerDrainTimeout)) {
 			r.recordEvent(ag, corev1.EventTypeNormal, "WaitingForWorkerDrain", "ReconcileDelete",
-				"Holding gateway teardown until the AGC reaps its worker pods: %s",
+				"Holding gateway teardown until the AGC reaps its worker pods and releases its RunnerSets: %s",
 				strings.Join(undrained, ", "))
 			return ctrl.Result{RequeueAfter: 5 * time.Second}, nil
 		}
-		// The AGC never got there — crashed, scaled to zero, or never healthy. Proceed
-		// rather than hold the AGC forever, and name what is being left behind: those
-		// pods now have no reaper and are bounded only by maxWorkerLifetime, and the
-		// workload NetworkPolicy below waits for them.
+		// The AGC never got there: crashed, scaled to zero, or never healthy. Proceed
+		// rather than hold its objects forever, and name what is left behind.
 		r.recordEvent(ag, corev1.EventTypeWarning, "WorkerDrainTimeout", "ReconcileDelete",
-			"Worker pods did not drain within %s of deletion; tearing down anyway, so any pod still "+
-				"running is orphaned until its spec.maxWorkerLifetime deadline, and the workload "+
-				"NetworkPolicy and this gateway's finalizer are kept until it is gone: %s",
+			"The AGC did not finish within %s of deletion; tearing down anyway, so any pod still "+
+				"running is orphaned until its spec.maxWorkerLifetime deadline, the workload "+
+				"NetworkPolicy and this gateway's finalizer are kept until it is gone, and a RunnerSet "+
+				"still holding its finalizer cannot finish deleting until a gateway of this name is back: %s",
 			workerDrainTimeout, strings.Join(undrained, ", "))
 	}
 

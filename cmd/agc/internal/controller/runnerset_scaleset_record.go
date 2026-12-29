@@ -186,7 +186,8 @@ func (r *RunnerSetReconciler) recordUnservedScaleSets(ctx context.Context, log *
 }
 
 // recordInputs reads the gateways of rs's namespace through reader. It returns
-// errScaleSetRecordOutdated when gw is not the live gateway stored there.
+// errScaleSetRecordOutdated when gw is not the gateway stored there, or has started
+// terminating since it was read.
 func (r *RunnerSetReconciler) recordInputs(ctx context.Context, reader client.Reader, rs *v2.RunnerSet, gw *v2.ActionsGateway) (recordInputs, error) {
 	var gateways v2.ActionsGatewayList
 	if err := reader.List(ctx, &gateways, client.InNamespace(rs.Namespace)); err != nil {
@@ -197,7 +198,7 @@ func (r *RunnerSetReconciler) recordInputs(ctx context.Context, reader client.Re
 	for i := range gateways.Items {
 		g := &gateways.Items[i]
 		stored[g.UID] = true
-		if g.Name == gw.Name && g.UID == gw.UID && g.DeletionTimestamp.IsZero() {
+		if g.Name == gw.Name && g.UID == gw.UID && (g.DeletionTimestamp.IsZero() || !gw.DeletionTimestamp.IsZero()) {
 			current = true
 		}
 	}

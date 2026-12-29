@@ -1203,12 +1203,19 @@ kubectl get role,networkpolicy -n <namespace>
 **Symptoms.** `kubectl delete namespace <tenant>` never completes.
 The namespace sits in `Terminating` with nothing left in it, and the remaining objects hold `actions-gateway.com/agentpool-cleanup`.
 
-**Cause.** The teardown order was inverted.
-The AGC Deployments live *inside* the tenant namespace, so deleting the namespace (or an `ActionsGateway`, which cascades its AGC) before the `RunnerSet`s removes the very controllers whose finalizers have to clear.
-Nothing will clear them afterwards — this is structural, not a slow reconcile you can wait out.
+**Cause.** Only the gateway's AGC removes that finalizer, and it is gone.
+From 2.3, deleting an `ActionsGateway` waits up to 90 seconds for its AGC to clear every `RunnerSet` of the gateway, including the ones you keep.
+Two cases are left:
 
-**Fix.** Delete in dependency order next time: the CRs first, then the gateways, then the namespace.
-The ordered commands and the manual finalizer-drop recovery (including what that recovery skips — the GitHub-side runner deregistration) are in [migration-v1-to-v2.md § Teardown order is load-bearing](migration-v1-to-v2.md#teardown-order-is-load-bearing-never-delete-the-namespace-first).
+- **The namespace was deleted before its gateway.** The AGC runs *inside* the namespace, so it is deleted along with everything else, and nothing can start there again.
+- **The AGC was not running when the gateway was deleted**, for example because its credential Secret was gone.
+  The gateway has a [`WorkerDrainTimeout`](#actionsgateway-deletion-hangs-on-waitingforworkerdrain) event naming the sets.
+
+Before 2.3, deleting the gateway before its `RunnerSet`s had the same result.
+
+**Fix.** If the namespace is not being deleted, create the gateway again with an AGC that can start: it clears the sets that are waiting to be deleted.
+Otherwise remove the finalizers by hand, after dealing with the scale sets at GitHub.
+The commands, and the order that avoids this, are in [migration-v1-to-v2.md § Teardown order is load-bearing](migration-v1-to-v2.md#teardown-order-is-load-bearing-never-delete-the-namespace-first).
 The same order applies to any tenant teardown, migration or not.
 
 ---
@@ -2236,14 +2243,16 @@ Prefer setting `maxWorkers: 0` on the sets, which stops new jobs while leaving t
 ## ActionsGateway Deletion Hangs on WaitingForWorkerDrain
 
 **Symptoms.** `kubectl delete actionsgateway` does not return.
-The gateway sits `Terminating` on the `actions-gateway.com/gmc-cleanup` finalizer, and `kubectl describe` shows repeated `Normal` `WaitingForWorkerDrain` events naming the sets that still report workers, or `worker pods not yet deleted:` and the pods themselves.
+The gateway sits `Terminating` on the `actions-gateway.com/gmc-cleanup` finalizer, and `kubectl describe` shows repeated `Normal` `WaitingForWorkerDrain` events naming the sets that still report workers, `worker pods not yet deleted:` and the pods themselves, or `RunnerSets still holding the actions-gateway.com/agentpool-cleanup finalizer:` and the sets.
 
-**What happened.** Teardown deliberately deletes nothing until the AGC has reaped the tenant's worker pods (previous entry) — deleting its Deployment first would strand them.
-The wait normally lasts a second or two: the counts fall as soon as the AGC *issues* its deletes, because a pod that already carries a deletion timestamp is finished by the kubelet with no controller involved.
+**What happened.** Teardown deliberately deletes nothing until the AGC has reaped the tenant's worker pods (previous entry) and removed its finalizer from every `RunnerSet` of the gateway — deleting its Deployment first would strand both.
+The wait normally lasts a few seconds: the counts fall as soon as the AGC *issues* its deletes, because a pod that already carries a deletion timestamp is finished by the kubelet with no controller involved.
 A pod whose job already finished counts too, until the AGC deletes it, because it is in no job count and only the AGC's reaper would remove it.
 On GMC `v2.0.1` and earlier, teardown did not wait for such a pod, so a gateway deleted within `completedPodTTL` of its last job could sit `Terminating` until the pod's node was removed.
 
-**Likely cause of a long wait.** The AGC is not running, so nothing is reaping and nothing is updating the counts — it is crash-looping, scaled to zero, or never became healthy.
+**Likely cause of a long wait.** The AGC is not running, so nothing is reaping, updating the counts or removing finalizers — it is crash-looping, scaled to zero, or never became healthy.
+If only the finalizer line remains and the AGC is running, read its log for a refused update.
+A set you are keeping that still names a PriorityClass [removed from the allowlist](security-operations.md#narrowing-the-allowlist-drain-stored-references-first) is refused every edit, this one included, until you move it off that class.
 
 ```sh
 kubectl get deploy -n <namespace> -l app.kubernetes.io/component=agc
@@ -2258,6 +2267,8 @@ Delete them by hand to release the node and finish the teardown:
 ```sh
 kubectl delete pod -n <namespace> -l actions-gateway.com/runner-set=<set-name>
 ```
+
+A `RunnerSet` the event names keeps its finalizer, so deleting it later hangs unless a gateway of that name is back ([what to do](#tenant-namespace-stuck-terminating-on-agentpool-cleanup-finalizers)).
 
 To avoid the wait entirely, fix or restore the AGC before deleting the gateway, or drain the sets first so there is nothing to wait for.
 

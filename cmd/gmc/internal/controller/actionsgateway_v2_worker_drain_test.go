@@ -277,3 +277,48 @@ func TestReconcileDeleteV2_TerminatingNamespaceSkipsHold(t *testing.T) {
 	assert.True(t, apierrors.IsNotFound(c.Get(context.Background(), client.ObjectKeyFromObject(workloadNP(ag)), &networkingv1.NetworkPolicy{})),
 		"a terminating namespace must not hold the gateway on a Pod list it can no longer authorize")
 }
+
+// TestReconcileDeleteV2_WaitsForRunnerSetFinalizers: the AGC is the only thing that
+// removes a set's finalizer, so it must outlive the wait. The wait ends at the drain
+// deadline, and is skipped where nothing could end it.
+func TestReconcileDeleteV2_WaitsForRunnerSetFinalizers(t *testing.T) {
+	const ns = "team-a"
+	heldSet := func(gw string) *gmcv2.RunnerSet {
+		rs := boundRunnerSet("idle", ns, gw)
+		rs.Finalizers = []string{gmcv2.RunnerSetFinalizer}
+		return rs
+	}
+	terminatingNS := func() *corev1.Namespace {
+		now := metav1.Now()
+		return &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns, DeletionTimestamp: &now, Finalizers: []string{"test/hold"}}}
+	}
+	for name, tc := range map[string]struct {
+		since time.Duration
+		objs  []client.Object
+		waits bool
+	}{
+		"a bound set still holds it":      {10 * time.Second, []client.Object{heldSet("gw")}, true},
+		"released":                        {10 * time.Second, []client.Object{boundRunnerSet("idle", ns, "gw")}, false},
+		"another gateway's set holds it":  {10 * time.Second, []client.Object{heldSet("other-gw")}, false},
+		"past the deadline":               {workerDrainTimeout + time.Minute, []client.Object{heldSet("gw")}, false},
+		"the namespace is being deleted":  {10 * time.Second, []client.Object{heldSet("gw"), terminatingNS()}, false},
+		"held under some other finalizer": {10 * time.Second, []client.Object{func() client.Object { rs := heldSet("gw"); rs.Finalizers = []string{"example.com/hold"}; return rs }()}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			scheme := actionsGatewayV2TestScheme(t)
+			ag := deletingV2GatewayFor(tc.since)
+			dep := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: agcNameV2(ag), Namespace: ns}}
+			c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(ag, dep).WithObjects(tc.objs...).Build()
+			r := &ActionsGatewayV2Reconciler{Client: c, Scheme: scheme}
+
+			_, err := r.reconcileDelete(context.Background(), ag)
+			require.NoError(t, err)
+			err = c.Get(context.Background(), client.ObjectKeyFromObject(dep), &appsv1.Deployment{})
+			if tc.waits {
+				assert.NoError(t, err, "the AGC must outlive the wait")
+			} else {
+				assert.True(t, apierrors.IsNotFound(err), "teardown must proceed, got %v", err)
+			}
+		})
+	}
+}

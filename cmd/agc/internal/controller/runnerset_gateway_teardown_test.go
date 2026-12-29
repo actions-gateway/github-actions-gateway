@@ -131,11 +131,11 @@ func TestRunnerSetReconcile_LiveGatewayRetainsWorkers(t *testing.T) {
 		r.Metrics.WorkerPodsReaped.WithLabelValues(ns, "set", "set", reapReasonGatewayDeleted)))
 }
 
-// TestGatewayTerminating_Trigger pins the trigger to a terminating gateway rather than
+// TestGatewayPhaseOf pins the trigger to a terminating gateway rather than
 // a missing one. A gateway that is gone is both the resting state after teardown and
 // the gap between a delete and a re-apply; reaping there would destroy live workers on
 // a recreate, and a restarted AGC cannot tell that gap from a real teardown.
-func TestGatewayTerminating_Trigger(t *testing.T) {
+func TestGatewayPhaseOf(t *testing.T) {
 	scheme := runnerSetTestScheme(t)
 	ns := "team-a"
 	ctx := context.Background()
@@ -144,18 +144,18 @@ func TestGatewayTerminating_Trigger(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		gateway *v2.ActionsGateway
-		want    bool
+		want    gatewayPhase
 	}{
-		{"terminating", terminatingGateway("gw", ns), true},
-		{"live", gwObj("gw", ns, ""), false},
-		{"missing", nil, false},
+		{"terminating", terminatingGateway("gw", ns), gatewayTerminating},
+		{"live", gwObj("gw", ns, ""), gatewayLive},
+		{"missing", nil, gatewayMissing},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := fake.NewClientBuilder().WithScheme(scheme).WithObjects(rs)
 			if tc.gateway != nil {
 				b = b.WithObjects(tc.gateway)
 			}
-			got, err := gatewayTerminating(ctx, b.Build(), rs)
+			got, err := gatewayPhaseOf(ctx, b.Build(), rs)
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
 		})
