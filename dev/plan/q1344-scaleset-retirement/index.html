@@ -3758,7 +3758,7 @@ Whether the poll is refused once the queue token expires is still unmeasured.</p
 <li><strong>The listener has to look for a missing scale set.</strong> The poll never says so, so it refreshes an idle session on a timer and reads the 400 as a session that is gone (<a href="https://github.com/actions-gateway/github-actions-gateway/pull/2745">#2745</a>).</li>
 <li><strong>A repeated delete says nothing about whether the scale set was there.</strong> The lookup by name stays the test.</li>
 </ul>
-<p>Run 1 is <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52239592517">workflow run 52239592517</a> on scale set 38, and run 2 is <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52241082637">52241082637</a> on scale set 39, both from <code>345a8a1f1</code>.
+<p>Run 1 is <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52239592517">workflow run 52239592517</a> on scale set 38, and run 2 is <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52241082637">52241082637</a> on scale set 39, both from the branch of <a href="https://github.com/actions-gateway/github-actions-gateway/pull/2746">#2746</a>.
 Run 1 stopped before its delete: its wait for an empty queue reads the refresh's counts, so it timed out.
 Run 2's runner was the <code>ghcr.io/actions/actions-runner:2.339.1</code> image.
 Both left nothing registered.</p>
