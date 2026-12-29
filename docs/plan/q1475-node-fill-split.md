@@ -3,6 +3,7 @@
 > **Status: Complete.** Run on 2026-12-13 from 20:10 to about 21:05 UTC, three times in each arm, on one node; [the run](#the-run) is below.
 > Both arms killed in the order predicted; the plan's prediction that neither arm would take the node `NotReady` or evict a pod failed, in four runs and one.
 > The plan was reviewed before the run, and the holds that review raised are answered in it; the sections before [the run](#the-run) are the plan as it stood then, but for the status.
+> A re-run of the twelve-process arm on the 2.2.1 chart, on 2026-12-29, stopped before its first fill, because dogfood's scale set ran no job; [its readings](#2026-12-29-re-run-on-the-221-chart-stopped-before-a-fill) are after the run's.
 
 ## What it decides
 
@@ -276,6 +277,72 @@ Nothing here says why this node did not: Cilium's agent runs inside `kubepods` t
 - The kubelet's own comment, that its scoring "won't work if a container has many small processes", is read on a real node: the same pod, the same request and the same total memory killed itself as one process and killed a runner as twelve, three times each.
 - A runner reading `PodsLimit`, or `LogPodsLimit`, has been killed by a neighbour that was never touched, so the operator's page can say more than "where to look".
 - On a node filled to the pods' limit, the reporter's own agent dies before the runner, and the AGC then acts on no reason; that is now a measured defect of the chart's default install, with a fix in its own session.
+
+## 2026-12-29: re-run on the 2.2.1 chart, stopped before a fill
+
+The fix shipped in v2.2.0 and is in v2.2.1: the chart runs the agent at `system-node-critical` by default (#2592).
+This re-run was to repeat arm 2, twelve processes, three times on dogfood with that chart at its defaults, and read whether the agent outlives the fill.
+**No fill ran, so whether the agent outlives one on GKE is still unmeasured.** What was read is the install, the agent's scores on a `workers` node, and why the run stopped.
+Times are UTC on 2026-12-29.
+
+### The install, before and after
+
+Dogfood was not on 2.2.1.
+`helm history` read revision 9, chart `oom-reporter-2.1.0`, from 2026-12-27, with `agent.priorityClassName: ""` in its computed values and no class on the DaemonSet.
+`scripts/dogfood/lib/oom-reporter.sh` pins 2.1.0 and every release gate's `setup.sh` re-applies it, which is why 2.2.0-rc.1 (revision 3) lasted 74 s.
+Karl decided on 2026-12-28 to upgrade and keep it, so the run installed 2.2.1 through `ops.sh oom-reporter-install` with the digest `docs/releases/v2.2.1.md` lists, and [#2772](https://github.com/actions-gateway/github-actions-gateway/pull/2772) moves the pin.
+
+| Reading | Value | How |
+|---|---|---|
+| Release | Revision 10, `oom-reporter-2.2.1`, `deployed`, 01:02:25 | Read, `helm history` |
+| Agent pods | `system-node-critical`, priority 2000001000, Burstable, 0 restarts | Read on both system-pool agents and the `workers` node's |
+| The chart's quota | `oom-reporter-critical-pods`, `pods: 2/100k` | Read; it admits the class outside `kube-system`, which GKE requires |
+| `status.oomRetryPolicy` | `UseReportedLimit` | Read |
+| The gateway | Chart `actions-gateway-2.2.1-rc.1`; `git diff v2.2.1-rc.1 v2.2.1 -- cmd/ charts/` is empty | Read |
+
+### The scores on the node under test
+
+The worker for the first job landed on `gke-gag-dogfood-workers-25afbc61-z57t`, a fresh node: boot ID `36fce847-cf75-4e15-9cd8-ca86091167c9`, e2-standard-4 Spot, Container-Optimized OS, kernel `6.12.114+`, kubelet `v1.36.6-gke.1146000`, capacity 16773103616 bytes, `kubeReserved` 2150Mi, so `L` is 13.522 GiB (computed) as on 2026-12-13's node.
+`oom_score_adj` was read from `/proc` by a node debug pod, deleted before anything else ran on the node:
+
+| Container | 2026-12-13 | 2026-12-29 |
+|---|---|---|
+| oom-reporter agent (uid 65532) | 996 | **-997**, read |
+| oom-reporter log-reader (uid 0) | 998 | **-997**, read |
+| Metrics collector `prometheus` | 999 | 999, read |
+| Collector's `config-reloader` | 999 | 999, read |
+| The runner, 5696Mi requested | 644 | 644, computed |
+
+So on this node the only containers computed above the runner are the metrics collector's two, and arm 2's prediction for the agent becomes that it is not killed.
+That is a prediction from the scores; no fill tested it.
+
+### Why the run stopped
+
+The probe job never ran, on two pushes.
+First, jobs from two runs this one did not push reached the set: `unit-test` 52169824193 and `integration-test` 52169826914, dispatched by `scripts/dogfood/start.sh` on 2026-12-27 and on their second attempt, which the AGC released when it started at 01:02:11.
+They held its eight worker slots, and the workers pool scaled to eight nodes.
+The plan's abort rule covers that case; Karl decided to cancel both and go on, and both read `cancelled` at 01:29.
+
+With the set clear, no job reached a runner.
+The second push's job was assigned at 01:43:08 and got a worker at 01:43:09, whose runner logged `Listening for Jobs` and received nothing; GitHub listed the runner `online` and not busy, cancelled the assignment at 01:48:08, and re-assigned it to a new worker that did the same.
+The first push's job had gone the same way after the stranded runs cleared.
+Run 52169824193's first attempt shows the set has run no job since at least 2026-12-27 20:53: its 13 jobs on it waited about a day and were cancelled.
+That is filed as [Q1554](../queue/Q1554.md), with the readings; its cause is not known.
+With no job holding 2 GiB on the node there was no runner to fill against, so the run stopped under the plan's abort rule, with no filler pod created.
+
+### What was cleaned up
+
+The node debug pod, both probe runs (cancelled), and the branch `claude/q1475-probe-run` (deleted; the API reads 404).
+`stop.sh` drained the workers and took the system pool to 0, and the lease was released; the reporter stays installed at 2.2.1.
+At 03:57 the cluster listed no nodes, and `ops.sh at-rest` read no Compute Engine instances.
+The `ci` set's sizing read 694 samples, up from 667 at the start, with its recommendation unchanged (5696Mi request, 7936Mi limit, p95 5647Mi), though no job ran.
+Dogfood was up from 01:00 to about 03:57, two hours longer than the run needed, because the first `stop.sh` call failed for want of `REPO` and was not re-run until 03:52.
+
+### What is still unmeasured
+
+- Whether the agent outlives a twelve-process fill on GKE, and so the runner's reason (`PodsLimit` or `LogPodsLimit`), the time to it, and what the AGC does with it.
+- What the kernel kills once the agent sits at -997: the scores say the metrics collector's two containers, then the runner.
+- The re-run needs a scale set that runs jobs, so it waits on Q1554.
 
 ## What else dies, and what is lost meanwhile
 
