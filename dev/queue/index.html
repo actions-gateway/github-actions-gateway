@@ -2884,6 +2884,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 </thead>
 <tbody>
 <tr>
+<td><a href="Q1552/">Q1552</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/security-scan.yml">Docker Hub refuses a trivy shard's pull through both build attempts</a></td>
+<td><code>flake</code> <code>ci</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>A <code>trivy</code> shard in <code>security-scan</code> fails without scanning anything when Docker Hub refuses an image to both of its build attempts.</td>
+</tr>
+<tr>
 <td><a href="Q1550/">Q1550</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/oomreporter/internal/logreader/socket_test.go">Flake: TestSender_DialsAgainAfterTheAgentGoes sends with no agent left</a></td>
 <td><code>flake</code> <code>tests</code></td>

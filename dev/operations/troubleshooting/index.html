@@ -6108,7 +6108,7 @@ The apply above is refused with a conflict on <code>.spec.conversion.strategy</c
 <p><strong>A <code>v1.10.0</code> GMC that logs <code>failed to determine if *v2beta1.PriorityClassAllowlist is namespaced</code></strong> is running with the <code>v2.0.0</code> chart-root CRD applied, which at that upgrade <a href="../upgrade/#action-required-at-v200-apply-the-crds-with-the-upgrade-because-the-agcs-watch-depends-on-them">goes after <code>helm upgrade</code>, with the recovery there</a>.</p>
 <hr />
 <h2 id="gmc-killed-for-memory-on-a-cluster-with-many-namespaces">GMC Killed for Memory on a Cluster With Many Namespaces<a class="headerlink" href="#gmc-killed-for-memory-on-a-cluster-with-many-namespaces" title="Permanent link">&para;</a></h2>
-<p><strong>Symptoms.</strong> On <code>v2.2.0</code> and earlier, the GMC replica that becomes leader stalls or restarts, even with one tenant installed.
+<p><strong>Symptoms.</strong> On <code>v2.2.1</code> and earlier, the GMC replica that becomes leader stalls or restarts, even with one tenant installed.
 <code>kubectl describe pod</code> shows failed probes, or <code>OOMKilled</code> with exit code 137.</p>
 <p><strong>Cause.</strong> Those releases cached every Deployment, Service, ServiceAccount, RoleBinding, ClusterRoleBinding, NetworkPolicy, HorizontalPodAutoscaler and PodDisruptionBudget in the cluster, whichever team owned it.
 A shared cluster of a few hundred namespaces can therefore exceed the default <code>128Mi</code> limit.
@@ -6118,7 +6118,7 @@ Later releases cache only the ones the GMC created.</p>
 <thead>
 <tr>
 <th>Unrelated namespaces</th>
-<th><code>v2.2.0</code> and earlier, 1 GiB limit</th>
+<th><code>v2.2.1</code> and earlier, 1 GiB limit</th>
 <th>The same at the default <code>128Mi</code> limit</th>
 <th>Later releases</th>
 </tr>
@@ -6152,7 +6152,7 @@ Later releases cache only the ones the GMC created.</p>
 </table>
 <p>The MiB figures are memory the kernel cannot reclaim, read about 15 seconds after start.
 The older releases' figures are one run each; the later releases' are the range over four or five runs.</p>
-<p><strong>Resolution.</strong> Upgrade to a release after <code>v2.2.0</code>.
+<p><strong>Resolution.</strong> Upgrade to a release after <code>v2.2.1</code>.
 Until then, set <code>resources.limits.memory</code> to <code>512Mi</code> in the chart values; after the upgrade the default fits again.
 A GMC on a later release that still nears its limit is serving many tenants: see <a href="../install/#size-the-gmcs-memory">Size the GMC's memory</a>.</p>
 <hr />
@@ -10060,9 +10060,9 @@ Clearing the field does <strong>not</strong> move the scale set back to the defa
 <h2 id="egressproxy-never-provisions-cannot-set-blockownerdeletion">EgressProxy Never Provisions: <code>cannot set blockOwnerDeletion</code><a class="headerlink" href="#egressproxy-never-provisions-cannot-set-blockownerdeletion" title="Permanent link">&para;</a></h2>
 <p><strong>Symptom.</strong> A new <code>EgressProxy</code> stays <code>Degraded</code> with no Deployment, Service or Secret, and its <code>ProvisioningFailed</code> Event contains <code>cannot set blockOwnerDeletion if an ownerReference refers to a resource you can't set finalizers on</code>.</p>
 <p><strong>Cause.</strong> The cluster's API server runs the <code>OwnerReferencesPermissionEnforcement</code> admission plugin, which Kubernetes leaves off by default.
-Releases through <code>v2.2.0</code> mark every child as blocking its owner's deletion, and the plugin allows that only to a writer holding <code>update</code> on <code>egressproxies/finalizers</code>, which the chart does not grant the GMC.
+Releases through <code>v2.2.1</code> mark every child as blocking its owner's deletion, and the plugin allows that only to a writer holding <code>update</code> on <code>egressproxies/finalizers</code>, which the chart does not grant the GMC.
 An <code>ActionsGateway</code> is unaffected, because the chart does grant <code>actionsgateways/finalizers</code>.</p>
-<p><strong>Resolution.</strong> Upgrade past <code>v2.2.0</code>.
+<p><strong>Resolution.</strong> Upgrade past <code>v2.2.1</code>.
 Until then, grant the GMC's ServiceAccount the missing verb, and delete both objects after the upgrade:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-188-1" name="__codelineno-188-1" href="#__codelineno-188-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">rbac.authorization.k8s.io/v1</span>
 <a id="__codelineno-188-2" name="__codelineno-188-2" href="#__codelineno-188-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ClusterRole</span>
@@ -10647,7 +10647,7 @@ On a single-node dev/kind cluster (e.g.
 </ul>
 <hr />
 <h2 id="node-drain-and-a-one-replica-proxy-pool">Node Drain and a One-Replica Proxy Pool<a class="headerlink" href="#node-drain-and-a-one-replica-proxy-pool" title="Permanent link">&para;</a></h2>
-<p><strong>Symptom, through <code>v2.2.0</code>.</strong> <code>kubectl drain</code> or a managed node upgrade never finishes, repeating <code>Cannot evict pod as it would violate the pod's disruption budget</code> for a <code>&lt;proxy&gt;-proxy</code> pod.
+<p><strong>Symptom, through <code>v2.2.1</code>.</strong> <code>kubectl drain</code> or a managed node upgrade never finishes, repeating <code>Cannot evict pod as it would violate the pod's disruption budget</code> for a <code>&lt;proxy&gt;-proxy</code> pod.
 <code>kubectl get pdb -n &lt;namespace&gt; &lt;proxy&gt;-proxy</code> shows <code>ALLOWED DISRUPTIONS</code> at <code>0</code>.</p>
 <p><strong>Symptom, on later releases.</strong> The drain finishes, and the tenant's GitHub traffic through that pool fails until the replacement pod is ready.
 Tunnels open on the evicted pod get up to 45 seconds to finish.</p>
@@ -10657,7 +10657,7 @@ It now requires that only while the pool has two or more replicas, and allows a 
 <p><strong>Resolution.</strong></p>
 <ul>
 <li>To drain without losing egress, run two replicas on two nodes: set <code>spec.minReplicas: 2</code>, wait for both to be ready, then drain.</li>
-<li>On <code>v2.2.0</code> and earlier, if an egress gap is acceptable, delete the pod the drain is waiting on: <code>kubectl delete pod -n &lt;namespace&gt; &lt;pod&gt;</code>.
+<li>On <code>v2.2.1</code> and earlier, if an egress gap is acceptable, delete the pod the drain is waiting on: <code>kubectl delete pod -n &lt;namespace&gt; &lt;pod&gt;</code>.
   A plain delete does not consult the budget.</li>
 </ul>
 <p>A pool of two or more still blocks a drain while only one of its replicas is ready, which is the budget doing its job.
@@ -10667,7 +10667,7 @@ If that lasts, a replica is probably stuck <a href="#proxy-replica-stuck-pending
 <p><strong>Symptom.</strong> An <code>EgressProxy</code> reports <code>Degraded=True</code> with reason <code>ProvisioningFailed</code> and this message:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-217-1" name="__codelineno-217-1" href="#__codelineno-217-1"></a>reconcile proxy HPA: HorizontalPodAutoscaler.autoscaling "&lt;name&gt;-proxy" is invalid: spec.metrics[0].resource.target.averageUtilization: Invalid value: 0: must be greater than 0
 </code></pre></div>
-<p>After <code>v2.2.0</code>, applying the object also prints a warning, and the apply still succeeds:</p>
+<p>After <code>v2.2.1</code>, applying the object also prints a warning, and the apply still succeeds:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-218-1" name="__codelineno-218-1" href="#__codelineno-218-1"></a>Warning: spec.targetCPUUtilizationPercentage: 0 is below 1, the lowest target a HorizontalPodAutoscaler accepts, so the GMC cannot apply this pool's autoscaler and the EgressProxy goes Degraded. A later release, no earlier than v2.4.0, will reject this value. Set it to 1 or higher, or set spec.managedAutoscaling: false to bring your own autoscaler
 </code></pre></div>
 <p>A GitOps tool may not show the warning, so check the condition too.
