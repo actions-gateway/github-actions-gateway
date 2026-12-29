@@ -197,6 +197,32 @@ spec:
 	Expect(ApplyManifest(manifest)).To(Succeed(), "apply fakegithub egress NP in %s", ns)
 }
 
+// DeleteRunnerSet deletes the RunnerSet name in ns, or every one there when name is "", and
+// waits for it. It turns the drain off first: a delete otherwise waits for the set's jobs,
+// and for a minute with none.
+func DeleteRunnerSet(ns, name string) (string, error) {
+	names := []string{name}
+	if name == "" {
+		out, err := Run(exec.Command("kubectl", "get", "runnersets.actions-gateway.com", "-n", ns,
+			"-o", `jsonpath={range .items[*]}{.metadata.name}{"\n"}{end}`))
+		if err != nil {
+			return out, err
+		}
+		names = strings.Fields(out)
+	}
+	for _, name := range names {
+		if out, err := Run(exec.Command("kubectl", "patch", "runnersets.actions-gateway.com", name, "-n", ns,
+			"--type", "merge", "-p", `{"spec":{"scaleSetDrainTimeout":"0s"}}`)); err != nil && !strings.Contains(out+err.Error(), "NotFound") {
+			return out, err
+		}
+		if out, err := Run(exec.Command("kubectl", "delete", "runnersets.actions-gateway.com", name,
+			"-n", ns, "--ignore-not-found", "--timeout=2m")); err != nil {
+			return out, err
+		}
+	}
+	return "", nil
+}
+
 // DeleteActionsGatewayCR deletes a namespace's RunnerSets and then its
 // ActionsGateway, waiting on each so their finalizers clear while the AGC that
 // owns them is still running. Gateway-first wedges the namespace in Terminating
@@ -204,8 +230,7 @@ spec:
 // namespace-wide because every caller tears down its own namespace; timeouts
 // prevent hangs if a controller is unavailable.
 func DeleteActionsGatewayCR(ns, name string) {
-	_, _ = Run(exec.Command("kubectl", "delete", "runnersets.actions-gateway.com", "--all",
-		"-n", ns, "--ignore-not-found", "--timeout=2m"))
+	_, _ = DeleteRunnerSet(ns, "")
 	_, _ = Run(exec.Command("kubectl", "delete", "actionsgateways.actions-gateway.com", name,
 		"-n", ns, "--ignore-not-found", "--timeout=5m"))
 }

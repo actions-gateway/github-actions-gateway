@@ -167,8 +167,7 @@ func scaleSetWorkerForRun(g Gomega, ns, runID string) (podName, diag string) {
 // Best-effort throughout: its AfterAll must cope with a spec that failed before
 // creating any of it.
 func deleteScaleSetTenant() {
-	_, _ = utils.Run(exec.Command("kubectl", "delete", "runnerset", scaleSetName,
-		"-n", scaleSetTenantNS, "--ignore-not-found", "--timeout=2m"))
+	_, _ = utils.DeleteRunnerSet(scaleSetTenantNS, scaleSetName)
 	_, _ = utils.Run(exec.Command("kubectl", "delete", "actionsgateways.actions-gateway.com",
 		scaleSetGatewayName, "-n", scaleSetTenantNS, "--ignore-not-found", "--timeout=2m"))
 	_, _ = utils.Run(exec.Command("kubectl", "delete", "clusterrolebinding",

@@ -3736,7 +3736,8 @@ Pools first, gateway second, cluster-scoped objects last:
 
 - **v1** — `utils.DeleteActionsGatewayCR` is sufficient on its own.
   The v1 gateway's `reconcileDelete` deletes the tenant's `RunnerGroup`s and requeues until they are gone *before* it removes the AGC Deployment, so the pools drain while their controller is still up.
-- **v2** — delete the `RunnerSet`s explicitly first.
+- **v2** — delete the `RunnerSet`s explicitly first, with `utils.DeleteRunnerSet`.
+  It sets `scaleSetDrainTimeout: "0s"`, because a delete otherwise waits for the set's jobs, and for a minute with none.
   The v2 gateway's `reconcileDelete` deliberately does **not** delete them (they reference the gateway but are not owned by it, and degrade to `Ready=False/GatewayNotFound` instead), so nothing else drains them while the AGC still exists.
   Deregistration also needs a live token, so the AGC's NetworkPolicies must still be in place — another reason the gateway goes second.
 - **`EgressProxy`** needs no explicit delete: it carries no finalizer (§H.8) and is reclaimed by the namespace cascade.

@@ -91,8 +91,7 @@ var _ = Describe("E2E_AGC_ScaleSetAcquisition", Ordered, func() {
 		// namespace: the RunnerSet's agentpool-cleanup finalizer is cleared by the AGC,
 		// which lives in this namespace, so a bare namespace delete races the AGC pod's
 		// own termination and a lost race wedges the namespace in Terminating.
-		_, _ = utils.Run(exec.Command("kubectl", "delete", "runnerset", setName,
-			"-n", tenantNS, "--ignore-not-found", "--timeout=2m"))
+		_, _ = utils.DeleteRunnerSet(tenantNS, setName)
 		_, _ = utils.Run(exec.Command("kubectl", "delete", "actionsgateways.actions-gateway.com", gwName,
 			"-n", tenantNS, "--ignore-not-found", "--timeout=2m"))
 		_, _ = utils.Run(exec.Command("kubectl", "delete", "clusterrolebinding",
@@ -209,20 +208,13 @@ var _ = Describe("E2E_AGC_ScaleSetAcquisition", Ordered, func() {
 		}, 30*time.Second, time.Second).Should(Succeed())
 	})
 
-	It("E2E_AGC_ScaleSetSessionIsReleasedOnRunnerSetDelete: deleting the RunnerSet tears the message-queue session down", func() {
+	It("E2E_AGC_ScaleSetSessionIsReleasedOnRunnerSetDelete: deleting the RunnerSet deletes its scale set and the session on it", func() {
 		By("deleting the RunnerSet")
-		_, err := utils.Run(exec.Command("kubectl", "delete", "runnerset", setName,
-			"-n", tenantNS, "--ignore-not-found", "--timeout=2m"))
+		_, err := utils.DeleteRunnerSet(tenantNS, setName)
 		Expect(err).NotTo(HaveOccurred())
 
-		By("asserting fakegithub no longer holds a session for the scale set")
-		// A leaked session is not cosmetic: the backend allows one active session per
-		// scale set, so a later listener for the same set is refused 409 and the tenant
-		// silently stops acquiring.
-		Eventually(func(g Gomega) {
-			g.Expect(scaleSetState(g, scaleSetLabel)["activeSession"]).To(BeFalse(),
-				"the session outlived its RunnerSet; the next listener for this scale set would be refused")
-		}, 2*time.Minute, 2*time.Second).Should(Succeed())
+		By("asserting fakegithub no longer has the scale set, whose jobs the next owner of its name would get")
+		expectScaleSetGone(scaleSetLabel)
 	})
 })
 
@@ -280,6 +272,15 @@ func scaleSetState(g Gomega, name string) map[string]any {
 	var state map[string]any
 	g.Expect(json.Unmarshal([]byte(body), &state)).To(Succeed())
 	return state
+}
+
+// expectScaleSetGone waits until fakegithub has no scale set of that name.
+func expectScaleSetGone(name string) {
+	GinkgoHelper()
+	Eventually(func() error {
+		_, err := scaleSetControl(http.MethodGet, "/control/scaleset/state?name="+name)
+		return err
+	}, 2*time.Minute, time.Second).Should(MatchError(ContainSubstring("status 404")), "scale set %s must be deleted", name)
 }
 
 // waitForScaleSetSession waits until the named scale set holds a live message-queue

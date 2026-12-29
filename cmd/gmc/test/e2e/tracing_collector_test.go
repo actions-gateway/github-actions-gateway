@@ -175,8 +175,7 @@ spec:
 		}
 		// In dependency order, waiting on each: the RunnerSet's finalizer is cleared by the
 		// AGC, so a bare namespace delete can wedge in Terminating.
-		_, _ = utils.Run(exec.Command("kubectl", "delete", "runnerset", setName,
-			"-n", tenantNS, "--ignore-not-found", "--timeout=2m"))
+		_, _ = utils.DeleteRunnerSet(tenantNS, setName)
 		_, _ = utils.Run(exec.Command("kubectl", "delete", "actionsgateways.actions-gateway.com", gwName,
 			"-n", tenantNS, "--ignore-not-found", "--timeout=2m"))
 		_, _ = utils.Run(exec.Command("kubectl", "delete", "clusterrolebinding",

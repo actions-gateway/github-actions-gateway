@@ -61,8 +61,7 @@ var _ = Describe("E2E_AGC_ScaleSetSweep", Ordered, func() {
 			_ = pf.Process.Kill()
 		}
 		for _, ns := range []string{shortNS, extendingNS} {
-			_, _ = utils.Run(exec.Command("kubectl", "delete", "runnerset", setName,
-				"-n", ns, "--ignore-not-found", "--timeout=2m"))
+			_, _ = utils.DeleteRunnerSet(ns, setName)
 			_, _ = utils.Run(exec.Command("kubectl", "delete", "actionsgateways.actions-gateway.com", gwName,
 				"-n", ns, "--ignore-not-found", "--timeout=2m"))
 			_, _ = utils.Run(exec.Command("kubectl", "delete", "clusterrolebinding",
