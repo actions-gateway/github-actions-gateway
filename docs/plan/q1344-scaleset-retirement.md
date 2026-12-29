@@ -40,13 +40,17 @@ The readings of 2026-12-28 ([what GitHub answered](#what-github-answered)) and t
   A longer value never moves it earlier, a shorter one never later.
 - **A set deleted together with its gateway gets one delete attempt per scale set, and none after the first failure**, because the GMC waits 90 seconds for all of the gateway's sets.
 
-`Cancel` differs from its design in five ways:
+`Cancel` differs from its design in six ways:
 
 - **It offers ten slots more than GitHub counts jobs**, not one at a time, because an assigned job uses a slot and would otherwise hide the queued ones behind it.
 - **It covers jobs already assigned and not started**, those with an idle worker included, not only queued ones.
 - **A job a runner has started is left alone, and does not hold the delete.** It is still cancelled if its run has another job that is waiting, because GitHub cancels a run and not a job.
+- **It cancels nothing until a poll has delivered nothing.** A new session, after a rename with `"0s"` or an AGC restart, reports each running job as assigned again before it reports it as started.
+  So the AGC first reads all of that while asking for no job, which adds one long poll of about 50 seconds.
+  A start in the saved state protects its job too.
+  A job that starts while its cancel is on its way is still cancelled.
 - **It has eight minutes past the deadline**, which leaves two of the release's ten for the delete.
-- **It ends as `cancelled` only when a poll that offered free slots delivered nothing.** A failed cancel, or an assigned job the AGC has no record of, makes it `deadline`, and the Event says how many were cancelled and how many were not.
+- **It ends as `cancelled` only when a poll that offered free slots delivered nothing and no re-run is waiting.** A failed cancel, or an assigned job the AGC has no record of, makes it `deadline`, and the Event says how many were cancelled and how many were not.
   The number still queued is not known, so it is not reported.
 
 ## What the code does today

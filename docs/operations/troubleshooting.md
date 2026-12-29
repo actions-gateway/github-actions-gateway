@@ -4586,7 +4586,7 @@ A cancel cannot be undone:
 
 - **It ends the whole workflow run**, including its jobs on other runner sets.
 - **It also cancels jobs that arrive meanwhile**, so move workflows off the old label first.
-- **A job already running is left alone**, unless its run has another job that is still waiting.
+- **A job already running is left alone**, unless its run has another job that is still waiting, or the job started just as the AGC cancelled it.
 
 The AGC spends up to eight minutes past the deadline on it, and the `ScaleSetRetiring` message counts the jobs cancelled so far.
 If GitHub refuses a cancel for that long, the scale set is deleted anyway and a `ScaleSetDrainTimedOut` Event says how many were not cancelled.

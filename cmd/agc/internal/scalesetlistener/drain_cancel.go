@@ -30,14 +30,24 @@ func (l *Listener) CancelReport() CancelReport {
 // advanceCancel cancels the run of every job of the scale set that has not started, and
 // deletes the scale set once a poll offering more slots than it has jobs delivers nothing.
 // A job already running does not hold it.
+//
+// A new session reports a running job as assigned before it reports it as started, so
+// nothing is cancelled, and no job is asked for, until the session has been read to its end.
 func (l *Listener) advanceCancel(ctx context.Context, ssID int, sess *scaleset.RunnerScaleSetSession) drainStep {
 	l.drain.cancelling = true
+	if !l.drain.caughtUp {
+		l.drain.slots = 0
+		return drainPoll
+	}
 	if l.cancelWaiting(ctx) > 0 {
 		l.drain.unanswered = false
 	}
 	assigned, known := l.countAssigned(ctx, ssID)
 	l.drain.slots = assigned + cancelSlots
-	if l.drain.unanswered && known && assigned <= l.runningJobs() {
+	// Read before the poll and after it: a re-run made between the two is a queued job.
+	before := l.drain.noRerun
+	l.drain.noRerun = l.noRerunWaiting(ctx)
+	if l.drain.unanswered && before && l.drain.noRerun && known && assigned <= l.runningJobs() {
 		return l.deleteDrained(ctx, ssID, sess, DrainCancelled)
 	}
 	return drainPoll
@@ -46,9 +56,6 @@ func (l *Listener) advanceCancel(ctx context.Context, ssID int, sess *scaleset.R
 // cancelWaiting cancels the run of each job known not to have started, and returns how many
 // it tried. One that fails is tried again on the next call.
 func (l *Listener) cancelWaiting(ctx context.Context) int {
-	if l.toCancel == nil {
-		l.toCancel, l.cancelled = map[string]scaleset.JobMessage{}, map[string]bool{}
-	}
 	for id, d := range l.deferred {
 		l.toCancel[id] = d.job
 	}
@@ -58,14 +65,12 @@ func (l *Listener) cancelWaiting(ctx context.Context) int {
 	}
 	l.mu.Lock()
 	for id, aj := range l.toCancel {
-		if l.completed[id] {
-			delete(l.toCancel, id)
-			continue
+		if !l.started[id] {
+			waiting[id] = jobOf(aj)
 		}
-		waiting[id] = jobOf(aj)
 	}
 	for id, j := range l.inFlight {
-		if !j.Started && !l.cancelled[id] {
+		if !l.started[id] && !l.cancelled[id] {
 			waiting[id] = Job{JobID: id, Owner: j.Owner, Repository: j.Repository, RunID: j.RunID}
 		}
 	}
@@ -109,13 +114,15 @@ func (l *Listener) stopCancelling() {
 	}
 }
 
-// runningJobs is how many jobs of the scale set a runner has started and not finished.
+// runningJobs is how many jobs this session was given that a runner has started and not
+// finished.
 func (l *Listener) runningJobs() int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	n := 0
-	for _, j := range l.inFlight {
-		if j.Started {
+	for id := range l.started {
+		_, held := l.toCancel[id]
+		if held || l.provisioned[id] {
 			n++
 		}
 	}

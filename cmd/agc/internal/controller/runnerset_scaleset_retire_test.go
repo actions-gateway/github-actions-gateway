@@ -425,6 +425,21 @@ func TestRetire_CancelsWhatIsLeftAtTheDeadline(t *testing.T) {
 	}
 }
 
+// The draining listener of a set renamed with "0s" starts past its deadline.
+func TestRetire_CancelLeavesARunningJobWhenThereIsNoDrain(t *testing.T) {
+	g := newRetireRig(t, recordGateway(), tmplObj("tmpl", "ns"), recordSet("ci"))
+	id := g.serve()
+	job := g.srv.Enqueue(id)
+	require.Eventually(t, func() bool { return g.srv.AssignedJobCount(id) == 1 }, 5*time.Second, time.Millisecond)
+	require.True(t, g.srv.StartAssignedJob(id, job.JobID, "ci-"+job.JobID))
+	cancels := g.runsAPI(id, map[string]string{strconv.FormatInt(job.WorkflowRunID, 10): job.JobID}, false)
+	g.setAction(0, v2.ScaleSetDrainTimeoutCancel)
+	g.rename("ci-large")
+	g.until("the old name is released", func() bool { return len(g.names()) == 1 && !g.registered("ci") })
+	assert.Zero(t, cancels.Load())
+	assert.Equal(t, 1.0, g.retired(retiredCancelled))
+}
+
 // A gateway being torn down has no time to cancel anything.
 func TestRetire_GatewayTeardownCancelsNothing(t *testing.T) {
 	g := newRetireRig(t, recordGateway(), tmplObj("tmpl", "ns"), recordSet("ci"))

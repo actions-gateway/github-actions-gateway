@@ -87,6 +87,11 @@ type drainProgress struct {
 	// slots is what the next poll offers.
 	cancelling bool
 	slots      int
+	// caughtUp is set once a poll delivered nothing since cancelling was set, so every start
+	// GitHub had reported has been read.
+	caughtUp bool
+	// noRerun is set when no re-run was waiting before the last poll.
+	noRerun bool
 }
 
 type drainStep int
@@ -203,6 +208,8 @@ func (l *Listener) advanceDrain(ctx context.Context, ssID int, sess *scaleset.Ru
 // drainPolled records what a poll that offered capacity slots found.
 func (l *Listener) drainPolled(delivered bool, capacity int) {
 	switch {
+	case l.drain.cancelling && !l.drain.caughtUp:
+		l.drain.caughtUp = !delivered
 	case l.drain.cancelling:
 		l.drain.unanswered = !delivered
 	case delivered:
@@ -249,9 +256,12 @@ func (l *Listener) countAssigned(ctx context.Context, ssID int) (assigned int, k
 // holdsNothing reports whether neither this Listener nor its owner still has a job of the
 // old name to finish.
 func (l *Listener) holdsNothing(ctx context.Context) bool {
-	if len(l.deferred) > 0 || l.awaitingConclusion() {
-		return false
-	}
+	return len(l.deferred) == 0 && !l.awaitingConclusion() && l.noRerunWaiting(ctx)
+}
+
+// noRerunWaiting reports whether no job of the old name is waiting to be run again. One that
+// cannot be read is not a no.
+func (l *Listener) noRerunWaiting(ctx context.Context) bool {
 	pending, err := l.cfg.Drain.RerunPending(ctx)
 	if err != nil {
 		l.log.Warn("scaleset: could not read the re-runs waiting for a draining scale set",
