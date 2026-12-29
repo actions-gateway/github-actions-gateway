@@ -32,7 +32,7 @@ The ledger takes a row for each other item that merges onto the released surface
 |---|---|---|---|
 | Q1354 | Bake the image digests into the published charts | `2.3-gate` | ✅ landed (#2738) |
 | [Q1547](../queue/Q1547.md) | Delete the image digests from the install commands, in the pin bump | `2.3-gate` | 🔲 open; waits for the bump |
-| [Q1344](../queue/Q1344.md) | Drain, then delete, the scale set a rename or a delete leaves behind | `2.3-gate` | 🔲 open; a design doc comes before code |
+| Q1344 | Drain, then delete, the scale set a rename or a delete leaves behind | `2.3-gate` | ✅ landed |
 | [Q1369](../queue/Q1369.md) | Ship a CI-validated `kata-plain` template | rides | 🔲 open; whether the runner starts under it is unmeasured |
 | [Q1370](../queue/Q1370.md) | Ship a CI-validated rootless BuildKit template | rides | 🔲 open; the seccomp profile it needs is unmeasured |
 | Q1134 | Keep GitHub's `latest` on the highest stable version | rides | ✅ landed (#2733) |
@@ -66,9 +66,9 @@ The first upgrade is the part to get right: the documented `--reset-then-reuse-v
 
 ### Q1344
 
-It closes an open residual in [the threat model](../design/05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name) that today depends on an operator remembering a manual step.
+It closes an open residual in [the threat model](../design/05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name) that depended on an operator remembering a manual step.
 GitHub's half is [measured](q1344-scaleset-delete.md#the-readings-2026-11-22): it accepts the delete, and a queued job survives it, so only draining protects the queue.
-What is left is GAG's own design, which makes this the row most likely to hold the tag.
+What was left was GAG's own [design](q1344-scaleset-retirement.md), which made this the row most likely to hold the tag.
 
 ## Q1369 and Q1370 ride
 

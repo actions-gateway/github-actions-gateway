@@ -983,7 +983,10 @@ A 409 never leads to a delete, and neither does a gateway that reports `ScaleSet
 So the AGC asks for one.
 The assigned and running counts read zero, a poll that offers a slot then delivers nothing, and the counts read zero again at least 60 seconds after the first time.
 A job waiting in the AGC to be re-run counts as queued, and once a name is released no job of it is re-run.
-The exception is a re-run that was already waiting when the AGC was upgraded to `v2.3.0`: its entry may not say which runner had the job.
+There are two exceptions:
+
+- **A re-run already waiting when the AGC was upgraded to `v2.3.0`.** Its entry may not say which runner had the job.
+- **A run that used two labels of one gateway.** When a killed job's label is still held, the jobs GitHub cancelled beside it are re-run with it, including one that ran on a label released since.
 
 Deleting without draining would not protect the queued jobs, measured by [Investigation J](../plan/q1344-scaleset-delete.md) against github.com on 2026-11-22: GitHub accepts the delete, but the job stays queued, and the next scale set created under that name receives it.
 
