@@ -4286,6 +4286,11 @@ The scale-set tier now judges the run read it takes before reserving a slot (<a 
 <td>Re-run by hand if the cancel was not intended</td>
 </tr>
 <tr>
+<td><code>scale_set_released</code></td>
+<td>The set was renamed or deleted, and has released the scale-set name the job ran under, so a re-run could reach another tenant's runners. Checked on every pass of the re-run loop, where the slot is already spent (Q1344)</td>
+<td>Re-run it by hand if the name is still yours</td>
+</tr>
+<tr>
 <td><code>run_succeeded</code></td>
 <td>The run concluded <code>success</code>, whose failed jobs GitHub refuses to re-run with a 403. Also checked on every pass of the re-run loop, where the slot is already spent</td>
 <td>Nothing</td>

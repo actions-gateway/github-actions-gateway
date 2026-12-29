@@ -23,7 +23,7 @@
     
     
       
-        <title>Drain, then delete, the scale set a rename or delete leaves behind - GitHub Actions Gateway</title>
+        <title>Cancel the jobs left on a retired scale set at its drain deadline - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#drain-then-delete-the-scale-set-a-rename-or-delete-leaves-behind" class="md-skip">
+        <a href="#cancel-the-jobs-left-on-a-retired-scale-set-at-its-drain-deadline" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Drain, then delete, the scale set a rename or delete leaves behind
+              Cancel the jobs left on a retired scale set at its drain deadline
             
           </span>
         </div>
@@ -2779,36 +2779,18 @@
   
 
 
-<h1 id="drain-then-delete-the-scale-set-a-rename-or-delete-leaves-behind">Drain, then delete, the scale set a rename or delete leaves behind<a class="headerlink" href="#drain-then-delete-the-scale-set-a-rename-or-delete-leaves-behind" title="Permanent link">&para;</a></h1>
-<p>When a set's first label is renamed, or a <code>RunnerSet</code> is deleted, the old scale set stays registered at GitHub, and the next tenant admitted onto that name adopts it by exact name, with the jobs still queued on it and, unless the adopting set declares <code>runnerGroup</code>, the first tenant's runner group.
-<a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">05-security.md</a> states it as an open residual, and <a href="../../operations/security-operations/#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted">security-operations.md</a> gives the operator step that closes it by hand: drain, then delete the old scale set with the probe's cleanup mode.</p>
-<p><strong>Measured 2026-11-22, Investigation J on github.com</strong> (<a href="../../plan/q1344-scaleset-delete/#the-readings-2026-11-22">readings</a>): GitHub accepts the delete with a job queued and a runner record live, and removes the record, but the job stays queued, and a scale set re-created under the same name received it on both arms (runs <code>45054082229</code> and <code>45056284852</code>).
-So a delete alone does not protect the queued jobs; only draining does.
-A delete after the drain still stops the successor inheriting the runner group and retires the runner records a rename leaves behind.</p>
-<p><strong>Decided 2026-12-26: drain, then delete, in the AGC</strong> (<a href="../../plan/q1344-scaleset-delete/#what-the-readings-leave-to-decide">both routes laid out</a>).
-The old name's listener serves until no job is queued, then deletes the scale set, and admission keeps the name reserved until the delete lands.
-The other route kept the operator step and wrote no code; it left one tenant's queued jobs depending on an operator remembering it.</p>
-<p><strong>The design is written and nothing is built</strong>: <a href="../../plan/q1344-scaleset-retirement/">q1344-scaleset-retirement.md</a>.
-The name is recorded before the AGC registers a scale set, in a <code>RunnerSet.status</code> list that only the AGC writes.
-Two zero readings of GitHub's counts, with an unanswered poll between them, say the queue is empty.
-A deadline ends a drain that cannot finish.</p>
-<p><strong>What is left is <a href="../../plan/q1344-scaleset-retirement/#the-build">the build</a></strong>, in five steps that can merge separately:</p>
+<h1 id="cancel-the-jobs-left-on-a-retired-scale-set-at-its-drain-deadline">Cancel the jobs left on a retired scale set at its drain deadline<a class="headerlink" href="#cancel-the-jobs-left-on-a-retired-scale-set-at-its-drain-deadline" title="Permanent link">&para;</a></h1>
+<p>When a set's first label is renamed, or a <code>RunnerSet</code> is deleted, the AGC drains the old scale set, deletes it and then frees the name.
+A drain that has not ended by its deadline deletes the scale set anyway, and a job still queued then goes to the next tenant that takes the name (<a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">05-security.md</a>).</p>
+<p><strong>What is left is the second answer to that deadline, decided 2026-12-27:</strong> an optional <code>RunnerSet</code> field, <code>scaleSetDrainTimeoutAction</code>, with <code>Release</code> (the default, today's behaviour) and <code>Cancel</code>, which force-cancels the runs of the jobs still on the old scale set before deleting it.
+<a href="../../plan/q1344-scaleset-retirement/#how-cancel-empties-the-queue">How <code>Cancel</code> empties the queue</a> is the design.</p>
+<p>Two readings of 2026-12-28 change it:</p>
 <ul>
-<li>Make the listener re-create a scale set that has gone missing.
-  This is in place: a listener that cannot reopen its session looks the name up again and creates the scale set if it is missing.</li>
-<li>Add the probe arm and take <a href="../../plan/q1344-scaleset-retirement/#measurements-to-take-before-the-delete-ships">five readings</a> against github.com, which needs the maintainer's go-ahead.</li>
-<li>Write the status entries, guard them with an admission policy, and count them as taken names at admission.</li>
-<li>Have the AGC remove its sets' finalizers while their gateway is being deleted.</li>
-<li>Drain on a second listener, then delete.</li>
+<li>GitHub does not count queued jobs, so the Event at the deadline cannot say how many are left; only another assignment, or an unanswered poll, says whether any is.</li>
+<li><code>Cancel</code> has to cover jobs already assigned and not started as well as the ones a freed slot delivers.</li>
 </ul>
-<p><strong>Decided 2026-12-27:</strong> <a href="../../plan/q1344-scaleset-retirement/#a-deadline-ends-a-drain-that-cannot-finish">a 24-hour default deadline</a>, then a per-set choice of <code>Release</code> (default) or <code>Cancel</code>, both in <code>RunnerSet</code> fields that can be changed mid-drain.
-<strong>Also decided 2026-12-27:</strong> <a href="../../plan/q1344-scaleset-retirement/#who-clears-a-stuck-runnerset">only the AGC clears a stuck <code>RunnerSet</code></a>, so the GMC gains no permission.
-A namespace deleted before its gateway, and an AGC that cannot start, <a href="../../plan/q1344-scaleset-retirement/#two-cases-stay-manual">stay manual</a>.
-<strong>And <a href="../../plan/q1344-scaleset-retirement/#where-the-record-of-a-name-lives">the record of a name lives in <code>RunnerSet.status</code></a>.</strong> <strong>And <a href="../../plan/q1344-scaleset-retirement/#who-may-change-the-record">anyone who can write status can remove an entry or end its drain</a></strong>, while only the set's own AGC can add or change one, so that access reaches no other tenant's runners.
-No design choice is open.</p>
-<p>A job queued after the delete still goes to whoever takes the label next.</p>
-<p><strong>Not the fix: moving an unpinned adoption into the default group.</strong> <code>resolveRunnerGroup</code> deliberately leaves an existing scale set where it is, because an operator may have moved it into a narrower group at GitHub, and dragging it into the default group by omission widens that boundary.</p>
-<p><strong>Done when</strong> the AGC drains and deletes on rename and on <code>RunnerSet</code> delete, holding the name at admission until it has, and 05-security.md and the operator step are reduced to match.</p>
+<p>The admission exemption for a deleting set (<code>scaleSetDrainTimeout</code> can be changed while it is <code>Terminating</code>) has to accept the new field too, in the webhook and in both copies of the <code>priorityclass-allowlist-guard</code> policy.</p>
+<p><strong>Done when</strong> a set with <code>Cancel</code> leaves no queued job behind a deadline it could work through, recovery does not re-run what was cancelled, and the outcome counts as <code>cancelled</code>.</p>
 
 
 

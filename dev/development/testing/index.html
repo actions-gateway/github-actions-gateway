@@ -8052,7 +8052,8 @@ Pools first, gateway second, cluster-scoped objects last:</p>
 <ul>
 <li><strong>v1</strong> — <code>utils.DeleteActionsGatewayCR</code> is sufficient on its own.
   The v1 gateway's <code>reconcileDelete</code> deletes the tenant's <code>RunnerGroup</code>s and requeues until they are gone <em>before</em> it removes the AGC Deployment, so the pools drain while their controller is still up.</li>
-<li><strong>v2</strong> — delete the <code>RunnerSet</code>s explicitly first.
+<li><strong>v2</strong> — delete the <code>RunnerSet</code>s explicitly first, with <code>utils.DeleteRunnerSet</code>.
+  It sets <code>scaleSetDrainTimeout: "0s"</code>, because a delete otherwise waits for the set's jobs, and for a minute with none.
   The v2 gateway's <code>reconcileDelete</code> deliberately does <strong>not</strong> delete them (they reference the gateway but are not owned by it, and degrade to <code>Ready=False/GatewayNotFound</code> instead), so nothing else drains them while the AGC still exists.
   Deregistration also needs a live token, so the AGC's NetworkPolicies must still be in place — another reason the gateway goes second.</li>
 <li><strong><code>EgressProxy</code></strong> needs no explicit delete: it carries no finalizer (§H.8) and is reclaimed by the namespace cascade.</li>
@@ -8205,7 +8206,7 @@ They are operator-run, never CI-run: they need live App credentials and, in one 
 <tr>
 <td>Investigation J</td>
 <td><code>PROBE_SSDELETE_TEST=true</code></td>
-<td>Does the Actions Service delete a scale set holding a queued or assigned job, what becomes of that job and the runner record minted under it, and does a scale set re-created under the same name receive the job? Run 2026-11-22: the delete is accepted and removes the runner record, but the job stays queued and the re-created scale set receives it, so only draining first protects the queue (Q1344). <code>PROBE_SSDELETE_ARM=drained</code> takes six more readings with a session open, for <a href="../../plan/q1344-scaleset-retirement/#measurements-to-take-before-the-delete-ships">the retirement design</a>. Run 2026-12-27: a session refresh carries no job counts, a second session is refused, a running job survives the delete, and only the refresh, not the poll, shows that a scale set is gone.</td>
+<td>Does the Actions Service delete a scale set holding a queued or assigned job, what becomes of that job and the runner record minted under it, and does a scale set re-created under the same name receive the job? Run 2026-11-22: the delete is accepted and removes the runner record, but the job stays queued and the re-created scale set receives it, so only draining first protects the queue (Q1344). <code>PROBE_SSDELETE_ARM=drained</code> takes six more readings with a session open, for <a href="../../plan/q1344-scaleset-retirement/#measurements-to-take-before-the-delete-ships">the retirement design</a>. Run 2026-12-27: a session refresh carries no job counts, a second session is refused, a running job survives the delete, and only the refresh, not the poll, shows that a scale set is gone. The <code>counts</code> and <code>unstarted</code> arms ran 2026-12-28: a fetch by <code>id</code> counts an assigned job and never a queued one, and a job assigned when its scale set was deleted went back to the queue and reached the next set of that name, five minutes after its assignment in the one job measured.</td>
 <td><a href="../../plan/q1344-scaleset-delete/">q1344-scaleset-delete.md</a></td>
 </tr>
 </tbody>

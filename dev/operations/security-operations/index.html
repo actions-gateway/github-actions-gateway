@@ -5134,24 +5134,46 @@ That is deliberate: the fallback would widen the boundary at the moment the name
 <p>Onboarding walkthrough and failure modes: <a href="../tenant-onboarding/#bind-a-runner-set-to-a-github-runner-group">tenant onboarding</a>.
 Threat-model rationale: <a href="../../design/05-security/">design 5.2</a>.</p>
 <h3 id="retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted">Retire a scale set when its runner set is renamed or deleted<a class="headerlink" href="#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted" title="Permanent link">&para;</a></h3>
-<p>Changing a set's first <code>runnerLabel</code>, or deleting the <code>RunnerSet</code>, leaves its scale set registered at GitHub: GAG never deletes one.
-Once the name is free, another tenant whose gateway binds the same org, enterprise, or repo can claim that label, and its AGC adopts the old scale set by name instead of creating one.
-After a delete the name is free at once.
-After a rename it stays reserved for 24 hours and 15 minutes, and the set reports <a href="../troubleshooting/#runnerset-reports-scalesetretiring"><code>ScaleSetRetiring</code></a> until then.
-A name given up before the upgrade to 2.3 was never recorded and is free already.
-The adopting tenant then receives:</p>
-<ul>
-<li><strong>jobs still queued on the old scale set</strong>, from workflows that name the old label;</li>
-<li><strong>the old scale set's runner group</strong>, when the adopting set declares no <code>runnerGroup</code>, so the repositories that group admits keep routing jobs into the new tenant's namespace.</li>
-</ul>
-<p>Retiring the old scale set is the operator step that prevents this.
-Do it before anyone else can claim the name, for every rename and every deleted set.
-For a delete, that means before you delete the <code>RunnerSet</code>:</p>
+<p>From 2.3 the AGC does this itself.
+When a set's first <code>runnerLabel</code> changes, or the <code>RunnerSet</code> is deleted, it keeps running the jobs left on the old scale set, deletes that scale set at GitHub once none is left, and only then frees the name for other tenants.
+The set reports <a href="../troubleshooting/#runnerset-reports-scalesetretiring"><code>ScaleSetRetiring</code></a> until then, and a deleted set stays <code>Terminating</code>.</p>
+<p><strong>Retire the scale set by hand when the AGC could not.</strong> These cases leave jobs queued, a scale set registered, or both, and the next tenant to claim the name gets them:</p>
+<table>
+<thead>
+<tr>
+<th>How it shows</th>
+<th>What is left</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ScaleSetNotDeleted</code> Event, or <code>actions_gateway_scaleset_retired_total</code> rising with outcome <code>served_elsewhere</code>, <code>delete_failed</code> or <code>not_held</code></td>
+<td>The scale set, and any job queued on it. The Event gives the name, the <code>id</code> and the reason</td>
+</tr>
+<tr>
+<td><code>ScaleSetDrainTimedOut</code> Event, or outcome <code>deadline</code></td>
+<td>Any job still queued. The scale set is gone</td>
+</tr>
+<tr>
+<td>A set renamed or deleted before the upgrade to 2.3</td>
+<td>The scale set, and any job queued on it. No Event says so</td>
+</tr>
+<tr>
+<td>A gateway deleted while its sets were kept, or a namespace deleted before its gateway</td>
+<td>The scale sets, and any job queued on them</td>
+</tr>
+</tbody>
+</table>
+<p>While a scale set is left, the adopting tenant also receives <strong>its runner group</strong>, when the adopting set declares no <code>runnerGroup</code>, so the repositories that group admits keep routing jobs into the new tenant's namespace.</p>
+<p><code>served_elsewhere</code> means another client held the scale set's session, or the gateway reports <a href="../troubleshooting/#actionsgateway-reports-scalesetnamecollision"><code>ScaleSetNameCollision</code></a>.
+Find out who uses that scale set before you delete it.</p>
+<p>Do these two steps before anyone else can claim the name:</p>
 <ol>
-<li><strong>Move every workflow off the old label</strong>, and let the old label's queued and running jobs finish.
+<li><strong>Move every workflow off the old label</strong>, and let the old label's queued and running jobs finish, or cancel their runs.
    Do not skip this: deleting a scale set leaves its queued jobs queued, and the next scale set created under the same name receives them, whichever tenant creates it (<a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">design 5.2</a>).</li>
 <li>
-<p><strong>Delete the old scale set at GitHub.</strong> The scale-set API is not reachable with <code>gh</code>; the probe's cleanup mode lists and deletes scale sets with the gateway's GitHub App credentials, from a checkout of this repository.
+<p><strong>Delete the old scale set at GitHub</strong>, if it is still there.
+   The scale-set API is not reachable with <code>gh</code>; the probe's cleanup mode lists and deletes scale sets with the gateway's GitHub App credentials, from a checkout of this repository.
    <code>PROBE_SCALESET_NAME</code> selects one scale set by its exact name, and <code>PROBE_SCALESET_DRY_RUN=true</code> reports what would be deleted without deleting it:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nv">GITHUB_APP_ID</span><span class="o">=</span>…<span class="w"> </span><span class="nv">GITHUB_APP_INSTALLATION_ID</span><span class="o">=</span>…<span class="w"> </span><span class="nv">GITHUB_APP_PRIVATE_KEY</span><span class="o">=</span>/path/to/key.pem<span class="w"> </span><span class="nv">GITHUB_ORG_URL</span><span class="o">=</span>https://github.com/&lt;org&gt;<span class="w"> </span><span class="nv">PROBE_SCALESET_TEST</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span><span class="nv">PROBE_SCALESET_CLEANUP</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span><span class="nv">PROBE_SCALESET_NAME</span><span class="o">=</span>&lt;old-first-label&gt;<span class="w"> </span><span class="nv">PROBE_SCALESET_DRY_RUN</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>go<span class="w"> </span>run<span class="w"> </span>-C<span class="w"> </span>cmd/probe<span class="w"> </span>.
 </code></pre></div>
@@ -5160,7 +5182,7 @@ Leave <code>PROBE_SCALESET_PRUNE_PREFIX</code> unset: a prefix also matches ever
 </li>
 </ol>
 <p><strong>Bind every set to a runner group as well.</strong> A set that declares <code>runnerGroup</code>, or inherits <code>defaultRunnerGroup</code>, moves an adopted scale set into its own group, so a name another tenant gave up cannot bring that tenant's group with it.
-The queued jobs are not covered by this; only draining them in step 1 does.</p>
+The queued jobs are not covered by this; only draining them does.</p>
 <h3 id="fork-pull-requests-choose-their-own-runner-label">Fork pull requests choose their own runner label<a class="headerlink" href="#fork-pull-requests-choose-their-own-runner-label" title="Permanent link">&para;</a></h3>
 <p>A <code>pull_request</code> run executes the pull request's merge commit (<code>refs/pull/N/merge</code>), whose workflow file carries the fork's edits, so a fork can rewrite <code>runs-on</code> to name any label your runner group admits for that repository.
 Routing fork jobs to an untrusted runner set by label is therefore a convention, not a control.
@@ -6109,7 +6131,8 @@ The exemption admits nothing new: the write it admits stores a spec byte-identic
 Those kinds are also gated by <code>failurePolicy: Fail</code> GMC webhooks, so the policy is defense-in-depth: coverage while the webhook is unavailable or bypassed.
 Unlike a webhook, the policy also <strong>re-validates every write to an existing object</strong>, so a stored object naming an off-allowlist class is caught on its next update, not just its next re-create.
 The flip side: removing a class that stored objects still name freezes every later spec-changing write to them.
-Deletion-only updates (deletionTimestamp set, spec unchanged — the finalizer-removal write teardown depends on) are exempt via the policy's <code>exclude-deletion-only-updates</code> match condition (Q518), so narrowing can freeze a live object but can no longer wedge its deletion — see <a href="#narrowing-the-allowlist-drain-stored-references-first">Narrowing the allowlist</a>.</p>
+Deletion-only updates (deletionTimestamp set, spec unchanged — the finalizer-removal write teardown depends on) are exempt via the policy's <code>exclude-deletion-only-updates</code> match condition (Q518), so narrowing can freeze a live object but can no longer wedge its deletion.
+A deleting <code>RunnerSet</code> can also change its <code>scaleSetDrainTimeout</code> — see <a href="#narrowing-the-allowlist-drain-stored-references-first">Narrowing the allowlist</a>.</p>
 <p><code>ClusterRunnerTemplate</code> is exempt (cluster-scoped, platform-authored — its writers can create <code>PriorityClass</code> objects anyway).</p>
 <p>The policy reads its allowlist from the cluster-scoped <strong><code>PriorityClassAllowlist</code> CR</strong> <code>&lt;release&gt;-priorityclass-allowlist</code> (the apiserver cannot read the GMC flag).
 The chart renders that object from <code>allowedPriorityClasses</code> — the same value that feeds <code>--allowed-priority-classes</code> — and the GMC watches the very same object, so the webhook and the policy cannot drift.

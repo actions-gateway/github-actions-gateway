@@ -23,7 +23,7 @@
     
     
       
-        <title>A release's plan-index row makes every gate-closing PR edit one cell - GitHub Actions Gateway</title>
+        <title>A plan that lists its open rows in one line makes closing PRs collide - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#a-releases-plan-index-row-makes-every-gate-closing-pr-edit-one-cell" class="md-skip">
+        <a href="#a-plan-that-lists-its-open-rows-in-one-line-makes-closing-prs-collide" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              A release's plan-index row makes every gate-closing PR edit one cell
+              A plan that lists its open rows in one line makes closing PRs collide
             
           </span>
         </div>
@@ -2779,33 +2779,19 @@
   
 
 
-<h1 id="a-releases-plan-index-row-makes-every-gate-closing-pr-edit-one-cell">A release's plan-index row makes every gate-closing PR edit one cell<a class="headerlink" href="#a-releases-plan-index-row-makes-every-gate-closing-pr-edit-one-cell" title="Permanent link">&para;</a></h1>
-<p>The <code>release-2.1.md</code> row in <a href="../../plan/"><code>docs/plan/README.md</code></a> lists every open <code>2.1-gate</code> item as a link in its Status cell, and one table row is one line.
-<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/docs/check-plan-index.sh"><code>check-plan-index.sh</code></a> invariant 3 fails a Status cell that links an item no longer in the store, so a PR that closes a gate item has to delete its own link from that line.
-Two such PRs open at once therefore change the same line, each for its own item, and nothing about either PR can avoid it.</p>
-<p>The <code>planindex</code> merge driver keys on the plan path, so it sees one row changed differently on both sides and refuses, which is <a href="../../development/maintaining-backlog/#the-same-treatment-for-docsplanreadmemd">what a keyed merge should do</a>.
-Measured 2026-11-27 with <code>git merge-tree</code> on the heads of #2400 (<code>01a528e3f</code>) and #2409 (<code>ee507ac0b</code>): exit 1, <code>merge-plan-index: table 1: release-2.1.md was changed differently on both sides</code>, conflicts in <code>docs/plan/README.md</code> and <code>docs/plan/release-2.1.md</code>. pr-sentinel's overlap check at <code>gh pr create</code> runs the same trial merge, so it refuses the second PR.</p>
-<p><strong>What it cost, from session transcripts in this repo, timestamps UTC.</strong> Since pr-sentinel 0.13.0 (2026-11-17) there were 15 distinct overlap refusals of <code>gh pr create</code>, the last on 2026-11-25 02:51, and 13 of them named <code>docs/plan/README.md</code>: the <code>release-2.1.md</code> row in 9, and before it the <code>security-audit-2026-11.md</code> and <code>release-gate-speed.md</code> rows, which list their open items the same way, in 2 each.
-In the 11 from 2026-11-24 on, the file was the only collision in 3; the other 8 also named the release plan's own ledger, another doc, or code, and 4 named <code>docs/roadmap.md</code>, whose bullet annotation lists the same IDs and whose driver refuses for the same reason.
-At first the refused workers reached for <code>PR_SENTINEL_OVERRIDE</code>: from 2026-11-17 to 2026-11-24, 14 creates carried one, the auto-mode classifier refused 6, and three went to the maintainer as questions.
-None has carried one since, and the workers waited instead: two streams moved their ledger edits into separate close-out PRs (#2409, #2411), and each close-out was refused in turn on the same cell.
-One hand resolution of the cell, on 2026-11-25, put the closed Q1381 back into the gate list; the worker caught it before pushing.</p>
-<p>The two append-style registries the same drivers own tell the other half.
-<code>scripts/README.md</code> was named in 14 refusals and <code>mk/gate-lists.mk</code> in 6 before 2026-11-17, and in none since: once the check trial-merges, a set-merged append is silent with no configuration.
-So <code>PR_SENTINEL_OVERLAP_IGNORE</code> is not needed for the files branches append to, and for this cell it would hide a conflict git still has.
-Set to <code>docs/plan/README.md</code> it would have let 3 of those 11 creates through, each to a PR that conflicts when its sibling merges.</p>
-<p><strong>Done when</strong> two PRs that each close a different gate item of one release trial-merge clean, measured on a pair rather than asserted.
-Three candidate remedies, none measured:</p>
-<ul>
-<li><strong>Take the list out of the row.</strong> The release plan's ledger already has one row per gate item, and the index says authoritative state lives in the plan.
-  The Status cell would carry the marker and a pointer.
-  Unverified: whether invariant 1 (an open marker needs a live item behind it) can read the ledger instead, and whether adjacent ledger rows then conflict in <code>release-2.1.md</code>, which no driver owns and which 6 of the 11 refusals named.</li>
-<li><strong>Merge the cell's link list as a set.</strong> The driver would resolve a row whose two sides differ only in which <code>[QN](../queue/QN.md)</code> links the Status cell holds.
-  Unverified: how often the sides differ in prose too. #2391 and #2396 both rewrote words in the cell beside their link.</li>
-<li><strong>Ignore the file in the overlap check.</strong> One <code>env</code> entry in <code>.claude/settings.json</code>.
-  It removes the refusal and keeps the conflict, so it is the fallback if the other two cost more than the rebases do.</li>
-</ul>
-<p>Related: Q1340 is the same contention seen from the dispatcher's side, on docs a split row's streams all append to.</p>
+<h1 id="a-plan-that-lists-its-open-rows-in-one-line-makes-closing-prs-collide">A plan that lists its open rows in one line makes closing PRs collide<a class="headerlink" href="#a-plan-that-lists-its-open-rows-in-one-line-makes-closing-prs-collide" title="Permanent link">&para;</a></h1>
+<p>A plan's index cell in <a href="../../plan/"><code>docs/plan/README.md</code></a> is one line, and so is a status banner sentence.
+Where either lists several open items, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/docs/check-plan-index.sh"><code>check-plan-index.sh</code></a> invariant 3 or <code>make doc-links</code> makes every PR that closes one of them edit that line, so two such PRs open at once conflict and neither can avoid it. pr-sentinel's overlap check runs the same trial merge, so it refuses the second <code>gh pr create</code>.</p>
+<p><strong>Release plans no longer do this.</strong> Invariant 7 keeps item IDs off an untagged release plan's shared lines, and the plan's <a href="../../development/maintaining-backlog/#cutting-a-release-the-scope-ledger">scope ledger</a> holds them one to a row.
+They were most of the cost: from 2026-11-17 to 2026-11-25, 13 of 15 distinct overlap refusals named <code>docs/plan/README.md</code>, 9 of them over the <code>release-2.1.md</code> row.</p>
+<p><strong>The audit plan did it again on 2026-12-26.</strong> #2686 closed Q1350 and #2707 closed Q1384, and both had to edit the banner sentence in <a href="../../plan/security-audit-2026-11/">security-audit-2026-11.md</a> that listed the audit's open rows.
+12 commits had edited that sentence since 2026-11-12.
+The second PR needed a <code>PR_SENTINEL_OVERRIDE</code> that the maintainer approved, then a rebase, a second review and a second full CI run once the first had merged.
+Its banner and index cell now point at the disposition table, which has one row per finding.</p>
+<p><strong>What is left is <a href="../../plan/release-gate-speed/">release-gate-speed.md</a></strong>, whose index cell and banner each list Q1387 and Q1368, and nothing that stops the next plan starting the same way.</p>
+<p><strong>Done when</strong> no index cell or status banner of an open plan links two live items, or the ones that must are named with the reason.
+Extending invariant 7 past release plans is the candidate gate, and it is unmeasured: five index cells link two or more live items as of 2026-12-28, three of them ⓘ design references that claim no progress and one the shipped <code>release-2.1.md</code>.
+<a href="../Q1348/">Q1348</a> is the same audit banner's hand-kept lead count, which this does not touch.</p>
 
 
 

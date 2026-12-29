@@ -3285,11 +3285,11 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 </tr>
 <tr>
 <td><a href="Q1344/">Q1344</a></td>
-<td>Drain, then delete, the scale set a rename or delete leaves behind</td>
-<td><code>2.3-gate</code> <code>security</code> <code>bug</code></td>
+<td>Cancel the jobs left on a retired scale set at its drain deadline</td>
+<td><code>2.3-gate</code> <code>security</code></td>
 <td>🔲</td>
-<td>L</td>
-<td>When a set's first label is renamed, or a <code>RunnerSet</code> is deleted, the old scale set stays registered at GitHub, and the next tenant …</td>
+<td>M</td>
+<td>When a set's first label is renamed, or a <code>RunnerSet</code> is deleted, the AGC drains the old scale set, deletes it and then frees the name.</td>
 </tr>
 <tr>
 <td><a href="Q1551/">Q1551</a></td>
@@ -4661,11 +4661,11 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 </tr>
 <tr>
 <td><a href="Q1435/">Q1435</a></td>
-<td><a href="../plan/">A release's plan-index row makes every gate-closing PR edit one cell</a></td>
+<td><a href="../plan/">A plan that lists its open rows in one line makes closing PRs collide</a></td>
 <td><code>debt</code> <code>docs</code></td>
 <td>🔲</td>
-<td>M</td>
-<td>The <code>release-2.1.md</code> row in <a href="../plan/"><code>docs/plan/README.md</code></a> lists every open <code>2.1-gate</code> item as a link in its Status cell, and …</td>
+<td>S</td>
+<td>A plan's index cell in <a href="../plan/"><code>docs/plan/README.md</code></a> is one line, and so is a status banner sentence.</td>
 </tr>
 <tr>
 <td><a href="Q1348/">Q1348</a></td>

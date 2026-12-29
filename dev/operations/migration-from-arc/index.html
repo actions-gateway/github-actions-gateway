@@ -3663,6 +3663,10 @@ Watch a few real jobs through the GAG path before removing ARC.</p>
 <h3 id="rollback">Rollback<a class="headerlink" href="#rollback" title="Permanent link">&para;</a></h3>
 <p>Nothing in this flow removes ARC until step 5, so rollback during migration is trivial: if the GAG path misbehaves, <strong>keep the ARC scale set running</strong> and delete the GAG <code>RunnerSet</code> (or point <code>runs-on</code> back at the ARC scale-set name if you gave the GAG set a different label).
 Because both register independently with GitHub, there is no split-brain to untangle.</p>
+<p><strong>From 2.3, deleting a GAG <code>RunnerSet</code> deletes the scale set it was serving at GitHub</strong>, so if that set had taken over ARC's scale set by name, ARC's goes with it.
+Whether ARC registers it again by itself is unmeasured.
+To hand a scale set back to ARC, start ARC's listener on it first: GitHub gives a scale set one session, and the AGC does not delete one it cannot open a session on.
+Confirm afterwards that ARC's listener is connected.</p>
 <hr />
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>

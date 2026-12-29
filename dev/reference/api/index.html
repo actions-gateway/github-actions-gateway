@@ -5270,6 +5270,12 @@ reused across many sets (docs/design/appendix-h-v2-api-decomposition.md §H.5).<
 <td>Optional: {}</td>
 </tr>
 <tr>
+<td><code>scaleSetDrainTimeout</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#duration-v1-meta">Duration</a></em></td>
+<td>ScaleSetDrainTimeout is how long the controller keeps running the jobs left on a scale set this runner set gives up, before it deletes that scale set at GitHub. A runner set gives its scale set up when its first runnerLabel changes and when the RunnerSet is deleted. The scale set is deleted as soon as no job is left, which takes at least a minute to establish.<br />Until then the old name stays reserved: another gateway cannot take it, and a deleted RunnerSet stays Terminating. At the timeout the scale set is deleted anyway. A job still queued on it then goes to whichever runner set next takes the name, which may be another tenant's.<br />It can be changed while a scale set is draining, on a Terminating RunnerSet too. Set to "0s" to delete without waiting. Must not be negative. Defaults to "24h" when omitted.</td>
+<td></td>
+<td>Optional: {}</td>
+</tr>
+<tr>
 <td><code>scaleUp</code> <em><a href="#scaleupratelimit">ScaleUpRateLimit</a></em></td>
 <td>ScaleUp optionally caps the RATE at which the AGC creates new worker pods for this RunnerSet, smoothing cold-start stampedes on a shared, rate-sensitive egress path (NAT/SNAT gateway, stateful-firewall conntrack table, site-to-site VPN) when a burst of jobs is acquired at once. It is a token bucket over pod CREATION and is distinct from maxWorkers (a ceiling on the concurrent pod COUNT): the ceiling bounds how many run, this bounds how fast they start. Omitted ⇒ no rate limit (the default): immediate provisioning, zero added latency. An availability knob for the narrow stampede case; prefer a peer-to-peer image mirror for image-pull storms and workflow-level <code>concurrency:</code> or the maxWorkers ceiling for fairness/sustained load.</td>
 <td></td>
