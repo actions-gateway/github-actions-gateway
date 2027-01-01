@@ -24,7 +24,7 @@ A set gives up a name when its first `runnerLabel` changes or when the `RunnerSe
 
 ## What changed in the build
 
-The readings of 2026-12-28 ([what GitHub answered](#what-github-answered)) and the code moved these parts of the design:
+The readings of 2026-12-28 ([what the counts arm found](#what-the-counts-arm-found)) and the code moved these parts of the design:
 
 - **The two readings fetch the scale set by `id`.** A session refresh carries no job counts at all, so it cannot take them.
   A count missing from the answer is not a zero.
