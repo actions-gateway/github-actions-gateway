@@ -2551,22 +2551,6 @@ A failed read is not an incident: the AGC logs it at warning level, retries on a
 **In `v2.2.1` and earlier, the condition ignores an image set on the template's `runner` container.** It judges `workerImage` or the default instead, so it can read `WorkerImageCurrent` while every worker runs an older runner.
 Compare `status.observedRunnerVersion` with the version in the message: two different versions mean the verdict is about an image the pods do not run.
 
-### When GitHub stops sending jobs to a runner version
-
-With automatic updates off, which is how a worker image runs, GitHub's [runner update policy](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#runner-software-updates-on-self-hosted-runners) gives a version 63 days after a newer one becomes available, and no grace period where the newer one is a critical security update.
-The day it counts from can differ from the release date, so read the end date instead of computing it.
-The call needs admin access to the repository:
-
-```sh
-gh api repos/<owner>/<repo>/actions/runners/deprecations/<version> --jq .runtime_deprecates_at
-```
-
-A date in the past means the version receives no jobs; `null` means GitHub has set no date yet.
-Jobs for a set on an expired version stay queued at GitHub until they are cancelled.
-
-To fix it, point the template at an image on a current runner.
-New workers use it; delete the ones already waiting, or let the AGC reap them.
-
 **Resolution.**
 
 - **`WorkerImageBelowMinimum`**: build or pull a `workerImage` on runner `2.329.0` or later and update the spec.
@@ -2622,6 +2606,22 @@ kubectl logs -n <namespace> <worker-pod> -c runner | grep "runner version"
 kubectl get runnerset <name> -n <namespace> \
   -o jsonpath='{.status.conditions[?(@.type=="RunnerVersionTooOld")]}'
 ```
+
+### When GitHub stops sending jobs to a runner version
+
+With automatic updates off, which is how a worker image runs, GitHub's [runner update policy](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#runner-software-updates-on-self-hosted-runners) gives a version 63 days after a newer one becomes available, and no grace period where the newer one is a critical security update.
+The day it counts from can differ from the release date, so read the end date instead of computing it.
+The call needs admin access to the repository:
+
+```sh
+gh api repos/<owner>/<repo>/actions/runners/deprecations/<version> --jq .runtime_deprecates_at
+```
+
+A date in the past means the version receives no jobs; `null` means GitHub has set no date yet.
+Jobs for a set on an expired version stay queued at GitHub until they are cancelled.
+
+To fix it, point the template at an image on a current runner.
+New workers use it; delete the ones already waiting, or let the AGC reap them.
 
 ---
 
