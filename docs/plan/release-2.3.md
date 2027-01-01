@@ -32,11 +32,11 @@ The ledger takes a row for each other item that merges onto the released surface
 |---|---|---|---|
 | Q1354 | Bake the image digests into the published charts | `2.3-gate` | ✅ landed (#2738) |
 | [Q1547](../queue/Q1547.md) | Delete the image digests from the install commands, in the pin bump | `2.3-gate` | 🔲 open; waits for the bump |
-| Q1344 | Drain, then delete, the scale set a rename or a delete leaves behind | `2.3-gate` | ✅ landed |
+| Q1344 | Drain, then delete, the scale set a rename or a delete leaves behind | `2.3-gate` | ✅ landed (#2745, #2750, #2751, #2773, #2774) |
 | [Q1369](../queue/Q1369.md) | Ship a CI-validated `kata-plain` template | rides | 🔲 open; whether the runner starts under it is unmeasured |
 | [Q1370](../queue/Q1370.md) | Ship a CI-validated rootless BuildKit template | rides | 🔲 open; the seccomp profile it needs is unmeasured |
 | Q1134 | Keep GitHub's `latest` on the highest stable version | rides | ✅ landed (#2733) |
-| Q1439 | Deprecate the four condition reasons nothing sets | rides | ✅ landed |
+| Q1439 | Deprecate the four condition reasons nothing sets | rides | ✅ landed (#2737) |
 | [Q1493](../queue/Q1493.md) | Take deleted backlog IDs out of the operator docs | rides | 🔲 open |
 | Q1424 | Hold a sizing profile's requests to the template's pod-level resources | rides | ✅ landed (#2683) |
 | Q1479 | Honour `maxEvictionRetries: 0` while a set's references do not resolve | rides | ✅ landed (#2682) |
@@ -53,6 +53,10 @@ The ledger takes a row for each other item that merges onto the released surface
 | Q1509 | Warn when an `EgressProxy`'s CPU target is below what an autoscaler accepts | rides | ✅ landed (#2696) |
 | Q1494 | Report no expiry for an abandoned wait already re-run | rides | ✅ landed (#2704) |
 | Q1478 | Re-run the jobs GAG force-cancelled beside a failed job | rides | ✅ landed (#2728) |
+| Q1488 | Read a never-started worker's run again after a failed read | rides | ✅ landed (#2731) |
+| Q1477 | Count a counter reset between the alert window and an hour | rides | ✅ landed (#2690) |
+| Q1471 | Show a counter's first increment on the dashboards | rides | ✅ landed (#2694) |
+| Q1345 | Pin controllers, proxies and workers to separate pools in the policy samples | rides | ✅ landed (#2708) |
 | - | RC validated on dogfood | gates | 🔲 no candidate cut |
 
 ## Why the gating rows gate
