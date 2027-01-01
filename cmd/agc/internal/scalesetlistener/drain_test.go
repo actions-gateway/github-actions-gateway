@@ -85,6 +85,7 @@ func newDrainListener(t *testing.T, srv *scalesettest.Server, id int, rec *drain
 		PollBackoff: 5 * time.Millisecond,
 		Drain: &scalesetlistener.DrainConfig{
 			ScaleSetID: id, Check: rec.check, RerunPending: rec.rerunPending, ReadingGap: testDrainGap,
+			CancelRun: func(context.Context, scalesetlistener.Job) error { return errors.New("this drain cancels nothing") },
 		},
 	}
 	for _, opt := range opts {
@@ -195,12 +196,9 @@ func TestDrain_WaitsForARunningJob(t *testing.T) {
 	d.awaitOutcome(t, scalesetlistener.DrainEmptied)
 }
 
-// A job assigned to the scale set that this listener has no record of also hides the queued
-// one from a poll offering one slot.
-func TestDrain_ForgottenAssignedJobKeepsTheScaleSet(t *testing.T) {
-	srv := newQuickPollServer(t)
-	id := srv.AddScaleSet("linux", 1)
-	forgotten := srv.Enqueue(id)
+// takeAndForget has GitHub assign the queued job to a session that then ends without a trace.
+func takeAndForget(t *testing.T, srv *scalesettest.Server, id int) {
+	t.Helper()
 	client, ctx := newClient(t, srv), context.Background()
 	sess, err := client.CreateSession(ctx, id, "earlier")
 	require.NoError(t, err)
@@ -210,6 +208,15 @@ func TestDrain_ForgottenAssignedJobKeepsTheScaleSet(t *testing.T) {
 	_, err = client.DeleteMessage(ctx, sess, msg.MessageID)
 	require.NoError(t, err)
 	require.NoError(t, client.DeleteSession(ctx, id, sess.SessionID))
+}
+
+// A job assigned to the scale set that this listener has no record of also hides the queued
+// one from a poll offering one slot.
+func TestDrain_ForgottenAssignedJobKeepsTheScaleSet(t *testing.T) {
+	srv := newQuickPollServer(t)
+	id := srv.AddScaleSet("linux", 1)
+	forgotten := srv.Enqueue(id)
+	takeAndForget(t, srv, id)
 	srv.Enqueue(id)
 
 	prov := &recordingProvisioner{srv: srv, scaleSetID: id}
@@ -620,7 +627,8 @@ func TestDrain_ConfigIsValidated(t *testing.T) {
 		cfg := scalesetlistener.Config{
 			Client: newClient(t, srv), ScaleSetName: "linux", Capacity: fixedCapacity(1),
 			Provision: func(context.Context, scalesetlistener.Job) error { return nil },
-			Drain:     &scalesetlistener.DrainConfig{ScaleSetID: 1, Check: rec.check, RerunPending: rec.rerunPending},
+			Drain: &scalesetlistener.DrainConfig{ScaleSetID: 1, Check: rec.check, RerunPending: rec.rerunPending,
+				CancelRun: func(context.Context, scalesetlistener.Job) error { return nil }},
 		}
 		drop(cfg.Drain)
 		_, err := scalesetlistener.New(cfg)

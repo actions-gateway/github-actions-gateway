@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/actions-gateway/github-actions-gateway/agc/internal/provisioner"
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/scalesetlistener"
 	"github.com/actions-gateway/github-actions-gateway/api/scalesetrecord"
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
@@ -33,6 +34,9 @@ const (
 	// which covers the AGC a rollout is replacing. Longer means somebody else serves it.
 	scaleSetDrainSessionGrace = time.Minute
 	scaleSetDrainRetry        = 10 * time.Second
+	// scaleSetDrainCancelFor is how long past the deadline a drain cancels runs. What is
+	// left of scaleSetDrainGiveUp covers a last long poll and the delete.
+	scaleSetDrainCancelFor = 8 * time.Minute
 	// teardownDeleteTimeout bounds one delete while the gateway is being deleted, where the
 	// GMC waits 90 seconds for all of them.
 	teardownDeleteTimeout = 10 * time.Second
@@ -47,6 +51,7 @@ const (
 	retiredAlreadyGone     = "already_gone"
 	retiredHandedOver      = "handed_over"
 	retiredDeadline        = "deadline"
+	retiredCancelled       = "cancelled"
 	retiredServedElsewhere = "served_elsewhere"
 	retiredNotHeld         = "not_held"
 	retiredDeleteFailed    = "delete_failed"
@@ -263,7 +268,9 @@ func retirementOf(l *scalesetlistener.Listener) (outcome, why string) {
 	case scalesetlistener.DrainGone:
 		return retiredAlreadyGone, ""
 	case scalesetlistener.DrainDeadline:
-		return retiredDeadline, fmt.Sprintf("%d job(s) were assigned to it when last read", l.Status().AssignedJobs)
+		return retiredDeadline, leftAtDeadline(l)
+	case scalesetlistener.DrainCancelled:
+		return retiredCancelled, fmt.Sprintf("%d job(s) were cancelled with their runs", l.CancelReport().Cancelled)
 	case scalesetlistener.DrainKept:
 		return retiredServedElsewhere, "the gateway reports ScaleSetNameCollision, so it may be another tenant's too"
 	case scalesetlistener.DrainNotHeld:
@@ -271,6 +278,19 @@ func retirementOf(l *scalesetlistener.Listener) (outcome, why string) {
 	default:
 		return "", ""
 	}
+}
+
+// leftAtDeadline says what l deleted its scale set with.
+func leftAtDeadline(l *scalesetlistener.Listener) string {
+	left := fmt.Sprintf("%d job(s) were assigned to it when last read", l.Status().AssignedJobs)
+	report := l.CancelReport()
+	if report.Cancelled > 0 {
+		left += fmt.Sprintf(", after %d were cancelled with their runs", report.Cancelled)
+	}
+	if report.Failed > 0 {
+		left += fmt.Sprintf("; %d could not be cancelled: %v", report.Failed, report.Err)
+	}
+	return left
 }
 
 // servedInNamespace reports whether a live listener in namespace serves name.
@@ -314,8 +334,15 @@ func (r *RunnerSetReconciler) startDrain(ctx context.Context, log *slog.Logger, 
 		ReadingGap: r.ScaleSetDrainReadingGap,
 		Check: func(ctx context.Context) (scalesetlistener.DrainState, error) {
 			state, err := check(ctx)
-			state.Due = state.Due || now
+			if now {
+				state.Due, state.Cancel = true, false
+			}
 			return state, err
+		},
+		CancelRun: func(ctx context.Context, job scalesetlistener.Job) error {
+			return r.Provisioner.CancelLeftJob(ctx, target, provisioner.ScaleSetJob{
+				JobID: job.JobID, Owner: job.Owner, Repository: job.Repository, RunID: job.RunID,
+			})
 		},
 		RerunPending: func(ctx context.Context) (bool, error) {
 			return r.Provisioner.RerunPending(ctx, target, func(runner string) bool {
@@ -380,6 +407,7 @@ func (r *RunnerSetReconciler) drainCheck(rs *v2.RunnerSet, gw *v2.ActionsGateway
 			return scalesetlistener.DrainState{
 				Held:         true,
 				Due:          !now.Before(rec.Deadline.Time),
+				Cancel:       cancelsLeftJobs(&stored) && now.Before(rec.Deadline.Add(scaleSetDrainCancelFor)),
 				KeepScaleSet: meta.IsStatusConditionTrue(live.Status.Conditions, v2.ConditionScaleSetNameCollision),
 			}, nil
 		}
@@ -443,6 +471,9 @@ func (r *RunnerSetReconciler) reportRetired(log *slog.Logger, rs *v2.RunnerSet, 
 		r.recordEvent(rs, corev1.EventTypeWarning, "ScaleSetDrainTimedOut", "RetireScaleSet",
 			"scale set %q (id %d) was deleted at GitHub without waiting any longer for its queue to empty, and its name is free: %s. "+
 				"GitHub does not count jobs still queued, and any there go to whichever runner set next takes the name", rec.Name, rec.ID, why)
+	case retiredCancelled:
+		r.recordEvent(rs, corev1.EventTypeNormal, "ScaleSetJobsCancelled", "RetireScaleSet",
+			"scale set %q (id %d) was deleted at GitHub at its drain deadline and its name is free: %s, because spec.scaleSetDrainTimeoutAction is Cancel", rec.Name, rec.ID, why)
 	default:
 		r.recordEvent(rs, corev1.EventTypeWarning, "ScaleSetNotDeleted", "RetireScaleSet",
 			"the name of scale set %q (id %d on %s) was released without deleting it at GitHub: %s. "+

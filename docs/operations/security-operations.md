@@ -720,7 +720,7 @@ The set reports [`ScaleSetRetiring`](troubleshooting.md#runnerset-reports-scales
 | How it shows | What is left |
 |---|---|
 | `ScaleSetNotDeleted` Event, or `actions_gateway_scaleset_retired_total` rising with outcome `served_elsewhere`, `delete_failed` or `not_held` | The scale set, and any job queued on it. The Event gives the name, the `id` and the reason |
-| `ScaleSetDrainTimedOut` Event, or outcome `deadline` | Any job still queued. The scale set is gone |
+| `ScaleSetDrainTimedOut` Event, or outcome `deadline` | Any job still queued. The scale set is gone. To prevent this, [have the AGC cancel them](troubleshooting.md#cancel-the-jobs-left-at-the-deadline) |
 | A set renamed or deleted before the upgrade to 2.3 | The scale set, and any job queued on it. No Event says so |
 | A gateway deleted while its sets were kept, or a namespace deleted before its gateway | The scale sets, and any job queued on them |
 
@@ -1708,7 +1708,7 @@ Those kinds are also gated by `failurePolicy: Fail` GMC webhooks, so the policy 
 Unlike a webhook, the policy also **re-validates every write to an existing object**, so a stored object naming an off-allowlist class is caught on its next update, not just its next re-create.
 The flip side: removing a class that stored objects still name freezes every later spec-changing write to them.
 Deletion-only updates (deletionTimestamp set, spec unchanged — the finalizer-removal write teardown depends on) are exempt via the policy's `exclude-deletion-only-updates` match condition (Q518), so narrowing can freeze a live object but can no longer wedge its deletion.
-A deleting `RunnerSet` can also change its `scaleSetDrainTimeout` — see [Narrowing the allowlist](#narrowing-the-allowlist-drain-stored-references-first).
+A deleting `RunnerSet` can also change its `scaleSetDrainTimeout` and `scaleSetDrainTimeoutAction`; see [Narrowing the allowlist](#narrowing-the-allowlist-drain-stored-references-first).
 
 `ClusterRunnerTemplate` is exempt (cluster-scoped, platform-authored — its writers can create `PriorityClass` objects anyway).
 

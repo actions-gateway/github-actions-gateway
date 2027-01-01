@@ -884,6 +884,7 @@ The rules that follow from it, and the ones most likely to bite when you author 
 - **Renaming or deleting a set drains its old scale set first.** The controller [runs the jobs left on it](troubleshooting.md#runnerset-reports-scalesetretiring), deletes it at GitHub, and only then lets another tenant use the name.
   A deleted set stays `Terminating` until that is done: a little over a minute when it is idle, and 24 hours at most.
   `scaleSetDrainTimeout` changes the limit, and `"0s"` [skips the wait](troubleshooting.md#shorten-or-skip-the-drain) at the risk of your queued jobs reaching whoever takes the name next.
+  `scaleSetDrainTimeoutAction: Cancel` removes that risk by [cancelling their workflow runs](troubleshooting.md#cancel-the-jobs-left-at-the-deadline).
 - **Write access to a set's status is worth about what write access to the set is.** Anyone who can `patch` or `update` `runnersets/status` can free a name the set gave up early, which exposes the set's own queued jobs.
   They cannot reserve another name or point the controller at another tenant's scale set, because the chart's `scaleset-record-guard` admission policy refuses it.
   With `admissionPolicy.enabled: false` nothing refuses it, so grant `runnersets/status` as carefully as you would the GitHub App key.

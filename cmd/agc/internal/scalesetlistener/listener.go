@@ -629,6 +629,14 @@ type Listener struct {
 	// configured wait.
 	drain    drainProgress
 	drainGap time.Duration
+	// started is the jobs of a draining scale set that a runner has started, those the saved
+	// state names included. Guarded by mu.
+	started map[string]bool
+	// toCancel holds the assignments a drain past its deadline was given, until their run is
+	// cancelled or over. The started ones are left alone.
+	toCancel map[string]scaleset.JobMessage
+	// cancelled is the jobs whose run it has cancelled.
+	cancelled map[string]bool
 
 	// identityWarnOnce bounds the "assignment carried no run identity" warning to one
 	// line per listener. Unlike the condition flags above it is touched from the
@@ -638,6 +646,7 @@ type Listener struct {
 	mu           sync.Mutex
 	scaleSetID   int
 	drainOutcome DrainOutcome
+	cancelReport CancelReport
 	// registeredLabels is what the server said the scale set carries, recorded when
 	// ensureScaleSet created or found it. It is the server's answer rather than
 	// the ask, which is the whole point: a GHES appliance that dropped the extra
@@ -731,6 +740,9 @@ func New(cfg Config) (*Listener, error) {
 		inFlight:           make(map[string]InFlightJob),
 		pending:            make(map[int64]*pendingMessage),
 		deferred:           make(map[string]*deferredJob),
+		started:            map[string]bool{},
+		toCancel:           map[string]scaleset.JobMessage{},
+		cancelled:          map[string]bool{},
 		retained:           make(map[string]bool),
 	}
 	if l.log == nil {
@@ -1334,6 +1346,7 @@ func (l *Listener) reopenSession(ctx context.Context, ssID *int, sess *scaleset.
 	l.metricsSetSessionOpen(true)
 	*sess = *fresh
 	l.sessionGone = false
+	l.drain = drainProgress{}
 	l.mu.Lock()
 	l.lastMessageID = 0
 	l.mu.Unlock()
@@ -1954,6 +1967,11 @@ func (l *Listener) provisionAssigned(ctx context.Context, ssID int, aj scaleset.
 		return provisionAcked
 	}
 
+	if l.drain.cancelling {
+		// Cancelled before the next poll. The message stays held until then.
+		l.toCancel[aj.JobID] = aj
+		return provisionAcked
+	}
 	if !l.mayStartWorker(ctx) {
 		return provisionRetry
 	}
@@ -2187,6 +2205,8 @@ func (l *Listener) completeJob(ctx context.Context, cj scaleset.JobMessage) bool
 	l.mu.Lock()
 	first := !l.completed[cj.JobID]
 	l.completed[cj.JobID] = true
+	delete(l.started, cj.JobID)
+	delete(l.toCancel, cj.JobID)
 	// The job reached a reportable end, so nothing is owed for it. Dropped here
 	// rather than on the worker pod's terminal phase, which this goroutine never sees;
 	// the removal is persisted ahead of the message delete that follows, so the record
@@ -2436,14 +2456,14 @@ func (l *Listener) loadGuards(ctx context.Context) error {
 	for _, jobID := range state.Abandoned {
 		l.abandoned[jobID] = true
 	}
-	// state.InFlight is deliberately NOT adopted. The reconciler has already read
-	// the same object, ahead of this listener starting, and re-run whatever had lost its
-	// worker; carrying those records forward would let a second restart re-run the same
-	// run again off a record nothing here can retire. What rebuilds the set instead is
-	// the assignment replay: a job still running holds its JobAssigned in
-	// the queue, so this session re-reads it, re-provisions idempotently, and records it
-	// afresh. A job that is over replays its JobCompleted rather than its assignment, and
-	// is owed nothing.
+	for _, j := range state.InFlight {
+		if j.Started {
+			l.markStarted(j.JobID)
+		}
+	}
+	// The in-flight records themselves are not adopted: the reconciler has already re-run
+	// what lost its worker, and a record kept here would let the next restart re-run it
+	// again. A job still running is assigned again by the replay, which records it afresh.
 	return nil
 }
 
@@ -2753,13 +2773,13 @@ func (l *Listener) metricsIncPollError(reason string) {
 // not one. A start for a job already seen complete is a replay, and recording it would
 // mark a finished worker busy.
 func (l *Listener) startJob(ctx context.Context, sj scaleset.JobMessage) bool {
-	if sj.RunnerName == "" {
-		return true
-	}
 	l.mu.Lock()
 	done := l.completed[sj.JobID]
+	if !done {
+		l.markStarted(sj.JobID)
+	}
 	l.mu.Unlock()
-	if done {
+	if done || sj.RunnerName == "" {
 		return true
 	}
 	owner, repo, runID, _ := sj.RunIdentity()
@@ -2788,6 +2808,13 @@ func (l *Listener) startJob(ctx context.Context, sj scaleset.JobMessage) bool {
 	}
 	l.mu.Unlock()
 	return true
+}
+
+// markStarted keeps a drain from cancelling a job. Called with mu held.
+func (l *Listener) markStarted(jobID string) {
+	if l.cfg.Drain != nil {
+		l.started[jobID] = true
+	}
 }
 
 // startedJobs returns the JobStarted entries in a batched message body.

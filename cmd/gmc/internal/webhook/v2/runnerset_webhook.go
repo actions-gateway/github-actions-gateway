@@ -81,10 +81,11 @@ func (v *RunnerSetCustomValidator) ValidateCreate(ctx context.Context, obj *agcv
 // re-validation (see validation.DeletionOnlyUpdate). The GitHub host warning
 // repeats on every other update, an unchanged binding included.
 func (v *RunnerSetCustomValidator) ValidateUpdate(ctx context.Context, oldObj, newObj *agcv2.RunnerSet) (admission.Warnings, error) {
-	// The drain timeout of a deleting set names nothing this webhook judges, and changing it
-	// is how an operator shortens the drain its delete waits for.
+	// The drain timeout of a deleting set and its action name nothing this webhook judges, and
+	// changing them is how an operator ends the drain its delete waits for.
 	oldSpec := oldObj.Spec
 	oldSpec.ScaleSetDrainTimeout = newObj.Spec.ScaleSetDrainTimeout
+	oldSpec.ScaleSetDrainTimeoutAction = newObj.Spec.ScaleSetDrainTimeoutAction
 	if validation.DeletionOnlyUpdate(newObj, oldSpec, newObj.Spec) {
 		return nil, nil
 	}

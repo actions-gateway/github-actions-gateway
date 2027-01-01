@@ -197,7 +197,7 @@ Q1378, Q1437, Q1373 and Q1334 gate [for the reasons above](#q1378-q1437-q1373-an
 - Q1378: a direct-egress gateway's workload policy opens GitHub to a proxied gateway's workers in the same namespace, while their status reads `Proxied`.
 - [Q1379](../../queue/Q1379.md): a tenant can pre-claim scale-set names in an org it cannot reach; the fix is a design choice between two directions.
 - Q1384: make projection names injective; the cost is renaming objects operators may already see.
-- [Q1344](../../queue/Q1344.md): drain-then-delete for a renamed set, or the documented residual; an open choice.
+- Q1344: drain-then-delete for a renamed set, or the documented residual; an open choice.
 - Q1373 and Q1437: a GMC Deployment's ServiceAccount, and the projections an EgressProxy delete left behind (both have landed).
 - Q1334, Q1350, [Q1396](../../queue/Q1396.md): an admission warning for an unlisted GHES host, narrower FQDN blob egress, and the `privileged-dind` memory limit that does not bound a job's containers.
 

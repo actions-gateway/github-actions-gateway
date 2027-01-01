@@ -2623,8 +2623,9 @@ The API server refuses an Event whose note is over 1,024 bytes, so the Actions G
 | `ScaleSetListenerStartFailed` | Warning | The listener could not register the scale set or open its session; the note carries the error. Also sets `Ready=False`, with reason `NoActiveSessions` or `RunnerGroupNotFound`. | [AGC CrashLoopBackOff or Not Acquiring Jobs](#agc-crashloopbackoff-or-not-acquiring-jobs) |
 | `ScaleSetRetiring` | Normal | The set was renamed or is being deleted. The jobs left on its old scale set run until the time in the note, and then it is deleted at GitHub. | [RunnerSet Reports ScaleSetRetiring](#runnerset-reports-scalesetretiring) |
 | `ScaleSetRetired` | Normal | The old scale set had no job left, or no longer existed, and its name is free. | None needed |
+| `ScaleSetJobsCancelled` | Normal | The drain deadline passed with jobs left, and the set has `scaleSetDrainTimeoutAction: Cancel`: their workflow runs were cancelled, the old scale set is deleted and its name is free. | [Cancel the jobs left at the deadline](#cancel-the-jobs-left-at-the-deadline) |
 | `ScaleSetHandedOver` | Normal | Another `RunnerSet` of the same gateway serves the name now, so the scale set is kept. | None needed |
-| `ScaleSetDrainTimedOut` | Warning | The old scale set was deleted at its drain deadline without its queue being shown empty. Jobs still queued go to the next set that takes the name. | [Retire a scale set](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) |
+| `ScaleSetDrainTimedOut` | Warning | The old scale set was deleted at its drain deadline without its queue being shown empty. Jobs still queued go to the next set that takes the name. With `scaleSetDrainTimeoutAction: Cancel`, the note says how many jobs were cancelled and why the rest were not. | [Retire a scale set](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) |
 | `ScaleSetNotDeleted` | Warning | The old name was released without deleting its scale set at GitHub. The note gives the reason. | [Retire a scale set](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) |
 | `ScaleSetReplaced` | Warning | The scale set this `RunnerSet` was serving no longer exists at GitHub, so the listener registered the name again, or adopted the scale set that now has it. The note gives both ids. The listener can take up to about 15 minutes to notice. Jobs still queued under the label reach the new scale set. The AGC deletes a scale set only after its own set has given the name up, so unless this set was just renamed back, find out who did: another tool, or [an operator retiring a name](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) that is still in use. | [Retire a scale set](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) |
 | `WorkerImageBelowMinimum` | Warning | The effective `workerImage` ships a runner below GitHub's enforced minimum, read at reconcile and emitted once per transition, before GitHub rejects anything. Also sets the `RunnerVersionTooOld` condition. | [Worker Image Runner Version](#worker-image-runner-version) |
@@ -4548,7 +4549,7 @@ The reason says what is holding it:
 | `NameReserved` | The AGC cannot drain this name, because the set's gateway now serves another organization | [Retire the old scale set by hand](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) |
 
 **Resolution.** Usually none: the condition clears, or the deleted set goes away, when the drain ends.
-A `ScaleSetRetired` Event says the scale set was empty and is deleted.
+A `ScaleSetRetired` Event says the scale set was empty and is deleted, and `ScaleSetJobsCancelled` that the runs left on it were cancelled first.
 A `ScaleSetDrainTimedOut` or `ScaleSetNotDeleted` Event says something may be [left at GitHub](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted).
 Renaming the set back ends the retirement and keeps the scale set.
 
@@ -4565,11 +4566,31 @@ kubectl patch runnerset <name> -n <tenant-namespace> --type merge -p '{"spec":{"
 ```
 
 This works on a set that is already `Terminating`.
-Jobs still queued go to whichever runner set next takes the name, and deleting a set this way ends its running jobs.
+Jobs still queued go to whichever runner set next takes the name, unless you [cancel them](#cancel-the-jobs-left-at-the-deadline), and deleting a set this way ends its running jobs.
 On a renamed set, a running job keeps running; set the field back afterwards, or the next rename will not drain either.
 
 A foreground delete, which an Argo CD prune uses by default, ends running jobs at once whatever this field says.
 Delete in the background, or set `PrunePropagationPolicy=background`, to let them finish.
+
+### Cancel the jobs left at the deadline
+
+By default a job still queued at the deadline stays queued at GitHub, and goes to whichever runner set next takes the name.
+To cancel those jobs instead, set `scaleSetDrainTimeoutAction` to `Cancel`:
+
+```bash
+kubectl patch runnerset <name> -n <tenant-namespace> --type merge -p '{"spec":{"scaleSetDrainTimeoutAction":"Cancel"}}'
+```
+
+This works on a set that is already `Terminating`, and with any `scaleSetDrainTimeout`; `"0s"` cancels at once.
+A cancel cannot be undone:
+
+- **It ends the whole workflow run**, including its jobs on other runner sets.
+- **It also cancels jobs that arrive meanwhile**, so move workflows off the old label first.
+- **A job already running is left alone**, unless its run has another job that is still waiting, or the job started just as the AGC cancelled it.
+
+The AGC spends up to eight minutes past the deadline on it, and the `ScaleSetRetiring` message counts the jobs cancelled so far.
+If GitHub refuses a cancel for that long, the scale set is deleted anyway and a `ScaleSetDrainTimedOut` Event says how many were not cancelled.
+Nothing is cancelled while the gateway reports [`ScaleSetNameCollision`](#actionsgateway-reports-scalesetnamecollision), or when the gateway or the namespace is being deleted.
 
 ### Free a reserved name early
 

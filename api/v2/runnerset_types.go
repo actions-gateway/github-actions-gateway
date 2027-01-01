@@ -207,8 +207,7 @@ type RunnerSetSpec struct {
 	//
 	// Until then the old name stays reserved: another gateway cannot take it, and a
 	// deleted RunnerSet stays Terminating. At the timeout the scale set is deleted
-	// anyway. A job still queued on it then goes to whichever runner set next takes the
-	// name, which may be another tenant's.
+	// anyway, and ScaleSetDrainTimeoutAction says what happens to the jobs left on it.
 	//
 	// It can be changed while a scale set is draining, on a Terminating RunnerSet too.
 	// Set to "0s" to delete without waiting. Must not be negative. Defaults to "24h"
@@ -216,6 +215,22 @@ type RunnerSetSpec struct {
 	//
 	// +optional
 	ScaleSetDrainTimeout *metav1.Duration `json:"scaleSetDrainTimeout,omitempty"`
+
+	// ScaleSetDrainTimeoutAction decides what happens to the jobs that have not started
+	// when ScaleSetDrainTimeout passes: Release (the default) or Cancel.
+	//
+	// Release leaves them queued at GitHub, and they go to whichever runner set next takes
+	// the old name, which may be another tenant's. Cancel force-cancels their workflow
+	// runs first, for up to 8 minutes. That ends each run whole, its jobs on other runners
+	// included, and cannot be undone. A job left when the 8 minutes end is released.
+	//
+	// Neither value touches the run of a job that has started, unless another job of the
+	// same run has not. Nothing is cancelled when the gateway or the namespace is deleted.
+	// It can be changed while a scale set is draining, on a Terminating RunnerSet too.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Release;Cancel
+	ScaleSetDrainTimeoutAction string `json:"scaleSetDrainTimeoutAction,omitempty"`
 
 	// ScaleUp optionally caps the RATE at which the AGC creates new worker pods for
 	// this RunnerSet, smoothing cold-start stampedes on a shared, rate-sensitive
@@ -279,6 +294,15 @@ type RunnerSetSpec struct {
 	// +kubebuilder:validation:Enum=Refuse;Accept
 	ForkPullRequests string `json:"forkPullRequests,omitempty"`
 }
+
+// Actions selectable via RunnerSetSpec.ScaleSetDrainTimeoutAction.
+const (
+	// ScaleSetDrainTimeoutRelease leaves the jobs queued. The default, and what an unset
+	// field means.
+	ScaleSetDrainTimeoutRelease = "Release"
+	// ScaleSetDrainTimeoutCancel force-cancels the runs of the jobs that have not started.
+	ScaleSetDrainTimeoutCancel = "Cancel"
+)
 
 // Fork pull request policies selectable via RunnerSetSpec.ForkPullRequests.
 const (

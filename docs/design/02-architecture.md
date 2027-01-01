@@ -368,6 +368,7 @@ It runs with RBAC permissions limited to its own namespace and manages the lifec
 
   **A scale set the owner gives up gets its own draining listener (Q1344).** After a rename one `RunnerSet` has two listeners, the live one and one per old name; after a delete it has only the draining one.
   The draining listener addresses its scale set by the recorded `id`, never looks up, adopts or creates one, and deletes it once its queue is empty or its deadline passes ([what counts as empty](05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name)).
+  With `scaleSetDrainTimeoutAction: Cancel` it first spends up to eight minutes past the deadline force-cancelling the runs of the jobs that have not started.
   Its assigned jobs come off the capacity the live listener advertises, since the old queue is finite and holds up the name.
   Each listener owns one key in the set's guard ConfigMap: `guards.json` for the live one, which is the only key an older AGC reads, and `guards-<hash>.json` for a draining one.
   A rename moves the old scale set's state to its own key in one update, and the recovery that reads in-flight jobs reads every key.
@@ -648,7 +649,7 @@ Kubelet probes are unaffected by that rule: node-sourced traffic is exempt from 
 | `actions_gateway_scaleset_jobs_assigned_total` | Counter | `namespace`, `runner_set` | Jobs the scale set's queue delivered as `JobAssigned` |
 | `actions_gateway_scaleset_capacity_withheld` | Gauge | `namespace`, `runner_set`, `reason` | Slots each admission rung removed from the declared worker ceiling on the most recent poll (`quota`, `capacity`, `scaleup`, `retiring`) |
 | `actions_gateway_scaleset_retiring` | Gauge | `namespace`, `runner_set` | Scale sets the set has given up and not released yet |
-| `actions_gateway_scaleset_retired_total` | Counter | `namespace`, `runner_set`, `outcome` | Scale-set retirements that ended (`drained`, `already_gone`, `handed_over`, `deadline`, `served_elsewhere`, `delete_failed`, `not_held`) |
+| `actions_gateway_scaleset_retired_total` | Counter | `namespace`, `runner_set`, `outcome` | Scale-set retirements that ended (`drained`, `cancelled`, `already_gone`, `handed_over`, `deadline`, `served_elsewhere`, `delete_failed`, `not_held`) |
 | `actions_gateway_job_duration_seconds` | Histogram | `namespace`, `runner_group` | Worker pod wall time, from pod creation to its last container finishing |
 | `actions_gateway_pod_creation_latency_seconds` | Histogram | `namespace` | Time from worker pod creation to runner container start (scheduling + image pull) |
 | `actions_gateway_token_refreshes_total` | Counter | `namespace` | Successful installation token refreshes |

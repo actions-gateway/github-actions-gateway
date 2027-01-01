@@ -29,9 +29,6 @@ No pill means no release is decided for that item yet.
   Detection counts flaky jobs per runner set, and a [node reporter](operations/oom-reporter.md) names which memory limit killed a runner.
   Next, a job killed at the limit all pods share, through no fault of its tenant, is re-run.
 
-- **[Cancel what is left when a drain times out](plan/q1344-scaleset-retirement.md#the-set-says-what-happens-at-the-deadline)** <!-- q:Q1344 --> A renamed or deleted runner set now drains and deletes its old scale set by itself.
-  Jobs still queued at the drain timeout can reach the next tenant to take the name; a second setting will cancel their runs instead.
-
 - **[Two more hardened worker templates](operations/runner-template-library.md)** <!-- q:Q1369,Q1370 --> One runs a job in a Kata micro-VM without a Docker daemon, and one builds images with rootless BuildKit.
   Each ships once a measurement shows it runs under the pod security profile it is meant for.
 

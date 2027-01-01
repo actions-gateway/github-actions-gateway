@@ -731,6 +731,14 @@ type RunnerGroupSpec struct {
     //
     // +optional
     ScaleSetDrainTimeout *metav1.Duration `json:"scaleSetDrainTimeout,omitempty"`
+
+    // ScaleSetDrainTimeoutAction decides what happens to the jobs that have not started
+    // by then: "Release" (the default) leaves them queued, and "Cancel" force-cancels
+    // their whole workflow runs first.
+    //
+    // +optional
+    // +kubebuilder:validation:Enum=Release;Cancel
+    ScaleSetDrainTimeoutAction string `json:"scaleSetDrainTimeoutAction,omitempty"`
 }
 
 // WorkerPodTemplate is a corev1.PodTemplateSpec that defines the pod configuration

@@ -107,3 +107,29 @@ func (p *Provisioner) RerunPending(ctx context.Context, target Target, mine func
 	}
 	return false, nil
 }
+
+// CancelLeftJob force-cancels the run of job, which has not started and whose scale set is
+// being given up. The cancel stays out of the failure ledger, so recovery reads it as
+// somebody's own and re-runs nothing. A run that is already over is a success.
+func (p *Provisioner) CancelLeftJob(ctx context.Context, target Target, job ScaleSetJob) error {
+	if job.Owner == "" || job.Repository == "" || job.RunID == "" || job.RunID == "0" {
+		return errors.New("its assignment names no run")
+	}
+	run, err := p.runConclusion(ctx, job.Owner, job.Repository, job.RunID)
+	if err != nil {
+		return fmt.Errorf("read run %s: %w", job.RunID, err)
+	}
+	if run.status == runStatusCompleted {
+		return nil
+	}
+	if err := p.forceCancelRun(ctx, job.Owner, job.Repository, job.RunID); err != nil {
+		// GitHub refuses a cancel of a run that ended since it was read.
+		if run, rerr := p.runConclusion(ctx, job.Owner, job.Repository, job.RunID); rerr == nil && run.status == runStatusCompleted {
+			return nil
+		}
+		return fmt.Errorf("force-cancel run %s: %w", job.RunID, err)
+	}
+	p.logForKey(target.Key()).Info("force-cancelled the run of a job left on a scale set at its drain deadline",
+		"repository", job.Owner+"/"+job.Repository, "runID", job.RunID, "jobID", job.JobID)
+	return nil
+}
