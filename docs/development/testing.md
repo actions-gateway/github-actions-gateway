@@ -3270,7 +3270,8 @@ Hand-assembling it has two traps, both of which surface as a confusing envtest f
   The Makefiles pass `$(REPO_ROOT)/.build`.
 
 A run with no `etcd` at `KUBEBUILDER_ASSETS` stops before it compiles anything and prints the path it was given.
-An empty path means `setup-envtest use` failed, usually on the download, and its own error is further up the output.
+From a make target, an empty path means `setup-envtest use` failed, usually on the download, and its own error is further up the output.
+A direct call to the script that never set the variable is told so instead.
 
 Unit tests (`make test` / `go test ./...`) do **not** require envtest — the integration packages are excluded by their `//go:build integration` tag.
 

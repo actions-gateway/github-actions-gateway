@@ -58,8 +58,11 @@ esac
 
 # Checked before the build lock, so a failed lookup never waits for a slot. Make
 # discards the exit status of the `setup-envtest use` that fills this variable.
-if [[ ! -x "${KUBEBUILDER_ASSETS:-}/etcd" ]]; then
-	echo "$0: no envtest binaries at KUBEBUILDER_ASSETS='${KUBEBUILDER_ASSETS:-}'" >&2
+if [[ -z "${KUBEBUILDER_ASSETS+set}" ]]; then
+	echo "$0: KUBEBUILDER_ASSETS is not set; run the module's make target, which sets it" >&2
+	exit 2
+elif [[ ! -x "$KUBEBUILDER_ASSETS/etcd" ]]; then
+	echo "$0: no envtest binaries at KUBEBUILDER_ASSETS='$KUBEBUILDER_ASSETS'" >&2
 	echo "    Usually the setup-envtest download failed: its error is above, and a re-run retries it." >&2
 	exit 2
 fi

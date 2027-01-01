@@ -215,9 +215,22 @@ run_gate fast 0 KUBEBUILDER_ASSETS=
 expect_status assets-empty 2
 expect_argv assets-empty 'test' no
 expect_output assets-empty stderr "no envtest binaries at KUBEBUILDER_ASSETS=''" yes
+expect_output assets-empty stderr 'download failed' yes
 run_gate fast 0 KUBEBUILDER_ASSETS="$WORK/no-assets"
 expect_status assets-without-etcd 2
 expect_argv assets-without-etcd 'test' no
+
+# Unset means a direct call, so the message must not blame a download. run_gate
+# always sets the variable, hence the call by hand.
+: >"$ARGV_LOG"
+rc=0
+env -u KUBEBUILDER_ASSETS PATH="$WORK/bin:$PATH" GAG_HEAVY_BUILD_LOCK_HELD=1 STUB_OUT=fast \
+	scripts/go/go-test-integration.sh cmd/gmc >"$WORK/stdout" 2>"$WORK/stderr" || rc=$?
+argv="$(cat "$ARGV_LOG")"
+expect_status assets-unset 2
+expect_argv assets-unset 'test' no
+expect_output assets-unset stderr 'KUBEBUILDER_ASSETS is not set' yes
+expect_output assets-unset stderr 'download failed' no
 run_gate fast 0
 expect_output assets-present stderr 'no envtest binaries' no
 
