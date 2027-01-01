@@ -21,7 +21,8 @@
 #   test run", pass a `-run` filter, or `-v` explicitly.
 #
 # Env:
-#   KUBEBUILDER_ASSETS       required by envtest; the callers set it.
+#   KUBEBUILDER_ASSETS       absolute directory of the envtest binaries; the
+#                            callers set it, and a run without them fails.
 #   INTEGRATION_TIMEOUT      the per-binary budget (default below).
 #   INTEGRATION_BUDGET_WARN  warn at or above this percent of it (default 80).
 #
@@ -54,6 +55,17 @@ case "$module" in
 	"") echo "usage: $0 <module-dir> [go test args...]" >&2; exit 2 ;;
 	*) echo "$0: unknown module '$module' (want cmd/agc, cmd/gmc or cmd/oomreporter)" >&2; exit 2 ;;
 esac
+
+# Checked before the build lock, so a failed lookup never waits for a slot. Make
+# discards the exit status of the `setup-envtest use` that fills this variable.
+if [[ -z "${KUBEBUILDER_ASSETS+set}" ]]; then
+	echo "$0: KUBEBUILDER_ASSETS is not set; run the module's make target, which sets it" >&2
+	exit 2
+elif [[ ! -x "$KUBEBUILDER_ASSETS/etcd" ]]; then
+	echo "$0: no envtest binaries at KUBEBUILDER_ASSETS='$KUBEBUILDER_ASSETS'" >&2
+	echo "    Usually the setup-envtest download failed: its error is above, and a re-run retries it." >&2
+	exit 2
+fi
 
 # Serialize against a concurrent heavy build on this machine (a no-op on
 # CI/headless), the same machine-wide semaphore `make check` takes. The
