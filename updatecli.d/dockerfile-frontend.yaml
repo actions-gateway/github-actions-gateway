@@ -1,8 +1,8 @@
 # Keep the BuildKit frontend that the `# syntax=` line of each Dockerfile pins
 # current: the newest release tag and that tag's multi-arch index digest, as
 # "<tag>@sha256:<digest>". Dependabot reads FROM lines only.
-# scripts/dogfood/e2e-runner/Dockerfile is left out: that image is built by
-# hand. docs/development/dependency-updates.md
+# scripts/dogfood/e2e-runner/Dockerfile is left out: its pins move by hand, with
+# the image's tag. docs/development/dependency-updates.md
 name: 'Bump the BuildKit Dockerfile frontend'
 
 scms:

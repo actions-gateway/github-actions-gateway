@@ -76,6 +76,28 @@ GitHub also stops queueing jobs to a runner that has not updated within 30 days 
 The scheduled [`runner-window-watch.yml`](../../.github/workflows/runner-window-watch.yml) counts the days from the first newer *stable* release's `publishedAt` and goes red at day 21; when it does, bump the pin by the procedure above.
 It is a scheduled run and not a `make check` gate because it reads GitHub's release feed and the date, so it would redden unrelated branches.
 
+### Dogfood runner images
+
+The dogfood cluster runs two images that are not release artifacts: `dogfood-runner`, which adds a build toolchain to the upstream `actions-runner`, and `dogfood-e2e-runner`, which adds the Docker, Helm and kubectl clients on top of it.
+The [`dogfood-images` workflow](../../.github/workflows/dogfood-images.yml) builds both on a pull request, and publishes them to the GitHub Container Registry (GHCR) when the change reaches `main`.
+
+Each image's tag lives in the file that uses it:
+
+| Image | Built from | Tag set in |
+|---|---|---|
+| `dogfood-runner` | `scripts/dogfood/runner/Dockerfile` | the `FROM` line of `scripts/dogfood/e2e-runner/Dockerfile` |
+| `dogfood-e2e-runner` | `scripts/dogfood/e2e-runner/Dockerfile` | `workerImage` in both `deploy/dogfood-e2e/overlays/` |
+
+**To change either image, edit its Dockerfile and give it a new tag in the same pull request.** A tag is `<runner version>-<n>`: raise `<n>` for any edit, and restart it at 1 when the runner version moves.
+A new `dogfood-runner` tag edits the e2e Dockerfile, so that image needs a new tag too.
+
+A published tag is never overwritten.
+Each image carries a hash of its Dockerfile, comments left out, and the workflow fails when a tag is already published from a different one.
+It also fails when the two images and the overlays name different runner versions, so a Dependabot bump of `actions-runner` stays red until the other files follow.
+
+Run the same check, or a local build, with `scripts/dogfood/runner-build.sh check` or `build`.
+An overlay names its new tag a few minutes before the publish finishes, so wait for the `dogfood-images` run on `main` before starting the e2e tenant.
+
 ### License attribution (`/licenses/`)
 
 Each production image `COPY`s three license files into `/licenses/` — the Red Hat/OpenShift container-certification convention, paired with the `org.opencontainers.image.licenses="Apache-2.0"` label every image carries:

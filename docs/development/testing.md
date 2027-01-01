@@ -1361,7 +1361,7 @@ Some workflows express one scoping decision **twice**, in two places that do not
 Every pair lives in one registry, `TWICE_WRITTEN` in `check-path-filters.sh`, and assertion 4 compares each as sorted sets.
 Two shapes are registered today:
 
-- **A `pull_request` trigger and a push trigger** — `dockerfile-lint.yml`, whose legs are each scoped by their own `paths:` list.
+- **A `pull_request` trigger and a push trigger**: `dockerfile-lint.yml` and `dogfood-images.yml`, whose legs are each scoped by their own `paths:` list.
 - **Two lanes over one reusable workflow** — `e2e-test.yml`'s `e2e` filter and `e2e-calico.yml`'s `calico`, compared only under `scripts/`, since the rest of each filter is what makes the Calico lane narrower.
   Both call `e2e-reusable.yml`, yet they disagreed by roughly 60× about which scripts it runs: the Calico lane named two of the six the reusable workflow invokes directly, so a `free-runner-disk.sh` change skipped the lane that exercises it (Q571).
   This is the one pair assertion 5 cannot discover, because it spans two workflows, so it is registered by hand.
@@ -4155,6 +4155,7 @@ A push to `main` still starts these:
 | `pages` | Publishes the `dev` docs |
 | `release-freeze-watch` | Asks whether `main` moved past the release candidate |
 | `dependabot-rebase-stale` | `main` moving is what makes a Dependabot pull request stale |
+| `dogfood-images` | Publishes the [dogfood runner images](building.md#dogfood-runner-images) |
 | `dockerfile-lint` | Has no merge-queue leg |
 
 [Assertions 8 and 9 of the path-filter gate](#the-path-filter-gate) hold that list: a new push leg fails until it is registered.

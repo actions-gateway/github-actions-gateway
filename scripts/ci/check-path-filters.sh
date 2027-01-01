@@ -97,6 +97,7 @@ TWICE_WRITTEN=(
 	'filter:e2e-test.yml:e2e|filter:e2e-calico.yml:calico|scripts/'
 	# Both legs scoped by their own trigger list.
 	'pr:dockerfile-lint.yml|push:dockerfile-lint.yml'
+	'pr:dogfood-images.yml|push:dogfood-images.yml'
 )
 
 # Workflows whose push to main writes the caches other refs restore, as
@@ -117,6 +118,7 @@ MAIN_PUSH=(
 	'pages.yml'                   # publishes the dev docs, and re-checks the merged tree
 	'release-freeze-watch.yml'    # asks whether main moved past the release candidate
 	'dependabot-rebase-stale.yml' # main moving is what makes a Dependabot PR stale
+	'dogfood-images.yml'          # publishes the dogfood runner images
 	'dockerfile-lint.yml'         # has no merge_group leg, so nothing else lints the merged tree
 )
 

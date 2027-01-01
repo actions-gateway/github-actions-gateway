@@ -220,7 +220,7 @@ These are pinned but **not** on the updatecli cadence, for a concrete reason rat
   A bump is worth taking when the worker pod's volume or security handling changes, and only alongside a `make test-rwx-storage` run in the same PR.
 - **`COSIGN_COMPAT_VERSION`** and its four digests (`COSIGN_COMPAT_DARWIN_AMD64_SHA256`, `COSIGN_COMPAT_DARWIN_ARM64_SHA256`, `COSIGN_COMPAT_LINUX_AMD64_SHA256`, `COSIGN_COMPAT_LINUX_ARM64_SHA256`) in `pins.env`: the old cosign that a release is checked against, because operators still run it.
   Moving it forward would drop the version it exists to test.
-- **`scripts/dogfood/e2e-runner/Dockerfile`**, every pin in it: the image is built and pushed by hand, so a bump PR would change nothing until someone rebuilds it.
+- **`scripts/dogfood/e2e-runner/Dockerfile`**, every pin in it: a bump has to move the image's tag in both e2e overlays too, which no updater here does ([Dogfood runner images](building.md#dogfood-runner-images)).
   Its kubectl follows `KIND_NODE_IMAGE`'s Kubernetes minor.
 - **`OOM_REPORTER_VERSION`** in [`scripts/dogfood/lib/oom-reporter.sh`](../../scripts/dogfood/lib/oom-reporter.sh): this project's own release, moved after the release it names is published.
 - **`MANIFEST_K8S_VERSION`** in [`scripts/manifest/manifest-validate.sh`](../../scripts/manifest/manifest-validate.sh): the oldest Kubernetes version the charts support, so it moves with their `kubeVersion` floor.
