@@ -76,12 +76,14 @@ What was left was GAG's own [design](q1344-scaleset-retirement.md), which made t
 
 ## The candidate waits for two dogfood fixes
 
-No candidate is cut until Q1489 and Q1554 have landed, because a candidate is validated by running jobs on dogfood and neither defect lets that run give a verdict.
+No candidate is cut until Q1489 and Q1554 have landed.
 
-- **Q1554:** dogfood's `ci` scale set takes jobs and starts workers that never receive them, so a validation run would stall on the cluster and say nothing about the candidate.
-- **Q1489:** the dogfood e2e runners are on `actions/runner` 2.338.2, which GitHub stops queueing jobs to after about 2027-01-09.
+- **Q1554:** its fix changes the Actions Gateway Controller, so a candidate cut before it would not carry it and would have to be cut again.
+- **Q1489:** its fix moves the dogfood e2e runner images to `actions/runner` 2.339.1.
+  A candidate is validated by running jobs on those runners, and GitHub stops sending jobs to a runner version it has retired, so the move comes first.
 
 Neither is a `2.3-gate` row: they hold the candidate, and the tag follows from the candidate's verdict.
+The candidate pre-flight reads `2.3-gate` labels and does not read this section, so whoever cuts the candidate checks both have merged.
 
 ## Q1369 and Q1370 ride
 
