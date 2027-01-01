@@ -11,7 +11,7 @@
 # This is a *focused sample*, NOT a cluster-wide RequestResponse firehose. It
 # logs only:
 #   * Secret get/list/watch by the GMC ServiceAccount (cluster-wide),
-#   * Secret get/list/watch by each AGC ServiceAccount, and
+#   * Secret get/list/watch/patch/delete by each AGC ServiceAccount, and
 #   * the GMC's write verbs on the kinds the gmc-tenant-resource-guard and
 #     namespace-psa-guard ValidatingAdmissionPolicies confine.
 # Everything else is left to whatever broader policy the cluster already runs.
@@ -103,13 +103,15 @@ rules:
   #    gets only job-ss-* and proxy-attribution* Secrets and the worker image's
   #    pull secrets; a get on any other Secret is out of pattern. patch is
   #    logged because its response returns the Secret; the AGC patches only
-  #    job-ss-*. List one entry per gateway (see the identity note above for the
+  #    job-ss-*. delete is logged because its response can return the Secret
+  #    too, with foreground propagation for one (envtest, Kubernetes v1.35.0);
+  #    the AGC deletes only job-ss-*. List one entry per gateway (see the identity note above for the
   #    coarser namespace-scoped alternative).
   - level: Metadata
     users:
       - system:serviceaccount:tenant-acme:acme-agc    # <-- one per gateway: <tenant-namespace>:<gateway>-agc
       - system:serviceaccount:tenant-globex:globex-agc
-    verbs: ["get", "list", "watch", "patch"]
+    verbs: ["get", "list", "watch", "patch", "delete"]
     resources:
       - group: ""
         resources: ["secrets"]
