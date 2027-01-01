@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  annotations:
+    cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+    descheduler.alpha.kubernetes.io/prefer-no-eviction: "true"
+    karpenter.sh/do-not-disrupt: "true"
+  labels:
+    actions-gateway.com/egress-mode: Direct
+    actions-gateway/component: workload
+    actions-gateway/plan-id: baseline-init-ddc8f5a
+    app.kubernetes.io/component: runner
+    app.kubernetes.io/instance: probe
+    app.kubernetes.io/managed-by: actions-gateway-controller
+    app.kubernetes.io/name: actions-runner
+    app.kubernetes.io/part-of: actions-gateway
+    app.kubernetes.io/version: 2.339.1
+  name: baseline-init
+  namespace: baseline
+spec:
+  automountServiceAccountToken: false
+  containers:
+  - command:
+    - /opt/actions-gateway/wrapper
+    env:
+    - name: PAYLOAD_SECRET_PATH
+      value: /run/secrets/job-payload
+    - name: WORKER_TERMINATION_LOG
+      value: /dev/termination-log
+    - name: HTTP_PROXY
+    - name: HTTPS_PROXY
+    - name: NO_PROXY
+    - name: PROXY_CA_CERT_PATH
+    - name: GITHUB_CA_CERT_PATH
+    - name: WORKER_MODE
+      value: scaleset
+    image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+    name: runner
+    resources:
+      limits:
+        cpu: "2"
+        memory: 4Gi
+      requests:
+        cpu: "1"
+        memory: 2Gi
+    terminationMessagePath: /dev/termination-log
+    terminationMessagePolicy: File
+    volumeMounts:
+    - mountPath: /run/secrets/job-payload
+      name: job-payload
+      readOnly: true
+    - mountPath: /opt/actions-gateway
+      name: gag-wrapper
+      readOnly: true
+  initContainers:
+  - command:
+    - /wrapper
+    - install
+    - /opt/actions-gateway
+    image: ghcr.io/actions-gateway/wrapper@sha256:8c7633d971bed4f3e0ebb28ee436346c6f790acbca93e8f3ad97f919200139f2
+    name: gag-wrapper-install
+    resources: {}
+    volumeMounts:
+    - mountPath: /opt/actions-gateway
+      name: gag-wrapper
+  restartPolicy: Never
+  runtimeClassName: kata
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    seccompProfile:
+      type: RuntimeDefault
+  volumes:
+  - name: job-payload
+    secret:
+      secretName: payload
+  - emptyDir: {}
+    name: gag-wrapper
+status: {}

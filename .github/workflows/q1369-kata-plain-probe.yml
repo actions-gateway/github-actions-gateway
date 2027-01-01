@@ -1,0 +1,91 @@
+name: q1369-kata-plain-probe
+on:
+  push:
+    branches: [claude/q1369-kata-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [baseline, restricted]
+        delivery: [imgvol, init]
+    env:
+      P: ${{ matrix.profile }}
+      N: ${{ matrix.profile }}-${{ matrix.delivery }}
+      KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: k3s + kata-deploy
+        run: |
+          set -euo pipefail
+          ls -l /dev/kvm
+          curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=v1.35 sh -s - --write-kubeconfig-mode 644 --disable traefik,metrics-server,servicelb
+          until kubectl get node -o name | grep -q node; do sleep 2; done
+          kubectl wait --for=condition=Ready node --all --timeout=90s
+          kubectl version
+          helm upgrade --install kata-deploy oci://quay.io/kata-containers/kata-deploy-charts/kata-deploy \
+            --version 3.32.0 -n kube-system --set k8sDistribution=k3s \
+            --set shims.disableAll=true --set shims.qemu.enabled=true --set defaultShim.amd64=qemu \
+            --set monitor.enabled=false --set runtimeClasses.enabled=true --set runtimeClasses.createDefault=false
+          for _ in $(seq 100); do kubectl get node -l katacontainers.io/kata-runtime=true -o name 2>/dev/null | grep -q node && break; sleep 3; done
+          kubectl get node -L katacontainers.io/kata-runtime -o wide
+          kubectl apply -f deploy/kata-ci/runtimeclass.yaml
+      - name: Namespace and payload
+        run: |
+          set -euo pipefail
+          kubectl create ns "$P"
+          kubectl label ns "$P" pod-security.kubernetes.io/enforce="$P"
+          b() { printf '%s' "$1" | base64 -w0; }
+          r=$(b '{"agentId":"1","agentName":"probe","poolId":"1","serverUrl":"https://probe.invalid/","gitHubUrl":"https://github.com/o/r","workFolder":"_work","ephemeral":"True"}')
+          c=$(b '{"scheme":"OAuth","data":{"clientId":"x","authorizationUrl":"https://probe.invalid/"}}')
+          printf '{".runner":"%s",".credentials":"%s"}' "$r" "$c" | base64 -w0 > /tmp/jitconfig
+          kubectl -n "$P" create secret generic payload --from-file=jitconfig=/tmp/jitconfig
+          for _ in $(seq 30); do kubectl -n "$P" get sa default >/dev/null 2>&1 && break; sleep 1; done
+      - name: Admission control (this must be REFUSED, or PSA is not enforcing)
+        run: |
+          if kubectl -n "$P" run neg --image=busybox --privileged --restart=Never; then echo "PSA NOT ENFORCING"; exit 1; fi
+      - name: Apply the pods
+        run: |
+          set -euo pipefail
+          kubectl apply -f "probe/$N.yaml"
+          cat > /tmp/checks.sh <<'S'
+          echo "uname=$(uname -r) nproc=$(nproc) memKiB=$(awk '/MemTotal/{print $2}' /proc/meminfo)"
+          id; grep -E 'Seccomp:|NoNewPrivs|CapBnd' /proc/self/status
+          echo "listener=$(/home/runner/bin/Runner.Listener --version)"
+          sudo -n id 2>&1 | head -1
+          curl -sS -o /dev/null -w 'github=%{http_code}\n' https://github.com
+          touch /home/runner/_w && mkdir -p /home/runner/_work && echo writable=ok
+          cd /tmp && git clone -q --depth 1 https://github.com/actions/checkout c && node20=$(ls /home/runner/externals | tr '\n' ' ') && echo "externals=$node20"
+          /home/runner/externals/node20/bin/node -e 'console.log("node="+process.version)' || /home/runner/externals/node24/bin/node -e 'console.log("node="+process.version)'
+          S
+          python3 - "$N" <<'PY'
+          import yaml,sys,copy
+          n=sys.argv[1]; p=yaml.safe_load(open(f"probe/{n}.yaml")); s=open("/tmp/checks.sh").read()
+          def v(name,limit,rt=True):
+              q=copy.deepcopy(p); q["metadata"]["name"]=name; c=q["spec"]["containers"][0]
+              c["command"]=["bash","-c",s]; c["resources"]["requests"]["cpu"]="100m"
+              if not limit: del c["resources"]["limits"]["cpu"]
+              if not rt: del q["spec"]["runtimeClassName"]
+              return q
+          yaml.safe_dump_all([v("checks",True),v("checks-nocpulimit",False),v("checks-runc",True,False)],open("/tmp/checks.yaml","w"))
+          PY
+          kubectl apply -f /tmp/checks.yaml
+      - name: Results
+        if: always()
+        run: |
+          echo "host uname=$(uname -r)"
+          for p in checks checks-nocpulimit checks-runc; do
+            kubectl -n "$P" wait --for=jsonpath='{.status.phase}'=Succeeded pod/$p --timeout=180s
+            echo "=== $p"; kubectl -n "$P" logs $p -c runner
+          done
+          kubectl -n "$P" wait --for=condition=Ready pod/"$N" --timeout=60s || true
+          sleep 20
+          echo "=== UNMODIFIED WORKER POD $N"; kubectl -n "$P" logs "$N" -c runner --tail=60
+          kubectl -n "$P" get pods -o wide
+          kubectl -n "$P" get pod "$N" -o jsonpath='{.spec.runtimeClassName} {.status.containerStatuses[0].state}{"\n"}'
+          kubectl -n "$P" get events --sort-by=.lastTimestamp | tail -25
