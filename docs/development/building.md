@@ -92,8 +92,12 @@ Each image's tag lives in the file that uses it:
 A new `dogfood-runner` tag edits the e2e Dockerfile, so that image needs a new tag too.
 
 A published tag is never overwritten.
-Each image carries a hash of its Dockerfile, comments left out, and the workflow fails when a tag is already published from a different one.
+Each image carries a hash of its Dockerfile, comments and the `# syntax=` line left out, and the workflow fails when a tag is already published from a different one.
 It also fails when the two images and the overlays name different runner versions, so a Dependabot bump of `actions-runner` stays red until the other files follow.
+The check is not a required one, so read it before merging: a red pull request can still be merged.
+
+Two open pull requests can pick the same next tag without a conflict.
+The second one's publish then fails on `main`; raise its tag in a follow-up.
 
 Run the same check, or a local build, with `scripts/dogfood/runner-build.sh check` or `build`.
 An overlay names its new tag a few minutes before the publish finishes, so wait for the `dogfood-images` run on `main` before starting the e2e tenant.

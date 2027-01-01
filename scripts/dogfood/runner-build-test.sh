@@ -27,6 +27,7 @@ key() { tr '/:' '__' <<<"$1"; }
 case "$1 ${2:-}" in
 	"buildx imagetools")
 		[[ -z "${STUB_OUTAGE:-}" ]] || { echo "ERROR: unexpected status: 503 Service Unavailable" >&2; exit 1; }
+		[[ -z "${STUB_DAMAGED:-}" ]] || { echo "ERROR: could not fetch content descriptor sha256:abc (application/vnd.oci.image.config.v1+json) from remote: not found" >&2; exit 1; }
 		f="${STUB_DIR}/registry/$(key "$4")"
 		[[ -f "$f" ]] || { echo "ERROR: $4: not found" >&2; exit 1; }
 		cat "$f"
@@ -135,6 +136,10 @@ export STUB_OUTAGE=1
 run publish
 expect_refused "a registry outage is not read as an absent tag" "could not look up"
 unset STUB_OUTAGE
+export STUB_DAMAGED=1
+run publish
+expect_refused "nor is a published tag whose contents are missing" "could not look up"
+unset STUB_DAMAGED
 
 fixture
 sed -i.bak 's/:2.400.0@/:2.401.0@/' "${R}/scripts/dogfood/runner/Dockerfile"

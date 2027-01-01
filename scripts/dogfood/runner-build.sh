@@ -49,21 +49,21 @@ only_tag() {
 	echo "${tag}"
 }
 
-# dockerfile_hash DIR — the Dockerfile's hash without comment lines, which
-# cannot change the image.
+# dockerfile_hash DIR — the Dockerfile's hash without comment lines. That leaves
+# out `# syntax=`: a new BuildKit frontend alone takes effect at the next tag.
 dockerfile_hash() {
 	awk '!/^[[:space:]]*#/' "$1/Dockerfile" | git hash-object --stdin
 }
 
 # published_hash REF — the recorded hash, "unlabelled" for an image without one,
-# or "absent". Any registry failure other than a missing tag is fatal, so an
-# outage cannot read as permission to push.
+# or "absent". Any other registry failure is fatal. The match names the ref
+# because buildx also says "not found" of a published tag's missing contents.
 published_hash() {
 	local ref="$1" out
 	if out="$(docker buildx imagetools inspect "${ref}" --format '{{json .Image}}' 2>&1)"; then
 		jq -er --arg k "${HASH_LABEL}" '.config | (.Labels[$k]? // "unlabelled")' <<<"${out}" ||
 			die "could not read the labels of ${ref}"
-	elif [[ "${out}" == *": not found"* ]]; then
+	elif [[ "${out}" == *"${ref}: not found"* ]]; then
 		echo "absent"
 	else
 		die "could not look up ${ref}: ${out}"

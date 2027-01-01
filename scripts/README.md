@@ -366,7 +366,7 @@ Nothing in CI gates on this group; it is tooling for an interactive dev session.
 
 ## `dogfood/` — GKE dogfood tenant tooling
 
-These drive a live, billable GKE cluster, so no gate ever executes one: they are run by hand or by the release gate.
+These drive a live, billable GKE cluster, so no gate runs one against the cluster: they are run by hand or by the release gate.
 What CI does run is their assertions: the `*-test.sh` files here run under `make scripts-test`, and so under `make check`, against stubbed `gcloud`/`kubectl`/`gh`.
 That is deliberate, because every failure mode below is silent and costs money in one direction or the other.
 Two workflows use the group's files: `dockerfile-lint.yml` lints [runner/Dockerfile](dogfood/runner/Dockerfile), and `dogfood-images.yml` runs [runner-build.sh](dogfood/runner-build.sh).
