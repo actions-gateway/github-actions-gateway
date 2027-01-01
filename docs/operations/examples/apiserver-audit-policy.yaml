@@ -105,8 +105,8 @@ rules:
   #    logged because its response returns the Secret; the AGC patches only
   #    job-ss-*. delete is logged because its response can return the Secret
   #    too, with foreground propagation for one (envtest, Kubernetes v1.35.0);
-  #    the AGC deletes only job-ss-*. List one entry per gateway (see the identity note above for the
-  #    coarser namespace-scoped alternative).
+  #    the AGC deletes only job-ss-*. List one entry per gateway (see the
+  #    identity note above for the coarser namespace-scoped alternative).
   - level: Metadata
     users:
       - system:serviceaccount:tenant-acme:acme-agc    # <-- one per gateway: <tenant-namespace>:<gateway>-agc

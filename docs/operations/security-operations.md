@@ -381,7 +381,7 @@ The provider's default policy is broader than this sample (it logs more than the
     ```
 
     Repeat the per-provider queries for each AGC ServiceAccount (`system:serviceaccount:<tenant-ns>:<gateway>-agc`), alerting on `verb` `list` or `watch`, or a `get`, `patch` or `delete` on a Secret outside [the names the AGC uses](#audit-log-abuse-detections).
-    On GKE, add `patch` to the verbs in the `methodName` pattern.
+    On GKE, add `patch` and `delete` to the verbs in the `methodName` pattern.
 
 **Read the events.** Audit events are one JSON object per line.
 To see GMC Secret reads (substitute your GMC user string):
