@@ -13,7 +13,8 @@ Two changes give an operator a reason to upgrade beyond those fixes:
 - **The published chart carries its own image digests.** Today an operator copies four digests from the docs into the install command, and a version bump that misses them installs the new chart with the previous release's images.
 - **The Actions Gateway Controller (AGC) retires a scale set nobody serves any more.** Today a renamed or deleted `RunnerSet` leaves its scale set at GitHub, and the next tenant to claim the name receives the jobs still queued on it.
 
-Two hardened worker templates are named beside them and do not hold the tag, for [the reason below](#q1369-and-q1370-ride).
+Two hardened worker templates are named beside them.
+[The candidate waits](#the-candidate-waits-for-four-items) until each has landed or moved to a later release, and a negative reading never holds the tag, for [the reason below](#q1369-and-q1370-ride).
 
 ## What this release must NOT do
 
@@ -81,7 +82,6 @@ No candidate is cut until Q1489 and Q1554 have landed, and Q1369 and Q1370 have 
 - **Q1554:** its fix changes the Actions Gateway Controller, so a candidate cut before it would not carry it and would have to be cut again.
 - **Q1489:** its fix moves the dogfood e2e runner images to `actions/runner` 2.339.1.
   A candidate is validated by running jobs on those runners, and GitHub stops sending jobs to a runner version it has retired, so the move comes first.
-
 - **Q1369 and Q1370:** both templates were started on 2027-01-01, and the candidate waits so they ship in `v2.3.0` if their readings allow it.
   [The rule below](#q1369-and-q1370-ride) still decides a negative reading: that template moves to a later release, and stops holding the candidate.
 
@@ -90,7 +90,7 @@ The candidate pre-flight reads `2.3-gate` labels and does not read this section,
 
 ## Q1369 and Q1370 ride
 
-Each starts with a measurement that can come back negative, and a tag cannot wait on an answer nobody controls, the rule [1.8 set](release-ladder.md#why-18-exists-rather-than-cutting-20-next) for its soak readings.
+Each starts with a measurement that can come back negative, and a tag cannot wait on a negative answer nobody controls, the rule [1.8 set](release-ladder.md#why-18-exists-rather-than-cutting-20-next) for its soak readings.
 
 - **Q1369:** nobody has run the stock runner image under Kata without the Docker sidecar, nor checked that the pod shape is admitted under Pod Security Admission (PSA) `baseline`.
 - **Q1370:** nobody has run rootless BuildKit on GAG's nodes under the `RuntimeDefault` seccomp profile.
