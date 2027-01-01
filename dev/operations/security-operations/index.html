@@ -5152,7 +5152,7 @@ The set reports <a href="../troubleshooting/#runnerset-reports-scalesetretiring"
 </tr>
 <tr>
 <td><code>ScaleSetDrainTimedOut</code> Event, or outcome <code>deadline</code></td>
-<td>Any job still queued. The scale set is gone</td>
+<td>Any job still queued. The scale set is gone. To prevent this, <a href="../troubleshooting/#cancel-the-jobs-left-at-the-deadline">have the AGC cancel them</a></td>
 </tr>
 <tr>
 <td>A set renamed or deleted before the upgrade to 2.3</td>
@@ -6132,7 +6132,7 @@ Those kinds are also gated by <code>failurePolicy: Fail</code> GMC webhooks, so 
 Unlike a webhook, the policy also <strong>re-validates every write to an existing object</strong>, so a stored object naming an off-allowlist class is caught on its next update, not just its next re-create.
 The flip side: removing a class that stored objects still name freezes every later spec-changing write to them.
 Deletion-only updates (deletionTimestamp set, spec unchanged — the finalizer-removal write teardown depends on) are exempt via the policy's <code>exclude-deletion-only-updates</code> match condition (Q518), so narrowing can freeze a live object but can no longer wedge its deletion.
-A deleting <code>RunnerSet</code> can also change its <code>scaleSetDrainTimeout</code> — see <a href="#narrowing-the-allowlist-drain-stored-references-first">Narrowing the allowlist</a>.</p>
+A deleting <code>RunnerSet</code> can also change its <code>scaleSetDrainTimeout</code> and <code>scaleSetDrainTimeoutAction</code>; see <a href="#narrowing-the-allowlist-drain-stored-references-first">Narrowing the allowlist</a>.</p>
 <p><code>ClusterRunnerTemplate</code> is exempt (cluster-scoped, platform-authored — its writers can create <code>PriorityClass</code> objects anyway).</p>
 <p>The policy reads its allowlist from the cluster-scoped <strong><code>PriorityClassAllowlist</code> CR</strong> <code>&lt;release&gt;-priorityclass-allowlist</code> (the apiserver cannot read the GMC flag).
 The chart renders that object from <code>allowedPriorityClasses</code> — the same value that feeds <code>--allowed-priority-classes</code> — and the GMC watches the very same object, so the webhook and the policy cannot drift.

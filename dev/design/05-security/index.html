@@ -4820,8 +4820,8 @@ A write is exempt only when <em>both</em> hold:</p>
 <li><strong><code>metadata.deletionTimestamp</code> is set.</strong> It is written only by the API server in response to a delete, is immutable once set, and cannot be smuggled in by a client (a client-supplied value on create/update is ignored), so "deleting" is not a state a tenant can enter to dodge validation — and it is a one-way state: the object can only proceed to removal.</li>
 <li><strong>The incoming spec is identical to the stored spec</strong> (CEL <code>object.spec == oldObject.spec</code>; <code>apiequality.Semantic.DeepEqual</code> in the webhooks).
   This is what makes the exemption provably unable to widen anything: the admitted object can reference exactly what the already-stored object references, nothing more.
-  One field is excepted on a <code>RunnerSet</code>: <code>scaleSetDrainTimeout</code>, which names nothing either layer judges and which an operator must be able to shorten while a delete waits for its drain (Q1344).
-  The policy admits it only with <code>priorityTiers</code> unchanged, and the webhook only with every other field unchanged.
+  Two fields are excepted on a <code>RunnerSet</code>, <code>scaleSetDrainTimeout</code> and <code>scaleSetDrainTimeoutAction</code>: they name nothing either layer judges, and an operator must be able to change them while a delete waits for its drain (Q1344).
+  The policy admits them only with <code>priorityTiers</code> unchanged, and the webhook only with every other field unchanged.
   Any other <em>spec change on a deleting object</em> stays fully validated, so even a deleting object can never acquire a new class name (or any other newly-forbidden spec state) through the exemption — no reasoning about controller behavior on deleting objects is needed.</li>
 </ul>
 <p>The simple <code>deletionTimestamp</code>-only form was considered and rejected: it would admit spec changes on deleting objects, whose safety rests on the claim that no controller provisions from a deleting object — true of ours today, but a behavioral invariant rather than an admission invariant, and the narrow form costs one extra CEL disjunct.
@@ -4961,7 +4961,10 @@ Before this the listener kept its session on the old name until the AGC restarte
 <p><strong>A name given up is drained, deleted and only then released (Q1344).</strong> The AGC records each scale-set name in <code>RunnerSet.status.scaleSets</code> before it registers it, and admission counts an entry as a taken name.
 So neither a rename nor a delete of the <code>RunnerSet</code> frees the old name, whether or not an AGC is running at that moment.
 The AGC marks the old entry with a deadline (<code>scaleSetDrainTimeout</code>, 24 hours by default), keeps running the jobs on the old scale set, deletes it at GitHub once no job is left, and then removes the entry.
-At the deadline it deletes the scale set anyway.</p>
+At the deadline it deletes the scale set anyway.
+With <code>scaleSetDrainTimeoutAction: Cancel</code> it first force-cancels the runs of the jobs that have not started, so that none is left for the next tenant.
+That is not the default, because a cancel cannot be undone and ends the whole run, jobs on other runner sets included.
+It cancels only a run it was given by a session it holds on the recorded <code>id</code>, and cancels nothing while the gateway reports <code>ScaleSetNameCollision</code>.</p>
 <p>Three rules bound what an entry can do (<a href="../../plan/q1344-scaleset-retirement/">full reasoning</a>):</p>
 <ul>
 <li><strong>An entry counts only while it has held the name without a break.</strong> It names the <code>RunnerSet</code> object and the gateway object it was written for, by UID.
@@ -4981,12 +4984,16 @@ A 409 never leads to a delete, and neither does a gateway that reports <code>Sca
 So the AGC asks for one.
 The assigned and running counts read zero, a poll that offers a slot then delivers nothing, and the counts read zero again at least 60 seconds after the first time.
 A job waiting in the AGC to be re-run counts as queued, and once a name is released no job of it is re-run.
-The exception is a re-run that was already waiting when the AGC was upgraded to <code>v2.3.0</code>: its entry may not say which runner had the job.</p>
+There are two exceptions:</p>
+<ul>
+<li><strong>A re-run already waiting when the AGC was upgraded to <code>v2.3.0</code>.</strong> Its entry may not say which runner had the job.</li>
+<li><strong>A run that used two labels of one gateway.</strong> When a killed job's label is still held, the jobs GitHub cancelled beside it are re-run with it, including one that ran on a label released since.</li>
+</ul>
 <p>Deleting without draining would not protect the queued jobs, measured by <a href="../../plan/q1344-scaleset-delete/">Investigation J</a> against github.com on 2026-11-22: GitHub accepts the delete, but the job stays queued, and the next scale set created under that name receives it.</p>
 <p><strong>Residual: some names are still released with jobs or a scale set behind them.</strong> The next tenant to claim such a name in the same GitHub scope gets the jobs still queued on it.
 If the old scale set still exists, that tenant's AGC adopts it by exact name, with its runner group unless the adopting set declares one (<code>resolveRunnerGroup</code> leaves an existing scale set where it is, because an operator may have moved it into a narrower group).</p>
 <ul>
-<li><strong>The deadline passed first.</strong> The scale set is deleted with its queue not shown empty.</li>
+<li><strong>The deadline passed first.</strong> The scale set is deleted with its queue not shown empty, under <code>Release</code>, or under <code>Cancel</code> when GitHub refused a cancel or eight minutes were not enough.</li>
 <li><strong>The AGC could not delete it</strong>: the session was refused, the gateway reports a name collision, the set moved to another organization, GitHub never confirmed the delete, or the AGC never learned the scale set's <code>id</code>.
   Each records a <code>ScaleSetNotDeleted</code> Warning Event naming the reason.</li>
 <li><strong>The gateway or the namespace was deleted.</strong> The live names are free at once and nothing is drained; the AGC tries one delete for each set that is being deleted too.</li>

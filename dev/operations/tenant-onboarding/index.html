@@ -4419,7 +4419,8 @@ The namespace <code>ResourceQuota</code> now has to hold both pools at their <co
   Reordering the list renames the scale set, so append rather than prepend.</li>
 <li><strong>Renaming or deleting a set drains its old scale set first.</strong> The controller <a href="../troubleshooting/#runnerset-reports-scalesetretiring">runs the jobs left on it</a>, deletes it at GitHub, and only then lets another tenant use the name.
   A deleted set stays <code>Terminating</code> until that is done: a little over a minute when it is idle, and 24 hours at most.
-  <code>scaleSetDrainTimeout</code> changes the limit, and <code>"0s"</code> <a href="../troubleshooting/#shorten-or-skip-the-drain">skips the wait</a> at the risk of your queued jobs reaching whoever takes the name next.</li>
+  <code>scaleSetDrainTimeout</code> changes the limit, and <code>"0s"</code> <a href="../troubleshooting/#shorten-or-skip-the-drain">skips the wait</a> at the risk of your queued jobs reaching whoever takes the name next.
+  <code>scaleSetDrainTimeoutAction: Cancel</code> removes that risk by <a href="../troubleshooting/#cancel-the-jobs-left-at-the-deadline">cancelling their workflow runs</a>.</li>
 <li><strong>Write access to a set's status is worth about what write access to the set is.</strong> Anyone who can <code>patch</code> or <code>update</code> <code>runnersets/status</code> can free a name the set gave up early, which exposes the set's own queued jobs.
   They cannot reserve another name or point the controller at another tenant's scale set, because the chart's <code>scaleset-record-guard</code> admission policy refuses it.
   With <code>admissionPolicy.enabled: false</code> nothing refuses it, so grant <code>runnersets/status</code> as carefully as you would the GitHub App key.</li>

@@ -6781,6 +6781,7 @@ The set shows it in <a href="../troubleshooting/#runnerset-reports-scalesetretir
 <li><strong>Anyone who deletes <code>RunnerSet</code>s, by hand or through GitOps.</strong> <code>kubectl delete runnerset</code> used to return in seconds and end running jobs.
   It now waits for the set's running and queued jobs, for up to 24 hours.
   Set <a href="../troubleshooting/#shorten-or-skip-the-drain"><code>scaleSetDrainTimeout: "0s"</code></a> for the old behaviour, before the delete or during it.
+  A job still queued at the limit goes to whoever takes the name next, unless the set has <a href="../troubleshooting/#cancel-the-jobs-left-at-the-deadline"><code>scaleSetDrainTimeoutAction: Cancel</code></a>.
   Deleting the gateway still ends its jobs at once.</li>
 <li><strong>Anyone who moves a label between gateways.</strong> The second write is refused until the first set's drain ends.
   Moving it between two sets of one gateway still works at once, and keeps the scale set.</li>

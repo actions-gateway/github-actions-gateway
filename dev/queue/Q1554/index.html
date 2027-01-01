@@ -2795,7 +2795,7 @@ It is not <a href="../Q1551/">Q1551</a>, where a dropped assignment would go on 
 <li><strong>The same since 2026-12-27.</strong> Run <code>52169824193</code> (<code>unit-test</code>, dispatched by <code>scripts/dogfood/start.sh</code> at 20:52:25 on 2026-12-27) lists 13 jobs started at 20:53:02 and cancelled between 20:13 and 21:18 on 2026-12-28, about a day later; those are the job names the AGC assigned from the scale set when the run's re-run reached it on 2026-12-29.
   On 2026-12-13, the same set ran Q1475's six probe jobs.</li>
 </ul>
-<p>Measure first: which scale set and runner GitHub names on the assignment the worker never receives, beside the scale set ID in the worker's JIT config and the listener's ID 24; and whether a set re-created under the same name (<a href="../Q1344/">Q1344</a>'s probe runs of 2026-12-27 and 2026-12-28 delete and re-create scale sets on github.com) has left the listener on one scale set and the workers on another.
+<p>Measure first: which scale set and runner GitHub names on the assignment the worker never receives, beside the scale set ID in the worker's JIT config and the listener's ID 24; and whether a set re-created under the same name (Q1344's probe runs of 2026-12-27 and 2026-12-28 delete and re-create scale sets on github.com) has left the listener on one scale set and the workers on another.
 Raw logs: <code>tmp/q1475r/run1/</code> in the <code>q1475-rerun-node-critical-52eda9</code> worktree (gitignored).</p>
 
 

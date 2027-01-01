@@ -3298,7 +3298,7 @@
 
 
 <h1 id="q1344-drain-then-delete-the-scale-set-a-rename-or-delete-leaves-behind">Q1344: Drain, then delete, the scale set a rename or delete leaves behind<a class="headerlink" href="#q1344-drain-then-delete-the-scale-set-a-rename-or-delete-leaves-behind" title="Permanent link">&para;</a></h1>
-<p><strong>Status:</strong> built for <code>v2.3.0</code>, except <code>Cancel</code> and its field <code>scaleSetDrainTimeoutAction</code>, which <a href="../../queue/Q1344/">Q1344</a> still carries.
+<p><strong>Status:</strong> ⓘ built for <code>v2.3.0</code>, and kept as the record of the design.
 Where the build differs from the design, <a href="#what-changed-in-the-build">What changed in the build</a> says so and why.
 Decided on 2026-12-27: the <a href="#a-deadline-ends-a-drain-that-cannot-finish">24-hour deadline and the choice of action at it</a>, <a href="#who-clears-a-stuck-runnerset">who clears a stuck <code>RunnerSet</code></a>, <a href="#where-the-record-of-a-name-lives">where the record of a name lives</a>, and <a href="#who-may-change-the-record">who may change it</a>.
 Statements about what GAG's code "does today" were read at <code>c328e71ab</code> on 2026-12-27, before the build.
@@ -3339,7 +3339,7 @@ A set gives up a name when its first <code>runnerLabel</code> changes or when th
 </tbody>
 </table>
 <h2 id="what-changed-in-the-build">What changed in the build<a class="headerlink" href="#what-changed-in-the-build" title="Permanent link">&para;</a></h2>
-<p>The readings of 2026-12-28 (<a href="#what-github-answered">what GitHub answered</a>) and the code moved these parts of the design:</p>
+<p>The readings of 2026-12-28 (<a href="#what-the-counts-arm-found">what the counts arm found</a>) and the code moved these parts of the design:</p>
 <ul>
 <li><strong>The two readings fetch the scale set by <code>id</code>.</strong> A session refresh carries no job counts at all, so it cannot take them.
   A count missing from the answer is not a zero.</li>
@@ -3355,7 +3355,19 @@ A set gives up a name when its first <code>runnerLabel</code> changes or when th
   A longer value never moves it earlier, a shorter one never later.</li>
 <li><strong>A set deleted together with its gateway gets one delete attempt per scale set, and none after the first failure</strong>, because the GMC waits 90 seconds for all of the gateway's sets.</li>
 </ul>
-<p>For <code>Cancel</code>: the event at the deadline can give the assigned count but not how many jobs are still queued, and <code>Cancel</code> has to cover jobs that are already assigned and not started.</p>
+<p><code>Cancel</code> differs from its design in six ways:</p>
+<ul>
+<li><strong>It offers ten slots more than GitHub counts jobs</strong>, not one at a time, because an assigned job uses a slot and would otherwise hide the queued ones behind it.</li>
+<li><strong>It covers jobs already assigned and not started</strong>, those with an idle worker included, not only queued ones.</li>
+<li><strong>A job a runner has started is left alone, and does not hold the delete.</strong> It is still cancelled if its run has another job that is waiting, because GitHub cancels a run and not a job.</li>
+<li><strong>It cancels nothing until a poll has delivered nothing.</strong> A new session, after a rename with <code>"0s"</code> or an AGC restart, reports each running job as assigned again before it reports it as started.
+  So the AGC first reads all of that while asking for no job, which adds one long poll of about 50 seconds.
+  A start in the saved state protects its job too.
+  A job that starts while its cancel is on its way is still cancelled.</li>
+<li><strong>It has eight minutes past the deadline</strong>, which leaves two of the release's ten for the delete.</li>
+<li><strong>It ends as <code>cancelled</code> only when a poll that offered free slots delivered nothing and no re-run is waiting.</strong> A failed cancel, or an assigned job the AGC has no record of, makes it <code>deadline</code>, and the Event says how many were cancelled and how many were not.
+  The number still queued is not known, so it is not reported.</li>
+</ul>
 <h2 id="what-the-code-does-today">What the code does today<a class="headerlink" href="#what-the-code-does-today" title="Permanent link">&para;</a></h2>
 <p>The Gateway Manager Controller (GMC) runs admission and tears gateways down; each gateway has its own AGC.</p>
 <ul>
@@ -3585,7 +3597,7 @@ It can be changed while a drain runs, on a set that is already <code>Terminating
 </tr>
 <tr>
 <td><code>Cancel</code></td>
-<td>Force-cancels the runs of the jobs still queued, then does the same</td>
+<td>Force-cancels the runs of the jobs that have not started, then does the same</td>
 <td>Nothing, unless a cancel fails or time runs out</td>
 </tr>
 </tbody>
@@ -4270,7 +4282,7 @@ With no AGC running, no status edit clears a stuck set: its finalizer <a href="#
    Today the AGC adds a missing finalizer before it checks whether the gateway is terminating, so those two have to swap or it would put each one back.
    The GMC's wait has to skip a namespace that is being deleted, as its wait for pods does.</li>
 <li>The draining listener, the empty-queue signal, the two spec fields, and the delete.
-   <code>Cancel</code> can follow separately.</li>
+   <code>Cancel</code> followed separately.</li>
 </ol>
 <p>Each behaviour needs a test that fails without it.
 The ones easy to miss:</p>

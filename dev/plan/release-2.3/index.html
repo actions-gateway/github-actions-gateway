@@ -2914,10 +2914,10 @@ The ledger takes a row for each other item that merges onto the released surface
 <td>🔲 open; waits for the bump</td>
 </tr>
 <tr>
-<td><a href="../../queue/Q1344/">Q1344</a></td>
+<td>Q1344</td>
 <td>Drain, then delete, the scale set a rename or a delete leaves behind</td>
 <td><code>2.3-gate</code></td>
-<td>🔲 open; a design doc comes before code</td>
+<td>✅ landed</td>
 </tr>
 <tr>
 <td><a href="../../queue/Q1369/">Q1369</a></td>
@@ -3054,9 +3054,9 @@ The ledger takes a row for each other item that merges onto the released surface
 Another digest beside the chart's own repository draws a warning in Helm's output and is not refused, since refusing would stop upgrades that replay stored digests and installs that run a custom image or hold one back.
 The first upgrade is the part to get right: the documented <code>--reset-then-reuse-values</code> replays an operator's stored digests over the baked ones, which is the same silent mismatch, so <a href="../../operations/upgrade/#action-required-if-your-helm-release-stores-image-digests-clear-them-once">the upgrade note</a> clears them.</p>
 <h3 id="q1344">Q1344<a class="headerlink" href="#q1344" title="Permanent link">&para;</a></h3>
-<p>It closes an open residual in <a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">the threat model</a> that today depends on an operator remembering a manual step.
+<p>It closes an open residual in <a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">the threat model</a> that depended on an operator remembering a manual step.
 GitHub's half is <a href="../q1344-scaleset-delete/#the-readings-2026-11-22">measured</a>: it accepts the delete, and a queued job survives it, so only draining protects the queue.
-What is left is GAG's own design, which makes this the row most likely to hold the tag.</p>
+What was left was GAG's own <a href="../q1344-scaleset-retirement/">design</a>, which made this the row most likely to hold the tag.</p>
 <h2 id="q1369-and-q1370-ride">Q1369 and Q1370 ride<a class="headerlink" href="#q1369-and-q1370-ride" title="Permanent link">&para;</a></h2>
 <p>Each starts with a measurement that can come back negative, and a tag cannot wait on an answer nobody controls, the rule <a href="../release-ladder/#why-18-exists-rather-than-cutting-20-next">1.8 set</a> for its soak readings.</p>
 <ul>

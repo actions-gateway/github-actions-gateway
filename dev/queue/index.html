@@ -3284,14 +3284,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>**A tenant can bind a gateway to a GitHub org it holds no credentials for and claim scale-set names there, and another tenant who does hold …</td>
 </tr>
 <tr>
-<td><a href="Q1344/">Q1344</a></td>
-<td>Cancel the jobs left on a retired scale set at its drain deadline</td>
-<td><code>2.3-gate</code> <code>security</code></td>
-<td>🔲</td>
-<td>M</td>
-<td>When a set's first label is renamed, or a <code>RunnerSet</code> is deleted, the AGC drains the old scale set, deletes it and then frees the name.</td>
-</tr>
-<tr>
 <td><a href="Q1551/">Q1551</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/scalesetlistener/listener.go">Session refresh carries no job counts, so two features never read them</a></td>
 <td><code>bug</code></td>

@@ -2934,10 +2934,6 @@ No pill means no release is decided for that item yet.</p>
   Next, a job killed at the limit all pods share, through no fault of its tenant, is re-run.</p>
 </li>
 <li>
-<p><strong><a href="../plan/q1344-scaleset-retirement/#the-set-says-what-happens-at-the-deadline">Cancel what is left when a drain times out</a></strong> <span class="gag-release-chip" title="Blocks the 2.3 release">2.3</span> <!-- q:Q1344 --> A renamed or deleted runner set now drains and deletes its old scale set by itself.
-  Jobs still queued at the drain timeout can reach the next tenant to take the name; a second setting will cancel their runs instead.</p>
-</li>
-<li>
 <p><strong><a href="../operations/runner-template-library/">Two more hardened worker templates</a></strong> <!-- q:Q1369,Q1370 --> One runs a job in a Kata micro-VM without a Docker daemon, and one builds images with rootless BuildKit.
   Each ships once a measurement shows it runs under the pod security profile it is meant for.</p>
 </li>

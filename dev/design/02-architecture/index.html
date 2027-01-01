@@ -3446,6 +3446,7 @@ No warm standby pool is needed.
   Each replacement records a <code>ScaleSetReplaced</code> Warning Event.</p>
 <p><strong>A scale set the owner gives up gets its own draining listener (Q1344).</strong> After a rename one <code>RunnerSet</code> has two listeners, the live one and one per old name; after a delete it has only the draining one.
   The draining listener addresses its scale set by the recorded <code>id</code>, never looks up, adopts or creates one, and deletes it once its queue is empty or its deadline passes (<a href="../05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">what counts as empty</a>).
+  With <code>scaleSetDrainTimeoutAction: Cancel</code> it first spends up to eight minutes past the deadline force-cancelling the runs of the jobs that have not started.
   Its assigned jobs come off the capacity the live listener advertises, since the old queue is finite and holds up the name.
   Each listener owns one key in the set's guard ConfigMap: <code>guards.json</code> for the live one, which is the only key an older AGC reads, and <code>guards-&lt;hash&gt;.json</code> for a draining one.
   A rename moves the old scale set's state to its own key in one update, and the recovery that reads in-flight jobs reads every key.
@@ -3781,7 +3782,7 @@ Kubelet probes are unaffected by that rule: node-sourced traffic is exempt from 
 <td><code>actions_gateway_scaleset_retired_total</code></td>
 <td>Counter</td>
 <td><code>namespace</code>, <code>runner_set</code>, <code>outcome</code></td>
-<td>Scale-set retirements that ended (<code>drained</code>, <code>already_gone</code>, <code>handed_over</code>, <code>deadline</code>, <code>served_elsewhere</code>, <code>delete_failed</code>, <code>not_held</code>)</td>
+<td>Scale-set retirements that ended (<code>drained</code>, <code>cancelled</code>, <code>already_gone</code>, <code>handed_over</code>, <code>deadline</code>, <code>served_elsewhere</code>, <code>delete_failed</code>, <code>not_held</code>)</td>
 </tr>
 <tr>
 <td><code>actions_gateway_job_duration_seconds</code></td>

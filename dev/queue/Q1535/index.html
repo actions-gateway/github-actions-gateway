@@ -2794,7 +2794,7 @@ Without the session wait the first spec fails in 7.8 s at the enqueue with the s
 One run of each arm, on an assertion that is deterministic once the enqueue is ahead of the registration.</p>
 <p><strong>Reproducing needs a fresh <code>fakegithub</code>.</strong> On a cluster kept with <code>E2E_SKIP_TEARDOWN</code>, the registration outlives the spec's teardown, so a second run finds the name registered and passes with or without the wait.
 Restart the <code>fakegithub</code> Deployment and confirm <code>/control/scaleset/state?name=e2e-oteltls</code> is a 404 before trusting a green.
-No AGC path deletes a scale set today (<a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">05-security.md</a>), and <a href="../Q1344/">Q1344</a> adds a drain-then-delete on a <code>RunnerSet</code> delete, which would close this trap for a deleted set.</p>
+Since Q1344 the AGC deletes the scale set when a <code>RunnerSet</code> is deleted (<a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">05-security.md</a>), and the specs delete their sets that way, so whether this trap still exists needs checking before anything is built.</p>
 
 
 
