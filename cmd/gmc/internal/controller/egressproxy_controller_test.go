@@ -317,7 +317,7 @@ func TestEgressProxyReconcileResources_PolicyPrecedesDeployment(t *testing.T) {
 	r := &EgressProxyReconciler{Client: c, Scheme: scheme, IPCache: &IPRangeCache{}, ProxyImage: "proxy:test"}
 	ctx := context.Background()
 
-	err := r.reconcileResources(ctx, ep, nil, nil)
+	_, err := r.reconcileResources(ctx, ep, nil, nil)
 	var pe *provisioningError
 	require.ErrorAs(t, err, &pe)
 	assert.Equal(t, "apply proxy Deployment", pe.step)

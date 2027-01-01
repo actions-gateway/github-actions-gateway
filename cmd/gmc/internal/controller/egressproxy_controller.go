@@ -161,11 +161,12 @@ func (r *EgressProxyReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 	// One list for both hostname layers, the FQDN policy and the CONNECT allowlist, so
 	// they cannot disagree.
 	allowedHosts := append(r.gitHubBlobHosts(), gitHubHosts.allowed...)
-	if err := r.reconcileResources(ctx, &ep, githubCIDRs, allowedHosts); err != nil {
+	calicoUnchecked, err := r.reconcileResources(ctx, &ep, githubCIDRs, allowedHosts)
+	if err != nil {
 		return r.setDegraded(ctx, &ep, err)
 	}
 
-	res, err := r.updateStatus(ctx, &ep, gitHubHosts)
+	res, err := r.updateStatus(ctx, &ep, gitHubHosts, calicoUnchecked)
 	if err != nil {
 		return res, err
 	}
@@ -183,23 +184,25 @@ func (r *EgressProxyReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 // reconcileResources creates or patches every child of the EgressProxy. Each
 // failure is wrapped with the failing step so updateStatus/setDegraded can name it
 // in the Degraded condition. The proxy TLS cert is ensured first so the Deployment
-// can mount it on the very first reconcile.
-func (r *EgressProxyReconciler) reconcileResources(ctx context.Context, ep *gmcv2.EgressProxy, githubCIDRs []net.IPNet, gitHubHosts []string) error {
+// can mount it on the very first reconcile. calicoUnchecked is reconcileFQDNPolicy's
+// result.
+func (r *EgressProxyReconciler) reconcileResources(ctx context.Context, ep *gmcv2.EgressProxy, githubCIDRs []net.IPNet, gitHubHosts []string) (calicoUnchecked bool, err error) {
 	attribution, err := r.reconcileBasePolicy(ctx, ep, githubCIDRs)
 	if err != nil {
-		return errors.Join(err, r.removeOpenCalicoPolicy(ctx, ep))
+		return false, errors.Join(err, r.removeOpenCalicoPolicy(ctx, ep))
 	}
 	// Right after the base policy, so no later failure keeps an unwanted FQDN policy in
 	// force. Its own failure is reported after the other children: a policy the cluster
 	// can never store must not stall them.
 	var errs []error
-	if err := r.reconcileFQDNPolicy(ctx, ep, gitHubHosts); err != nil {
+	calicoUnchecked, err = r.reconcileFQDNPolicy(ctx, ep, gitHubHosts)
+	if err != nil {
 		errs = append(errs, &provisioningError{step: "reconcile FQDN egress policy", err: err})
 	}
 	if err := r.reconcilePool(ctx, ep, gitHubHosts, attribution); err != nil {
 		errs = append(errs, err)
 	}
-	return errors.Join(errs...)
+	return calicoUnchecked, errors.Join(errs...)
 }
 
 // reconcileBasePolicy ensures the pool's certificates and failure attribution, then
@@ -275,7 +278,10 @@ func (r *EgressProxyReconciler) reconcilePool(ctx context.Context, ep *gmcv2.Egr
 // make a mode/backend switch converge cleanly. Deletes tolerate a missing object and a
 // missing CRD (a CIDR-mode cluster need not have any FQDN CRD installed), so the default
 // path never fails on their absence.
-func (r *EgressProxyReconciler) reconcileFQDNPolicy(ctx context.Context, ep *gmcv2.EgressProxy, gitHubHosts []string) error {
+//
+// calicoUnchecked reports that the cluster would not say whether a Calico policy is
+// stored; it is never set when Calico is the operator's backend, where that is an error.
+func (r *EgressProxyReconciler) reconcileFQDNPolicy(ctx context.Context, ep *gmcv2.EgressProxy, gitHubHosts []string) (calicoUnchecked bool, err error) {
 	managed := ep.Spec.ManagedNetworkPolicy == nil || *ep.Spec.ManagedNetworkPolicy
 	emitter := fqdnEmitNone
 	if managed {
@@ -303,7 +309,13 @@ func (r *EgressProxyReconciler) reconcileFQDNPolicy(ctx context.Context, ep *gmc
 		if p.want {
 			continue
 		}
-		if err := r.deleteCNIPolicy(ctx, ep.Namespace, egressProxyFQDNPolicyName(ep), p.gvk); err != nil {
+		err := r.deleteCNIPolicy(ctx, ep.Namespace, egressProxyFQDNPolicyName(ep), p.gvk)
+		if p.gvk == calicoNetworkPolicyGVK && r.FQDNBackend != FQDNBackendCalico &&
+			apierrors.IsForbidden(err) && r.calicoRefusesUnread(ctx, ep) {
+			calicoUnchecked = true
+			continue
+		}
+		if err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -315,7 +327,7 @@ func (r *EgressProxyReconciler) reconcileFQDNPolicy(ctx context.Context, ep *gmc
 			errs = append(errs, err)
 		}
 	}
-	return errors.Join(errs...)
+	return calicoUnchecked, errors.Join(errs...)
 }
 
 // applyCNIPolicy creates or patches an unstructured CNI-native egress policy, writing
@@ -626,8 +638,9 @@ func (r *EgressProxyReconciler) applyOwnedSecret(ctx context.Context, ep *gmcv2.
 // updateStatus reads the proxy Deployment's readiness and writes the uniform v2
 // status/condition contract (§H.7): readyReplicas, observedGeneration, a Ready
 // condition (True once readyReplicas ≥ minReplicas), and a cleared Degraded
-// condition (the reconcile reached here, so provisioning succeeded).
-func (r *EgressProxyReconciler) updateStatus(ctx context.Context, ep *gmcv2.EgressProxy, gitHubHosts referrerGitHubHosts) (ctrl.Result, error) {
+// condition (the reconcile reached here, so provisioning succeeded). calicoUnchecked
+// is reconcileFQDNPolicy's result, which the Degraded message reports.
+func (r *EgressProxyReconciler) updateStatus(ctx context.Context, ep *gmcv2.EgressProxy, gitHubHosts referrerGitHubHosts, calicoUnchecked bool) (ctrl.Result, error) {
 	var dep appsv1.Deployment
 	readyReplicas := int32(0)
 	if err := r.Get(ctx, types.NamespacedName{Namespace: ep.Namespace, Name: proxyResourceName(ep)}, &dep); err == nil {
@@ -668,7 +681,11 @@ func (r *EgressProxyReconciler) updateStatus(ctx context.Context, ep *gmcv2.Egre
 		})
 	}
 
-	setCondition(gmcv2.ConditionDegraded, false, gmcv2.ReasonReconcileSucceeded, "all child resources reconciled")
+	reconciled := "all child resources reconciled"
+	if calicoUnchecked {
+		reconciled += "; " + calicoUncheckedMessage(ep)
+	}
+	setCondition(gmcv2.ConditionDegraded, false, gmcv2.ReasonReconcileSucceeded, reconciled)
 	readyReason := gmcv2.ReasonProxyReady
 	if !ready {
 		readyReason = gmcv2.ReasonProxyNotReady

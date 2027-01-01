@@ -22,6 +22,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Action required if you rename or delete runner sets or grant runnersets/status: the AGC drains and deletes the old scale set](#action-required-if-you-rename-or-delete-runner-sets-or-grant-runnersetsstatus-the-agc-drains-and-deletes-the-old-scale-set)
   - [Non-breaking: `RunnerVersionTooOld` judges the image set on the runner container](#non-breaking-runnerversiontooold-judges-the-image-set-on-the-runner-container)
   - [Non-breaking: deleting a gateway releases its RunnerSets](#non-breaking-deleting-a-gateway-releases-its-runnersets)
+  - [Non-breaking: on Calico 3.29 to 3.31 a working EgressProxy is no longer Degraded](#non-breaking-on-calico-329-to-331-a-working-egressproxy-is-no-longer-degraded)
   - [Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress](#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress)
   - [Action required if an EgressProxy filters by hostname: Azure storage narrows to GitHub's own accounts](#action-required-if-an-egressproxy-filters-by-hostname-azure-storage-narrows-to-githubs-own-accounts)
   - [Non-breaking: a one-replica egress proxy no longer blocks a node drain](#non-breaking-a-one-replica-egress-proxy-no-longer-blocks-a-node-drain)
@@ -432,6 +433,17 @@ Re-creating the gateway puts it back.
 If its AGC is not running, it takes 90 seconds even when no worker is left, and the [`WorkerDrainTimeout`](troubleshooting.md#actionsgateway-deletion-hangs-on-waitingforworkerdrain) event names the sets that kept their finalizer.
 Deleting the namespace first still [leaves them stuck](troubleshooting.md#tenant-namespace-stuck-terminating-on-agentpool-cleanup-finalizers).
 
+### Non-breaking: on Calico 3.29 to 3.31 a working EgressProxy is no longer Degraded
+
+**Who is affected:** every `EgressProxy` on Calico 3.29 to 3.31, unless `fqdnPolicyBackend` is `calico`.
+
+**What changed.** Those Calico versions refuse the GMC's cleanup of its Calico policy even when none is stored, and the GMC reported every pool as `Degraded` with reason `ProvisioningFailed`, including one that never used `FQDN`.
+The pool now reports its real state, and its `Degraded=False` message says that the policy could not be checked.
+
+**What to do.** Nothing, if the cluster never ran with `fqdnPolicyBackend: calico`.
+If it did, [an open policy an earlier GMC wrote](#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress) may still be stored, and the pool no longer reports `Degraded` for it.
+Run that note's listing command once and delete what it prints.
+
 ### Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress
 
 **Who is affected:** operators running the GMC with `fqdnPolicyBackend: calico` on open-source Calico, with any `EgressProxy` at `egressPolicyMode: FQDN`.
@@ -462,7 +474,8 @@ The pool then reports `ProvisioningFailed` and names the tier:
 kubectl delete networkpolicies.projectcalico.org -n <namespace> <proxy>-proxy-fqdn
 ```
 
-On Calico 3.29 to 3.31 the pool keeps reporting `ProvisioningFailed` afterwards, although it works in `CIDR` mode ([why, and what clears it](troubleshooting.md#egressproxy-degraded-with-fqdnpolicyunenforceable)).
+On Calico 3.29 to 3.31, list and delete these policies before you set `fqdnPolicyBackend` to anything but `calico`.
+The pool keeps reporting `ProvisioningFailed` while the backend is `calico`, even with the policy gone, and stops once it is not, even with the policy still there ([why](troubleshooting.md#egressproxy-degraded-with-fqdnpolicyunenforceable)).
 
 **Rolling back** makes the older GMC write the open policy again for any pool still at `FQDN`.
 

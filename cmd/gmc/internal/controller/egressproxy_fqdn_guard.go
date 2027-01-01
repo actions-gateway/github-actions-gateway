@@ -123,6 +123,24 @@ func (r *EgressProxyReconciler) deleteOpenCalicoPolicy(ctx context.Context, ep *
 	return nil
 }
 
+// calicoRefusesUnread reports whether the cluster refuses access to a Calico policy
+// before looking it up, so that a refusal does not mean one is stored. It asks for a
+// policy that does not exist: Calico's tier check comes before the lookup through
+// 3.31 and after it from 3.32 (measured at v3.30.0 and v3.32.0).
+func (r *EgressProxyReconciler) calicoRefusesUnread(ctx context.Context, ep *gmcv2.EgressProxy) bool {
+	absent := &unstructured.Unstructured{}
+	absent.SetGroupVersionKind(calicoNetworkPolicyGVK)
+	// A suffix, because those versions take the tier from the name's first segment.
+	key := client.ObjectKey{Namespace: ep.Namespace, Name: egressProxyFQDNPolicyName(ep) + "-absent"}
+	return apierrors.IsForbidden(r.Get(ctx, key, absent))
+}
+
+// calicoUncheckedMessage names the policy that calicoRefusesUnread left unconfirmed.
+func calicoUncheckedMessage(ep *gmcv2.EgressProxy) string {
+	return fmt.Sprintf("this cluster refuses the GMC access to %s, so a %s left by an earlier fqdnPolicyBackend of calico would not be found or removed",
+		calicoKindName, egressProxyFQDNPolicyName(ep))
+}
+
 // storedFQDNPolicy returns the pool's FQDN policy of the given kind as the server holds
 // it, or nil if there is none or the cluster has no such kind.
 func (r *EgressProxyReconciler) storedFQDNPolicy(ctx context.Context, ep *gmcv2.EgressProxy, gvk schema.GroupVersionKind) (*unstructured.Unstructured, error) {
