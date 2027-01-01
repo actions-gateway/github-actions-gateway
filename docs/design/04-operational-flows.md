@@ -727,7 +727,7 @@ A write cut off this way can have been applied, or be applied later, so where a 
 | Recording a disruption to wait for its runner's start, or taking it back when the start comes | Leaves the claim open and watches it. The sweeper ends the wait if it is in the ledger, and recovers the worker from its claim if it is not |
 | Claiming an out-of-memory kill whose start never came | Reports the kill as if the claim was recorded, since a recorded one stops a later scan from reporting it |
 | Recording a raised memory limit | Withholds the re-run and reports it for a manual one, as for any other failed write |
-| Recording the attempt a killed job's own re-run started | Makes the write again until it is answered. Without it the next sweep takes that attempt for somebody else's, and drops the jobs GitHub cancelled beside the killed one |
+| Recording the attempt a killed job's own re-run started | Makes the write again until it is answered; one answered with a refusal [is repeated for 15 minutes](#the-jobs-a-killed-job-took-with-it-q1401). Without it the next sweep takes that attempt for somebody else's, and drops the jobs GitHub cancelled beside the killed one |
 | Ending an abandoned run's wait when its window closes | Keeps the wait for the next pass, and reports the expiry then even if the ledger no longer holds it |
 
 Every other update is treated as any failed write:
@@ -976,12 +976,16 @@ What loses that turn, where a killed job still parked goes one at a time instead
 
 - A restart between GitHub accepting the call and the record of it, or a call whose response is lost.
   The ledger holds what GAG meant to call, not that the attempt was its own, and after a person's `rerun-failed-jobs` every red job would read as a dependent.
+- A ledger that refuses the record.
+  A write the apiserver refuses is made again every 30 seconds for 15 minutes, and one refused because the ledger is at its size cap or was written by a newer AGC is given up at once, since asking again changes neither (Q1529).
+  Repeating it cannot re-run a job twice: no call to GitHub is repeated, and a write that was applied though it was answered with an error is found in the ledger and not made again.
 - A killed job no red job needs, handled before the leg whose aggregate is red.
   It takes a slot and shows no dependent, so the leg and the siblings then need two more; the other order recovers all three on two.
 - A list GitHub refuses, or two jobs of the called job's name, since the dependents are then unknown.
 - Another set's re-run of the same run in between, whose own last release takes the cancelled jobs where that set's ledger allows it.
 
-Only the spent budget, a run gone at GitHub and the end of the 24 hours are reported in an Event; a dropped turn is a log line.
+Only the spent budget, a run gone at GitHub, the end of the 24 hours and a record the ledger refused for good are reported in an Event; a dropped turn is a log line.
+The last is an `EvictionRerunFailed` naming the job that was re-run, counted as `reason="budget_unrecorded"`, and only where a cancelled job was waiting on the record.
 
 ##### The jobs GAG's own force-cancel ended (Q1478)
 
