@@ -342,7 +342,7 @@ Dogfood was up from 01:00 to about 03:57, two hours longer than the run needed, 
 
 - Whether the agent outlives a twelve-process fill on GKE, and so the runner's reason (`PodsLimit` or `LogPodsLimit`), the time to it, and what the AGC does with it.
 - What the kernel kills once the agent sits at -997: the scores say the metrics collector's two containers, then the runner.
-- The re-run needs a scale set that runs jobs, so it waits on Q1554.
+- The re-run needs a scale set that runs jobs, which dogfood has again since its worker image moved to runner 2.339.1 on 2027-01-01 (Q1554).
 
 ## What else dies, and what is lost meanwhile
 
