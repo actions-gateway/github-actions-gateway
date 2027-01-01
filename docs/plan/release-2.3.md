@@ -57,7 +57,7 @@ The ledger takes a row for each other item that merges onto the released surface
 | Q1477 | Count a counter reset between the alert window and an hour | rides | ✅ landed (#2690) |
 | Q1471 | Show a counter's first increment on the dashboards | rides | ✅ landed (#2694) |
 | Q1345 | Pin controllers, proxies and workers to separate pools in the policy samples | rides | ✅ landed (#2708) |
-| - | RC validated on dogfood | gates | 🔲 no candidate cut |
+| - | RC validated on dogfood | gates | 🔲 no candidate cut; held for [two dogfood fixes](#the-candidate-waits-for-two-dogfood-fixes) |
 
 ## Why the gating rows gate
 
@@ -73,6 +73,15 @@ The first upgrade is the part to get right: the documented `--reset-then-reuse-v
 It closes an open residual in [the threat model](../design/05-security.md#cross-tenant-job-acquisition-via-a-shared-scale-set-name) that depended on an operator remembering a manual step.
 GitHub's half is [measured](q1344-scaleset-delete.md#the-readings-2026-11-22): it accepts the delete, and a queued job survives it, so only draining protects the queue.
 What was left was GAG's own [design](q1344-scaleset-retirement.md), which made this the row most likely to hold the tag.
+
+## The candidate waits for two dogfood fixes
+
+No candidate is cut until Q1489 and Q1554 have landed, because a candidate is validated by running jobs on dogfood and neither defect lets that run give a verdict.
+
+- **Q1554:** dogfood's `ci` scale set takes jobs and starts workers that never receive them, so a validation run would stall on the cluster and say nothing about the candidate.
+- **Q1489:** the dogfood e2e runners are on `actions/runner` 2.338.2, which GitHub stops queueing jobs to after about 2027-01-09.
+
+Neither is a `2.3-gate` row: they hold the candidate, and the tag follows from the candidate's verdict.
 
 ## Q1369 and Q1370 ride
 
