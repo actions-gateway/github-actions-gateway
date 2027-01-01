@@ -352,7 +352,7 @@
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "gridPos": { "h": 7, "w": 8, "x": 16, "y": 25 },
       "id": 35,
-      "description": "Jobs GitHub holds for a tenant's scale sets and has assigned to nobody. A namespace holding queued jobs while its assigned rate beside this panel is flat has a listener that is not taking work. Holds its last reading across an empty poll. Requires the per-tenant AGC scrapes.",
+      "description": "Jobs GitHub holds for a tenant's scale sets and has assigned to nobody. A namespace holding queued jobs while its assigned rate beside this panel is flat has a listener that is not taking work. 0 does not mean nothing is waiting: github.com reports 0 with a job queued, so check the Actions page on GitHub. Requires the per-tenant AGC scrapes.",
       "fieldConfig": { "defaults": { "unit": "short", "custom": { "fillOpacity": 10 } }, "overrides": [] },
       "targets": [
         {

@@ -1,7 +1,12 @@
 package scalesetlistener_test
 
 import (
+	"bytes"
 	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,7 +26,7 @@ import (
 // ends the hold").
 
 // fastAssignmentCheck shortens the assignment-check interval so a test drives the path in
-// test time; production reads the statistics once a minute while it is holding anything.
+// test time; production reads the counts once a minute while it is holding anything.
 func fastAssignmentCheck(c *scalesetlistener.Config) {
 	c.AssignmentCheckInterval = 20 * time.Millisecond
 }
@@ -140,13 +145,70 @@ func TestListener_AbandonNeedsTwoZeroReadings(t *testing.T) {
 	capVal.set(5)
 
 	jobID := stallJob(t, srv, ssID, m, 1)
-	refreshesBefore := srv.RefreshSessionCalls()
+	readings := fmt.Sprintf("get-scaleset id=%d", ssID)
+	before := callCount(srv, readings)
 	require.True(t, srv.DropAssignedJob(ssID, jobID))
 
 	require.Eventually(t, func() bool { return m.abandonedCount() == 1 }, 5*time.Second, 10*time.Millisecond,
 		"the dropped assignment must eventually be abandoned")
-	assert.GreaterOrEqual(t, srv.RefreshSessionCalls()-refreshesBefore, 2,
-		"abandoning takes at least two statistics readings, not one")
+	assert.GreaterOrEqual(t, callCount(srv, readings)-before, 2,
+		"abandoning takes at least two readings of the counts, not one")
+}
+
+// Counts GitHub leaves out are not zero, so they give up on nothing.
+func TestListener_KeepsAssignmentWhileTheCountsAreMissing(t *testing.T) {
+	srv := newQuickPollServer(t)
+	m := newCountingMetrics()
+	_, ssID := startListener(t, srv, fixedCapacity(5), &recordingProvisioner{srv: srv}, m,
+		fastDeferredRetry, fastAssignmentCheck)
+
+	jobID := stallJob(t, srv, ssID, m, 1)
+	srv.HideJobCounts(true)
+	require.True(t, srv.DropAssignedJob(ssID, jobID))
+
+	readings := fmt.Sprintf("get-scaleset id=%d", ssID)
+	before := callCount(srv, readings)
+	require.Eventually(t, func() bool { return callCount(srv, readings) >= before+4 }, 10*time.Second, 5*time.Millisecond)
+	assert.Zero(t, m.abandonedCount())
+	assert.Equal(t, 1, m.deferredCount())
+
+	srv.HideJobCounts(false)
+	require.Eventually(t, func() bool { return m.abandonedCount() == 1 }, 10*time.Second, 5*time.Millisecond,
+		"a zero that is reported must still end the hold")
+}
+
+// countQueuedJobs makes a fetch of a scale set by id report queued jobs as available.
+type countQueuedJobs struct{ next http.RoundTripper }
+
+func (c countQueuedJobs) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := c.next.RoundTrip(req)
+	if err != nil || req.Method != http.MethodGet || !strings.Contains(req.URL.Path, "/runnerscalesets/") {
+		return resp, err
+	}
+	body, err := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	body = bytes.Replace(body, []byte(`"totalAvailableJobs":0`), []byte(`"totalAvailableJobs":3`), 1)
+	resp.Body, resp.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
+	resp.Header.Del("Content-Length")
+	return resp, err
+}
+
+// A queued job is not one this Listener holds, so a server that counts them must not keep
+// a dropped assignment alive.
+func TestListener_QueuedJobsDoNotKeepADroppedAssignment(t *testing.T) {
+	srv := newQuickPollServer(t)
+	m := newCountingMetrics()
+	client := newClientVia(t, srv, func(next http.RoundTripper) http.RoundTripper { return countQueuedJobs{next} })
+	_, ssID := startListener(t, srv, fixedCapacity(5), &recordingProvisioner{srv: srv}, m,
+		fastDeferredRetry, fastAssignmentCheck, func(c *scalesetlistener.Config) { c.Client = client })
+
+	jobID := stallJob(t, srv, ssID, m, 1)
+	counts, err := client.GetJobCounts(context.Background(), ssID)
+	require.NoError(t, err)
+	require.Equal(t, 3, counts.Available, "the rewrite must reach the client")
+	require.True(t, srv.DropAssignedJob(ssID, jobID))
+
+	require.Eventually(t, func() bool { return m.abandonedCount() == 1 }, 10*time.Second, 5*time.Millisecond)
 }
 
 // TestListener_AbandonedAssignmentClearsTheStall is the operator-visible half, and the

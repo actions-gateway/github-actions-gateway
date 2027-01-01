@@ -214,6 +214,7 @@ type Stub struct {
 	failSessionRefresh bool
 	failSessionCreate  bool
 	hideJobCounts      bool
+	countJobsOnRefresh bool
 	// failDeleteMessageStatus, when non-zero, is the status the message-DELETE ack
 	// answers instead of acting. The status matters rather than just the failure: the
 	// client reports a 404/410 as a benign ack, so 404 models a backend that does not
@@ -495,6 +496,14 @@ func (s *Stub) FailSessionRefresh(on bool) {
 func (s *Stub) HideJobCounts(on bool) {
 	s.mu.Lock()
 	s.hideJobCounts = on
+	s.mu.Unlock()
+}
+
+// CountJobsOnRefresh makes a session refresh carry job counts. Off by default, since
+// github.com sends none (measured 2026-12-28).
+func (s *Stub) CountJobsOnRefresh(on bool) {
+	s.mu.Lock()
+	s.countJobsOnRefresh = on
 	s.mu.Unlock()
 }
 
@@ -1499,12 +1508,15 @@ func (s *Stub) handleRefreshSession(w http.ResponseWriter, r *http.Request) {
 	// Issue a fresh queue token (rotating any expired one back to a known value).
 	s.nextSessID++
 	ss.session.queueToken = fmt.Sprintf("queue-token-%d", s.nextSessID)
-	_ = json.NewEncoder(w).Encode(scaleset.RunnerScaleSetSession{
+	out := scaleset.RunnerScaleSetSession{
 		SessionID:               ss.session.id,
 		MessageQueueURL:         fmt.Sprintf("%s/queue/%d/message", s.baseURL(r), id),
 		MessageQueueAccessToken: ss.session.queueToken,
-		Statistics:              ss.stats(),
-	})
+	}
+	if s.countJobsOnRefresh {
+		out.Statistics = ss.stats()
+	}
+	_ = json.NewEncoder(w).Encode(out)
 }
 
 // sessionExpired answers as github.com does for the session of a deleted scale set

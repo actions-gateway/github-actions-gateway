@@ -137,6 +137,8 @@ func newSSDeleteFixture(t *testing.T) *ssDeleteFixture {
 	t.Helper()
 	f := &ssDeleteFixture{status: "queued"}
 	f.stub = scalesetstub.New(func(*http.Request) string { return f.url })
+	// The drained arm reads its counts from a refresh.
+	f.stub.CountJobsOnRefresh(true)
 	f.stub.SetInstallationToken(installToken)
 	f.stub.SetPollTimeout(50 * time.Millisecond)
 

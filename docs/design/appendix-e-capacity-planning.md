@@ -111,7 +111,8 @@ A practical starting approach:
 
 1. **Estimate peak concurrent jobs** for this `RunnerSet`.
 2. **Set `maxWorkers` to cover that peak**, and [size the namespace `ResourceQuota`](../operations/resourcequota-sizing.md) to admit that many workers at full cost.
-3. **Compare `actions_gateway_scaleset_jobs_available` with `actions_gateway_scaleset_advertised_capacity`.** Jobs waiting while `actions_gateway_scaleset_capacity_withheld` reads zero on every rung mean the ceiling is what binds, so raise it if the cluster has room.
+3. **When jobs wait in the queue, compare `actions_gateway_scaleset_advertised_capacity` with `maxWorkers`.** See the waiting jobs on the Actions page on GitHub, since [no metric counts them](../operations/observability-metrics.md#scale-set-acquisition-tier-q264).
+   Jobs waiting while `actions_gateway_scaleset_capacity_withheld` reads zero on every rung mean the ceiling is what binds, so raise it if the cluster has room.
 
 ---
 

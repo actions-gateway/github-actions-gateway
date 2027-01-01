@@ -54,7 +54,7 @@ func callCount(srv *scalesettest.Server, prefix string) int {
 
 // fastSessionCheck makes an idle listener notice a deleted scale set within the test.
 func fastSessionCheck(c *scalesetlistener.Config) {
-	c.SessionCheckInterval, c.DemandRefreshInterval = 20*time.Millisecond, 20*time.Millisecond
+	c.SessionCheckInterval = 20 * time.Millisecond
 }
 
 func withSink(sink *statusSink) func(*scalesetlistener.Config) {
@@ -151,22 +151,22 @@ func TestListener_RecreatesAMissingScaleSetByEachPath(t *testing.T) {
 	refusedPoll := rewriteStatus{method: http.MethodGet, path: "/message", from: http.StatusAccepted, to: http.StatusUnauthorized}
 	createAnswers400 := rewriteStatus{method: http.MethodPost, path: "/sessions", from: http.StatusNotFound, to: http.StatusBadRequest}
 	for _, tc := range []struct {
-		name            string
-		capacity        int
-		session, demand time.Duration
-		rewrite         rewriteStatus
+		name     string
+		capacity int
+		session  time.Duration
+		rewrite  rewriteStatus
 	}{
-		{"idle with a free slot", 1, 20 * time.Millisecond, time.Hour, rewriteStatus{}},
-		{"idle with no free slot", 0, time.Hour, 20 * time.Millisecond, rewriteStatus{}},
-		{"the poll answers 401", 1, time.Hour, time.Hour, refusedPoll},
-		{"the session create answers 400", 1, 20 * time.Millisecond, time.Hour, createAnswers400},
+		{"idle with a free slot", 1, 20 * time.Millisecond, rewriteStatus{}},
+		{"idle with no free slot", 0, 20 * time.Millisecond, rewriteStatus{}},
+		{"the poll answers 401", 1, time.Hour, refusedPoll},
+		{"the session create answers 400", 1, 20 * time.Millisecond, createAnswers400},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := newQuickPollServer(t)
 			client := newRewritingClient(t, srv, tc.rewrite)
 			_, oldID := startListener(t, srv, fixedCapacity(tc.capacity), &recordingProvisioner{srv: srv}, newCountingMetrics(),
 				func(c *scalesetlistener.Config) {
-					c.Client, c.SessionCheckInterval, c.DemandRefreshInterval = client, tc.session, tc.demand
+					c.Client, c.SessionCheckInterval = client, tc.session
 				})
 
 			deleteScaleSet(t, srv, oldID)

@@ -241,16 +241,24 @@ func (l *Listener) nothingAssigned(ctx context.Context, ssID int) bool {
 // countAssigned reads how many jobs GitHub has given the scale set. known is false where it
 // did not say.
 func (l *Listener) countAssigned(ctx context.Context, ssID int) (assigned int, known bool) {
-	counts, err := l.cfg.Client.GetJobCounts(ctx, ssID)
+	counts, known := l.readJobCounts(ctx, ssID)
+	return max(counts.Assigned, counts.Running, counts.Available), known
+}
+
+// readJobCounts fetches the scale set's job counts by id and records the assigned and
+// running ones for Status. known is false where GitHub did not say, which is not zero.
+// It leaves the available-jobs gauge alone: this call reads zero with a job waiting.
+func (l *Listener) readJobCounts(ctx context.Context, ssID int) (counts scaleset.JobCounts, known bool) {
+	read, err := l.cfg.Client.GetJobCounts(ctx, ssID)
 	if err != nil {
-		l.log.Warn("scaleset: could not read the job counts of a draining scale set",
+		l.log.Warn("scaleset: could not read the scale set's job counts",
 			"scaleSet", l.cfg.ScaleSetName, "err", err)
-		return 0, false
+		return scaleset.JobCounts{}, false
 	}
 	l.mu.Lock()
-	l.lastStats.TotalAssignedJobs, l.lastStats.TotalRunningJobs = counts.Assigned, counts.Running
+	l.lastStats.TotalAssignedJobs, l.lastStats.TotalRunningJobs = read.Assigned, read.Running
 	l.mu.Unlock()
-	return max(counts.Assigned, counts.Running, counts.Available), true
+	return *read, true
 }
 
 // holdsNothing reports whether neither this Listener nor its owner still has a job of the
