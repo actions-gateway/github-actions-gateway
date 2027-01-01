@@ -2045,11 +2045,11 @@ Three causes produce that:
   If the assignment lapsed, was cancelled, or completed elsewhere before the runner got to it, the runner waits at `Listening for Jobs` forever.
   It holds a concurrency slot, a namespace-quota slot, and a node while doing nothing.
 - **A worker image on an out-of-date runner release**, when *every* job does this.
-  GitHub's [runner update policy](https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/autoscaling-with-self-hosted-runners) stops queueing jobs to a runner not updated "within 30 days of a new version being made available", and says nothing about refusing its connection, so such a runner would still log `Listening for Jobs` with nothing on the cluster naming the cause.
-  Where the 30 days start is not documented precisely: this project's own runs kept receiving jobs well past 30 days after the first newer release, and stopped somewhere between 19 and 34 days after the newest one.
-  Measured on the dogfood cluster: a 2.335.1 worker received no job on 2026-09-29, 34 days after 2.337.0 shipped, and the same tenant on a 2.337.0 worker received and ran one that day.
-  Compare the version the worker logs (`runner version detected`, see [Worker Image Runner Version](#worker-image-runner-version)) with the newest [actions/runner release](https://github.com/actions/runner/releases) and its date.
-  `RunnerVersionTooOld` does not catch this: it checks the registration floor, not the 30-day window.
+  GitHub sets an end date for each runner version and sends it no jobs afterwards.
+  The runner still connects and logs `Listening for Jobs`, and nothing on the cluster names the cause.
+  On the dogfood cluster, a worker image on 2.337.0 ran jobs on 2026-12-13 and received none on 2026-12-27 or 2026-12-29; GitHub's end date for 2.337.0 was 2026-12-25.
+  Take the version the worker logs (`runner version detected`, see [Worker Image Runner Version](#worker-image-runner-version)) and [ask GitHub for its end date](#when-github-stops-sending-jobs-to-a-runner-version).
+  `RunnerVersionTooOld` does not catch this: it checks the registration minimum, not the end date.
 - **A container that outlived the runner** — an injected mesh sidecar, or a regular (non-native) build/DinD sidecar.
   See the two runbook sections below for fixing the root cause; this reap is the backstop that stops those pods accumulating.
 
@@ -2525,8 +2525,8 @@ kubectl get runnerset <name> -n <namespace> \
 **Symptoms.** A `RunnerSet` reports `RunnerVersionTooOld` with reason `WorkerImageBelowMinimum` (`True`) or `WorkerImageVersionUnknown` (`Unknown`), and a `WorkerImageBelowMinimum` Warning event names both versions.
 Jobs may still be running normally: the condition is a prediction about GitHub's enforcement, not a report that something already broke.
 
-**What happened.** GitHub refuses to register a self-hosted runner below an enforced minimum version, `2.329.0` as of the 2026-06-12 changelog, and separately requires each new runner release be installed within 30 days of publication for the runner to keep executing jobs.
-Every reconcile, the AGC reads the runner version off the effective worker image reference (the set's `workerImage`, else the AGC's `WORKER_IMAGE`, else the digest-pinned built-in default) and compares it to that floor.
+**What happened.** GitHub refuses to register a self-hosted runner below an enforced minimum version, `2.329.0` as of the 2026-06-12 changelog, and separately [stops sending jobs to a runner version](#when-github-stops-sending-jobs-to-a-runner-version) some weeks after a newer one is released.
+Every reconcile, the AGC reads the runner version off the effective worker image reference (the image the pod template sets on its `runner` container, else the set's `workerImage`, else the AGC's `WORKER_IMAGE`, else the digest-pinned built-in default) and compares it to that floor.
 It asks GitHub nothing, because the scale-set protocol carries no runner version at session creation, so the listener never sees a version rejection.
 
 The tag is the immediate answer, and the AGC then reads the image itself out of its registry: it fetches the manifest and streams the layers, topmost first, until it finds the runner's own dependency manifest (`bin/Runner.Listener.deps.json`), the one version record the image carries.
@@ -2547,6 +2547,25 @@ A failed read is not an incident: the AGC logs it at warning level, retries on a
 
 **A `True` verdict makes the set impaired**, so it rolls up into the gateway's `RunnerSetsDegraded` condition.
 `Unknown` and `False` do not.
+
+**In `v2.2.1` and earlier, the condition ignores an image set on the template's `runner` container.** It judges `workerImage` or the default instead, so it can read `WorkerImageCurrent` while every worker runs an older runner.
+Compare `status.observedRunnerVersion` with the version in the message: two different versions mean the verdict is about an image the pods do not run.
+
+### When GitHub stops sending jobs to a runner version
+
+With automatic updates off, which is how a worker image runs, GitHub's [runner update policy](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#runner-software-updates-on-self-hosted-runners) gives a version 63 days after a newer one becomes available, and no grace period where the newer one is a critical security update.
+The day it counts from can differ from the release date, so read the end date instead of computing it.
+The call needs admin access to the repository:
+
+```sh
+gh api repos/<owner>/<repo>/actions/runners/deprecations/<version> --jq .runtime_deprecates_at
+```
+
+A date in the past means the version receives no jobs; `null` means GitHub has set no date yet.
+Jobs for a set on an expired version stay queued at GitHub until they are cancelled.
+
+To fix it, point the template at an image on a current runner.
+New workers use it; delete the ones already waiting, or let the AGC reap them.
 
 **Resolution.**
 

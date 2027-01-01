@@ -540,14 +540,14 @@ USER runner   # keep the non-root UID 1001 the AGC expects
 A working reference you can copy and extend lives at [`scripts/dogfood/runner/Dockerfile`](../../scripts/dogfood/runner/Dockerfile) (built by [`scripts/dogfood/runner-build.sh`](../../scripts/dogfood/runner-build.sh)); it adds just enough to run a `make`-based Go CI.
 **It is a reference example, not an officially supported image** — GAG signs and CVE-scans only its eight first-party images, so a runner image you ship (or copy from the example) is yours to pin by digest and scan.
 Keep the runner version in step with the default the AGC would otherwise inject.
-GitHub refuses to register a runner below its enforced minimum, currently `2.329.0`, and separately requires each new runner release be installed within 30 days of publication to keep executing jobs.
+GitHub refuses to register a runner below its enforced minimum, currently `2.329.0`, and separately [stops sending jobs to a runner version](troubleshooting.md#when-github-stops-sending-jobs-to-a-runner-version) some weeks after a newer one is released.
 
 **Tag your image with the runner version it ships, and expect the AGC to check the image itself.** The AGC reads the runner version off the `workerImage` reference at once, then reads it out of the image in its registry (the runner's own `bin/Runner.Listener.deps.json`, streamed from the layers) and reports the verdict as the `RunnerVersionTooOld` condition on the `RunnerSet`:
 
 | Condition | Reason | What it means |
 |---|---|---|
 | `True` | `WorkerImageBelowMinimum` | The image ships a runner below GitHub's enforced minimum, read from the registry (the message names the digest), or its tag says so while the registry read is pending or failed. Update `workerImage`; the set counts as impaired and rolls up to the gateway. |
-| `False` | `WorkerImageCurrent` | The image ships a version at or above the minimum. This checks the registration floor only; it does not prove the image is inside the 30-day window. |
+| `False` | `WorkerImageCurrent` | The image ships a version at or above the minimum. This checks the registration floor only; it does not prove that GitHub still sends jobs to that version. |
 | `Unknown` | `WorkerImageVersionUnknown` | Nothing has been checked yet, and the message says why: the registry read is in progress, it failed (the reason is quoted: an authentication failure, a 404, a dial error) and the reference names no runner version to fall back on, or the image carries no `deps.json` in its layers and is not `actions/runner`-derived. |
 
 A digest-only or custom tag is no longer unchecked: the registry read reaches it.

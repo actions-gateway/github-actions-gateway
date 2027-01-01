@@ -64,6 +64,8 @@ source "${REPO_ROOT}/scripts/lib/common.sh"
 source "${REPO_ROOT}/scripts/dogfood/lib/gmc.sh"
 # shellcheck source=scripts/dogfood/lib/oom-reporter.sh
 source "${REPO_ROOT}/scripts/dogfood/lib/oom-reporter.sh"
+# shellcheck source=scripts/dogfood/lib/runner-image.sh
+source "${REPO_ROOT}/scripts/dogfood/lib/runner-image.sh"
 
 # Default: the first ref whose CRD chart serves and stores v2, which the
 # tenant CRs below are authored at; an older chart serves no v2 and the apply
@@ -493,8 +495,10 @@ apply_athens() {
 # add per-tenant IP attribution.
 # ---------------------------------------------------------------------------
 
-apply_cr() {
-	echo "Applying v2 ActionsGateway + RunnerTemplate + RunnerSet..."
+# resolve_runner_image — set RUNNER_IMAGE, the image apply_cr pins on the runner
+# container, and fail when GitHub no longer sends jobs to its runner.
+RUNNER_IMAGE=""
+resolve_runner_image() {
 	# Resolve the runner container image. Precedence:
 	#   1. DOGFOOD_RUNNER_IMAGE set          -> pin it (build-capable image).
 	#   2. env unset + existing runner image -> PRESERVE the cluster's current
@@ -522,13 +526,21 @@ apply_cr() {
 			runner_image="${existing_image}"
 		fi
 	fi
+	if ! require_supported_runner_image "${runner_image}"; then
+		echo "  Set DOGFOOD_RUNNER_IMAGE to an image on a current runner and re-run." >&2
+		return 1
+	fi
+	RUNNER_IMAGE="${runner_image}"
+}
 
+apply_cr() {
+	echo "Applying v2 ActionsGateway + RunnerTemplate + RunnerSet..."
 	# A resolved image (env or preserved) is pinned on the runner container;
 	# otherwise the container stays image-less so the AGC gap-fills DefaultWorkerImage.
 	local runner_image_field=""
-	if [[ -n "${runner_image}" ]]; then
-		echo "  runner container pinned to ${runner_image}"
-		runner_image_field="          image: ${runner_image}"
+	if [[ -n "${RUNNER_IMAGE}" ]]; then
+		echo "  runner container pinned to ${RUNNER_IMAGE}"
+		runner_image_field="          image: ${RUNNER_IMAGE}"
 	fi
 	kubectl apply -f - <<EOF
 apiVersion: actions-gateway.com/v2
@@ -724,6 +736,8 @@ main() {
 	get_credentials
 
 	# Part B — install GAG + provision the tenant.
+	# First, so an expired image stops the run before it changes the cluster.
+	resolve_runner_image
 	preflight
 	install_crds
 	install_gag

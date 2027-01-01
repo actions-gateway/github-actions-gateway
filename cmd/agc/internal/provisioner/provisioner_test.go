@@ -10,6 +10,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/provisioner"
 	"github.com/actions-gateway/github-actions-gateway/agc/internal/runnercore"
 	agcnames "github.com/actions-gateway/github-actions-gateway/agc/names"
+	"github.com/actions-gateway/github-actions-gateway/api/apilabels"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/assert"
@@ -632,13 +633,14 @@ func TestProvisioner_NamedRunnerImageNotOverridden(t *testing.T) {
 
 	rg := newRG("mygroup", "team-a")
 	// PodTemplate names the runner container with an explicit image.
-	rg.Spec.PodTemplate.Spec.Containers = []corev1.Container{{Name: "runner", Image: "tenant-image:pinned"}}
+	rg.Spec.PodTemplate.Spec.Containers = []corev1.Container{{Name: "runner", Image: "tenant-image:2.337.0"}}
 
 	require.NoError(t, rg.provision(ctx, p, "plan-nooverride"))
 
 	pod := waitForPodCreated(ctx, t, fc, "team-a")
 	runner := runnerOf(t, pod)
-	assert.Equal(t, "tenant-image:pinned", runner.Image, "an explicitly-set runner image must not be overridden")
+	assert.Equal(t, "tenant-image:2.337.0", runner.Image, "an explicitly-set runner image must not be overridden")
+	assert.Equal(t, "2.337.0", pod.Labels[apilabels.Version], "the version label names the image the pod runs")
 }
 
 func TestProvisioner_ReservedFieldsOverwritten(t *testing.T) {

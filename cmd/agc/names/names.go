@@ -46,9 +46,8 @@ const RunnerVersion = "2.339.1"
 // self-hosted runners": GHEC enforces it fully after a brownout period, GHEC with
 // data residency enforces it too, and GHES is unaffected.
 //
-// This is the registration floor only: GitHub separately requires each new runner
-// release be installed within 30 days of publication, a rolling floor no constant
-// can track. Bump it alongside RunnerVersion when GitHub publishes a new minimum.
+// This is the registration floor only: GitHub separately stops sending jobs to a
+// version on a date it sets per version, which no constant can track. Bump it alongside RunnerVersion when GitHub publishes a new minimum.
 const MinRunnerVersion = "2.329.0"
 
 // WorkerImageRepo is the actions/runner image repository. It matches the ARC

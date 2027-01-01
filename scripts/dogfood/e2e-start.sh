@@ -64,6 +64,8 @@ source "${REPO_ROOT}/scripts/lib/common.sh"
 source "${REPO_ROOT}/scripts/dogfood/lib/pool.sh"
 # shellcheck source=scripts/dogfood/lib/gmc.sh
 source "${REPO_ROOT}/scripts/dogfood/lib/gmc.sh"
+# shellcheck source=scripts/dogfood/lib/runner-image.sh
+source "${REPO_ROOT}/scripts/dogfood/lib/runner-image.sh"
 
 E2E_VARIANT="${E2E_VARIANT:-kata}"
 E2E_MIRROR_BACKEND="${E2E_MIRROR_BACKEND:-distribution}"
@@ -191,6 +193,21 @@ apply_registry_mirror() {
 		deployment -l app=registry-mirror --timeout=180s
 }
 
+# check_overlay_runner_image — fail when GitHub no longer sends jobs to the runner
+# the selected overlay pins.
+check_overlay_runner_image() {
+	local overlay="deploy/dogfood-e2e/overlays/${E2E_VARIANT}/kustomization.yaml" image
+	image="$(awk '$1 == "value:" && $2 ~ /\/dogfood-e2e-runner:/ { print $2 }' "${REPO_ROOT}/${overlay}")"
+	if [[ -z "${image}" ]]; then
+		echo "error: ${overlay} pins no dogfood-e2e-runner image to check." >&2
+		return 1
+	fi
+	if ! require_supported_runner_image "${image}"; then
+		echo "  Pin an image on a current runner in ${overlay}." >&2
+		return 1
+	fi
+}
+
 main() {
 	: "${PROJECT:?PROJECT must be set}"
 	: "${CLUSTER:?CLUSTER must be set}"
@@ -229,6 +246,8 @@ main() {
 	require_cmd kubectl "https://kubernetes.io/docs/tasks/tools/"
 	require_cmd gke-gcloud-auth-plugin \
 		"https://cloud.google.com/kubernetes-engine/docs/how-to/cluster-access-for-kubectl#install_plugin"
+
+	check_overlay_runner_image
 
 	# Pin the target cluster and fail closed if it is not the active context, so
 	# the sizing read and the on-demand tenant apply never land on another

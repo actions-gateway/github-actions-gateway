@@ -25,6 +25,8 @@ source "${REPO_ROOT}/scripts/lib/common.sh"
 source "${REPO_ROOT}/scripts/dogfood/lib/pool.sh"
 # shellcheck source=scripts/dogfood/lib/gmc.sh
 source "${REPO_ROOT}/scripts/dogfood/lib/gmc.sh"
+# shellcheck source=scripts/dogfood/lib/runner-image.sh
+source "${REPO_ROOT}/scripts/dogfood/lib/runner-image.sh"
 
 # System pool sizing for the running state. One e2-standard-2 fits
 # only one 500m tenant AGC beside the kube-system baseline, so at a fixed size
@@ -62,6 +64,21 @@ wait_agc_rollout() {
 		return 1
 	fi
 	kubectl -n "${ns}" rollout status "${dep}" --timeout=3m
+}
+
+# check_deployed_runner_image — fail when GitHub no longer sends jobs to the
+# runner the gag-dogfood tenant's workers are pinned to.
+check_deployed_runner_image() {
+	local image
+	if ! image="$(kubectl get runnertemplate.actions-gateway.com default -n gag-dogfood \
+		-o jsonpath='{.spec.podTemplate.spec.containers[?(@.name=="runner")].image}')"; then
+		echo "warning: could not read the deployed runner image, so its support date was not checked." >&2
+		return 0
+	fi
+	if ! require_supported_runner_image "${image}"; then
+		echo "  Re-run scripts/dogfood/setup.sh with DOGFOOD_RUNNER_IMAGE set to an image on a current runner." >&2
+		return 1
+	fi
 }
 
 # route_ci — set the runner label the opt-in dispatches consume, then dispatch
@@ -108,6 +125,8 @@ main() {
 	# active context, so the sizing read and the readiness waits never run
 	# against another cluster.
 	gke_get_credentials_and_verify "${PROJECT}" "${ZONE}" "${CLUSTER}"
+
+	check_deployed_runner_image
 
 	# Size the pool from the deployed tenant AGCs unless the operator
 	# pinned SYSTEM_NODES. A pin below the derived need is honored but flagged —

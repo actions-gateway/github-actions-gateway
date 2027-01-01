@@ -23,18 +23,20 @@ func setScaleSetWorkerMode(pod *corev1.Pod) {
 	}
 }
 
-// resolveWorkerImage returns the worker image used for a provision: the
-// per-RunnerGroup override, else the WORKER_IMAGE environment variable, else the
-// digest-pinned built-in default. Shared by buildPod and the version-label
-// computation so both agree on which image (hence which runner version) a pod runs.
+// resolveWorkerImage returns the image a provision's runner container runs.
 func (p *Provisioner) resolveWorkerImage(spec *ResolvedSpec) string {
-	return p.EffectiveWorkerImage(spec.WorkerImage)
+	return p.EffectiveWorkerImage(&spec.PodTemplate.Spec, spec.WorkerImage)
 }
 
-// EffectiveWorkerImage resolves the same three-rung chain as resolveWorkerImage from
-// a bare per-owner override, for callers that hold a RunnerGroup/RunnerSet spec but
-// no ResolvedSpec — the reconcilers judging the image's runner version.
-func (p *Provisioner) EffectiveWorkerImage(workerImage string) string {
+// EffectiveWorkerImage returns the image a worker pod's runner container runs: the
+// image podSpec sets on that container, else workerImage, else the AGC's
+// WORKER_IMAGE, else the digest-pinned built-in default.
+func (p *Provisioner) EffectiveWorkerImage(podSpec *corev1.PodSpec, workerImage string) string {
+	for i := range podSpec.Containers {
+		if c := &podSpec.Containers[i]; c.Name == runnerContainer && c.Image != "" {
+			return c.Image
+		}
+	}
 	if workerImage != "" {
 		return workerImage
 	}
