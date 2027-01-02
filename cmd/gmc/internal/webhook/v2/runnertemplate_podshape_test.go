@@ -317,10 +317,11 @@ const templateLibraryDir = "testdata/templates"
 func TestTemplateLibrary_PodShape(t *testing.T) {
 	library := templateLibraryDir
 	namespacedErr := map[string]string{
-		"plain":           "",
-		"kata-plain":      "",
-		"kata-dind":       errBaseline,
-		"privileged-dind": "privileged containers are not permitted",
+		"plain":             "",
+		"kata-plain":        "",
+		"rootless-buildkit": "",
+		"kata-dind":         errBaseline,
+		"privileged-dind":   "privileged containers are not permitted",
 	}
 	entries, err := os.ReadDir(library)
 	require.NoError(t, err)

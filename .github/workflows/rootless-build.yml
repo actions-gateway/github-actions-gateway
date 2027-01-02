@@ -1,0 +1,62 @@
+# Builds an image through the rootless-buildkit library template and pushes it,
+# which is what lets deploy/templates/ ship that entry. Dispatched by the release
+# gate's rootless-buildkit leg (scripts/dogfood/validate-release.sh) onto the
+# dogfood e2e tenant; it needs that overlay's sidecars, so it has no hosted lane.
+name: rootless-build
+run-name: rootless-build on ${{ inputs.runner }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'JSON-encoded runs-on, e.g. ''"gag-ci-e2e"''. The tenant must be up on E2E_VARIANT=rootless-buildkit.'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and push with rootless BuildKit
+    runs-on: ${{ fromJSON(inputs.runner) }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Without this, a tenant left on a DinD overlay would build through its
+      # daemon and pass.
+      - name: Check the worker is the rootless shape
+        run: |
+          set -euo pipefail
+          if [[ -n "${DOCKER_HOST:-}" || -S /var/run/docker.sock ]]; then
+            echo "::error::this worker has a Docker daemon, so it is not the rootless-buildkit template"
+            exit 1
+          fi
+          if (( $(id -u) == 0 )); then
+            echo "::error::the runner container runs as root"
+            exit 1
+          fi
+          if ! grep -q '^Seccomp:[[:space:]]*2$' /proc/self/status; then
+            echo "::error::the runner container has no seccomp filter"
+            exit 1
+          fi
+          [[ -S /run/buildkit/buildkitd.sock ]]
+
+      - name: Build the wrapper image and push it
+        run: |
+          set -euo pipefail
+          docker buildx create --use --name rootless --driver remote unix:///run/buildkit/buildkitd.sock
+          docker buildx build --progress=plain --provenance=false --target wrapper \
+            --tag "127.0.0.1:5001/wrapper:${GITHUB_SHA}" --push \
+            --metadata-file "${RUNNER_TEMP}/build.json" .
+
+      - name: Read the pushed image back
+        run: |
+          set -euo pipefail
+          want="$(jq -r '."containerimage.digest"' "${RUNNER_TEMP}/build.json")"
+          got="$(curl -sSf -o /dev/null -w '%header{docker-content-digest}' \
+            -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
+            "http://127.0.0.1:5001/v2/wrapper/manifests/${GITHUB_SHA}")"
+          echo "built ${want}, registry serves ${got}"
+          [[ "${want}" == sha256:* && "${got}" == "${want}" ]]

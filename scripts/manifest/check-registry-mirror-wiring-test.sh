@@ -25,6 +25,7 @@ WIRING=deploy/dogfood-e2e/base/mirror-wiring.yaml
 BASE=deploy/dogfood-e2e/base/kustomization.yaml
 KATA=deploy/dogfood-e2e/overlays/kata/kustomization.yaml
 DIND=deploy/dogfood-e2e/overlays/dind/kustomization.yaml
+BUILDKIT=deploy/dogfood-e2e/overlays/rootless-buildkit/kustomization.yaml
 
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "${WORKDIR}"' EXIT
@@ -42,7 +43,8 @@ fixture() {
 		mkdir -p "${root}/$(dirname "${f}")"
 		cp "${REPO_ROOT}/${f}" "${root}/${f}"
 	done
-	cp -R "${REPO_ROOT}/deploy/dogfood-e2e" "${REPO_ROOT}/deploy/templates" "${root}/deploy/"
+	cp -R "${REPO_ROOT}/deploy/dogfood-e2e" "${REPO_ROOT}/deploy/templates" \
+		"${REPO_ROOT}/deploy/node-profiles" "${root}/deploy/"
 	printf '%s' "${root}"
 }
 
@@ -83,7 +85,24 @@ expect() {
 
 root="$(fixture)"
 run_checker "${root}"
-expect 'the shipped tree is consistent' 0 'consistent over 5 upstreams and 2 overlays'
+expect 'the shipped tree is consistent' 0 'consistent over 5 upstreams and 3 overlays'
+
+# --- buildkitd's copy of the endpoints ----------------------------------------
+
+root="$(fixture)"
+mutate "${root}/${WIRING}" 's = s.replace("""    [registry."mirror-gcr-io.gag-registry-mirror.svc.cluster.local:5000"]\n      http = true\n""", "")'
+run_checker "${root}"
+expect 'a mirror buildkitd would dial over TLS fails' 1 'mirror-gcr-io.gag-registry-mirror.svc.cluster.local:5000"] is absent'
+
+root="$(fixture)"
+mutate "${root}/${WIRING}" 's = s.replace("""mirrors = ["mirror-quay-io.""", """mirrors = ["mirror-gcr-io.""")'
+run_checker "${root}"
+expect 'a buildkitd.toml upstream on the wrong mirror fails' 1 'buildkitd.toml [registry."quay.io"]'
+
+root="$(fixture)"
+mutate "${root}/${BUILDKIT}" 's = s.replace("mountPath: /home/user/.config/buildkit/buildkitd.toml", "mountPath: /etc/buildkit/buildkitd.toml")'
+run_checker "${root}"
+expect 'buildkitd.toml mounted where rootless buildkitd does not read it fails' 1 'so buildkitd pulls direct'
 
 # --- an upstream gained on one side only -------------------------------------
 #

@@ -62,14 +62,14 @@ The <span class="gag-v2-badge">v2</span> badge marks a capability available only
 ## Security posture
 
 - **[Secure-by-default hardening](design/05-security.md)**: Pod Security Admission per namespace, default-deny NetworkPolicies, and credentials kept out of environment variables, all reconciled rather than opt-in.
-- **[Runner template library](operations/runner-template-library.md)**: four shipped worker pod shapes (`plain`, `kata-plain`, `kata-dind`, `privileged-dind`), each applied with one `kubectl apply -k`, so a tenant starts from a validated template instead of transcribing one by hand.
+- **[Runner template library](operations/runner-template-library.md)**: five shipped worker pod shapes (`plain`, `kata-plain`, `rootless-buildkit`, `kata-dind`, `privileged-dind`), each applied with one `kubectl apply -k`, so a tenant starts from a validated template instead of a blank one.
   Only templates CI exercises may ship, and a gate enforces it.
 - **[Shared worker storage](operations/worker-shared-storage.md)**: a validated reference architecture for a `ReadWriteMany` volume several jobs mount to pass files, with its `fsGroup` requirement measured.
   The classes it was exercised against are named; a harness validates yours.
 - **[Kata micro-VM workers](operations/kata-dind-workloads.md)**: validated on nested virtualization, and the default for GAG's own end-to-end CI, which builds a `kind` cluster inside an unprivileged worker pod.
 - **[Untrusted-PR egress posture](operations/kata-dind-workloads.md#untrusted-pull-requests--the-tight-egress-posture)**: an in-cluster pull-through registry mirror, and a tenant with no allow-all rule, leave a Kata worker reaching cluster DNS, GitHub, and the mirror, and nothing else.
   Measured on every run of GAG's own Kata lane.
-- **[In-runner image builds](operations/in-runner-image-builds.md)**: a decision table mapping BuildKit rootless, Kaniko, Sysbox, Kata, and privileged Docker-in-Docker to the right security profile and PSA level.
+- **[In-runner image builds](operations/in-runner-image-builds.md)**: a decision table mapping BuildKit rootless, Sysbox, Kata, and privileged Docker-in-Docker to the right security profile and PSA level.
 - **[Signed images, SBOM, and SLSA provenance](operations/release.md)**: every published image is keyless-signed and carries both a Software Bill of Materials (SBOM) attestation and a Supply-chain Levels for Software Artifacts (SLSA) build-provenance attestation.
 - **[Admission policy compatibility](operations/admission-policies.md)**: a Kyverno/Gatekeeper matrix covering whether GAG pods comply with common cluster policies, plus sample enforce and exception policies.
 - **[Fork pull requests refused by default](operations/security-operations.md#fork-pull-requests-choose-their-own-runner-label)** <span class="gag-v2-badge">v2</span>: a fork that edits `runs-on` to name a runner set gets no runner, unless that set sets `spec.forkPullRequests: Accept`.

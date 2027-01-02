@@ -1,0 +1,119 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Rootless BuildKit variant: builds images with no Docker daemon, in a namespace
+# at Pod Security `baseline`. It cannot run the e2e suite, which needs a daemon
+# for kind, so .github/workflows/rootless-build.yml is the job that exercises it.
+#
+# The worker pod shape is the shipped library entry
+# ../../../templates/rootless-buildkit, consumed as a base. This overlay adds the
+# runner image, the GKE node pool and taint, the mirror wiring and a throwaway
+# registry to push to. Like ../kata it ships no egress policy of its own.
+resources:
+  - ../../base
+  - ../../../templates/rootless-buildkit
+  - ../../../node-profiles/rootless-buildkit
+patches:
+  # Namespace -> baseline, which is the property this variant proves: the API
+  # server refuses the worker pod if the template ever needs more.
+  - patch: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: gag-dogfood-e2e
+        labels:
+          actions-gateway.com/security-profile: baseline
+          pod-security.kubernetes.io/enforce: baseline
+  - patch: |
+      apiVersion: actions-gateway.com/v2
+      kind: RunnerSet
+      metadata:
+        name: ci-e2e
+        namespace: gag-dogfood-e2e
+      spec:
+        templateRef:
+          name: rootless-buildkit
+          kind: ClusterRunnerTemplate
+  # The profile installer onto the e2e pool and no other. Maps and a list this
+  # DaemonSet does not set, so a strategic merge is safe.
+  - patch: |
+      apiVersion: apps/v1
+      kind: DaemonSet
+      metadata:
+        name: rootless-buildkit-profiles
+        namespace: gag-node-profiles
+      spec:
+        template:
+          spec:
+            nodeSelector:
+              cloud.google.com/gke-nodepool: e2e
+            tolerations:
+              - key: dedicated
+                value: e2e
+                effect: NoSchedule
+  # Cluster specifics onto the library template. JSON 6902, not a strategic
+  # merge; the reason is in ../kata/kustomization.yaml.
+  - target:
+      group: actions-gateway.com
+      version: v2
+      kind: ClusterRunnerTemplate
+      name: rootless-buildkit
+    patch: |
+      - op: replace
+        path: /spec/workerImage
+        value: ghcr.io/actions-gateway/dogfood-e2e-runner:2.339.1-2
+      - op: add
+        path: /spec/podTemplate/spec/nodeSelector
+        value:
+          cloud.google.com/gke-nodepool: e2e
+      - op: add
+        path: /spec/podTemplate/spec/tolerations
+        value:
+          - key: dedicated
+            value: e2e
+            effect: NoSchedule
+      # buildkitd resolves base images itself, so the mirrors are its setting.
+      - op: add
+        path: /spec/podTemplate/spec/volumes/-
+        value:
+          name: buildkitd-config
+          configMap:
+            name: registry-mirror-wiring
+            items:
+              - key: buildkitd.toml
+                path: buildkitd.toml
+      - op: add
+        path: /spec/podTemplate/spec/initContainers/0/volumeMounts/-
+        value:
+          name: buildkitd-config
+          mountPath: /home/user/.config/buildkit/buildkitd.toml
+          subPath: buildkitd.toml
+          readOnly: true
+      # The registry the job pushes to. A second native sidecar on loopback, so
+      # it dies with the pod and needs no egress rule or credential.
+      - op: add
+        path: /spec/podTemplate/spec/volumes/-
+        value:
+          name: registry-data
+          emptyDir: {}
+      - op: add
+        path: /spec/podTemplate/spec/initContainers/-
+        value:
+          name: registry
+          image: registry:3.1.1@sha256:1be55279f18a2fe1a74edf2664cac61c1bea305b7b4642dab412e7affdcb3e33
+          restartPolicy: Always
+          env:
+            - name: REGISTRY_HTTP_ADDR
+              value: 127.0.0.1:5001
+            - name: REGISTRY_HTTP_DEBUG_ADDR
+              value: ""
+            - name: OTEL_TRACES_EXPORTER
+              value: none
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: registry-data
+              mountPath: /var/lib/registry

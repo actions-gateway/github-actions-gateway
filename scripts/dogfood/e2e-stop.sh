@@ -166,6 +166,17 @@ main() {
 			--ignore-not-found --timeout=180s
 	fi
 
+	# The node-profile installer, present only after an
+	# E2E_VARIANT=rootless-buildkit window. Deleted because it is privileged and
+	# nothing needs it between windows; the profiles stay on any e2e node still up.
+	local node_profiles
+	node_profiles="$(kubectl get namespace gag-node-profiles -o name 2>/dev/null || true)"
+	if [[ -n "${node_profiles}" ]]; then
+		echo "Deleting the rootless BuildKit node-profile installer..."
+		kubectl delete -k "${REPO_ROOT}/deploy/node-profiles/rootless-buildkit" \
+			--ignore-not-found --timeout=180s
+	fi
+
 	# Restore the system pool to the running size now the e2e window is over
 	# — derived from the deployed always-on ActionsGateways unless
 	# pinned. The e2e gateway was deleted above (and its namespace is excluded

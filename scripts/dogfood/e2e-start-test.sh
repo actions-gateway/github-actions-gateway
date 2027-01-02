@@ -331,6 +331,16 @@ check_contains "applies the dind overlay on opt-in" \
 	"deploy/dogfood-e2e/overlays/dind" "$(call_line 'apply -k')"
 
 reset_stubs gag-dogfood gag-dogfood-ci
+E2E_VARIANT=rootless-buildkit
+run_main
+check_contains "applies the rootless-buildkit overlay when asked" \
+	"deploy/dogfood-e2e/overlays/rootless-buildkit" "$(call_line 'apply -k')"
+check_contains "deletes the allow-all egress policy on the rootless-buildkit lane" \
+	"delete networkpolicy e2e-open-egress" "$(cat "${CALL_LOG}")"
+check_contains "points the operator at the workflow that variant can run" \
+	"gh workflow run rootless-build.yml" "${MAIN_OUT}"
+
+reset_stubs gag-dogfood gag-dogfood-ci
 E2E_VARIANT=bogus
 run_main
 check "rejects an unknown isolation variant" 1 "${MAIN_RC}"
@@ -390,7 +400,7 @@ check_not_contains "never applies the tenant with no agent ready" \
 #
 # `kubectl apply -k` does not prune and e2e-stop.sh leaves the tenant's
 # NetworkPolicies standing, so a cluster that ever applied the allow-all policy
-# keeps it unless e2e-start.sh deletes it (enforce_kata_egress). Both
+# keeps it unless e2e-start.sh deletes it (enforce_mirror_only_egress). Both
 # directions are asserted: the dind overlay OWNS that policy, so deleting it
 # there would revoke its egress right after the apply created it.
 

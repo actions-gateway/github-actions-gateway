@@ -1,7 +1,7 @@
 # GAG dogfood e2e — worker-isolation reference architectures
 
-Two ways to run GAG's own e2e suite (`kind`-in-Docker-in-Docker) **on GAG itself**, sharing one base and differing only in the **worker isolation** mechanism.
-Deploy one or the other; the overlay directory *is* the architectural diff.
+Two ways to run GAG's own e2e suite (`kind`-in-Docker-in-Docker) **on GAG itself**, sharing one base and differing only in the **worker isolation** mechanism, and a third overlay for a job that builds images with no Docker daemon.
+Deploy one at a time; the overlay directory *is* the architectural diff.
 
 ```
 deploy/dogfood-e2e/
@@ -9,6 +9,7 @@ deploy/dogfood-e2e/
   overlays/
     dind/               # privileged DinD  — simple, NO isolation (trusted CI only)   ← opt-in fallback
     kata/               # Kata micro-VM    — strong isolation (untrusted PRs)          ← the default (live-validated, Q286)
+    rootless-buildkit/  # image builds, no daemon, PSA baseline; cannot run the e2e suite
 ```
 
 **The worker pod shape is not here.** Each overlay consumes a [shipped library entry](../templates/README.md) as a second base (`../../../templates/kata-dind`, `../../../templates/privileged-dind`) and patches in only this cluster's specifics: the build-capable runner image, the GKE node pool and taint, and (kata) the block StorageClass.
@@ -24,7 +25,23 @@ Two consequences worth knowing before editing an overlay:
 That set is in the `gag-dogfood` tenant, so `scripts/dogfood/setup.sh` must have run first, and it stays registered there after `e2e-stop.sh`.
 The release gate sends it one job ([`kata-plain.yml`](../../.github/workflows/kata-plain.yml)).
 
-## The two variants
+## The rootless BuildKit overlay
+
+`overlays/rootless-buildkit` exists so a real job runs on the `rootless-buildkit` library entry for every release candidate.
+The e2e suite needs a Docker daemon for `kind`, so this overlay runs [`rootless-build.yml`](../../.github/workflows/rootless-build.yml) instead, which builds one of this repository's images and pushes it.
+
+It differs from the other two in three ways:
+
+- **The namespace is at Pod Security `baseline`**, so the API server refuses the worker if the template ever needs more.
+- **It applies the [node-profile installer](../node-profiles/rootless-buildkit/README.md)**, scoped to the e2e pool.
+  `e2e-stop.sh` deletes it.
+- **The push goes to a registry sidecar on loopback**, which dies with the pod, so the job needs no registry credential and no extra egress.
+
+```bash
+E2E_VARIANT=rootless-buildkit scripts/dogfood/e2e-start.sh
+```
+
+## The two e2e variants
 
 | | **dind** (privileged) | **kata** |
 |---|---|---|

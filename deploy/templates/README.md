@@ -8,10 +8,11 @@ This page is the map.
 
 ```text
 deploy/templates/
-  plain/            # no Docker, no elevated capabilities        <- start here
-  kata-plain/       # the same, in a micro-VM
-  kata-dind/        # Docker in a micro-VM, no privileged container
-  privileged-dind/  # Docker with host-kernel exposure           <- fallback only
+  plain/              # no Docker, no elevated capabilities        <- start here
+  kata-plain/         # the same, in a micro-VM
+  rootless-buildkit/  # image builds with no Docker daemon
+  kata-dind/          # Docker in a micro-VM, no privileged container
+  privileged-dind/    # Docker with host-kernel exposure           <- fallback only
 ```
 
 ## Which entry
@@ -25,11 +26,11 @@ A job that sets `container:` or `services:` needs a Docker daemon even if it bui
 |---|---|---|
 | Unit tests, lint, deploys, anything that needs no Docker daemon | `plain` | No daemon, no capabilities. Composes with the AGC's security gap-fill instead of opting out of it. |
 | The same jobs, from code you do not trust | `kata-plain` | `plain` with a guest kernel around every job, so an escape reaches a throwaway VM. Needs nested virtualisation and a Kata runtime on the nodes. |
-| Build container images, run a nested cluster (kind) | `kata-dind` | A real Docker daemon whose blast radius is a throwaway guest kernel. Needs nested virtualisation and a Kata runtime on the nodes. (`docker compose` needs a `workerImage` that ships the plugin — see below.) |
+| Build container images, and nothing else needs Docker | `rootless-buildkit` | No daemon, no privileged container, and a namespace at Pod Security `baseline`. Needs [two profiles on the nodes](../node-profiles/rootless-buildkit/README.md). |
+| Run a nested cluster (kind), or build images with a Docker daemon | `kata-dind` | A real Docker daemon whose blast radius is a throwaway guest kernel. Needs nested virtualisation and a Kata runtime on the nodes. (`docker compose` needs a `workerImage` that ships the plugin — see below.) |
 | The same, where Kata is not available | `privileged-dind` | Same daemon, no isolation. Assume a job escapes to the node, whoever wrote it, and [make the node hold little](../../docs/operations/runner-template-library.md#running-privileged-dind-assume-the-node-is-lost). |
-| Build images without a daemon at all | none of these | Rootless BuildKit or Kaniko run under `plain`. See [in-runner-image-builds.md](../../docs/operations/in-runner-image-builds.md). |
 
-For jobs that need Docker, reach for `kata-dind` first, and for a rootless builder before either DinD entry: a privileged dockerd exposes the host kernel to every job that lands on it, so an escape reaches the node.
+For jobs that need Docker, reach for `rootless-buildkit` first where it is enough, then `kata-dind`: a privileged dockerd exposes the host kernel to every job that lands on it, so an escape reaches the node.
 
 `privileged-dind` is not merely a fallback for the unlucky, though.
 Kata needs nested virtualisation or bare metal, which rules out GPU builds (a GPU cannot be passed through into a nested guest), every AMD- and Arm-powered GCE machine family, and every AWS instance outside the Intel families EC2 enables it on.
@@ -43,15 +44,16 @@ Each entry is opt-in and applied on its own:
 kubectl apply -k deploy/templates/plain
 ```
 
-There is no aggregate kustomization that applies all four, and no entry carries the `actions-gateway.com/is-default-template` annotation.
+There is no aggregate kustomization that applies them all, and no entry carries the `actions-gateway.com/is-default-template` annotation.
 Choosing a cluster default stays an operator decision; the resolution ladder is `templateRef`, then the gateway default, then the cluster-default annotation.
 
-All four entries run a job as applied.
+Every entry runs a job as applied.
 What all but `plain` still need is cluster groundwork, not edits:
 
 - **Neither DinD entry sets `spec.workerImage`**, so the AGC gap-fills its digest-pinned default.
   That image installs the docker static bundle into `/usr/bin` and ships a buildx plugin, so the runner container already has the client the dockerd sidecar is the daemon for.
   Set the field only when your jobs need more: `docker compose` or a CLI and buildx GAG pins itself (`ghcr.io/actions-gateway/build-runner`, pinned by digest from the release notes), or a toolchain of your own — [`scripts/dogfood/e2e-runner/Dockerfile`](../../scripts/dogfood/e2e-runner/Dockerfile) is a worked example.
+- **`rootless-buildkit` needs a seccomp and an AppArmor profile on its nodes**, which [`deploy/node-profiles/rootless-buildkit`](../node-profiles/rootless-buildkit/README.md) installs once a cluster admin applies it.
 - **`kata-plain` and both DinD entries need cluster prerequisites GAG deliberately never installs**: node pools, Kata runtime handlers, `RuntimeClass` objects, PSA labels.
   Each template's header comment lists its own; the operator doc collects them.
 
@@ -89,9 +91,9 @@ patches:
 **Only what CI exercises.** A shipped golden template is an implicit claim that it works, so membership is gated on evidence, in two layers:
 
 1. Every entry is applied to a real apiserver on every integration run (`TestTemplateLibrary_Admitted` in [`cmd/agc/internal/controller/integration`](../../cmd/agc/internal/controller/integration)), which proves it satisfies the CRD schema and the v2 reserved-field CEL rules.
-2. `kata-plain`, `kata-dind` and `privileged-dind` are additionally the bases GAG's own dogfood cluster runs real jobs on for every release candidate (`kata-plain` from `v2.3.0`), which is what makes their pod shapes a validated claim rather than a plausible one.
+2. `kata-plain`, `rootless-buildkit`, `kata-dind` and `privileged-dind` are additionally the bases GAG's own dogfood cluster runs real jobs on for every release candidate (the first two from `v2.3.0`), which is what makes their pod shapes a validated claim rather than a plausible one.
 
 [`scripts/ci/check-template-library.sh`](../../scripts/ci/check-template-library.sh) reconciles the two sets on every `make check`: an entry added here without a dogfood overlay consuming it fails the gate unless it is declared inert in that script, with the reason.
 An overlay that stops consuming the library fails it too.
 
-Excluded for exactly this reason, and revisited when the evidence changes: gVisor, sysbox and rootless BuildKit have no template-level coverage in this repo, so shipping them would claim a validation that does not exist ([appendix-b-worker-isolation.md](../../docs/design/appendix-b-worker-isolation.md)).
+Excluded for exactly this reason, and revisited when the evidence changes: gVisor and sysbox have no template-level coverage in this repo, so shipping them would claim a validation that does not exist ([appendix-b-worker-isolation.md](../../docs/design/appendix-b-worker-isolation.md)).

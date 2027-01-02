@@ -1093,7 +1093,12 @@ A tenant must explicitly set `securityProfile: privileged` on the `ActionsGatewa
 And setting it is necessary but **not sufficient**: `privileged` is only *eligible* in a namespace a platform administrator has opted in — see [Privileged eligibility is a platform decision](#privileged-eligibility-is-a-platform-decision) below.
 
 In-runner image builds (`docker build`, the most common heavyweight runner workload) are where this profile choice bites hardest.
-The [In-runner image builds](../operations/in-runner-image-builds.md) operator guide maps each build approach — BuildKit-rootless, Kaniko, Sysbox, and privileged Docker-in-Docker (DinD) — to the profile it needs, so most builds land on `baseline` rather than `privileged`.
+The [In-runner image builds](../operations/in-runner-image-builds.md) operator guide maps each build approach — BuildKit-rootless, Sysbox, and privileged Docker-in-Docker (DinD) — to the profile it needs, so most builds land on `baseline` rather than `privileged`.
+
+**Rootless BuildKit at `baseline` still widens what a build can reach in the kernel.** Its builder container names a seccomp and an AppArmor profile that allow user namespaces and mounts, which the defaults block.
+Kernel code reachable only that way has had privilege-escalation bugs, so a build that exploits one reaches the node.
+Three things bound it: the profiles exist only on nodes where a cluster admin [installs them](../../deploy/node-profiles/rootless-buildkit/README.md), only the builder container uses them, and every other rule in containerd's default profiles stays in force.
+The shape is opt-in, and for untrusted pull requests `kata-dind` remains the stronger choice.
 
 ### Privileged eligibility is a platform decision
 

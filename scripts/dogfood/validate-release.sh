@@ -223,7 +223,7 @@ tears the environment back down on exit. Requires PROJECT, CLUSTER, ZONE, and
 REPO to be exported. See the script header for the optional knobs.
 
 --legs runs only the named legs (default: all), in the gate's own order:
-  kata, crd-smoke, soak, storage, dind, dragonfly
+  kata, crd-smoke, soak, storage, dind, dragonfly, rootless-buildkit
 A stable tag publishes once CI gate runs (validate-candidate.yml) have passed
 every leg for one candidate commit, so a failed leg is re-run on its own there.
 A local run writes no evidence publish reads.
@@ -658,6 +658,31 @@ dragonfly_leg() {
 	E2E_DRAGONFLY_NODES="${E2E_DRAGONFLY_NODES:-1}"
 	export E2E_VARIANT E2E_MIRROR_BACKEND E2E_DRAGONFLY_NODES
 	e2e_leg
+}
+
+# rootless_buildkit_leg — build and push an image through the shipped
+# rootless-buildkit library template, in a namespace at PSA baseline. Its own
+# workflow rather than the e2e matrix, which needs a Docker daemon for kind.
+# Puts the mirrors back on the default back end, because dragonfly_leg exports
+# the other.
+rootless_buildkit_leg() {
+	echo "Taking the previous e2e tenant down for the rootless BuildKit one (e2e-stop.sh)..."
+	bash "${SCRIPT_DIR}/e2e-stop.sh"
+	E2E_VARIANT=rootless-buildkit
+	E2E_MIRROR_BACKEND=distribution
+	E2E_DRAGONFLY_NODES=0
+	export E2E_VARIANT E2E_MIRROR_BACKEND E2E_DRAGONFLY_NODES
+	bash "${SCRIPT_DIR}/e2e-start.sh"
+
+	local E2E_WORKFLOW=rootless-build.yml
+	dispatch_e2e_run
+	local run_id="${E2E_RESOLVED_RUN_ID}"
+	echo "Watching run ${run_id} to completion..."
+	REPO="${REPO}" bash "${SCRIPT_DIR}/e2e-run-watch.sh" "${run_id}" || {
+		progress_event rootless-buildkit fail "run ${run_id} did not conclude success"
+		return 1
+	}
+	echo "  rootless BuildKit build GREEN"
 }
 
 # The seed peer's proxy, as deploy/dragonfly-core/seed-client.yaml serves it, and the
@@ -2203,6 +2228,13 @@ main() {
 		dragonfly_leg
 		progress_event dragonfly "done"
 		evidence_leg dragonfly
+	fi
+
+	if leg_selected rootless-buildkit; then
+		progress_phase rootless-buildkit "Building an image on the rootless-buildkit template"
+		rootless_buildkit_leg
+		progress_event rootless-buildkit "done"
+		evidence_leg rootless-buildkit
 	fi
 	# Say where the evidence went while the operator is still here. The window is
 	# billable and cannot be replayed, so a reading nobody can find afterwards
