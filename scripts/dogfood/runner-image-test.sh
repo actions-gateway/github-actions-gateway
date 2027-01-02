@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Unit tests for scripts/dogfood/lib/runner-image.sh. gh is stubbed.
+# Unit tests for scripts/dogfood/lib/runner-image.sh. gh and curl are stubbed.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -61,6 +61,60 @@ GH_ANSWER='{"runtime_deprecates_at":"soon"}'
 run unreadable-date-warns 0 "no readable end date" "${LOOKUP}/2.339.1" ghcr.io/x/runner:2.339.1
 GH_RC=1
 run failed-lookup-warns 0 "HTTP 403" "${LOOKUP}/2.337.0" ghcr.io/x/runner:2.337.0
+
+# curl serves the token endpoint from CURL_TOKEN ("" fails) and the manifest's
+# status from CURL_CODE ("" fails), and logs each URL. A manifest request without
+# the token gets 401, as from GHCR, and one that is not a HEAD gets 405.
+CURL_TOKEN='{"token":"t"}'
+CURL_CODE=200
+CURL_LOG="${WORKDIR}/curl.log"
+curl() {
+	local url="${*: -1}" answer arg sent=""
+	printf '%s\n' "${url}" >>"${CURL_LOG}"
+	case "${url}" in
+	https://ghcr.io/token*) answer="${CURL_TOKEN}" ;;
+	*)
+		answer="${CURL_CODE}"
+		for arg in "$@"; do
+			[[ "${arg}" != @* ]] || sent+="$(<"${arg#@}")"
+		done
+		[[ "${sent}" == "Authorization: Bearer t" ]] || answer=401
+		[[ " $* " == *" --head "* ]] || answer=405
+		;;
+	esac
+	[[ -n "${answer}" ]] || return 7
+	printf '%s' "${answer}"
+}
+
+# run_published NAME WANT_RC WANT_OUTPUT IMAGE WANT_URL — WANT_URL is the last one
+# asked for, "" for no lookup.
+run_published() {
+	local name="$1" want_rc="$2" want_out="$3" image="$4" want_url="$5" out rc=0 got_url
+	: >"${CURL_LOG}"
+	out="$(require_published_image "${image}" 2>&1)" || rc=$?
+	got_url="$(tail -n 1 "${CURL_LOG}")"
+	if ((rc == want_rc)) && [[ "${out}" == *"${want_out}"* && "${got_url}" == "${want_url}" ]]; then
+		echo "ok   ${name}"
+	else
+		echo "FAIL ${name}: rc=${rc} (want ${want_rc}), url='${got_url}' (want '${want_url}'), output: ${out}" >&2
+		fails=$((fails + 1))
+	fi
+}
+
+readonly IMAGE=ghcr.io/x/runner:2.339.1-2
+readonly MANIFEST=https://ghcr.io/v2/x/runner/manifests/2.339.1-2
+run_published published-passes 0 "is published" "${IMAGE}" "${MANIFEST}"
+CURL_CODE=404
+run_published missing-tag-fails 1 "error: ${IMAGE} is not published" "${IMAGE}" "${MANIFEST}"
+CURL_CODE=503
+run_published registry-error-warns 0 "warning: could not look up ${IMAGE}: 503" "${IMAGE}" "${MANIFEST}"
+CURL_CODE=""
+run_published no-answer-warns 0 "warning: could not look up ${IMAGE}: no answer" "${IMAGE}" "${MANIFEST}"
+CURL_CODE=404
+CURL_TOKEN=""
+run_published no-token-warns 0 "warning: could not get a pull token" "${IMAGE}" \
+	"https://ghcr.io/token?service=ghcr.io&scope=repository:x/runner:pull"
+run_published other-registry-warns 0 "is not a ghcr.io tag" registry:5000/x/runner:1 ""
 
 if ((fails > 0)); then
 	echo "${fails} failure(s)" >&2

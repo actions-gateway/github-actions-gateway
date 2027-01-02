@@ -193,8 +193,8 @@ apply_registry_mirror() {
 		deployment -l app=registry-mirror --timeout=180s
 }
 
-# check_overlay_runner_image — fail when GitHub no longer sends jobs to the runner
-# the selected overlay pins.
+# check_overlay_runner_image — fail when the selected overlay pins an image that
+# is not published, or whose runner GitHub no longer sends jobs to.
 check_overlay_runner_image() {
 	local overlay="deploy/dogfood-e2e/overlays/${E2E_VARIANT}/kustomization.yaml" image
 	image="$(awk '$1 == "value:" && $2 ~ /\/dogfood-e2e-runner:/ { print $2 }' "${REPO_ROOT}/${overlay}")"
@@ -204,6 +204,10 @@ check_overlay_runner_image() {
 	fi
 	if ! require_supported_runner_image "${image}"; then
 		echo "  Pin an image on a current runner in ${overlay}." >&2
+		return 1
+	fi
+	if ! require_published_image "${image}"; then
+		echo "  ${overlay} pins it. Look at the dogfood-images run on main that should have pushed it." >&2
 		return 1
 	fi
 }
