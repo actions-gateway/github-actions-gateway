@@ -421,6 +421,9 @@ Deploy and teardown run every time, since the cluster is at 0 nodes between runs
 
 `check-validated-candidate.sh` names the legs a candidate still needs, and passes once runs have covered them all.
 
+**A new leg gates a stable tag only once it is in the commit that tag points at.** The script reads the leg list from its own checkout, which in `publish.yml` is the tag being published.
+A leg on an open branch, or merged after the tagged commit, is not asked for, so a leg the release depends on has to merge before the stable tag is cut.
+
 ##### The gate reserves the e2e pool's CPU budget
 
 **The gate's two legs compete for one project-wide CPU quota, so it caps the CI side before routing.** Its deploy leg routes CI to GAG, whose `workers` pool autoscales to 8 `e2-standard-4` nodes out of the same `CPUS_ALL_REGIONS` budget the e2e leg then needs 2 `n2-standard-8` nodes from.
