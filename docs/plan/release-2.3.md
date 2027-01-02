@@ -34,6 +34,7 @@ The ledger takes a row for each other item that merges onto the released surface
 | Q1354 | Bake the image digests into the published charts | `2.3-gate` | ✅ landed (#2738) |
 | [Q1547](../queue/Q1547.md) | Delete the image digests from the install commands, in the pin bump | `2.3-gate` | 🔲 open; waits for the bump |
 | Q1344 | Drain, then delete, the scale set a rename or a delete leaves behind | `2.3-gate` | ✅ landed (#2745, #2750, #2751, #2773, #2774) |
+| [Q1562](../queue/Q1562.md) | Rename a runner set in the candidate gate | `2.3-gate` | 🔲 open |
 | Q1369 | Ship a CI-validated `kata-plain` template | rides | ✅ landed; its first job on dogfood runs with the candidate |
 | [Q1370](../queue/Q1370.md) | Ship a CI-validated rootless BuildKit template | rides | 🔲 open; the seccomp profile it needs is unmeasured |
 | Q1134 | Keep GitHub's `latest` on the highest stable version | rides | ✅ landed (#2733) |
@@ -89,7 +90,7 @@ Q1489 (#2777), Q1554 (#2780), Q1557 (#2787) and Q1369 (#2786) have landed, so th
 - **Q1554:** its fix changes the Actions Gateway Controller, so a candidate cut before it would not carry it and would have to be cut again.
 - **Q1489:** its fix moves the dogfood e2e runner images to `actions/runner` 2.339.1.
   A candidate is validated by running jobs on those runners, and GitHub stops sending jobs to a runner version it has retired, so the move comes first.
-- **Q1557:** a test of the scale-set retirement that Q1344 added fails about one run in 24, with a renamed set assigned more jobs than its `maxWorkers`.
+- **Q1557:** a test of the scale-set retirement that Q1344 added failed about one run in 24, with a renamed set assigned more jobs than its `maxWorkers`.
   Its fix changes the Actions Gateway Controller, so a candidate cut before it would not carry it and would have to be cut again.
 - **Q1369 and Q1370:** both templates were started on 2027-01-01, and the candidate waits so they ship in `v2.3.0` if their readings allow it.
   [The rule below](#q1369-and-q1370-ride) still decides a negative reading: that template moves to a later release, and stops holding the candidate.
@@ -103,10 +104,13 @@ Nothing checks Q1344's retirement against GitHub: its tests run against a fake, 
 Q1562 adds a leg to the candidate gate that renames an idle set, waits for the old scale set to be retired, confirms at GitHub that it is gone, and renames the set back.
 
 The candidate's validation waits for that leg.
-It changes the gate's scripts and nothing the release ships, so it can land after the candidate is cut, and a stable tag is [refused](../operations/release.md#the-gate-records-its-verdict-and-publish-reads-it) until a gate run has passed every leg for the candidate's commit.
+It changes the gate's scripts and nothing the release ships, so it can land after the candidate is cut.
+Once it is on `main`, a stable tag is [refused](../operations/release.md#the-gate-records-its-verdict-and-publish-reads-it) until a gate run has passed every leg for the candidate's commit.
+Until then nothing in the publish check asks for it, because the check reads its list of legs from the tagged tree, so Q1562 is a `2.3-gate` row.
+The candidate pre-flight therefore lists Q1562 beside Q1547, and both may be open when the candidate is cut: each lands between the candidate and the tag.
 
 The leg covers a rename of an idle set.
-A drain with jobs queued, the deadline and `Cancel` stay unchecked against GitHub, and the release notes say so.
+A drain with jobs queued, the deadline and `Cancel` stay unchecked against GitHub, which the release notes need to say.
 
 ## Q1369 and Q1370 ride
 
