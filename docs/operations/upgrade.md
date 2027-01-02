@@ -529,7 +529,7 @@ A compromised AGC can no longer enumerate a tenant namespace's Secrets, though i
 In the API-server audit log, a Secret `list` by an AGC ServiceAccount is now refused with a `403`, and is a signal of compromise.
 
 **What to do.** If you copied the AGC alerts from [Audit-log abuse detections](security-operations.md#audit-log-abuse-detections), take the new predicates.
-If you installed the [sample audit policy](examples/apiserver-audit-policy.yaml), add `patch` to the verbs of its AGC rule, because a `patch` response also returns the Secret.
+If you installed the [sample audit policy](examples/apiserver-audit-policy.yaml), add `patch` and `delete` to the verbs of its AGC rule: a `patch` response also returns the Secret, and a `delete` response can.
 If you bound `agc-tenant-role` to a ServiceAccount of your own that lists or updates Secrets, grant it those verbs in a Role of yours.
 
 Upgrading from 1.10 straight to this release, an AGC serving a `Classic` set lists and updates its agent Secrets, so it can log `secrets is forbidden` between the chart upgrade and the GMC replacing it.
