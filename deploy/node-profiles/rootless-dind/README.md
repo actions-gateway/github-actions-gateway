@@ -34,7 +34,20 @@ The template must then drop its `appArmorProfile` field too ([how](../../../docs
 
 The installer assumes the kubelet's default root directory, `/var/lib/kubelet`.
 
-LOOSENS
+## What this loosens
+
+Inside the daemon's container, a job can do what [`rootless-buildkit`'s profiles](../rootless-buildkit/README.md#what-the-profiles-loosen) allow, and two things more:
+
+- **Write network settings under `/proc/sys`.** Docker sets them for each container it starts.
+  The pod has its own network and its own user namespace, so the node's settings stay out of reach.
+- **Call `keyctl`.** `runc` opens a kernel keyring for each container.
+  Kernel keyring bugs have led to privilege escalation before, and this makes that code reachable.
+
+The device plugin gives a worker `/dev/net/tun`, which creates network interfaces inside the pod's own network and not on the node.
+
+The template's user namespace is what makes this acceptable: root in the pod is an unprivileged user on the node.
+Do not use these profiles in a pod without `hostUsers: false`.
+
 Only the template's `dind` container uses these profiles; the runner container beside it keeps the defaults.
 
 Installing them does not by itself loosen anything.
