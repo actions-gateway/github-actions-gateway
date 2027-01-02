@@ -3438,14 +3438,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>On the two node images read, a job's containers sit outside the <code>privileged-dind</code> sidecar's cgroup, where its 4Gi memory limit does not cap …</td>
 </tr>
 <tr>
-<td><a href="Q1566/">Q1566</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/templates/README.md">Jobs in a container: fail on both shipped DinD templates</a></td>
-<td><code>bug</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>A job that sets <code>container:</code>, or uses a container action, fails on <code>privileged-dind</code> and by reading on <code>kata-dind</code>, which GAG's docs name …</td>
-</tr>
-<tr>
 <td><a href="Q1444/">Q1444</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/doc-links.yml">Fold the sub-minute CI jobs so a commit queues for fewer runners</a></td>
 <td><code>speed</code> <code>ci</code></td>

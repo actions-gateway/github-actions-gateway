@@ -3522,9 +3522,13 @@ An autoscaler sizing up from zero has no node to look at, so it may conclude tha
 </tbody>
 </table>
 <h3 id="kata-dind-and-privileged-dind"><code>kata-dind</code> and <code>privileged-dind</code><a class="headerlink" href="#kata-dind-and-privileged-dind" title="Permanent link">&para;</a></h3>
-<p><strong><code>container:</code> jobs and container actions fail on these two entries today.</strong> The runner hands the daemon paths on its own disk, and neither entry shares them with the sidecar, so the job stops at <code>/__e/node24/bin/node: no such file or directory</code>.
-Measured on <code>privileged-dind</code>; <code>kata-dind</code> has the same gap by reading, and <a href="../../queue/Q1566/">Q1566</a> tracks the fix.
-<code>services:</code>, <code>docker run</code> and image builds are unaffected, and <a href="#rootless-dind"><code>rootless-dind</code></a> runs all of them.</p>
+<p><strong><code>container:</code> jobs and container actions work from <code>v2.3.0</code>.</strong> Before that they stopped at <code>/__e/node24/bin/node: no such file or directory</code>.
+The runner hands the daemon paths on its own disk, so both containers now mount the work directory and the runner's Node.js at the same paths.
+Two things can undo that:</p>
+<ul>
+<li><strong>Your own kustomize patch.</strong> One that adds a volume or a mount has to <a href="../upgrade/#action-required-if-you-patch-volumes-onto-a-dind-library-template-append-to-the-list">append to the list</a>, not replace it.</li>
+<li><strong>A <code>workerImage</code> with another runner version.</strong> The <code>externals</code> init container copies Node.js from the default runner image, so point its <code>image</code> at your own image if your runner is on a different version.</li>
+</ul>
 <p><strong>No runner image of your own, unless your jobs need one.</strong> Neither of these entries sets <code>spec.workerImage</code>, so the AGC gap-fills its digest-pinned default.
 That image installs the Docker static bundle into <code>/usr/bin</code> and ships a buildx plugin, so the runner container already has the <em>client</em> that the entry's dockerd sidecar is the <em>daemon</em> for.
 Both entries run a job as applied.</p>
@@ -3727,7 +3731,7 @@ Add the <code>RuntimeClass</code> overhead (250m CPU, 160Mi) when you size nodes
 A shipped golden template is an implicit claim that it works, so membership is gated on evidence rather than on plausibility:</p>
 <ul>
 <li>every entry is applied to a real API server on each integration run, which proves it satisfies the CRD schema and the v2 reserved-field validation rules;</li>
-<li>every entry but <code>plain</code> is additionally a base GAG's own dogfood cluster runs real jobs on, for every release candidate (<code>kata-plain</code> and <code>rootless-buildkit</code> from <code>v2.3.0</code>, <code>rootless-dind</code> from <code>v2.4.0</code>).</li>
+<li>every entry but <code>plain</code> is additionally a base GAG's own dogfood cluster runs real jobs on, for every release candidate (<code>kata-plain</code>, <code>rootless-buildkit</code> and <code>rootless-dind</code> from <code>v2.3.0</code>).</li>
 </ul>
 <p><code>make template-library-check</code> reconciles the shipped set against the exercised set on every run of the local gate and in CI, in both directions. gVisor and sysbox are excluded for exactly this reason: they have no template-level coverage here, so shipping them would claim a validation that does not exist.</p>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
