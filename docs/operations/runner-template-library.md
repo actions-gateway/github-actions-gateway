@@ -35,11 +35,13 @@ Workload names are rows in this table, not template names: "kind end-to-end test
 |---|---|---|
 | Unit tests, lint, deploys, anything that needs no Docker daemon | `plain` | No Docker daemon, no elevated capabilities, and GAG's security gap-fill applies to it rather than being opted out of. |
 | The same jobs, where you want a kernel boundary around each one | `kata-plain` | `plain` inside a KVM micro-VM. An escape reaches a throwaway guest kernel, and the namespace can stay at `baseline` or `restricted`. |
-| Build container images, and nothing else needs Docker | `rootless-buildkit` | No Docker daemon, no privileged container, and a namespace at Pod Security `baseline`. Needs [two profiles installed on the nodes](#rootless-buildkit). |
-| Run a nested cluster, or build images with a Docker daemon | `kata-dind` | A real Docker daemon inside a KVM micro-VM. An escape reaches a throwaway guest kernel, not your node. |
+| Build container images from code you trust, and nothing else needs Docker | `rootless-buildkit` | No Docker daemon, no privileged container, and a namespace at Pod Security `baseline`. Needs [two profiles installed on the nodes](#rootless-buildkit). |
+| Run a nested cluster, build images with a Docker daemon, or build images from strangers' pull requests | `kata-dind` | A real Docker daemon inside a KVM micro-VM. An escape reaches a throwaway guest kernel, not your node. |
 | The same, where Kata is not an option (see below) | `privileged-dind` | The same daemon with no isolation. Plan for a job escaping to the node, [whoever wrote it](#running-privileged-dind-assume-the-node-is-lost). |
 
 For jobs that need Docker, prefer `rootless-buildkit` when building images is all they need it for, and `kata-dind` over `privileged-dind` when you can have it.
+**For pull requests from strangers, prefer `kata-dind` even for image builds.** A build in `rootless-buildkit` shares the node's kernel, so one that exploits a kernel bug reaches the node.
+Where Kata is not an option, `rootless-buildkit` is still a much stronger boundary than `privileged-dind`.
 Where your nodes run Kata, `kata-plain` is the entry to mark as [your cluster default](#nothing-ships-as-a-cluster-default), with `kata-dind` named only by the sets whose jobs need Docker.
 A privileged dockerd exposes the host kernel to every job that lands on that template, so a container escape from any one job reaches the node.
 
