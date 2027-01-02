@@ -3007,6 +3007,11 @@ A plan with only deferred residuals is ✅, not ⚠️ — see <a href="../devel
 <td>ⓘ Ongoing goal doc. All four criteria are now closed: two by build in 1.5 (Q712, Q726, 2026-08-11) and two by decision. Q719 closed 2026-08-24 and Q727 closed 2026-08-25 as a permanent decline (<a href="q727-container-steps/">q727-container-steps.md</a>); the sequencing exposed that the blocker was never storage but the API token ARC's hook needs inside the worker. <a href="../queue/Q765/">Q765</a> needs an appliance and <a href="../queue/Q998/">Q998</a> carries the deferred pod-per-step design</td>
 </tr>
 <tr>
+<td><a href="rootless-docker-template/">rootless-docker-template.md</a></td>
+<td>A worker template for <code>container:</code> and <code>services:</code> jobs on nodes that cannot run Kata: rootless Docker against rootless Podman, what the pod and node need, and what does not work</td>
+<td>❌ Trialled 2027-01-02 and recommended; building it is <a href="../queue/Q1564/">Q1564</a></td>
+</tr>
+<tr>
 <td><a href="q727-container-steps/">q727-container-steps.md</a></td>
 <td>The Q727 decision record: why ARC's <code>containerMode: kubernetes</code> mechanism cannot be adopted, the four options costed against it, and what the decline costs the population that cannot run Kata</td>
 <td>✅ Decided 2026-08-25 as a permanent decline of the mechanism, with Docker-in-Docker under Kata as the supported answer. The durable rationale is promoted to <a href="../design/appendix-d-alternatives-considered/#d15-pod-per-step-container-execution-arcs-containermode-kubernetes">D.15</a>. Not archived: <a href="../queue/Q998/">Q998</a> carries the deferred broker-mediated design and still references it</td>

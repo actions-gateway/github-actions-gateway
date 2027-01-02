@@ -3734,6 +3734,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><strong>Demand:</strong> an operator wants lightweight (non-VM) syscall-filtering for compute-only, non-DinD CI jobs — likeliest on GKE, where gVisor is …</td>
 </tr>
 <tr>
+<td><a href="Q1564/">Q1564</a></td>
+<td><a href="../plan/rootless-docker-template/">Ship a rootless Docker template for jobs that need Docker without Kata</a></td>
+<td><code>feature</code> <code>security</code></td>
+<td>🔲</td>
+<td>M</td>
+<td>A job with <code>container:</code> or <code>services:</code> on nodes that cannot run Kata has only <code>privileged-dind</code>, where a container escape is root on the …</td>
+</tr>
+<tr>
 <td><a href="Q1371/">Q1371</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/webhook/v2/runnertemplate_webhook.go">Per-namespace exemption from RunnerTemplate pod-shape rules</a></td>
 <td><code>feature</code> <code>security</code></td>
