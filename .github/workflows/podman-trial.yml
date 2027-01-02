@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: [ctl-privileged, dk-userns-tun-plus-skey, dk-userns-tun-plus-skey-ub, dk-userns-none-plus-skey, dk-userns-tun-plus-skey-nosys, dk-userns-tun-plus-skey-nosig, dk-userns-tun-plus-skey-k135, pm-userns-tun-plus-sgag-k135, pm-userns-tun-plus-sgag]
+        v: [ctl-privileged, dk-userns-tun-plus-skey, pm-userns-tun-plus-sgag]
     env: {V: "${{ matrix.v }}", KUBECONFIG: /etc/rancher/k3s/k3s.yaml}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,14 +81,7 @@ jobs:
       - name: kind and memory (informational)
         if: always()
         run: |
-          kubectl -n t exec -i trial -c runner -- bash -s <<'K' || true
-          exec </dev/null
-          curl -fsSL -o /tmp/kind https://github.com/kubernetes-sigs/kind/releases/latest/download/kind-linux-amd64 && chmod +x /tmp/kind && /tmp/kind version
-          timeout 240 /tmp/kind create cluster --wait 120s > /tmp/k.log 2>&1; echo "KIND rc=$?"; tail -12 /tmp/k.log | cut -c1-300; timeout 60 /tmp/kind delete cluster
-          docker run -d --name bystander alpine:3.22 sleep 600
-          timeout 60 docker run --rm alpine:3.22 sh -c 'tail -c 6G /dev/zero >/dev/null'; echo "OOM rc=$?"
-          sleep 5; echo "ENGINE after oom: $(docker info --format '{{.ServerVersion}}' 2>&1 | tail -1)"; echo "BYSTANDER: $(docker ps --filter name=bystander --format '{{.Status}}' 2>&1 | tail -1)"
-          K
+          kubectl -n t exec trial -c runner -- bash -c "$(cat probe/extra.sh)" || true
           kubectl -n t get pod trial -o jsonpath='ENGINE restarts={.status.initContainerStatuses[?(@.name=="engine")].restartCount} last={.status.initContainerStatuses[?(@.name=="engine")].lastState}{"\n"}'
       - name: Diagnostics
         if: always()
