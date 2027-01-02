@@ -43,7 +43,7 @@ podman info 2>&1 | grep -iE 'version|graphDriverName|rootless|networkBackend|exe
 (until [ -S /var/run/docker.sock ]; do sleep 1; done; chmod 666 /var/run/docker.sock) & exec podman system service --time=0 unix:///var/run/docker.sock"""]}
     mounts += [{"name": "sock", "mountPath": "/var/run"}, {"name": "store", "mountPath": "/home/podman/.local/share/containers"}]
 side.update(restartPolicy="Always", securityContext=sec)
-init = [{"name": "externals", "image": RUNNER, "command": ["sh", "-c", "cp -a /home/runner/externals/. /x/"], "securityContext": {"runAsUser": 1001},
+init = [{"name": "externals", "image": RUNNER, "command": ["sh", "-c", "cp -R /home/runner/externals/. /x/"], "securityContext": {"runAsUser": 1001},
          "volumeMounts": [{"name": "ext", "mountPath": "/x"}]}]
 if mknod:
     init.append({"name": "tun", "image": "busybox", "command": ["sh", "-c", "mknod /n/tun c 10 200 && chmod 666 /n/tun && ls -l /n"],

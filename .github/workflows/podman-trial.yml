@@ -36,6 +36,7 @@ jobs:
           NS=baseline; [[ $V == ctl-privileged ]] && NS=privileged
           kubectl create ns t && kubectl label ns t pod-security.kubernetes.io/enforce=$NS
           if [[ $V == *-tun* ]]; then
+          for _ in $(seq 60); do kubectl -n kube-system get sa default >/dev/null 2>&1 && break; sleep 1; done
           kubectl -n kube-system apply -f - <<'Y'
           apiVersion: v1
           kind: Pod
@@ -62,12 +63,16 @@ jobs:
         run: |
           set -euo pipefail
           python3 probe/gen.py "$V" > pod.yaml; kubectl -n t apply -f pod.yaml
-          kubectl -n t wait --for=condition=Ready pod/trial --timeout=240s
+          for _ in $(seq 90); do
+            s=$(kubectl -n t get pod trial -o jsonpath='{.status.phase} {.status.conditions[?(@.type=="Ready")].status} {.status.initContainerStatuses[*].state.waiting.reason}')
+            case "$s" in *" True"*) break;; Failed*|*CrashLoop*|*CreateContainerError*) echo "POD BROKEN: $s"; exit 1;; esac; sleep 2
+          done
           for _ in $(seq 60); do kubectl -n t exec trial -c runner -- docker info >/dev/null 2>&1 && break; sleep 1; done
           kubectl -n t exec -i trial -c runner -- bash -s < probe/calls.sh
       - name: Diagnostics
         if: always()
         run: |
           kubectl -n t get pod -o wide; kubectl -n t get events --sort-by=.lastTimestamp | tail -12
-          kubectl -n t logs trial -c engine --tail=70 || true
+          for c in externals tun engine; do echo "--- logs $c"; kubectl -n t logs trial -c $c --tail=70 || true; kubectl -n t logs trial -c $c --previous --tail=30 2>/dev/null || true; done
+          kubectl -n t get pod trial -o jsonpath='{range .status.initContainerStatuses[*]}{.name}{" "}{.state}{" "}{.lastState}{"\n"}{end}' || true
           sudo dmesg | grep -iE 'apparmor="DENIED"|audit.*seccomp' | tail -12 || true
