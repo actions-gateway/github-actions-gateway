@@ -327,7 +327,7 @@ With the set clear, no job reached a runner.
 The second push's job was assigned at 01:43:08 and got a worker at 01:43:09, whose runner logged `Listening for Jobs` and received nothing; GitHub listed the runner `online` and not busy, cancelled the assignment at 01:48:08, and re-assigned it to a new worker that did the same.
 The first push's job had gone the same way after the stranded runs cleared.
 Run 52169824193's first attempt shows the set has run no job since at least 2026-12-27 20:53: its 13 jobs on it waited about a day and were cancelled.
-That is filed as [Q1554](../queue/Q1554.md), with the readings; its cause is not known.
+The cause was read on 2027-01-01 (Q1554): the workers ran `dogfood-runner:2.337.0`, and GitHub's end date for runner 2.337.0 is 2026-12-25 15:32, after which it sends that version no jobs ([how to read it](../operations/troubleshooting.md#when-github-stops-sending-jobs-to-a-runner-version)).
 With no job holding 2 GiB on the node there was no runner to fill against, so the run stopped under the plan's abort rule, with no filler pod created.
 
 ### What was cleaned up
@@ -342,7 +342,7 @@ Dogfood was up from 01:00 to about 03:57, two hours longer than the run needed, 
 
 - Whether the agent outlives a twelve-process fill on GKE, and so the runner's reason (`PodsLimit` or `LogPodsLimit`), the time to it, and what the AGC does with it.
 - What the kernel kills once the agent sits at -997: the scores say the metrics collector's two containers, then the runner.
-- The re-run needs a scale set that runs jobs, so it waits on Q1554.
+- The re-run needs a scale set that runs jobs, which dogfood has again since its worker image moved to runner 2.339.1 on 2027-01-01 (Q1554).
 
 ## What else dies, and what is lost meanwhile
 

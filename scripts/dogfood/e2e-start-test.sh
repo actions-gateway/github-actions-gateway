@@ -67,7 +67,12 @@ kubectl() {
 }
 
 gcloud() { printf 'gcloud %s\n' "$*" >>"${CALL_LOG}"; }
-gh() { printf 'gh %s\n' "$*" >>"${CALL_LOG}"; }
+gh() {
+	printf 'gh %s\n' "$*" >>"${CALL_LOG}"
+	case "$*" in
+	*runners/deprecations/*) echo "${RUNNER_EXPIRES}" ;;
+	esac
+}
 helm() { printf 'helm %s\n' "$*" >>"${CALL_LOG}"; }
 require_cmd() { :; }
 
@@ -79,6 +84,7 @@ reset_stubs() {
 	WAIT_EXIT=0
 	AGENT_EXIT=0
 	ROLLOUT_EXIT=0
+	RUNNER_EXPIRES=none
 	E2E_VARIANT=kata
 	E2E_MIRROR_BACKEND=distribution
 	E2E_SYSTEM_NODES=2
@@ -541,6 +547,20 @@ check "rejects an unknown mirror backend" 1 "${MAIN_RC}"
 check_contains "names the rejected backend" "bogus" "${MAIN_OUT}"
 check_not_contains "rejects the backend before any cluster mutation" \
 	"clusters resize" "$(cat "${CALL_LOG}")"
+
+# --- an expired runner image stops the bring-up before it costs anything ------
+
+for variant in kata dind; do
+	reset_stubs gag-dogfood
+	E2E_VARIANT="${variant}"
+	RUNNER_EXPIRES="2020-01-01T00:00:00Z"
+	run_main
+	check "${variant}: fails on an expired runner image" 1 "${MAIN_RC}"
+	check_contains "${variant}: names the file that pins it" \
+		"overlays/${variant}/kustomization.yaml" "${MAIN_OUT}"
+	check_not_contains "${variant}: fails before any cluster mutation" \
+		"clusters resize" "$(cat "${CALL_LOG}")"
+done
 
 if ((fails > 0)); then
 	echo "${fails} failure(s)" >&2

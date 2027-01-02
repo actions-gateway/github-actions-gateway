@@ -172,6 +172,34 @@ check_not_contains "GAG_ROUTE_VARS=0 writes no repository variable" "variable se
 check_contains "GAG_ROUTE_VARS=0 still dispatches onto the scale set" \
 	"workflow run unit-test.yml -f target_gag=true -f runner=\"gag-ci-scaleset\"" "${log}"
 
+# --- an expired runner image stops the bring-up ------------------------------
+
+IMAGE_RC=0
+kubectl() {
+	printf '%s' "ghcr.io/octo/runner:2.337.0"
+	return "${IMAGE_RC}"
+}
+RUNNER_EXPIRES="2020-01-01T00:00:00Z"
+gh() { echo "${RUNNER_EXPIRES}"; }
+set +e
+out="$(check_deployed_runner_image 2>&1)"
+rc=$?
+set -e
+check "fails on an expired deployed runner image" "1" "${rc}"
+check_contains "says how to replace it" "DOGFOOD_RUNNER_IMAGE" "${out}"
+
+RUNNER_EXPIRES="none"
+set +e
+check_deployed_runner_image >/dev/null 2>&1
+rc=$?
+IMAGE_RC=1
+out="$(check_deployed_runner_image 2>&1)"
+unread_rc=$?
+set -e
+check "passes a supported deployed runner image" "0" "${rc}"
+check "an unreadable template does not stop the bring-up" "0" "${unread_rc}"
+check_contains "an unreadable template is reported" "could not read the deployed runner image" "${out}"
+
 if ((fails > 0)); then
 	echo "${fails} failure(s)" >&2
 	exit 1

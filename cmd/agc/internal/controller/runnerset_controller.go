@@ -854,7 +854,7 @@ func (r *RunnerSetReconciler) setRunnerVersionStatus(rs *v2.RunnerSet, template 
 	if template == nil || r.Provisioner == nil {
 		return
 	}
-	image := r.Provisioner.EffectiveWorkerImage(template.WorkerImage)
+	image := r.Provisioner.EffectiveWorkerImage(&template.PodTemplate.Spec, template.WorkerImage)
 	// The wake fires from the resolver's goroutine after this reconcile has returned,
 	// so it captures the key by value: rs is rewritten by the status update's decode.
 	namespace, name := rs.Namespace, rs.Name

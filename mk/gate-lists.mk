@@ -195,7 +195,7 @@ SCRIPTS_TESTS := agent/claude-go-throttle-hook-test agent/local-throttle-test \
                  dogfood/validate-release-test dogfood/wait-for-publish-test dogfood/pool-test dogfood/workers-test \
                  dogfood/validate-release-signal-test \
                  dogfood/nodes-test dogfood/quota-test \
-                 dogfood/gmc-test \
+                 dogfood/gmc-test dogfood/runner-image-test \
                  dogfood/setup-test dogfood/e2e-setup-test \
                  dogfood/start-test dogfood/e2e-start-test dogfood/e2e-stop-test \
                  dogfood/e2e-mirror-validate-test \

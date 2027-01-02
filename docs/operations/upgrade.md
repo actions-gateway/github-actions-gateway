@@ -20,6 +20,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
 - [Migration Notes](#migration-notes)
   - [Action required if your Helm release stores image digests: clear them once](#action-required-if-your-helm-release-stores-image-digests-clear-them-once)
   - [Action required if you rename or delete runner sets or grant runnersets/status: the AGC drains and deletes the old scale set](#action-required-if-you-rename-or-delete-runner-sets-or-grant-runnersetsstatus-the-agc-drains-and-deletes-the-old-scale-set)
+  - [Non-breaking: `RunnerVersionTooOld` judges the image set on the runner container](#non-breaking-runnerversiontooold-judges-the-image-set-on-the-runner-container)
   - [Non-breaking: deleting a gateway releases its RunnerSets](#non-breaking-deleting-a-gateway-releases-its-runnersets)
   - [Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress](#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress)
   - [Action required if an EgressProxy filters by hostname: Azure storage narrows to GitHub's own accounts](#action-required-if-an-egressproxy-filters-by-hostname-azure-storage-narrows-to-githubs-own-accounts)
@@ -409,6 +410,16 @@ To hear about a scale set the AGC could not delete, add the [`ActionsGatewayScal
 An older AGC erases the record on its first status write and leaves the old scale set at GitHub.
 An older GMC does not read the record, so another tenant can take the name while a newer AGC is still draining it.
 
+### Non-breaking: `RunnerVersionTooOld` judges the image set on the runner container
+
+Nothing to do at upgrade time.
+
+**What changed.** When a template sets `image` on its `runner` container, the condition and the worker's `app.kubernetes.io/version` label describe that image.
+They described `workerImage` or the default before, which those pods do not run.
+
+**What you will see.** A set whose image is below GitHub's registration minimum turns `True` and counts as impaired, and one whose image names no version can read `Unknown` until the registry read lands.
+Neither changes what the pods run.
+
 ### Non-breaking: deleting a gateway releases its RunnerSets
 
 **Who is affected:** anyone who deletes an `ActionsGateway` and keeps its `RunnerSet`s, or deletes them afterwards.
@@ -573,7 +584,7 @@ An action that declares `node20` still loads and runs on Node 24, and the `ACTIO
 
 **What to do.** Update actions pinned to a release that fails on Node 24, and replace any use of `/home/runner/externals/node20` with `actions/setup-node`.
 A `RunnerTemplate` that pins its own `workerImage` keeps the runner it was built on.
-Staying on the older runner is temporary: GitHub stops queueing jobs to a runner 30 days after a newer release.
+Staying on the older runner is temporary: GitHub [stops sending jobs to a runner version](troubleshooting.md#when-github-stops-sending-jobs-to-a-runner-version) some weeks after a newer one is released.
 
 ### Action required if a stored gateway sets `insecure: true` with an `https://` tracing endpoint: it now exports over TLS
 
@@ -3615,11 +3626,11 @@ To test a new image on a subset of jobs before rolling it out broadly:
 
 ### Minimum Version Requirement
 
-GitHub enforces a minimum runner version to register, and separately requires each new runner release be installed within 30 days of publication to keep executing jobs.
+GitHub enforces a minimum runner version to register, and separately [stops sending jobs to a runner version](troubleshooting.md#when-github-stops-sending-jobs-to-a-runner-version) some weeks after a newer one is released.
 [Troubleshooting § Worker Image Runner Version](troubleshooting.md#worker-image-runner-version) carries the current floor and where it comes from.
 
 You do not have to wait for a failure to see this.
-Every reconcile, the AGC reads the runner version off the effective `workerImage` reference, then out of the image itself in its registry, and reports `RunnerVersionTooOld` with reason `WorkerImageBelowMinimum` (`True`), `WorkerImageCurrent` (`False`), or `WorkerImageVersionUnknown` (`Unknown`, while the registry read is pending or failed and the reference names no version, or when the image is not `actions/runner`-derived).
+Every reconcile, the AGC reads the runner version off the image the runner container will run (the pod template's own, else `workerImage`, else the default), then out of the image itself in its registry, and reports `RunnerVersionTooOld` with reason `WorkerImageBelowMinimum` (`True`), `WorkerImageCurrent` (`False`), or `WorkerImageVersionUnknown` (`Unknown`, while the registry read is pending or failed and the reference names no version, or when the image is not `actions/runner`-derived).
 Check it right after deploying a different worker image:
 
 ```sh

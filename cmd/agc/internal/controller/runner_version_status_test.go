@@ -8,6 +8,7 @@ import (
 	"github.com/actions-gateway/github-actions-gateway/api/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/events"
@@ -58,6 +59,29 @@ func TestRunnerSetRunnerVersionStatus(t *testing.T) {
 		assert.Equal(t, metav1.ConditionFalse, cond.Status)
 		assert.Equal(t, v2.ReasonWorkerImageCurrent, cond.Reason)
 		assert.Contains(t, cond.Message, names.RunnerVersion)
+	})
+
+	// The pod runs the image its template sets on the runner container, whatever
+	// workerImage or the AGC default say, so that is the image to judge.
+	t.Run("the runner container's own image is the one judged", func(t *testing.T) {
+		for name, workerImage := range map[string]string{"workerImage unset": "", "workerImage current": names.DefaultWorkerImage} {
+			t.Run(name, func(t *testing.T) {
+				r := &RunnerSetReconciler{Provisioner: prov}
+				rs := &v2.RunnerSet{ObjectMeta: metav1.ObjectMeta{Name: "set", Namespace: "ns"}}
+				template := &v2.RunnerTemplateSpec{WorkerImage: workerImage}
+				template.PodTemplate.Spec.Containers = []corev1.Container{
+					{Name: "sidecar", Image: names.DefaultWorkerImage},
+					{Name: provisioner.WorkerContainerName, Image: staleImage},
+				}
+
+				r.setRunnerVersionStatus(rs, template)
+
+				cond := versionCondition(rs.Status.Conditions)
+				require.NotNil(t, cond)
+				assert.Equal(t, metav1.ConditionTrue, cond.Status)
+				assert.Contains(t, cond.Message, staleImage)
+			})
+		}
 	})
 
 	t.Run("digest-only workerImage reports unknown, never current", func(t *testing.T) {

@@ -741,7 +741,7 @@ Each upgrades on its own cadence.
   Because the field is per-RunnerGroup, blue/green or canary worker images can be tested by adding a second RunnerGroup with the new image and a distinct label selector before flipping the default.
 
 The scale-set protocol carries no runner version at session creation, because the per-job JIT config is minted server-side, so GitHub has no session rejection to report for a tenant whose `workerImage` has drifted.
-So the RunnerSet reconciler reads the runner version off the effective worker image reference each reconcile and publishes a `RunnerVersionTooOld` condition from it, with the `WorkerImage*` reasons: `True` below the enforced minimum, `False` at or above it, `Unknown` when the reference names no version and nothing has been checked.
+So the RunnerSet reconciler reads the runner version off the effective worker image reference (the template's own `runner` container image first) each reconcile and publishes a `RunnerVersionTooOld` condition from it, with the `WorkerImage*` reasons: `True` below the enforced minimum, `False` at or above it, `Unknown` when the reference names no version and nothing has been checked.
 Once the registry has been read, what the image actually ships overrides the tag; a registry that cannot be reached leaves the tag verdict standing.
 The injected wrapper also logs the version from the runner's own dependency manifest at worker startup.
 The condition is advisory and never gates `Ready`.

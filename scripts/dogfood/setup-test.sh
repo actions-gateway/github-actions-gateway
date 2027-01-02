@@ -73,6 +73,7 @@ POOLS_EXIST=1
 CONTEXT=""
 KEY_HEX="deadbeef"
 EXISTING_RUNNER_IMAGE=""
+RUNNER_EXPIRES="none"
 CRD_STORED='["v2"]'
 GMC_IS_READY=0
 NODES=""
@@ -170,6 +171,12 @@ security() {
 }
 xxd() { cat; }
 
+# The runner end-of-life lookup; runner-image-test.sh covers the answers.
+gh() {
+	printf 'gh %s\n' "$*" >>"${CALL_LOG}"
+	echo "${RUNNER_EXPIRES}"
+}
+
 require_cmd() { :; }
 # GMC readiness is gmc.sh's, and gmc-test.sh covers it. Here it is a knob: the
 # not-ready branch is what decides whether the rollout gets restarted.
@@ -189,6 +196,7 @@ reset_stubs() {
 	CONTEXT="gke_${PROJECT}_${ZONE}_${CLUSTER}"
 	KEY_HEX="deadbeef"
 	EXISTING_RUNNER_IMAGE=""
+	RUNNER_EXPIRES="none"
 	CRD_STORED='["v2"]'
 	GMC_IS_READY=0
 	NODES="node/gke-default-pool-1"
@@ -580,6 +588,18 @@ check_contains "says the live image was preserved" \
 # session sharing ~/.kube/config could have repointed it since get_credentials.
 check_contains "pins the context on the runner image read-back" \
 	"--context gke_${PROJECT}_${ZONE}_${CLUSTER}" "$(call_line 'get runnertemplate')"
+
+# An expired live image is refused rather than preserved, before the run installs
+# anything: its workers would connect and never receive a job.
+reset_stubs
+EXISTING_RUNNER_IMAGE="ghcr.io/octo/runner:2.337.0"
+RUNNER_EXPIRES="2020-01-01T00:00:00Z"
+run_main
+check "refuses to preserve an expired runner image" "1" "${MAIN_RC}"
+check_contains "says how to replace an expired runner image" \
+	"Set DOGFOOD_RUNNER_IMAGE" "${MAIN_OUT}"
+check_not_contains "an expired runner image stops the run before the install" \
+	"helm " "$(cat "${CALL_LOG}")"
 
 # 3. Unset with nothing live: stay image-less so the AGC gap-fills
 # DefaultWorkerImage and injects the wrapper (the injection default).
