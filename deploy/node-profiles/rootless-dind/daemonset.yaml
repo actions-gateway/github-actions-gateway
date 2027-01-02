@@ -65,6 +65,8 @@ spec:
                 - count: 100
                   paths:
                     - path: /dev/net/tun
+          # The default path is under /dev, which the mount below makes read-only.
+          terminationMessagePath: /tmp/termination-log
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
