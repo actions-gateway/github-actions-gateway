@@ -1,0 +1,58 @@
+name: dind-container-probe
+on:
+  push:
+    branches: [claude/dind-container-probe]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [privileged-dind, kata-dind, kata-dind-before]
+    env: {V: "${{ matrix.v }}", KUBECONFIG: /etc/rancher/k3s/k3s.yaml}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false, fetch-depth: 0}
+      - name: Node
+        run: |
+          set -euo pipefail
+          curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=v1.36 sh -s - --write-kubeconfig-mode 644 --disable traefik,metrics-server,servicelb
+          until kubectl get node -o name | grep -q node; do sleep 2; done
+          kubectl wait --for=condition=Ready node --all --timeout=90s
+          kubectl create ns t; kubectl label ns t pod-security.kubernetes.io/enforce=privileged
+          if [[ $V == kata* ]]; then
+            helm upgrade --install kata-deploy oci://quay.io/kata-containers/kata-deploy-charts/kata-deploy \
+              --version 3.32.0 -n kube-system --set k8sDistribution=k3s \
+              --set shims.disableAll=true --set shims.qemu.enabled=true --set defaultShim.amd64=qemu \
+              --set monitor.enabled=false --set runtimeClasses.enabled=true --set runtimeClasses.createDefault=false
+            for _ in $(seq 100); do kubectl get node -l katacontainers.io/kata-runtime=true -o name 2>/dev/null | grep -q node && break; sleep 3; done
+            kubectl apply -f deploy/kata-ci/runtimeclass.yaml
+            truncate -s 20G /tmp/blk.img; L=$(sudo losetup -f --show /tmp/blk.img); N=$(kubectl get node -o jsonpath='{.items[0].metadata.name}')
+            kubectl apply -f - <<Y
+          {apiVersion: storage.k8s.io/v1, kind: StorageClass, metadata: {name: blk}, provisioner: kubernetes.io/no-provisioner, volumeBindingMode: WaitForFirstConsumer}
+          ---
+          {apiVersion: v1, kind: PersistentVolume, metadata: {name: blk}, spec: {capacity: {storage: 100Gi}, volumeMode: Block, accessModes: [ReadWriteOnce], storageClassName: blk, local: {path: $L}, nodeAffinity: {required: {nodeSelectorTerms: [{matchExpressions: [{key: kubernetes.io/hostname, operator: In, values: [$N]}]}]}}}}
+          Y
+          fi
+      - name: Trial
+        run: |
+          set -euo pipefail
+          T=${V%-before}; F=deploy/templates/$T/template.yaml
+          if [[ $V == *-before ]]; then git show origin/main:$F > /tmp/t.yaml; F=/tmp/t.yaml; if grep -q externals $F; then echo "CONTROL IS NOT THE OLD FILE"; exit 1; fi; fi
+          python3 probe/pod.py $T $F > pod.yaml; kubectl -n t apply -f pod.yaml
+          for _ in $(seq 150); do
+            s=$(kubectl -n t get pod trial -o jsonpath='{.status.phase} {.status.conditions[?(@.type=="Ready")].status} {.status.initContainerStatuses[*].state.waiting.reason}')
+            case "$s" in *" True"*) break;; Failed*|*CrashLoop*|*CreateContainerError*) echo "POD BROKEN: $s"; exit 1;; esac; sleep 2
+          done
+          echo "externals copy: $(kubectl -n t get pod trial -o jsonpath='{.status.initContainerStatuses[?(@.name=="externals")].state.terminated.startedAt} {.status.initContainerStatuses[?(@.name=="externals")].state.terminated.finishedAt}')"
+          kubectl -n t exec trial -c runner -- sh -c 'uname -r; id; du -sh /home/runner/externals; ls -ld /home/runner/_work; grep _work /proc/mounts || true'
+          echo "host $(uname -r)"
+          kubectl -n t exec -i trial -c runner -- bash -s < probe/calls.sh | tee r.txt; grep -q '^RESULT' r.txt
+      - name: Diagnostics
+        if: always()
+        run: |
+          kubectl -n t get pod,pvc -o wide; kubectl -n t get events --sort-by=.lastTimestamp | tail -20
+          for c in dind externals; do echo "--- logs $c"; kubectl -n t logs trial -c $c --tail=40 || true; done
