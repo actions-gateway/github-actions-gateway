@@ -2790,17 +2790,16 @@
 
 
 <h1 id="flake-testsender_dialsagainaftertheagentgoes-sends-with-no-agent-left">Flake: TestSender_DialsAgainAfterTheAgentGoes sends with no agent left<a class="headerlink" href="#flake-testsender_dialsagainaftertheagentgoes-sends-with-no-agent-left" title="Permanent link">&para;</a></h1>
-<p><code>TestSender_DialsAgainAfterTheAgentGoes</code> failed once: both sends after <code>Serve</code> returned succeeded, where the test expects the second at the latest to fail (<code>cmd/oomreporter/internal/logreader/socket_test.go:109</code>, "An error is expected but got nil", then <code>:110</code>, a connection where <code>nil</code> was expected).
-Seen in the <code>unit-test</code> job of <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52235232468">run 52235232468</a>, under <code>-race</code>, on 2026-12-28, on <a href="https://github.com/actions-gateway/github-actions-gateway/pull/2745">#2745</a>, which changes nothing under <code>cmd/oomreporter</code>.
-<strong>Top of queue per <a href="../../development/maintaining-backlog/#flake-fixes-go-first">flakes-first rule</a>.</strong></p>
-<p>It did not recur in 2,000 local runs without <code>-race</code> (macOS, 2026-12-27), so the cause below is a candidate and not a diagnosis.</p>
-<p><strong>Candidate: the listening socket outlives <code>Serve</code>'s return, with the sender's connection still waiting to be accepted.</strong> The test cancels as soon as its first send returns, and a send succeeds before anything has accepted the connection.
-<code>Serve</code> closes the listener from a <code>context.AfterFunc</code> and does not wait for that close to finish, so it can return while the socket still takes writes.
-Forcing that state (never accepting, and closing the listener 50 ms after the cancel) failed 20 of 20 runs with the same two messages.
-A late accept alone, 20 ms after listening, failed 0 of 200.</p>
-<p>If that is the cause, waiting for <code>g.len()</code> to reach 1 before the cancel fixes the test: <code>Serve</code> waits for every connection it accepted.
-Whether <code>Serve</code> should also wait for the listener's close is for the fix to decide.
-A line sent in that window is lost, and the agent is stopping anyway.</p>
+<p><strong>Event:</strong> <code>TestSender_DialsAgainAfterTheAgentGoes</code> fails on <code>main</code> with "An error is expected but got nil".</p>
+<p>Sighted once: both sends after <code>Serve</code> returned succeeded, where the test expects the second at the latest to fail.
+It was in the <code>unit-test</code> job of <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/52235232468">run 52235232468</a>, under <code>-race</code>, on 2026-12-28, on <a href="https://github.com/actions-gateway/github-actions-gateway/pull/2745">#2745</a>, which changes nothing under <code>cmd/oomreporter</code>.</p>
+<p><strong>The cause is forced, not caught.</strong> It did not recur in 5,000 unforced local runs of the sequence, so the sighting's own cause is inferred from forced runs giving the same message.</p>
+<p>The test cancelled as soon as its first send returned, and a send succeeds before anything has accepted the connection.
+Go 1.27.5 ends a blocked <code>Accept</code> before it closes the listening socket, so <code>Serve</code> can return while that socket still holds the unaccepted connection and takes its writes.</p>
+<p>The test now waits for the line to arrive before it cancels, which means the connection was accepted, and <code>Serve</code> closes every connection it accepted before it returns.
+With the listener closing 50 ms after <code>Accept</code> ends and the first accept 30 ms late, the test failed 20 of 20 runs before the change and none after it.</p>
+<p><code>Serve</code> itself is unchanged: a line sent in that window is lost, and the agent is stopping anyway.</p>
+<p><a href="../Q1565/">Q1565</a> is a different failure in the same file, fixed in the same change.</p>
 
 
 

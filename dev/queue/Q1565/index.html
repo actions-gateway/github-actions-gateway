@@ -2790,15 +2790,14 @@
 
 
 <h1 id="flake-testsocket_closesaconnectionthatsendsnoline-dials-before-listen">Flake: TestSocket_ClosesAConnectionThatSendsNoLine dials before listen<a class="headerlink" href="#flake-testsocket_closesaconnectionthatsendsnoline-dials-before-listen" title="Permanent link">&para;</a></h1>
-<p><code>TestSocket_ClosesAConnectionThatSendsNoLine</code> failed at its first dial with <code>connect: connection refused</code> (<code>cmd/oomreporter/internal/logreader/socket_test.go:69</code>).
-Seen in the <code>unit-test</code> job of <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/53262578748">run 53262578748</a>, under <code>-race</code>, on 2027-01-02, on <a href="https://github.com/actions-gateway/github-actions-gateway/pull/2800">#2800</a>, which changes only docs.
-<strong>Top of queue per <a href="../../development/maintaining-backlog/#flake-fixes-go-first">flakes-first rule</a>.</strong></p>
-<p><strong>Likely cause: the test's <code>serve</code> helper waits for the socket file, and the file exists before the socket listens.</strong> <code>bind</code> creates it and <code>listen</code> comes after, so a dial in between is refused.
-A Python script that binds, dials, then listens shows that refusal (macOS, 2027-01-02).
-The test itself was not made to fail this way.</p>
-<p>If so, the helper should wait until a dial succeeds instead of until the file exists.
-<code>TestSender_DialsAgainAfterTheAgentGoes</code> has its own copy of the same wait, so it needs the same change.
-That test's recorded failure is a different one, <a href="../Q1550/">Q1550</a>, and the two are worth fixing together.</p>
+<p><strong>Event:</strong> a test in <code>cmd/oomreporter/internal/logreader</code> fails on <code>main</code> with <code>connect: connection refused</code>.</p>
+<p>Sighted once: <code>TestSocket_ClosesAConnectionThatSendsNoLine</code> failed at its first dial in the <code>unit-test</code> job of <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/53262578748">run 53262578748</a>, under <code>-race</code>, on 2027-01-02, on <a href="https://github.com/actions-gateway/github-actions-gateway/pull/2800">#2800</a>, which changes only docs.</p>
+<p><strong>The test waited for the socket's file, and the file exists before the socket listens.</strong> <code>bind</code> creates it and <code>listen</code> comes after, so a dial in between is refused.
+Dialling the moment the file appeared was refused 2,905 times in 3,000 (macOS, 2027-01-02).</p>
+<p>The tests now wait until a dial or a send succeeds.
+With the file made to exist 50 ms before the socket listens, three of the package's tests failed 20 of 20 runs each before the change, and none failed after it.
+The two other tests that use the socket, in <code>cmd/oomreporter/agent_test.go</code> and <code>logreader_test.go</code>, already retry.</p>
+<p><a href="../Q1550/">Q1550</a> is a different failure in the same file, fixed in the same change.</p>
 
 
 
