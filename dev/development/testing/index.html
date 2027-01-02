@@ -7357,7 +7357,7 @@ The first attempt waited for two <em>fresh</em> polls instead, which cannot happ
 Use it when the state under test is already reached by the time the loop parks, as "settled but not yet flushed" is.</p>
 <p><strong>It fails when the event under test is one that wakes a parked poll.</strong> <code>CompleteAssignedJob</code> does exactly that, so Q689 could not park: the completion it needed to leave unread is the thing that would end the park.
 Q689 blocked in <code>Provision</code> instead (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/scalesetlistener/unreadcompletion_q689_test.go">unreadcompletion_q689_test.go</a>), holding the loop inside the provisioner until the listener's context is cancelled, which puts it where it cannot read the queue at all.
-Provisioning is the widest such window to arrange and the easiest to observe, and it stands in for the narrower ones: <code>retryDeferred</code> walks the runner-name ladder against the network, and <code>reconcileDeferred</code> spends a session refresh.</p>
+Provisioning is the widest such window to arrange and the easiest to observe, and it stands in for the narrower ones: <code>retryDeferred</code> walks the runner-name ladder against the network, and <code>reconcileDeferred</code> fetches the scale set's job counts.</p>
 <p>So ask first whether the event you are holding the loop away from is one that would wake it.
 Where it is, park nothing and block the loop inside the work instead.</p>
 <h3 id="pin-the-process-when-the-signal-comes-out-of-its-memory">Pin the process when the signal comes out of its memory<a class="headerlink" href="#pin-the-process-when-the-signal-comes-out-of-its-memory" title="Permanent link">&para;</a></h3>

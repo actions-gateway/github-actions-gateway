@@ -3326,7 +3326,8 @@ The cost of setting it too low is queueing rather than lost work: GitHub assigns
 <ol>
 <li><strong>Estimate peak concurrent jobs</strong> for this <code>RunnerSet</code>.</li>
 <li><strong>Set <code>maxWorkers</code> to cover that peak</strong>, and <a href="../../operations/resourcequota-sizing/">size the namespace <code>ResourceQuota</code></a> to admit that many workers at full cost.</li>
-<li><strong>Compare <code>actions_gateway_scaleset_jobs_available</code> with <code>actions_gateway_scaleset_advertised_capacity</code>.</strong> Jobs waiting while <code>actions_gateway_scaleset_capacity_withheld</code> reads zero on every rung mean the ceiling is what binds, so raise it if the cluster has room.</li>
+<li><strong>When jobs wait in the queue, compare <code>actions_gateway_scaleset_advertised_capacity</code> with <code>maxWorkers</code>.</strong> See the waiting jobs on the Actions page on GitHub, since <a href="../../operations/observability-metrics/#scale-set-acquisition-tier-q264">no metric counts them</a>.
+   Jobs waiting while <code>actions_gateway_scaleset_capacity_withheld</code> reads zero on every rung mean the ceiling is what binds, so raise it if the cluster has room.</li>
 </ol>
 <hr />
 <h2 id="e5-multi-repo-usage">E.5. Multi-Repo Usage<a class="headerlink" href="#e5-multi-repo-usage" title="Permanent link">&para;</a></h2>

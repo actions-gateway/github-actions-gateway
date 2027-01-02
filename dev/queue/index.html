@@ -3284,14 +3284,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>**A tenant can bind a gateway to a GitHub org it holds no credentials for and claim scale-set names there, and another tenant who does hold …</td>
 </tr>
 <tr>
-<td><a href="Q1551/">Q1551</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/scalesetlistener/listener.go">Session refresh carries no job counts, so two features never read them</a></td>
-<td><code>bug</code></td>
-<td>🔲</td>
-<td>M</td>
-<td>On github.com a session refresh answers 200 with no <code>statistics</code>: 8 of 8 refreshes on 2026-12-27, each while a job was queued …</td>
-</tr>
-<tr>
 <td><a href="Q1555/">Q1555</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/runnercore/runnerversion.go">Report when GitHub stops sending jobs to a set's runner version</a></td>
 <td><code>feature</code></td>
@@ -5146,6 +5138,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>XS</td>
 <td><code>TestE2E_RefusesALineAJobForged</code> passes when the worker agent's log reader has refused any line with a key twice, and does not tie that …</td>
+</tr>
+<tr>
+<td><a href="Q1558/">Q1558</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/scalesetlistener/metrics.go">Decide whether the jobs-available gauge and its panels stay</a></td>
+<td><code>debt</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>actions_gateway_scaleset_jobs_available</code> is meant to show the jobs waiting at GitHub, and no reading on github.com has shown it doing so.</td>
 </tr>
 <tr>
 <td><a href="Q1560/">Q1560</a></td>

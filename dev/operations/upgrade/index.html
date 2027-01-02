@@ -1866,6 +1866,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-the-agc-gives-up-on-jobs-github-has-dropped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: the AGC gives up on jobs GitHub has dropped
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-deleting-a-gateway-releases-its-runnersets" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4765,6 +4776,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-the-agc-gives-up-on-jobs-github-has-dropped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: the AGC gives up on jobs GitHub has dropped
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-deleting-a-gateway-releases-its-runnersets" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6484,6 +6506,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#action-required-if-your-helm-release-stores-image-digests-clear-them-once">Action required if your Helm release stores image digests: clear them once</a></li>
 <li><a href="#action-required-if-you-rename-or-delete-runner-sets-or-grant-runnersetsstatus-the-agc-drains-and-deletes-the-old-scale-set">Action required if you rename or delete runner sets or grant runnersets/status: the AGC drains and deletes the old scale set</a></li>
 <li><a href="#non-breaking-runnerversiontooold-judges-the-image-set-on-the-runner-container">Non-breaking: <code>RunnerVersionTooOld</code> judges the image set on the runner container</a></li>
+<li><a href="#non-breaking-the-agc-gives-up-on-jobs-github-has-dropped">Non-breaking: the AGC gives up on jobs GitHub has dropped</a></li>
 <li><a href="#non-breaking-deleting-a-gateway-releases-its-runnersets">Non-breaking: deleting a gateway releases its RunnerSets</a></li>
 <li><a href="#non-breaking-on-calico-329-to-331-a-working-egressproxy-is-no-longer-degraded">Non-breaking: on Calico 3.29 to 3.31 a working EgressProxy is no longer Degraded</a></li>
 <li><a href="#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress">Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress</a></li>
@@ -6848,6 +6871,16 @@ An older GMC does not read the record, so another tenant can take the name while
 They described <code>workerImage</code> or the default before, which those pods do not run.</p>
 <p><strong>What you will see.</strong> A set whose image is below GitHub's registration minimum turns <code>True</code> and counts as impaired, and one whose image names no version can read <code>Unknown</code> until the registry read lands.
 Neither changes what the pods run.</p>
+<h3 id="non-breaking-the-agc-gives-up-on-jobs-github-has-dropped">Non-breaking: the AGC gives up on jobs GitHub has dropped<a class="headerlink" href="#non-breaking-the-agc-gives-up-on-jobs-github-has-dropped" title="Permanent link">&para;</a></h3>
+<p><strong>Who is affected:</strong> <code>RunnerSet</code>s on github.com, and any alert or dashboard that reads <code>actions_gateway_scaleset_jobs_available</code>.</p>
+<p><strong>What changed.</strong> An assigned job the AGC could not start was meant to be given up once GitHub stopped counting it.
+The AGC read that count from an answer that carries none on github.com, so it went on offering the job for ever.
+It now reads the count where GitHub sends it.</p>
+<p><strong>What you will see.</strong> <code>AssignmentAbandoned</code> Warning Events and <code>actions_gateway_scaleset_jobs_abandoned_total</code> can appear for the first time, and an alert on that counter can fire.
+Each one is <a href="../troubleshooting/#scale-set-assignments-abandoned-assignmentabandoned">a workflow run that will not run</a>, which GitHub had already dropped.
+A set that reported <code>JobProvisionStalled</code> for such a job clears within about three minutes.</p>
+<p><strong>If you alert on <code>actions_gateway_scaleset_jobs_available</code>,</strong> stop.
+It reads <code>0</code> on github.com with a job queued, and <a href="../observability-metrics/#scale-set-acquisition-tier-q264">its description</a> now says so.</p>
 <h3 id="non-breaking-deleting-a-gateway-releases-its-runnersets">Non-breaking: deleting a gateway releases its RunnerSets<a class="headerlink" href="#non-breaking-deleting-a-gateway-releases-its-runnersets" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> anyone who deletes an <code>ActionsGateway</code> and keeps its <code>RunnerSet</code>s, or deletes them afterwards.</p>
 <p><strong>What changed.</strong> A <code>RunnerSet</code> deleted after its gateway used to stay <code>Terminating</code> until someone removed its finalizer.

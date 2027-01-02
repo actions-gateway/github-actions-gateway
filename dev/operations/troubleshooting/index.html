@@ -7855,7 +7855,7 @@ Otherwise the refusal is working as intended, and the contributor's workflow sho
 <h2 id="scale-set-assignments-abandoned-assignmentabandoned">Scale-Set Assignments Abandoned (AssignmentAbandoned)<a class="headerlink" href="#scale-set-assignments-abandoned-assignmentabandoned" title="Permanent link">&para;</a></h2>
 <p><strong>Symptom.</strong> A <code>RunnerSet</code> records an <code>AssignmentAbandoned</code> Warning Event, <code>actions_gateway_scaleset_jobs_abandoned_total</code> steps up, and <code>JobProvisionStalled</code> clears at the same moment.
 The AGC logs <code>scaleset: giving up on assigned jobs the scale set no longer holds</code> naming the job ids.</p>
-<p><strong>What happened.</strong> The listener was holding one or more assignments it could not provision — a runner name that would not register, or a full worker ceiling — and the scale set's server-authoritative statistics then reported <strong>no assigned jobs at all</strong>, twice in a row.
+<p><strong>What happened.</strong> The listener was holding one or more assignments it could not provision — a runner name that would not register, or a full worker ceiling — and GitHub's own counts for the scale set then reported <strong>no assigned jobs at all</strong>, twice in a row.
 A held job is by definition assigned-and-not-complete, so GitHub counts it; a count of zero means GitHub is no longer holding any of them.
 Rather than keep re-offering assignments that no longer exist, the listener gives them up.</p>
 <p><strong>Each abandoned job is a workflow run that will not run.</strong> GitHub had already stopped waiting for it, so this reports the loss rather than causing it — but the run is not going to start on its own.
@@ -7863,14 +7863,18 @@ Re-run it from the Actions UI or <code>gh run rerun &lt;run-id&gt;</code>.</p>
 <p><strong>When this is expected.</strong> A burst around a mass cancellation, a deleted run, or a <code>stop.sh</code> drain — GitHub drops the assignments and, for a job it never started, does not always send a terminal <code>JobCompleted</code>.
 Before <code>v1.3.0</code>, nothing ended those holds: the listener re-offered them forever and provisioned a worker for every re-offer that got through, which is what stopped a drain converging (<code>stop.sh</code> waits on in-flight worker pods, and the listener kept making them).
 Fifteen such assignments wedged the <code>ci</code> tenant on the <code>v1.3.0-rc.3</code> gate and cleared only by hand.</p>
+<p><strong>Before <code>v2.3.0</code> this check cannot fire on github.com.</strong> It takes the count from a session refresh, which carried none there when measured in December 2026, so the listener never gives up: no Event, no count, and <code>JobProvisionStalled</code> stays <code>True</code> for a job GitHub has dropped.
+Upgrade to <code>v2.3.0</code> or later.</p>
 <p><strong>When to investigate.</strong> A sustained rate with no cancellations to explain it.
 That points at assignments being lost upstream rather than completed — check for a mismatch between <code>…_jobs_assigned_total</code> and <code>…_jobs_completed_total</code> over the same window, and check the run service for jobs being concluded without a queue message.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-103-1" name="__codelineno-103-1" href="#__codelineno-103-1"></a><span class="c1"># Which jobs were given up on, and when</span>
 <a id="__codelineno-103-2" name="__codelineno-103-2" href="#__codelineno-103-2"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>deploy/&lt;gateway&gt;-agc<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-103-3" name="__codelineno-103-3" href="#__codelineno-103-3"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'giving up on assigned jobs'</span>
 </code></pre></div>
-<p><strong>Convergence takes a couple of minutes.</strong> The check reads the statistics at most once a minute and needs two consecutive zero readings, so expect a stalled set to clear roughly two to three minutes after GitHub drops the last assignment — well inside <code>stop.sh</code>'s default <code>DRAIN_TIMEOUT</code>.
+<p><strong>Convergence takes a couple of minutes.</strong> The check reads GitHub's counts at most once a minute and needs two consecutive zero readings, so expect a stalled set to clear roughly two to three minutes after GitHub drops the last assignment — well inside <code>stop.sh</code>'s default <code>DRAIN_TIMEOUT</code>.
 The wait is deliberate: a count is server state a fresh assignment may briefly lead, and a single reading could give up on a job GitHub was still waiting to have run.</p>
+<p><strong>If it does not converge</strong>, look in the AGC log for <code>scaleset: could not read the scale set's job counts</code>.
+A count GitHub did not return is not read as zero, so the listener goes on holding the job until the read succeeds.</p>
 <hr />
 <h2 id="worker-pods-stuck-running-after-the-job-finished-mesh-sidecar">Worker Pods Stuck Running After the Job Finished (Mesh Sidecar)<a class="headerlink" href="#worker-pods-stuck-running-after-the-job-finished-mesh-sidecar" title="Permanent link">&para;</a></h2>
 <p><strong>Symptoms.</strong> Worker pods sit <code>Running</code> with a not-ready container count (<code>READY 1/2</code>) after their job completed, and <code>completedPodTTL</code> never deletes them.

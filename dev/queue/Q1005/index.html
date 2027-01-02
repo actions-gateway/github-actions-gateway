@@ -2799,8 +2799,8 @@ Mode B: a 150 ms sleep inside the enqueue loop fails the mode-A-only test 3/3 wi
 Instrumenting the failing wait gave <code>n=0 writes=2 prov=1</code>, the <code>writes &gt; 1</code> half satisfied and <code>n == queued-1</code> stuck at zero, which is what distinguishes a permanently unsatisfiable condition from a slow one and rules out raising the timeout.</p>
 <p>Idiom sweep over the 141 waits in <code>cmd/agc/internal/scalesetlistener</code> as <code>origin/main</code> holds it, per <a href="../../development/maintaining-backlog/#flake-fixes-go-first">sweep the idiom</a>: one instance of mode A, the one fixed.
 The gauge is the only test-visible signal established to precede what a following assertion names: <code>metricsIncProvisioned</code> fires after <code>Provision</code> returns and <code>metricsIncAbandoned</code> before <code>metricsSetDeferred</code>, so the waits keyed on those cover their assertions.
-The one other wait on the gauge, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/scalesetlistener/demand_q960_test.go"><code>TestListener_RefreshesDemandGaugeWhileWithholding</code></a>, is followed by <code>assert.Zero(prov.count())</code>: reading a negative early makes it pass, so it cannot flake in mode A's way.
-It advertises zero capacity throughout, so <code>refreshIdleSession</code> keeps its gauge current and mode B cannot reach it either.</p>
+The one other wait on the gauge, <code>TestListener_RefreshesDemandGaugeWhileWithholding</code> (since removed with the refresh it tested), was followed by <code>assert.Zero(prov.count())</code>: reading a negative early makes it pass, so it could not flake in mode A's way.
+It advertised zero capacity throughout, and <code>refreshIdleSession</code> then kept its gauge current, so mode B could not reach it either.</p>
 
 
 

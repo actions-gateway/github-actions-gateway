@@ -4080,7 +4080,7 @@ A listener whose polls fail is delivered nothing, so jobs queue at GitHub, and o
 <li><code>timeout</code> is a long poll GitHub accepted and never answered within the 55-second response deadline, the black-holed-connection class: check the egress path to GitHub, and the egress proxy if the tenant has one.</li>
 <li><code>rate_limited</code> is a 429: the RunnerSet's <code>RateLimited</code> condition trips once an episode passes ten minutes (<code>kubectl get runnerset -n &lt;namespace&gt; -o yaml</code>).</li>
 <li><code>other</code> is any remaining transport or decode error: see <a href="../troubleshooting/#network-connectivity-failures">Network Connectivity Failures</a>.</li>
-<li>On the tenant dashboard, <em>Queued at GitHub vs advertised capacity</em> shows what is waiting; queued jobs with a flat assigned rate confirm the listener is not taking work.</li>
+<li>On the tenant dashboard, a flat assigned rate beside an advertised capacity above 0 fits a listener that is not taking work; the Actions page on GitHub shows whether jobs are waiting, which <a href="../observability-metrics/#scale-set-acquisition-tier-q264">no metric does</a>.</li>
 </ol>
 <p>A rejected credential is not counted here, because the listener heals a 401/403 rather than retrying the poll: it shows as <a href="#actionsgatewaytokenrefresherrors">ActionsGatewayTokenRefreshErrors</a> or the RunnerSet's <code>Degraded=True</code>.
 Nor is a listener that cannot open its session at all: that is <a href="#actionsgatewayscalesetnosession">ActionsGatewayScaleSetNoSession</a>.

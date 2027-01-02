@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1551/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1558/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Session refresh carries no job counts, so two features never read them - GitHub Actions Gateway</title>
+        <title>Decide whether the jobs-available gauge and its panels stay - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#session-refresh-carries-no-job-counts-so-two-features-never-read-them" class="md-skip">
+        <a href="#decide-whether-the-jobs-available-gauge-and-its-panels-stay" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Session refresh carries no job counts, so two features never read them
+              Decide whether the jobs-available gauge and its panels stay
             
           </span>
         </div>
@@ -2779,26 +2779,17 @@
   
 
 
-<h1 id="session-refresh-carries-no-job-counts-so-two-features-never-read-them">Session refresh carries no job counts, so two features never read them<a class="headerlink" href="#session-refresh-carries-no-job-counts-so-two-features-never-read-them" title="Permanent link">&para;</a></h1>
-<p>On github.com a session refresh answers 200 with no <code>statistics</code>: 8 of 8 refreshes on 2026-12-27, each while a job was queued (Investigation J's <code>drained</code> arm, reading 1, <a href="https://github.com/actions-gateway/github-actions-gateway/pull/2746">#2746</a>).
-A ninth, taken while the job was running and so assigned, had the same 2,104-byte length; its counts were not printed.
-Two listener features take their counts from that refresh.
-<strong>What follows for them is read from the code, not reproduced.</strong></p>
+<h1 id="decide-whether-the-jobs-available-gauge-and-its-panels-stay">Decide whether the jobs-available gauge and its panels stay<a class="headerlink" href="#decide-whether-the-jobs-available-gauge-and-its-panels-stay" title="Permanent link">&para;</a></h1>
+<p><code>actions_gateway_scaleset_jobs_available</code> is meant to show the jobs waiting at GitHub, and no reading on github.com has shown it doing so.
+It publishes <code>totalAvailableJobs</code>, which read 0 with one job queued on a session create, a fetch by <code>id</code> and a lookup by name, 22 samples of 22 each (<a href="../../plan/q1344-scaleset-retirement/#what-the-counts-arm-found">readings</a>, 2026-12-28).</p>
+<p><strong>One source is unmeasured: the statistics in a queue message while other jobs wait.</strong> Take that reading first, with a scale set that advertises one slot and has three jobs queued.
+It needs a live run against github.com.</p>
 <ul>
-<li><strong>Giving up on an assignment GitHub has dropped.</strong> <code>reconcileDeferred</code> returns early when the refresh carries no statistics, so it never sees the two zero readings it needs.
-  The listener would go on re-offering the job, which is the drain that never ends that this check was built to stop.
-  The <code>AssignmentAbandoned</code> Event and its counter would never appear.</li>
-<li><strong><code>actions_gateway_scaleset_jobs_available</code>.</strong> A set advertising no capacity is meant to update it from a refresh every five minutes.
-  It would keep the value from the last message or session create, so an operator could read zero while jobs queue at GitHub.</li>
+<li><strong>If a message counts the waiting jobs</strong>, the gauge is right as of the last delivery and stale after it, and its description can say so.</li>
+<li><strong>If it does not</strong>, the gauge is always 0 there.
+  Removing a metric is breaking, so deprecate it in a minor and remove it in the next major, along with the panels <em>Queued at GitHub vs advertised capacity</em> (tenant dashboard) and <em>Jobs queued at GitHub by namespace</em> (platform dashboard).</li>
 </ul>
-<p>The tests pass because the scale-set stub puts statistics on its refresh answer.</p>
-<p><strong>A fetch by <code>id</code> has the assigned count.</strong> <code>GET /_apis/runtime/runnerscalesets/{id}</code> answered with the counts on 2026-12-28, and <code>totalAssignedJobs</code> followed an assignment at once (<a href="../../plan/q1344-scaleset-retirement/#what-the-counts-arm-found">readings</a>).
-It needs no session, and the listener has the call already: <code>GetJobCounts</code>, which Q1344's drain uses.</p>
-<ul>
-<li><strong><code>reconcileDeferred</code></strong> can take its two zero readings from it.</li>
-<li><strong>The jobs-available gauge cannot be fixed this way.</strong> <code>totalAvailableJobs</code> read 0 with a job queued on every call measured, so either the gauge goes or its description says it does not count queued jobs.</li>
-</ul>
-<p>Then make the stub leave statistics off a refresh, so the tests fail as GitHub would make them, and correct what the metric's help text in <code>cmd/agc/internal/scalesetlistener/metrics.go</code> and the docs claim: <a href="../../design/02-architecture/#22-tier-2--actions-gateway-controller-agc">02-architecture.md § 2.2</a>, <a href="../../design/03-api-contracts/#35-github-api-rate-limit-budget">03-api-contracts.md § 3.5</a>, <a href="../../operations/observability-metrics/">observability-metrics.md</a>, and <a href="../../operations/troubleshooting/#scale-set-assignments-abandoned-assignmentabandoned">troubleshooting.md</a>.</p>
+<p>Until then the help text, the panel descriptions and <a href="../../operations/observability-metrics/#scale-set-acquisition-tier-q264">observability-metrics.md</a> say a 0 is not an empty queue.</p>
 
 
 
