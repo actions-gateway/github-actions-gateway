@@ -29,7 +29,7 @@ t job-write 'docker exec job sh -c "echo from-job > /__w/r/r/job && mkdir -p /gi
 t job-reaches-svc 'docker exec job node -e "require(\"net\").connect(5432,\"postgres\").on(\"connect\",()=>{console.log(\"alias-ok\");process.exit(0)}).on(\"error\",e=>{console.log(e.message);process.exit(1)})"'
 t job-egress 'docker exec job node -e "fetch(\"https://example.com\").then(r=>{console.log(r.status);process.exit(r.status?0:1)}).catch(e=>{console.log(e.cause);process.exit(1)})"'
 t job-socket 'docker exec job sh -c "test -S /var/run/docker.sock" && docker exec job node -e "require(\"http\").get({socketPath:\"/var/run/docker.sock\",path:\"/_ping\"},r=>{console.log(r.statusCode);process.exit(0)}).on(\"error\",e=>{console.log(e.message);process.exit(1)})"'
-mkdir -p $W/_actions/a; printf 'FROM alpine:3.22\nRUN apk add --no-cache git && adduser -D u\nRUN chown -R u /home/u\nENTRYPOINT ["sh","-c","git --version; cat file; echo r >> $GITHUB_OUTPUT"]\n' >$W/_actions/a/Dockerfile
+mkdir -p $W/_actions/a; printf 'FROM alpine:3.22\nRUN wget -q -O /dev/null https://example.com && adduser -D u\nRUN chown -R u /home/u\nENTRYPOINT ["sh","-c","cat file; echo r >> $GITHUB_OUTPUT"]\n' >$W/_actions/a/Dockerfile
 t action-build 'docker build -t $L:act -f "$W/_actions/a/Dockerfile" "$W/_actions/a"'
 t action-run 'docker run --name act --label $L --workdir /github/workspace --rm -e "GITHUB_OUTPUT=/github/workflow/out" --network $NET -v /var/run/docker.sock:/var/run/docker.sock -v $W/_temp/_github_workflow:/github/workflow -v $W/r/r:/github/workspace $L:act && cat $W/_temp/_github_workflow/out'
 t buildx 'docker buildx build --load -t $L:bx "$W/_actions/a"'

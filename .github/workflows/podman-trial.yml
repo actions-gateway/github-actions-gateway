@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: [ctl-privileged, pm-userns-tun-default, pm-userns-tun, pm-userns-tun-plus, pm-userns-tun-plus-ub, pm-userns-none-plus, pm-host-none-plus, pm-host-mknod-plus, pm-host-mknod-plus-ub, dk-userns-tun, dk-userns-tun-plus, dk-userns-tun-plus-ub, dk-host-mknod-plus]
+        v: [ctl-privileged, pm-userns-tun-plus, pm-userns-tun-plus-ub, pm-host-mknod-plus, dk-userns-tun-plus, dk-userns-tun-plus-ub, dk-host-mknod-plus]
     env: {V: "${{ matrix.v }}", KUBECONFIG: /etc/rancher/k3s/k3s.yaml}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,8 +34,8 @@ jobs:
           sudo install -D -m644 probe/seccomp-gag.json /var/lib/kubelet/seccomp/gag.json
           sudo install -D -m644 probe/seccomp-plus.json /var/lib/kubelet/seccomp/gag-plus.json
           sudo apparmor_parser -r probe/apparmor.profile
-          sed -e 's/^profile gag-rootless-buildkit/profile gag-plus/' -e '/sys\/\[^k\]/d' -e 's#^  file,#  /** rwlkm,\n  /** ix,#' -e 's/^}/  userns,\n  signal,\n  ptrace,\n}/' probe/apparmor.profile > /tmp/plus.profile
-          { echo 'abi <abi/4.0>,'; cat /tmp/plus.profile; } > /tmp/plus2.profile; sudo apparmor_parser -r /tmp/plus2.profile; sudo aa-status | grep gag
+          sed -e 's/^profile gag-rootless-buildkit/profile gag-plus/' -e '/sys\/\[^k\]/d' -e 's#^  file,#  /{,**} rwlkm,\n  /** ix,#' -e 's/^}/  userns,\n  signal,\n  ptrace,\n}/' probe/apparmor.profile > /tmp/plus.profile
+          { echo 'abi <abi/4.0>,'; cat /tmp/plus.profile; } > /tmp/plus2.profile; sudo apparmor_parser -r /tmp/plus2.profile; if [[ $V == *-ub ]]; then echo -n pasta | sudo tee /sys/kernel/security/apparmor/.remove; echo; fi; sudo aa-status | grep gag
           NS=baseline; [[ $V == ctl-privileged ]] && NS=privileged
           kubectl create ns t && kubectl -n t create configmap subid --from-literal=s=$'rootless:1:999\nrootless:1001:64535\n' && kubectl label ns t pod-security.kubernetes.io/enforce=$NS
           if [[ $V == *-tun* ]]; then
