@@ -276,6 +276,8 @@ func TestEgressProxyReconcile_CalicoTierRefusal(t *testing.T) {
 		stored      bool
 		// otherErr replaces the refusal of the delete.
 		otherErr error
+		// ciliumRefused refuses the delete of the Cilium policy too.
+		ciliumRefused bool
 
 		wantDegraded bool
 		wantNote     bool
@@ -288,6 +290,7 @@ func TestEgressProxyReconcile_CalicoTierRefusal(t *testing.T) {
 		{name: "looked up first, none stored"},
 		{name: "looked up first, a stored policy that cannot be removed", stored: true, wantDegraded: true},
 		{name: "another failure", checksFirst: true, otherErr: errors.New("timeout"), wantDegraded: true},
+		{name: "another backend's policy refused too", checksFirst: true, ciliumRefused: true, wantDegraded: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ep := newEP("shared", "team-a", func(ep *gmcv2.EgressProxy) { ep.Spec.EgressPolicyMode = tc.mode })
@@ -320,6 +323,9 @@ func TestEgressProxyReconcile_CalicoTierRefusal(t *testing.T) {
 							return tc.otherErr
 						}
 						return authorize(ctx, w, client.ObjectKeyFromObject(obj))
+					}
+					if tc.ciliumRefused && obj.GetObjectKind().GroupVersionKind() == ciliumNetworkPolicyGVK {
+						return apierrors.NewForbidden(schema.GroupResource{Group: "cilium.io", Resource: "ciliumnetworkpolicies"}, obj.GetName(), errors.New("no delete"))
 					}
 					return w.Delete(ctx, obj, opts...)
 				},
