@@ -7002,11 +7002,18 @@ Remove <code>destinationFQDNs</code> in the same edit, because admission accepts
 <p><strong>If the reason is <code>ProvisioningFailed</code> and the message names the tier <code>default</code>,</strong> Calico 3.29 or later is refusing the GMC access to its policies.
 Do not grant it for an <code>FQDN</code> pool on open-source Calico: the pool would only move to <code>FQDNPolicyUnenforceable</code>.
 The GMC also cannot read or remove an open policy that an earlier release stored, so <a href="../upgrade/#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress">delete it by hand</a>.</p>
-<p><strong>If a <code>CIDR</code> pool reports the same thing with no Calico policy stored,</strong> the cluster runs Calico 3.29 to 3.31.
-Those versions refuse the GMC's delete even when there is nothing to delete, so every pool on them is <code>Degraded</code>, including one that never used <code>FQDN</code>.
-The pool still reaches GitHub, and only GitHub, and jobs still run through it.
-Its other status conditions stop updating, so do not read them until this clears.
-Upgrading to Calico 3.32 or later clears it.</p>
+<p><strong>If a <code>CIDR</code> pool reports the same thing with no Calico policy stored,</strong> the cluster runs Calico 3.29 to 3.31, which refuse the GMC's delete even when there is nothing to delete.
+The pool still reaches GitHub, and only GitHub, and jobs still run through it, but its other status conditions stop updating.
+Either of these clears it:</p>
+<ul>
+<li>Set <code>fqdnPolicyBackend: none</code> in the GMC's chart values, if it is <code>calico</code>.</li>
+<li>Upgrade the GMC to <code>v2.3.0</code> or later, if the backend is already something else.
+  Earlier releases report every pool on those Calico versions this way.</li>
+</ul>
+<p><strong>If a healthy pool's <code>Degraded=False</code> message says the cluster refuses the GMC access to Calico's policies,</strong> the GMC cannot tell whether an old policy is stored.
+This appears on Calico 3.29 to 3.31 when the backend is not <code>calico</code>.
+It needs no action on a cluster that never set <code>fqdnPolicyBackend: calico</code>.
+On one that did, <a href="../upgrade/#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress">look for an open policy</a> once and delete any you find.</p>
 <hr />
 <h2 id="agc-crashloopbackoff-or-not-acquiring-jobs">AGC CrashLoopBackOff or Not Acquiring Jobs<a class="headerlink" href="#agc-crashloopbackoff-or-not-acquiring-jobs" title="Permanent link">&para;</a></h2>
 <p><strong>Symptoms.</strong> The AGC pod is restarting repeatedly, or it is running but <code>actions_gateway_scaleset_session_open</code> is <code>0</code> and <code>actions_gateway_scaleset_jobs_assigned_total</code> is not incrementing even when jobs are queued.</p>
