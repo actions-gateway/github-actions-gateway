@@ -38,7 +38,7 @@ The ledger takes a row for each other item that merges onto the released surface
 | Q1369 | Ship a CI-validated `kata-plain` template | rides | ✅ landed; its first job on dogfood runs with the candidate |
 | Q1370 | Ship a CI-validated rootless BuildKit template | rides | ✅ landed; it needs two profiles on the nodes, and its dogfood job first runs on the next candidate |
 | Q1564 | Ship a rootless Docker template for jobs that need Docker without Kata | rides | ✅ landed; its dogfood jobs first run on the next candidate |
-| [Q1566](../queue/Q1566.md) | Run `container:` jobs on the two existing Docker templates | rides | 🔲 open |
+| Q1566 | Run `container:` jobs on the two existing Docker templates | rides | ✅ landed; its dogfood jobs first run on the next candidate |
 | Q1134 | Keep GitHub's `latest` on the highest stable version | rides | ✅ landed (#2733) |
 | Q1439 | Deprecate the four condition reasons nothing sets | rides | ✅ landed (#2737) |
 | [Q1493](../queue/Q1493.md) | Take deleted backlog IDs out of the operator docs | rides | 🔲 open |
@@ -67,7 +67,7 @@ The ledger takes a row for each other item that merges onto the released surface
 | Q1553 | Keep a working `EgressProxy` off `Degraded` on Calico 3.29 to 3.31 | rides | ✅ landed (#2784) |
 | Q1551 | Read the assigned job count where GitHub sends it | rides | ✅ landed (#2785) |
 | [Q1557](../queue/Q1557.md) | Hold `maxWorkers` across a renamed set's two listeners | rides | ✅ landed (#2787); watched as a flake |
-| - | RC validated on dogfood | gates | 🔲 no candidate cut; it waits for [Q1566](#what-the-candidate-waits-for) |
+| - | RC validated on dogfood | gates | 🔲 no candidate cut; the [items](#what-the-candidate-waits-for) it waited for have landed |
 
 ## Why the gating rows gate
 
@@ -87,8 +87,8 @@ What was left was GAG's own [design](q1344-scaleset-retirement.md), which made t
 ## What the candidate waits for
 
 No candidate is cut until Q1489, Q1554 and Q1557 have landed, and Q1369, Q1370, Q1564 and Q1566 have each landed or been moved to a later release.
-Q1489 (#2777), Q1554 (#2780), Q1557 (#2787), Q1369 (#2786), Q1370 (#2792) and Q1564 have landed.
-Q1566 still holds the candidate.
+Q1489 (#2777), Q1554 (#2780), Q1557 (#2787), Q1369 (#2786), Q1370 (#2792), Q1564 (#2802) and Q1566 have landed.
+Nothing in this section holds the candidate any more.
 
 - **Q1554:** its fix changes the Actions Gateway Controller, so a candidate cut before it would not carry it and would have to be cut again.
 - **Q1489:** its fix moves the dogfood e2e runner images to `actions/runner` 2.339.1.
