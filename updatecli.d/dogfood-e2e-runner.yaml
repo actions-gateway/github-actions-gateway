@@ -69,6 +69,9 @@ targets:
   helm:
     name: 'HELM_VERSION in scripts/dogfood/e2e-runner/Dockerfile'
     kind: file
+    # A pin pushed without its new tag fails dogfood-images.yml.
+    dependson:
+      - 'source#imageTag'
     disablesourceinput: true
     scmid: repo
     spec:
@@ -78,6 +81,8 @@ targets:
   kubectl:
     name: 'KUBECTL_VERSION in scripts/dogfood/e2e-runner/Dockerfile'
     kind: file
+    dependson:
+      - 'source#imageTag'
     disablesourceinput: true
     scmid: repo
     spec:

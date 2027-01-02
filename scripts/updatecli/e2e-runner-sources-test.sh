@@ -79,19 +79,19 @@ CURL_FAILS=1 expect_refuses 'kubectl: fails when the download does' 'transport f
 # tree DIND_TAG KATA_TAG — the files the script reads, on Helm v4.3.1 and
 # kubectl v1.35.0.
 tree() {
-	printf '# HELM_VERSION=v9.9.9\nFROM base:1-1\nARG HELM_VERSION=v4.3.1\nARG KUBECTL_VERSION=v1.35.0\n' \
+	printf '# ARG HELM_VERSION=v9.9.9\nFROM base:1-1\nARG HELM_VERSION=v4.3.1\nARG KUBECTL_VERSION=v1.35.0\n' \
 		>scripts/dogfood/e2e-runner/Dockerfile
-	printf '      # dogfood-e2e-runner:9.9.9-9\n        value: ghcr.io/actions-gateway/dogfood-e2e-runner:%s\n' "$1" \
+	printf '      # ghcr.io/actions-gateway/dogfood-e2e-runner:9.9.9-9\n        value: ghcr.io/actions-gateway/dogfood-e2e-runner:%s\n' "$1" \
 		>deploy/dogfood-e2e/overlays/dind/kustomization.yaml
 	printf '        value: ghcr.io/actions-gateway/dogfood-e2e-runner:%s\n' "$2" \
 		>deploy/dogfood-e2e/overlays/kata/kustomization.yaml
 }
 
-tree 2.400.0-9 2.400.0-9
-expect_prints 'tag: unchanged when neither pin moves' 2.400.0-9 "$TAG" v4.3.1 v1.35.0
-expect_prints 'tag: raised when Helm moves' 2.400.0-10 "$TAG" v4.3.3 v1.35.0
-expect_prints 'tag: raised when kubectl moves' 2.400.0-10 "$TAG" v4.3.1 v1.35.12
-expect_prints 'tag: raised once when both move' 2.400.0-10 "$TAG" v4.3.3 v1.35.12
+tree 2.400.0-19 2.400.0-19
+expect_prints 'tag: unchanged when neither pin moves' 2.400.0-19 "$TAG" v4.3.1 v1.35.0
+expect_prints 'tag: raised when Helm moves' 2.400.0-20 "$TAG" v4.3.3 v1.35.0
+expect_prints 'tag: raised when kubectl moves' 2.400.0-20 "$TAG" v4.3.1 v1.35.12
+expect_prints 'tag: raised once when both move' 2.400.0-20 "$TAG" v4.3.3 v1.35.12
 expect_refuses 'tag: needs both versions' 'usage:' "$TAG" v4.3.3
 
 tree 2.400.0-1 2.400.0-2
@@ -101,6 +101,9 @@ expect_refuses 'tag: refuses a tag it cannot raise' 'not a tag of the form' "$TA
 tree 2.400.0-1 2.400.0-1
 printf 'FROM base:1-1\n' >scripts/dogfood/e2e-runner/Dockerfile
 expect_refuses 'tag: refuses a Dockerfile without the pins' 'expected one ARG HELM_VERSION=' "$TAG" v4.3.3 v1.35.0
+tree 2.400.0-1 2.400.0-1
+printf 'ARG HELM_VERSION=v4.3.3\n' >>scripts/dogfood/e2e-runner/Dockerfile
+expect_refuses 'tag: refuses a pin set twice' 'expected one ARG HELM_VERSION=' "$TAG" v4.3.3 v1.35.0
 
 if ((fails)); then
 	printf '\n%d test(s) failed\n' "$fails" >&2
