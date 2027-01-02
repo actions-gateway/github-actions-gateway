@@ -71,6 +71,27 @@ else
 	fail=$((fail + 1))
 fi
 
+# The file and the index carry one old mtime, the state a file staged and edited
+# within a second is in.
+fixture
+git config core.trustctime false
+echo aaa >tracked
+touch -t 202001010000 tracked
+git add tracked
+touch -t 202001010000 .git/index
+expect "a same-size edit with an unchanged mtime counts" 1 "changed: tracked" \
+	"echo bbb >tracked; touch -t 202001010000 tracked"
+
+# A required filter that fails stops git adding the file, whatever the uid.
+fixture
+git config filter.broken.clean false
+git config filter.broken.required true
+echo 'unaddable filter=broken' >.gitattributes
+echo x >unaddable
+expect "a file git cannot add refuses before running" 2 "could not read" "echo two >tracked"
+rm unaddable
+expect "a file git cannot add, left by the run, is refused" 2 "could not read" "echo x >unaddable"
+
 fixture
 cd sub
 expect "a run from a subdirectory sees the whole tree" 1 "changed: tracked" "echo two >../tracked"

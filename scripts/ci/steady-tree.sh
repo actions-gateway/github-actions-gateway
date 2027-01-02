@@ -5,7 +5,8 @@
 # Usage: scripts/ci/steady-tree.sh COMMAND [ARG...]
 #
 # Exits with the command's status when it fails, 1 when it passes but the tree
-# changed, and 2 when the tree cannot be read. Gitignored files do not count.
+# changed, and 2 when the tree cannot be read before or after, whatever the
+# command returned. Gitignored files do not count.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -18,13 +19,15 @@ work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
 
 # snapshot — the tree object for every file git does not ignore, tracked or not.
-# It stages into a copy of the index, so the caller's own index is untouched.
+# It stages into a copy of the index, so the caller's own index is untouched. The
+# copy keeps its mtime, which git compares with a file's to decide whether to
+# re-read it. Callers use `||`, which turns errexit off in here.
 snapshot() {
 	local index
-	index="$(git rev-parse --path-format=absolute --git-path index)"
+	index="$(git rev-parse --path-format=absolute --git-path index)" || return
 	rm -f "${work}/index"
-	[[ ! -f "${index}" ]] || cp "${index}" "${work}/index"
-	GIT_INDEX_FILE="${work}/index" git -C "$(git rev-parse --show-toplevel)" add -A >/dev/null
+	[[ ! -f "${index}" ]] || cp -p "${index}" "${work}/index" || return
+	GIT_INDEX_FILE="${work}/index" git -C "$(git rev-parse --show-toplevel)" add -A >/dev/null || return
 	GIT_INDEX_FILE="${work}/index" git write-tree
 }
 
