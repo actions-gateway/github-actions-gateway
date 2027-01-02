@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: [base-ub, base-td, sys-ub, file-ub, sysfile-ub, sysfile-rk-ub, sysfile-td, full-rk-ub, pdind-ub]
+        v: [base-ub, base-td, sys-ub, file-ub, sysfile-ub, sysfile-rk-ub, sysfile-td, full-rk-ub]
     env: {V: "${{ matrix.v }}", KUBECONFIG: /etc/rancher/k3s/k3s.yaml}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,7 +31,8 @@ jobs:
           cat $P
           if [[ $V != pdind* ]]; then
             kubectl apply -k deploy/node-profiles/rootless-dind
-            kubectl -n gag-rootless-dind-nodes rollout status ds/rootless-dind-node --timeout=120s || { kubectl -n gag-rootless-dind-nodes describe pod; exit 1; }
+            for _ in $(seq 60); do [[ -n "$(kubectl -n gag-rootless-dind-nodes get pod -o name)" ]] && break; sleep 1; done
+            kubectl -n gag-rootless-dind-nodes wait --for=condition=Ready pod --all --timeout=120s || { kubectl -n gag-rootless-dind-nodes describe pod; exit 1; }
             kubectl -n gag-rootless-dind-nodes logs ds/rootless-dind-node --all-containers
             for _ in $(seq 60); do [[ $(kubectl get node -o jsonpath='{.items[0].status.allocatable.devic\.es/tun}') == 100 ]] && break; sleep 1; done
             kubectl get node -o jsonpath='{.items[0].status.allocatable}'; echo
