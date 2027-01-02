@@ -10,6 +10,7 @@ This page is the cluster-side how-to: the node prerequisites, the runtime instal
 
 **You do not have to transcribe the pod shape from this page.** GAG ships it as `kata-dind` in the [runner template library](runner-template-library.md), applied with a single `kubectl apply -k deploy/templates/kata-dind`.
 Read this page for the node and runtime prerequisites the template cannot express, and for why each line of it is the way it is; apply the shipped base rather than retyping it.
+For jobs that need no Docker daemon, `kata-plain` in the same library is the smaller shape: the node and runtime prerequisites here apply to it, and everything about `dockerd` does not.
 
 It is operator-focused.
 For *why* GAG chose Kata over Sysbox/rootless and the provider-agnostic design, see [Kata Containers on GKE](../plan/archive/kata-on-gke.md); for the executable go/no-go validation steps, see the [Kata-on-GKE spike runbook](kata-ci-spike-runbook.md).
@@ -214,6 +215,7 @@ GAG's own e2e tenant consumes that same base and patches only its cluster specif
 The single-pod (non-GAG) reference the spike validated is [`deploy/kata-ci/runner-pod.yaml`](../../deploy/kata-ci/runner-pod.yaml).
 
 **Size the template by its limits, because under Kata the limits are the guest's whole world.** The guest's vCPUs come from the CPU limits and its RAM, page cache included, from the memory limits, with no burst into the node's spare capacity.
+A container with no CPU limit gets a guest with a single vCPU, whatever it requests (Kata 3.32.0).
 The template splits CPU evenly between the runner and the `dind` sidecar and gives the sidecar the larger memory share, because a job's nested kind cluster lives inside that sidecar; a 3/5 split carried over from the DinD template starved it.
 Add the RuntimeClass overhead (250m and 160Mi) when sizing nodes: the guest total, 4+4 CPU and 12Gi of memory plus overhead, fits one worker per 8-vCPU node.
 Re-measure for your own workload ([worker-rightsizing.md](worker-rightsizing.md)).
@@ -304,12 +306,15 @@ Privileged DinD remains documented as a last resort — and even then it should 
 ### What Kata does not buy you
 
 Kata is one layer, not a security posture.
-Four limits worth stating plainly before you conclude "Kata, therefore safe":
+Five limits worth stating plainly before you conclude "Kata, therefore safe":
 
 - **The capability set is close to privileged-equivalent.** An unprivileged Kata DinD runner still needs `SYS_ADMIN`, `NET_ADMIN`, `SYS_PTRACE`, `SYS_CHROOT`, and read-write remounts of `/sys/fs/cgroup` and `/proc/sys`.
   On an ordinary `runc` container that list is nearly `privileged: true`.
   It is safe here *only* because those capabilities act on the guest kernel.
   There is no defence in depth from the capability set — the entire argument rests on the VM boundary holding.
+- **The pod's seccomp profile does not apply inside the guest by default** (Kata's `disable_guest_seccomp` ships as `true`).
+  `RuntimeDefault` is accepted and not enforced there: a guest process reads `Seccomp: 0` from `/proc/self/status`, where the same pod on `runc` reads `2` (Kata 3.32.0).
+  A job can call any syscall the guest kernel offers.
 - **You trade one CVE class for another.** The Linux syscall interface is a large, well-trodden attack surface (`CVE-2019-5736` runc, `CVE-2022-0847` Dirty Pipe, the io_uring family).
   QEMU's device emulation is a much smaller and more exotic one, but it is not empty (`CVE-2019-14378`, the VENOM class).
   Kata makes escape *much harder*, not impossible.
@@ -517,7 +522,7 @@ Run the negatives on **every** run rather than once: a policy that stops selecti
 
 - [`deploy/registry-mirror/`](../../deploy/registry-mirror/README.md): the pull-through cache manifests behind [the tight-egress posture](#untrusted-pull-requests--the-tight-egress-posture), with the storage options and the values to retarget.
 - [Reference architectures](reference-architectures.md): the supported profiles this posture belongs to, and how each was tested.
-- [Runner template library](runner-template-library.md): the shipped `kata-dind` entry this page describes, plus its two siblings and how to fork one.
+- [Runner template library](runner-template-library.md): the shipped `kata-dind` entry this page describes, plus the other entries and how to fork one.
 - [In-runner image builds](in-runner-image-builds.md) — pick a build approach (BuildKit rootless, Kaniko, Sysbox, Kata, privileged DinD) and the security profile each needs.
 - [Kata-on-GKE spike runbook](kata-ci-spike-runbook.md) — executable go/no-go steps for the unprivileged `dockerd` + `kind` runner.
 - [Kata Containers on GKE](../plan/archive/kata-on-gke.md) — design rationale, the options rejected (Sysbox, rootless, kindbox), and the provider-agnostic reference architecture.

@@ -34,6 +34,8 @@
 #   E2E_DISPATCH_REF Ref to dispatch the workflow on (default main, patch
 #                    lines included).
 #   COSIGN           Path to the cosign binary (default .build/cosign; `make cosign`).
+#   KATA_PLAIN_WATCH_TIMEOUT  Seconds to wait for the kata-plain job (default
+#                    1500), in place of E2E_RUN_WATCH_TIMEOUT.
 #   ASSUME_YES=1     Skip the wrapper's one interactive confirmation (automation).
 #   GH_RETRIES       Retries after the first attempt on every `gh` READ the gate
 #                    makes (default 5), on the jittered schedule GH_RETRY_DELAY
@@ -118,9 +120,23 @@ MIN_SAMPLES_FOR_DRIFT="20"
 # deploy/dogfood-e2e/base/resources.yaml.
 GAG_E2E_RUNNER_INPUT='"gag-ci-e2e"'
 
-# E2E_RESOLVED_RUN_ID is the run id of the dispatched e2e run. dispatch_e2e_run
-# sets it; e2e_leg then watches it.
+# The kata-plain set's runnerLabel, encoded the same way. Must match
+# deploy/dogfood-e2e/overlays/kata/kata-plain.yaml.
+KATA_PLAIN_RUNNER='"gag-ci-kata-plain"'
+
+# Bound on the kata-plain job, queueing and a cold node included; the job's own
+# limit is 10 minutes.
+KATA_PLAIN_WATCH_TIMEOUT="${KATA_PLAIN_WATCH_TIMEOUT:-1500}"
+
+# Seconds teardown gives GitHub to accept the cancel.
+KATA_PLAIN_CANCEL_TIMEOUT=30
+
+# E2E_RESOLVED_RUN_ID is the run id of the last dispatched run. dispatch_routed_run
+# sets it; the leg that dispatched then watches it.
 E2E_RESOLVED_RUN_ID=""
+
+# The kata-plain run teardown must cancel; empty once it has passed.
+KATA_PLAIN_RUN_ID=""
 
 # COSIGN_BIN is the cosign binary the CRD smoke verifies with. preflight_cosign
 # sets it BEFORE any billable work; crd_smoke only consumes it.
@@ -421,21 +437,26 @@ deploy_leg() {
 	bash "${SCRIPT_DIR}/start.sh"
 }
 
-# dispatch_e2e_run — trigger E2E_WORKFLOW with its runs-on pinned to the e2e
-# scale set for that single run, and set E2E_RESOLVED_RUN_ID to the new run.
+# dispatch_e2e_run — dispatch E2E_WORKFLOW onto the e2e scale set.
+dispatch_e2e_run() {
+	dispatch_routed_run "${E2E_WORKFLOW:-e2e-test.yml}" "${GAG_E2E_RUNNER_INPUT}"
+}
+
+# dispatch_routed_run WORKFLOW RUNNER — trigger WORKFLOW with its runs-on pinned
+# to RUNNER for that single run, and set E2E_RESOLVED_RUN_ID to the new run.
 # The id comes from the run URL `gh workflow run` prints, never from the run
 # list: on v1.9.0-rc.2's gate the list lagged a dispatch by minutes, twice, and
 # the gate watched an older run's verdict in place of its own.
-dispatch_e2e_run() {
-	local workflow="${E2E_WORKFLOW:-e2e-test.yml}"
+dispatch_routed_run() {
+	local workflow="$1" runner="$2"
 	local ref="${E2E_DISPATCH_REF:-main}"
 
-	echo "Dispatching ${workflow} @ ${ref} routed to ${GAG_E2E_RUNNER_INPUT} (this run only)..."
+	echo "Dispatching ${workflow} @ ${ref} routed to ${runner} (this run only)..."
 	# Not gh_retry: a dispatch that failed after GitHub accepted it would start
 	# a second run beside the first.
 	local out
 	if ! out="$(gh workflow run "${workflow}" --repo "${REPO}" --ref "${ref}" \
-		-f runner="${GAG_E2E_RUNNER_INPUT}" 2>&1)"; then
+		-f runner="${runner}" 2>&1)"; then
 		printf '%s\n' "${out}" >&2
 		return 1
 	fi
@@ -556,6 +577,42 @@ e2e_leg() {
 
 	echo "  e2e matrix GREEN"
 	wait "${capture_pid}" || true
+}
+
+# kata_plain_leg — run a job with no Docker daemon on the shipped kata-plain
+# library template. Its RunnerSet came up with the Kata overlay e2e_leg applied;
+# a job queued on a set that never registered waits forever, so readiness comes
+# first. Follows the matrix so the two guests never share a node's CPU.
+kata_plain_leg() {
+	gke_get_credentials_and_verify "${PROJECT}" "${ZONE}" "${CLUSTER}" || return 1
+	echo "Waiting for the kata-plain runner set to register..."
+	kubectl wait --namespace "${TENANT_NAMESPACE}" \
+		--for=condition=Ready runnerset/ci-kata-plain --timeout=3m || return 1
+
+	dispatch_routed_run kata-plain.yml "${KATA_PLAIN_RUNNER}" || return 1
+	KATA_PLAIN_RUN_ID="${E2E_RESOLVED_RUN_ID}"
+	local watch_rc=0
+	REPO="${REPO}" E2E_RUN_WATCH_TIMEOUT="${KATA_PLAIN_WATCH_TIMEOUT}" \
+		bash "${SCRIPT_DIR}/e2e-run-watch.sh" "${KATA_PLAIN_RUN_ID}" || watch_rc=$?
+	if ((watch_rc != 0)); then
+		((watch_rc != 124)) ||
+			echo "  For this leg the limit to raise is KATA_PLAIN_WATCH_TIMEOUT (${KATA_PLAIN_WATCH_TIMEOUT}s)." >&2
+		progress_event kata-plain fail "run ${KATA_PLAIN_RUN_ID} did not conclude success"
+		return "${watch_rc}"
+	fi
+	KATA_PLAIN_RUN_ID=""
+	echo "  kata-plain job GREEN"
+}
+
+# cancel_kata_plain_run — cancel a kata-plain run that has not passed. The stop
+# scripts drain no queue for its label, so a job still queued would outlive the
+# gate and take the set's one slot in the next dogfood window.
+cancel_kata_plain_run() {
+	[[ -n "${KATA_PLAIN_RUN_ID}" ]] || return 0
+	echo "Cancelling kata-plain run ${KATA_PLAIN_RUN_ID}..."
+	# Bounded: the stop scripts that release billable nodes run after this.
+	run_bounded "${KATA_PLAIN_CANCEL_TIMEOUT}" gh run cancel "${KATA_PLAIN_RUN_ID}" --repo "${REPO}" ||
+		echo "could not cancel it (it may have finished) — continuing teardown" >&2
 }
 
 # dind_leg — the same e2e matrix on the shipped privileged-dind library
@@ -1729,6 +1786,7 @@ teardown() {
 	# Before the stop scripts, and unconditionally: a gate that died mid-leg left
 	# the tenant's pods ceiling tightened, and nothing else here puts it back.
 	restore_e2e_quota || echo "restoring the e2e quota failed — continuing teardown" >&2
+	cancel_kata_plain_run
 	local stopped=1
 	bash "${SCRIPT_DIR}/e2e-stop.sh" || {
 		stopped=0
@@ -2094,6 +2152,10 @@ main() {
 		progress_phase e2e "Running the e2e matrix on GAG runners"
 		e2e_leg
 		progress_event e2e "done"
+
+		progress_phase kata-plain "Running a job on the kata-plain template"
+		kata_plain_leg
+		progress_event kata-plain "done"
 
 		progress_phase sizing "Asserting the derived worker sizing profiles"
 		sizing_leg

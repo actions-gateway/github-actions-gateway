@@ -946,8 +946,8 @@ GAG only registers the tenant's scale sets into the group you named; if the grou
 
 ### Starting from a shipped template
 
-Before hand-authoring a `RunnerTemplate`, check whether one of the three shipped entries already fits.
-`kubectl apply -k deploy/templates/plain` gives a baseline worker; `kata-dind` and `privileged-dind` cover jobs that build container images.
+Before hand-authoring a `RunnerTemplate`, check whether one of the four shipped entries already fits.
+`kubectl apply -k deploy/templates/plain` gives a baseline worker, and `kata-plain` the same one in a micro-VM; `kata-dind` and `privileged-dind` cover jobs that build container images.
 A `RunnerSet` then names one with `templateRef: { name: plain, kind: ClusterRunnerTemplate }`.
 They are cluster-scoped and platform-applied, none is marked as the cluster default, and each carries prerequisites the template cannot express: see the [runner template library](runner-template-library.md).
 

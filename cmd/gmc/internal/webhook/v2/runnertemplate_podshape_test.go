@@ -318,6 +318,7 @@ func TestTemplateLibrary_PodShape(t *testing.T) {
 	library := templateLibraryDir
 	namespacedErr := map[string]string{
 		"plain":           "",
+		"kata-plain":      "",
 		"kata-dind":       errBaseline,
 		"privileged-dind": "privileged containers are not permitted",
 	}

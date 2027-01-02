@@ -1,6 +1,6 @@
 # Runner template library
 
-GAG ships three ready-to-apply worker pod shapes under [`deploy/templates/`](https://github.com/actions-gateway/github-actions-gateway/tree/main/deploy/templates), so you can start from a validated template instead of hand-authoring one.
+GAG ships four ready-to-apply worker pod shapes under [`deploy/templates/`](https://github.com/actions-gateway/github-actions-gateway/tree/main/deploy/templates), so you can start from a validated template instead of hand-authoring one.
 A `RunnerSet` picks one by name, and moving to your own template later is the same field pointing somewhere else.
 
 Apply one, point a `RunnerSet` at it, done:
@@ -30,12 +30,14 @@ Workload names are rows in this table, not template names: "kind end-to-end test
 
 | Your jobs | Entry | What you get |
 |---|---|---|
-| Unit tests, lint, deploys, anything that does not build container images | `plain` | No Docker daemon, no elevated capabilities. The only entry that composes with GAG's security gap-fill rather than opting out of it. |
+| Unit tests, lint, deploys, anything that does not build container images | `plain` | No Docker daemon, no elevated capabilities, and GAG's security gap-fill applies to it rather than being opted out of. |
+| The same jobs, where you want a kernel boundary around each one | `kata-plain` | `plain` inside a KVM micro-VM. An escape reaches a throwaway guest kernel, and the namespace can stay at `baseline` or `restricted`. |
 | Build container images, run a nested cluster | `kata-dind` | A real Docker daemon inside a KVM micro-VM. An escape reaches a throwaway guest kernel, not your node. |
 | The same, where Kata is not an option (see below) | `privileged-dind` | The same daemon with no isolation. Plan for a job escaping to the node, [whoever wrote it](#running-privileged-dind-assume-the-node-is-lost). |
 | Build images with no daemon at all | none of these | Rootless BuildKit or Kaniko run fine under `plain`. See [In-runner image builds](in-runner-image-builds.md). |
 
-Prefer `kata-dind` when you can have it, and a rootless builder before either.
+For jobs that need Docker, prefer `kata-dind` when you can have it, and a rootless builder before either DinD entry.
+Where your nodes run Kata, `kata-plain` is the entry to mark as [your cluster default](#nothing-ships-as-a-cluster-default), with `kata-dind` named only by the sets whose jobs need Docker.
 A privileged dockerd exposes the host kernel to every job that lands on that template, so a container escape from any one job reaches the node.
 
 **But "when you can have it" excludes more than it sounds like.** Kata needs a KVM-capable host, which on a cloud provider means nested virtualisation or bare metal, and that is not universally available:
@@ -91,7 +93,7 @@ GAG never installs runtime handlers, `RuntimeClass` objects, or node pools.
 That is deliberate and unchanged by the library ([Running DinD workloads under Kata](kata-dind-workloads.md) covers the split in full).
 Each entry needs a different amount of groundwork.
 
-### All three
+### Every entry
 
 The v2 CRDs must be installed (the opt-in `actions-gateway-crds-v2` chart), and the namespace must be a marked tenant namespace per [Tenant onboarding](tenant-onboarding.md).
 
@@ -165,21 +167,28 @@ Understand what this costs before you set it.
 Under the `privileged` profile GAG's `applySecurityDefaults` gap-fill becomes a no-op by design, so the template carries the entire security posture of its workers.
 That is the trade the library is meant to improve on: you get a vetted capability set instead of a hand-rolled one, not an exemption from thinking about it.
 
-### `kata-dind` only
+### `kata-plain` and `kata-dind`
 
 - Nodes with nested virtualisation, and a Kata runtime installed on them (kata-deploy or your distribution's equivalent).
 - A `RuntimeClass` named **`kata`**. kata-deploy registers handler-named classes (`kata-qemu`, `kata-clh`, and so on); either register `kata` as an alias or patch `runtimeClassName` to the handler you have.
-- A default `StorageClass` that supports `volumeMode: Block`.
+- For `kata-dind` only, a default `StorageClass` that supports `volumeMode: Block`.
   The template leaves `storageClassName` unset so your cluster default applies; most CSI block drivers qualify, most file and NFS drivers do not.
   Set it explicitly if yours does not.
 - A metadata control: Workload Identity, IMDSv2 with hop limit 1, or a `NetworkPolicy` denying `169.254.169.254/32`.
   Kata bounds the kernel, not the pod network.
   GAG measured GKE's service-account token endpoint answering `HTTP 200` from inside a Kata guest, so the metadata server stays reachable even though the container escape path does not.
 
+**The seccomp profile GAG stamps does not filter anything inside the guest.** GAG sets `RuntimeDefault` on a `kata-plain` worker, and that is what admits it under `restricted`, but the job itself runs with no syscall filter.
+On Kata 3.32.0 a process in the guest read `Seccomp: 0` (off) from `/proc/self/status`, where the same pod on the default runtime read `2` (filtering), measured 2027-01-01.
+That is Kata's default: its `disable_guest_seccomp` setting ships as `true`.
+GAG has not measured a guest with the setting turned off.
+The other stamps do hold there: the job runs as uid 1001, and under `restricted` it has no capabilities and cannot use `sudo`.
+What stands between the job and your node is the VM, so count on that and not on the profile.
+
 ## Nothing ships as a cluster default
 
 Every entry is opt-in and applied on its own.
-There is no aggregate kustomization that applies all three, and no entry carries the `actions-gateway.com/is-default-template` annotation.
+There is no aggregate kustomization that applies all four, and no entry carries the `actions-gateway.com/is-default-template` annotation.
 
 That is a deliberate line rather than an oversight.
 A `ClusterRunnerTemplate` marked as the cluster default applies to every `RunnerSet` that names no template, so shipping one as a default would silently hand a privileged pod shape to sets that never asked for it.
@@ -321,7 +330,8 @@ GAG's own end-to-end suite is the worked example for option 1: the overlays unde
 The resource requests and limits in `kata-dind` and `privileged-dind` are measured, not guessed, but they are measured on **GAG's own end-to-end suite**: a compile-heavy runner driving a nested Kubernetes cluster inside the sidecar.
 That is a plausible starting point for an image-building runner and a poor one for a job with a different shape.
 
-Two things about the Kata entry that do not transfer from ordinary pod sizing: CPU limits become the guest's vCPU count, and memory limits become the guest's entire RAM including page cache.
+Two things about the Kata entries do not transfer from ordinary pod sizing: CPU limits become the guest's vCPU count, and memory limits become the guest's entire RAM including page cache.
+So keep a CPU limit on a Kata entry: `kata-plain` with its limit of 2 booted a guest with 3 vCPUs, and with the limit removed it booted one with 1, whatever the request said (Kata 3.32.0).
 There is none of the burst-to-node headroom the privileged variant's requests-only CPU gets.
 Add the `RuntimeClass` overhead (250m CPU, 160Mi) when you size nodes.
 
@@ -333,7 +343,7 @@ Only what CI exercises.
 A shipped golden template is an implicit claim that it works, so membership is gated on evidence rather than on plausibility:
 
 - every entry is applied to a real API server on each integration run, which proves it satisfies the CRD schema and the v2 reserved-field validation rules;
-- `kata-dind` and `privileged-dind` are additionally the bases GAG's own dogfood tenant runs real end-to-end jobs on.
+- `kata-plain`, `kata-dind` and `privileged-dind` are additionally the bases GAG's own dogfood cluster runs real jobs on, for every release candidate (`kata-plain` from `v2.3.0`).
 
 `make template-library-check` reconciles the shipped set against the exercised set on every run of the local gate and in CI, in both directions. gVisor, sysbox and rootless BuildKit are excluded for exactly this reason: they have no template-level coverage here, so shipping them would claim a validation that does not exist.
 

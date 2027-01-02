@@ -211,6 +211,7 @@ check "a denied dispatch fails" 1 "${dispatch_rc}"
 check "a dispatch is never retried" 1 "$(cat "${GH_ATTEMPTS}")"
 
 # Restore the argv-logging stub the sections below script.
+# shellcheck disable=SC2329  # reached through the sourced gate's functions
 gh() { scripted_gh "$@"; }
 
 # --- dispatch_e2e_run: the run-scoped routing that replaced the repo-wide flip ---
@@ -1485,6 +1486,85 @@ if ((stop_at > 0 && start_at > 0 && stop_at < start_at)); then
 else
 	check "dind leg: takes the Kata tenant down before starting the DinD one" "stop before start" "stop at ${stop_at}, start at ${start_at}"
 fi
+
+# --- the kata-plain job ----------------------------------------------
+#
+# WATCH_RC is the watched run's verdict, READY_RC the registration wait's.
+kata_plain_case() {
+	: >"${LEG_LOG}"
+	local rc=0
+	(
+		set -e
+		gke_get_credentials_and_verify() { :; }
+		kubectl() {
+			printf 'kubectl %s\n' "$*" >>"${LEG_LOG}"
+			return "${READY_RC:-0}"
+		}
+		gh() {
+			printf 'gh %s\n' "$*" >>"${LEG_LOG}"
+			[[ "$1 $2" != "workflow run" ]] || echo "https://github.com/o/r/actions/runs/77"
+		}
+		bash() {
+			printf 'bash %s %s timeout=%s\n' "${1##*/}" "$2" "${E2E_RUN_WATCH_TIMEOUT:-}" >>"${LEG_LOG}"
+			return "${WATCH_RC:-0}"
+		}
+		# The gate's own shape: the leg's failure ends the process, teardown follows.
+		trap cancel_kata_plain_run EXIT
+		kata_plain_leg
+	) >/dev/null 2>&1 || rc=$?
+	echo "${rc}"
+}
+
+# The label is written twice; a drift would queue the job on no scale set.
+check_contains "kata-plain: the runner input is the set's own label" \
+	"runnerLabels: [${KATA_PLAIN_RUNNER}]" "$(cat "${REPO_ROOT}/deploy/dogfood-e2e/overlays/kata/kata-plain.yaml")"
+
+check "kata-plain: a green run passes" 0 "$(kata_plain_case)"
+log="$(cat "${LEG_LOG}")"
+check_contains "kata-plain: routes the run to the set" "workflow run kata-plain.yml --repo ${REPO} --ref main -f runner=\"gag-ci-kata-plain\"" "${log}"
+check_contains "kata-plain: watches the run it dispatched" "bash e2e-run-watch.sh 77 timeout=${KATA_PLAIN_WATCH_TIMEOUT}" "${log}"
+check_not_contains "kata-plain: leaves a green run alone" "run cancel" "${log}"
+
+check "kata-plain: a red run fails the gate" 124 "$(WATCH_RC=124 kata_plain_case)"
+check_contains "kata-plain: cancels a run that did not pass" "gh run cancel 77" "$(cat "${LEG_LOG}")"
+
+# A signal mid-watch must cancel too: the leg never returns to do it itself.
+: >"${LEG_LOG}"
+signal_rc=0
+(
+	set -e
+	gke_get_credentials_and_verify() { :; }
+	kubectl() { :; }
+	gh() {
+		printf 'gh %s\n' "$*" >>"${LEG_LOG}"
+		[[ "$1 $2" != "workflow run" ]] || echo "https://github.com/o/r/actions/runs/78"
+	}
+	bash() { kill -TERM "${BASHPID}"; }
+	trap cancel_kata_plain_run EXIT
+	trap 'exit 143' TERM
+	kata_plain_leg
+) >/dev/null 2>&1 || signal_rc=$?
+check "kata-plain: a signal ends the gate" 143 "${signal_rc}"
+check_contains "kata-plain: a signal cancels the run" "gh run cancel 78" "$(cat "${LEG_LOG}")"
+
+# GitHub accepting the connection and never answering must not hold the nodes.
+hang_start="${SECONDS}"
+(
+	# shellcheck disable=SC2329  # reached through the sourced gate's functions
+	gh() { command sleep 60; }
+	KATA_PLAIN_RUN_ID=79 KATA_PLAIN_CANCEL_TIMEOUT=1
+	cancel_kata_plain_run
+) >/dev/null 2>&1
+check "kata-plain: a hung cancel is abandoned" "yes" \
+	"$( ((SECONDS - hang_start < 45)) && echo yes)"
+
+check_contains "kata-plain: teardown cancels before the stop scripts" "yes" \
+	"$([[ "$(declare -f teardown)" == *cancel_kata_plain_run*e2e-stop.sh* ]] && echo yes)"
+check_contains "kata-plain: the kata leg runs it before recording evidence" "yes" \
+	"$([[ "$(declare -f main)" == *kata_plain_leg\;*"evidence_leg kata"* ]] && echo yes)"
+
+check "kata-plain: an unregistered set fails the gate" 1 "$(READY_RC=1 kata_plain_case)"
+check_not_contains "kata-plain: queues nothing on an unregistered set" "workflow run" "$(cat "${LEG_LOG}")"
 
 # --- the Dragonfly leg -----------------------------------------------
 #

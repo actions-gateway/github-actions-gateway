@@ -4728,13 +4728,15 @@ Each rule is there for a consequence:
 
 - An entry is one `ClusterRunnerTemplate` whose `metadata.name` is its directory name, because that is what an operator's `templateRef` points at.
 - No entry carries the cluster-default annotation: a shipped default would apply a privileged pod shape to sets that named no template.
-- Shipped equals exercised: an entry counts only when a dogfood e2e overlay consumes it as a kustomize base **and** that overlay is a variant `scripts/dogfood/e2e-start.sh` will actually select.
+- Shipped equals exercised: an entry counts only when a dogfood e2e overlay consumes it as a kustomize base, a RunnerSet in that overlay names it, **and** that overlay is a variant `scripts/dogfood/e2e-start.sh` will actually select.
 - No overlay declares its own `ClusterRunnerTemplate`, because a parallel copy drifts silently while both render fine.
 - A patch against a `ClusterRunnerTemplate` is JSON 6902, never a strategic merge, which kustomize degrades to replacing a list wholesale at exit 0.
-  The render rule is the direct catch for that failure mode: each overlay's render must be a superset of its base's load-bearing lines.
+  The render rule is the direct catch for that failure mode: each entry's document in the overlay's render must be a superset of the base's load-bearing lines.
+  It compares per entry, because two entries in one overlay share lines such as `runtimeClassName: kata`, and either could hide the other losing it.
 - Every patch `target:` must select a resource the overlay's render holds, because kustomize skips a patch whose selector matches nothing and exits 0 (measured on kubectl v1.36.3), so a template moved to a new apiVersion would leave the superset rule holding.
-- Every overlay sets its own `workerImage` to the build-capable e2e runner, because without it the overlay gap-fills the AGC's default runner, which has no helm, kubectl or jq.
+- Every overlay sets `workerImage` to the build-capable e2e runner on each DinD entry, because without it the overlay gap-fills the AGC's default runner, which has no helm, kubectl or jq.
   It is read twice: from the overlay's patches, which needs no kubectl but is blind to an entry that sets the image itself, and from the render, which is what applies.
+  `kata-plain` is the exception and must have none, because its job proves the entry works on the image an operator gets by default.
 
 The render rules need kubectl, which is `e2e`-tier in `check-tools.sh`, so without it they are skipped with a notice.
 

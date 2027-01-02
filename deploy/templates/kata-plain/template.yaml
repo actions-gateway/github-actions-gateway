@@ -1,0 +1,30 @@
+# ../plain inside a Kata micro-VM: a guest kernel around every job, with no
+# Docker daemon, added capability or block volume.
+#
+# CLUSTER PREREQUISITES this template cannot express and the controllers never
+# install: nodes with nested virtualisation and a Kata runtime, a RuntimeClass
+# named `kata`, and a metadata control, since Kata bounds the kernel and not the
+# pod network (docs/operations/runner-template-library.md § "kata-plain and
+# kata-dind").
+apiVersion: actions-gateway.com/v2
+kind: ClusterRunnerTemplate
+metadata:
+  name: kata-plain
+spec:
+  # workerImage and securityContext are left unset for the AGC to fill, as in
+  # ../plain: a securityContext here would pin a weaker floor than the
+  # namespace's profile.
+  podTemplate:
+    spec:
+      runtimeClassName: kata
+      containers:
+        - name: runner
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+            limits:
+              # Sizes the guest. Without a CPU limit it boots with one vCPU
+              # whatever the request says (Kata 3.32.0).
+              cpu: "2"
+              memory: 4Gi

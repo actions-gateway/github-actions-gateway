@@ -332,7 +332,7 @@ A local gate and a CI one read the same lease, so whichever starts second refuse
 
 **One command runs the whole gate**, with nothing to type at it after the first confirmation.
 A green `v1.3.0-rc.4` run took 39 minutes end to end with one e2e leg; the gate now runs three, Kata, then privileged DinD, then Kata on the Dragonfly mirror back end, and a healthy e2e leg takes 25–33 minutes.
-`validate-release.sh` bakes in all the env and ordering below — deploy → route CI → on-demand e2e → dispatch the e2e matrix (run-scoped routing) → sizing → capacity → CRD smoke → soak readings → storage sweep → the e2e matrix again on privileged DinD → the e2e matrix on Kata with the Dragonfly back end → teardown — is idempotent, and self-cleans back to 0 nodes on exit (success or failure — and on Ctrl-C, though [not on every ending](#a-killed-gate-is-reclaimed-by-the-next-one)).
+`validate-release.sh` bakes in all the env and ordering below — deploy → route CI → on-demand e2e → dispatch the e2e matrix (run-scoped routing) → one job on the `kata-plain` template → sizing → capacity → CRD smoke → soak readings → storage sweep → the e2e matrix again on privileged DinD → the e2e matrix on Kata with the Dragonfly back end → teardown — is idempotent, and self-cleans back to 0 nodes on exit (success or failure — and on Ctrl-C, though [not on every ending](#a-killed-gate-is-reclaimed-by-the-next-one)).
 On failure it first dumps a cluster snapshot (nodes, pods, unhealthy-pod detail, events) to the gate's output, because the teardown's scale-to-0 evicts every pod and destroys the evidence — read the `Failure diagnostics` section of a failed run's log (e.g. the `FailedScheduling` events) instead of re-running the gate to watch it fail again.
 Once it is fixed, [re-run only the leg that failed](#re-run-only-the-leg-that-failed).
 The [legs it runs](#the-legs-the-gate-runs) are documented at the end of this section, and are the recovery path if one needs re-running by hand.
@@ -346,6 +346,7 @@ The per-run group is in the workflow file on `main`, so it holds only for a disp
 Past that the gate fails with exit 124, names the run, and tears the cluster back down to 0 nodes as it would for any other e2e failure.
 **The run itself keeps going on GitHub** — the deadline releases the nodes the *gate* is holding, not the ones the run is queued for, so cancel the run by hand if it is genuinely wedged.
 A healthy leg finishes in 25–33 minutes; raise the variable rather than removing the bound if yours is legitimately slower.
+The `kata-plain` job has its own limit, `KATA_PLAIN_WATCH_TIMEOUT` (default 1500 seconds), and the teardown cancels its run if it has not passed.
 
 The gate also checks every local tool it needs up front — including the pinned `cosign` the final CRD-smoke leg verifies with (`make cosign` downloads it to `.build/cosign`; `COSIGN=<path>` overrides) — so a missing binary fails the run before it spends anything, not 25 minutes in.
 
@@ -407,7 +408,7 @@ It runs the named legs, in the gate's own order, between the usual deploy and te
 
 The legs are `kata`, `crd-smoke`, `soak`, `storage`, `dind` and `dragonfly`.
 For a candidate on a line older than 1.10, pass `legs` without `storage`: that line's `gag-migrate` has no `storage-version` command, so the leg fails there, and its own tag's leg list never requires it.
-`kata` includes the sizing and capacity checks, because both read the Kata tenant its e2e matrix leaves up.
+`kata` includes the `kata-plain` job and the sizing and capacity checks, because all three use what its overlay leaves up.
 Deploy and teardown run every time, since the cluster is at 0 nodes between runs.
 
 `check-validated-candidate.sh` names the legs a candidate still needs, and passes once runs have covered them all.
@@ -677,6 +678,16 @@ From a detached checkout of the RC tag (`git switch --detach vX.Y.Z-rc.N`):
     **Node contention:** the on-demand e2e AGC (~500m CPU) does not fit on the single `e2-standard-2` system node beside the always-on CI AGCs (the CI AGC goes `Pending`/`Insufficient cpu`), so temporarily add a system node (e.g. scale `default-pool` to 2) for the duration of the e2e leg and scale it back after.
     **CPU budget:** running the legs by hand skips the reservation the gate applies, so if the e2e pool reports `FailedScaleUp` here, read [the reservation section above](#the-gate-reserves-the-e2e-pools-cpu-budget) rather than the family quotas.
     Require the matrix **green** — this is GAG running its own CI end-to-end on the RC images.
+
+    **Then run one job on the `kata-plain` template.** The Kata overlay also applies a second RunnerSet, `ci-kata-plain` in `gag-dogfood`, whose job needs no Docker daemon:
+
+    ```bash
+    gh workflow run kata-plain.yml --ref main -f runner='"gag-ci-kata-plain"'
+    ```
+
+    The job fails unless it is running in a Kata guest with the vCPUs the template asks for, as a non-root user, with no Docker daemon offered.
+    It runs on the stock runner image, which is what an operator applying the template gets.
+    It lives in `gag-dogfood` because that namespace is at `baseline`, where the AGC's security gap-fill applies; the e2e tenant is at `privileged`, where it does not.
 
 3. **Assert the sizing profiles actuated.** A profile that silently falls back to `Static` still provisions a healthy pod and still runs the matrix green, so without this leg every other check reports success while the release's headline feature sits inert.
    `sizing_leg` treats the two profiles differently on purpose:

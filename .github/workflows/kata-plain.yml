@@ -1,0 +1,27 @@
+# The job the release gate runs on the kata-plain library template
+# (scripts/dogfood/validate-release.sh). Dispatch-only: no other event reaches
+# the dogfood cluster's Kata nodes through it.
+name: kata-plain
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'JSON-encoded runs-on, e.g. ''"gag-ci-kata-plain"''.'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  kata-plain:
+    runs-on: ${{ fromJSON(inputs.runner) }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the guest this job runs in
+        run: scripts/dogfood/kata-plain-check.sh
+      # Ordinary work that needs only what the stock runner image holds.
+      - name: Check the template library
+        run: scripts/ci/check-template-library.sh --no-render
