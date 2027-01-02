@@ -1566,6 +1566,198 @@ check_contains "kata-plain: the kata leg runs it before recording evidence" "yes
 check "kata-plain: an unregistered set fails the gate" 1 "$(READY_RC=1 kata_plain_case)"
 check_not_contains "kata-plain: queues nothing on an unregistered set" "workflow run" "$(cat "${LEG_LOG}")"
 
+# --- the rename leg ---------------------------------------------------
+#
+# A model of the AGC and GitHub behind fake kubectl and probe. Renaming the set
+# registers the new name and starts the old one's retirement, which ends after
+# four more reads. RN_FAULT breaks one link of that chain.
+RN_DIR="${SCRATCH}/rename"
+mkdir -p "${RN_DIR}"
+
+# What the probe prints for a scale set, which github_scale_sets parses.
+cat >"${RN_DIR}/probe" <<'STUB_BODY'
+#!/usr/bin/env bash
+set -euo pipefail
+printf 'url=%s app=%s inst=%s dry=%s cleanup=%s key=%s\n' "${GITHUB_ORG_URL}" "${GITHUB_APP_ID}" \
+	"${GITHUB_APP_INSTALLATION_ID}" "${PROBE_SCALESET_DRY_RUN}" "${PROBE_SCALESET_CLEANUP}" \
+	"$(cat "${GITHUB_APP_PRIVATE_KEY}")" >>"${RN_DIR}/probe.log"
+if [[ "${RN_FAULT:-}" == probe-fails ]]; then
+	echo 'level=ERROR msg="probe failed" err="401 Unauthorized"' >&2
+	exit 1
+fi
+echo 'time=t level=INFO msg="INVESTIGATION-E: cleanup — scale sets registered against this scope" count=2' >&2
+[[ "${RN_FAULT:-}" != empty-listing ]] || exit 0
+echo 'time=t level=INFO msg="INVESTIGATION-E: cleanup — registered scale set" id=7 name=gag-ci-scaleset runnerGroupId=1 labels=[gag-ci-scaleset]' >&2
+while read -r id name; do
+	echo "time=t level=INFO msg=\"INVESTIGATION-E: cleanup — registered scale set\" id=${id} name=${name} runnerGroupId=1 labels=[${name}]" >&2
+done <"${RN_DIR}/github"
+STUB_BODY
+chmod +x "${RN_DIR}/probe"
+export RN_DIR
+
+rn_store() { # replace the modelled RunnerSet with stdin
+	cat >"${RN_DIR}/set.next"
+	mv "${RN_DIR}/set.next" "${RN_DIR}/set.json"
+}
+
+rn_rename() { # LABEL — what the AGC does on seeing the set's first label
+	local id
+	[[ "$(jq -r '.spec.label // ""' "${RN_DIR}/set.json")" != "$1" ]] || return 0
+	id=$(($(cat "${RN_DIR}/next-id") + 1))
+	echo "${id}" >"${RN_DIR}/next-id"
+	jq --arg l "$1" '.spec.label = $l' "${RN_DIR}/set.json" | rn_store
+	# An AGC that never acts on a rename leaves the record and GitHub alone.
+	[[ "${RN_FAULT:-}" != rename-ignored || "$1" == "${RENAME_LABEL}" ]] || return 0
+	jq --arg l "$1" --argjson id "${id}" '.status.scaleSets |= (map(.retiringSince = "t") + [{name: $l, id: $id}])
+		| .status.conditions = [{type: "ScaleSetRetiring", status: (if (.status.scaleSets | length) > 1 then "True" else "False" end), reason: "Draining", message: "m"}]' \
+		"${RN_DIR}/set.json" | rn_store
+	echo "${id} $1" >>"${RN_DIR}/github"
+	echo 4 >"${RN_DIR}/reads-left"
+}
+
+rn_tick() { # one read; the retirement ends once the reads run out
+	local left gone
+	left="$(cat "${RN_DIR}/reads-left")"
+	gone="$(jq -r '.status.scaleSets[] | select(.retiringSince) | "\(.id) \(.name)"' "${RN_DIR}/set.json")"
+	[[ -n "${gone}" && "${RN_FAULT:-}" != never-retires ]] || return 0
+	if ((left > 0)); then
+		echo "$((left - 1))" >"${RN_DIR}/reads-left"
+		return 0
+	fi
+	jq '.status.scaleSets |= map(select(.retiringSince | not)) | .status.conditions[0].status = "False"' \
+		"${RN_DIR}/set.json" | rn_store
+	case "${RN_FAULT:-}" in
+	no-event) ;;
+	not-deleted) echo "ScaleSetNotDeleted: the name of scale set \"${gone#* }\" (id ${gone% *} on u) was released without deleting it" >>"${RN_DIR}/events" ;;
+	*) echo "ScaleSetRetired: no job was left on scale set \"${gone#* }\" (id ${gone% *}), so it was deleted at GitHub" >>"${RN_DIR}/events" ;;
+	esac
+	if [[ "${RN_FAULT:-}" != not-deleted && "${RN_FAULT:-}" != left-at-github ]] &&
+		[[ "${RN_FAULT:-}" != next-left-at-github || "${gone#* }" != "${RENAME_LABEL_NEXT}" ]]; then
+		grep -vxF "${gone}" "${RN_DIR}/github" >"${RN_DIR}/github.next" || true
+		mv "${RN_DIR}/github.next" "${RN_DIR}/github"
+	fi
+}
+
+rn_kubectl() {
+	local manifest label
+	case "$*" in
+	"apply -f -")
+		manifest="$(cat)"
+		label="$(awk -F'"' '/runnerLabels/ { print $2 }' <<<"${manifest}")"
+		jq -r --arg l "${label}" '"apply " + $l + (if any(.status.scaleSets[]; .retiringSince) then " mid-retirement" else "" end)' \
+			"${RN_DIR}/set.json" >>"${RN_DIR}/log"
+		rn_rename "${label}"
+		;;
+	"get runnerset ci-rename -n gag-dogfood -o json")
+		cat "${RN_DIR}/set.json"
+		rn_tick
+		;;
+	"get events -n gag-dogfood "*"involvedObject.name=ci-rename"*)
+		cat "${RN_DIR}/events"
+		rn_tick
+		;;
+	"get secret github-app-v1 -n gag-dogfood "*) printf 'pem-bytes' | base64 ;;
+	"get actionsgateway dogfood -n gag-dogfood "*) echo "https://github.com/octo/repo" ;;
+	*)
+		echo "unexpected kubectl $*" >>"${RN_DIR}/log"
+		return 1
+		;;
+	esac
+}
+
+RN_NO_SET='{"status":{"scaleSets":[]}}'
+
+# rename_case [SET] — from the RunnerSet state SET, or none, run the leg in the gate's own shape, teardown's restore
+# included, and print its exit status.
+rename_case() {
+	local rc=0
+	printf '%s\n' "${1:-${RN_NO_SET}}" >"${RN_DIR}/set.json"
+	echo 100 >"${RN_DIR}/next-id"
+	echo 0 >"${RN_DIR}/reads-left"
+	: >"${RN_DIR}/github"
+	: >"${RN_DIR}/log"
+	: >"${RN_DIR}/probe.log"
+	# An earlier run's Event for the same name, which this run must not count.
+	echo 'ScaleSetRetired: no job was left on scale set "gag-ci-rename" (id 55), so it was deleted at GitHub' >"${RN_DIR}/events"
+	(
+		set -e
+		WORKDIR="${RN_DIR}" PROBE_BIN="${RN_DIR}/probe" APP_ID=12 INSTALLATION_ID=34
+		PROJECT=p ZONE=z CLUSTER=c RENAME_TIMEOUT=1000 RENAME_POLL_INTERVAL=100
+		export RN_FAULT
+		gke_get_credentials_and_verify() { :; }
+		kubectl() { rn_kubectl "$@"; }
+		# Moves the clock rename_wait reads, so each wait gets ten polls at any host load.
+		sleep() { SECONDS=$((SECONDS + $1)); }
+		trap restore_rename_set EXIT
+		rename_leg
+	) >"${RN_DIR}/out" 2>&1 || rc=$?
+	echo "${rc}"
+}
+
+check "rename: a retired scale set passes" 0 "$(rename_case)"
+check "rename: renames once and back once" "apply gag-ci-rename|apply gag-ci-rename-next|apply gag-ci-rename" \
+	"$(paste -sd'|' "${RN_DIR}/log")"
+check "rename: leaves GitHub the first name alone" "103 gag-ci-rename" "$(cat "${RN_DIR}/github")"
+check_contains "rename: reports the retirement Event it matched" '(id 101)' "$(cat "${RN_DIR}/out")"
+check "rename: lists the gateway's own scope, dry, with the key from the Secret" \
+	"url=https://github.com/octo/repo app=12 inst=34 dry=true cleanup=true key=pem-bytes" \
+	"$(sort -u "${RN_DIR}/probe.log")"
+
+# A killed run leaves the set under its second name. Renaming it again before that
+# name has retired would take the name back instead of registering it.
+check "rename: a set an earlier run left renamed passes" 0 \
+	"$(rename_case '{"spec":{"label":"gag-ci-rename-next"},"status":{"scaleSets":[{"name":"gag-ci-rename-next","id":90}]}}')"
+check "rename: waits for the earlier run's name to retire" "apply gag-ci-rename|apply gag-ci-rename-next|apply gag-ci-rename" \
+	"$(paste -sd'|' "${RN_DIR}/log")"
+
+rn_ask() ( # SET — what the live-id and retiring conditions each print for it
+	set_json="$1"
+	kubectl() { printf '%s\n' "${set_json}"; }
+	echo "live=$(rename_live_id gag-ci-rename) retiring=$(rename_retiring 7)"
+)
+RN_RETIRING='{"status":{"scaleSets":[{"name":"gag-ci-rename","id":7,"retiringSince":"t"}],"conditions":[{"type":"ScaleSetRetiring","status":"False"}]}}'
+check "rename: a retiring record is not live, and needs the condition to count" "live= retiring=" \
+	"$(rn_ask "${RN_RETIRING}")"
+check "rename: the record and the condition together count" "live= retiring=retiring" \
+	"$(rn_ask "${RN_RETIRING/False/True}")"
+
+# rename_red NAME FAULT WHAT — FAULT fails the leg at the wait WHAT names, and
+# the set still ends with its first name.
+rename_red() {
+	check "rename: $1 fails the gate" 1 "$(RN_FAULT="$2" rename_case)"
+	check_contains "  ...at the wait for it" "error: not seen within 1000s: $3" "$(cat "${RN_DIR}/out")"
+	check "  ...with the set renamed back" "apply gag-ci-rename" "$(awk 'END { print $1, $2 }' "${RN_DIR}/log")"
+}
+rename_red "a missing ScaleSetRetired Event" no-event "a ScaleSetRetired Event for gag-ci-rename (id 101)"
+rename_red "a set the AGC never renamed" rename-ignored "ScaleSetRetiring=True for gag-ci-rename (id 101)"
+rename_red "a retirement that never ends" never-retires "a ScaleSetRetired Event for gag-ci-rename (id 101)"
+rename_red "a name released without a delete" not-deleted "a ScaleSetRetired Event for gag-ci-rename (id 101)"
+check_contains "  ...and prints the Event that came instead" "Event ScaleSetNotDeleted:" "$(cat "${RN_DIR}/out")"
+rename_red "a scale set GitHub still lists" left-at-github "GitHub listing gag-ci-rename-next (id 102) and no gag-ci-rename"
+rename_red "a second name GitHub still lists" next-left-at-github "GitHub listing gag-ci-rename (id 103) and no gag-ci-rename-next"
+rename_red "a listing that names nothing" empty-listing "GitHub listing gag-ci-rename (id 101)"
+rename_red "a probe that cannot reach GitHub" probe-fails "GitHub listing gag-ci-rename (id 101)"
+check_contains "  ...and says why" "401 Unauthorized" "$(cat "${RN_DIR}/out")"
+
+check_contains "rename: the probe still prints the line the leg parses" \
+	'registered scale set",' "$(cat "${REPO_ROOT}/cmd/probe/scaleset.go")"
+check "rename: no workflow routes a job to either name" "" \
+	"$(grep -rl 'gag-ci-rename' "${REPO_ROOT}/.github/workflows" || true)"
+check "rename: teardown renames back before the stop scripts" "yes" \
+	"$([[ "$(declare -f teardown)" == *restore_rename_set*e2e-stop.sh* ]] && echo yes)"
+check "rename: the leg runs before its evidence is recorded" "yes" \
+	"$([[ "$(declare -f main)" == *rename_leg\;*"evidence_leg rename"* ]] && echo yes)"
+
+# The missing binary is found before anything bills, and only when it is needed.
+probe_preflight() ( # LEG — preflight_probe's status with that leg selected and no binary
+	rc=0
+	select_legs "$1"
+	PROBE="${SCRATCH}/absent" preflight_probe 2>/dev/null || rc=$?
+	echo "${rc}"
+)
+check "rename: a missing probe binary fails preflight" 1 "$(probe_preflight rename)"
+check "rename: a run without the leg needs no probe" 0 "$(probe_preflight kata)"
+
 # --- the Dragonfly leg -----------------------------------------------
 #
 # dragonfly_leg follows dind_leg, so it must take the DinD tenant down, put the
@@ -2045,9 +2237,9 @@ check "readings: a killed gate's lanes do not hold its output open" "closed" \
 # --- --legs: run one leg alone, record each leg, mark the candidate once all pass ---
 
 select_legs ""
-check "legs: no --legs selects every leg in order" "kata crd-smoke soak storage dind dragonfly rootless-buildkit" "${GATE_LEGS[*]}"
+check "legs: no --legs selects every leg in order" "kata crd-smoke soak storage rename dind dragonfly rootless-buildkit" "${GATE_LEGS[*]}"
 select_legs all
-check "legs: 'all' selects every leg" "kata crd-smoke soak storage dind dragonfly rootless-buildkit" "${GATE_LEGS[*]}"
+check "legs: 'all' selects every leg" "kata crd-smoke soak storage rename dind dragonfly rootless-buildkit" "${GATE_LEGS[*]}"
 # Order is the gate's, never the caller's: dind and dragonfly each take down the
 # tenant the leg before them left up.
 select_legs "dragonfly, kata,dragonfly"
@@ -2055,7 +2247,7 @@ check "legs: a list runs in the gate's order, once each" "kata dragonfly" "${GAT
 rc=0
 select_legs "kata,dragonfli" 2>"${SCRATCH}/legs-err" || rc=$?
 check "legs: an unknown leg is a usage error" "2" "${rc}"
-check_contains "  ...that names the legs the gate runs" "kata crd-smoke soak storage dind dragonfly rootless-buildkit" "$(cat "${SCRATCH}/legs-err")"
+check_contains "  ...that names the legs the gate runs" "kata crd-smoke soak storage rename dind dragonfly rootless-buildkit" "$(cat "${SCRATCH}/legs-err")"
 rc=0
 select_legs "," 2>/dev/null || rc=$?
 check "legs: a list naming no leg is a usage error" "2" "${rc}"

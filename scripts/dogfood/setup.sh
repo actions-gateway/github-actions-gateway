@@ -417,8 +417,9 @@ create_secret() {
 
 # reuse_secret — the keychain-free path. The Secret survives the gate's scale to
 # zero nodes, so a runner with no keychain can use it as long as it still names
-# the App and installation this run was given. Only the two ids are read back;
-# the key never leaves the cluster.
+# the App and installation this run was given. kubectl fetches the
+# whole Secret, key included, and keeps only the two ids; nothing here stores or
+# prints the key.
 reuse_secret() {
 	local have_app have_inst
 	echo "Reusing the GitHub App secret already in gag-dogfood (GAG_APP_KEY_FROM_CLUSTER=1)..."

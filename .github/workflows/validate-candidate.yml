@@ -20,7 +20,7 @@ on:
         required: true
         type: string
       legs:
-        description: 'Legs to run, comma-separated (kata, crd-smoke, soak, storage, dind, dragonfly, rootless-buildkit); empty runs all. Each passing leg is recorded, and the tag is validated once all have passed.'
+        description: 'Legs to run, comma-separated (kata, crd-smoke, soak, storage, rename, dind, dragonfly, rootless-buildkit); empty runs all. Each passing leg is recorded, and the tag is validated once all have passed.'
         required: false
         default: ''
         type: string
@@ -99,6 +99,16 @@ jobs:
         env:
           WAIT_TIMEOUT: '2700'
         run: scripts/dogfood/wait-for-publish.sh --images "${TAG}"
+
+      # Before the GCP step, so the build runs with no cloud access.
+      # `cache: false`: setup-go looks for a root go.sum, which a workspace has not.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+
+      - name: Build the scale-set probe for the rename leg
+        run: make build-probe
 
       - name: Authenticate to GCP through Workload Identity Federation
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0

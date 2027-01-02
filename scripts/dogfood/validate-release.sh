@@ -34,6 +34,9 @@
 #   E2E_DISPATCH_REF Ref to dispatch the workflow on (default main, patch
 #                    lines included).
 #   COSIGN           Path to the cosign binary (default .build/cosign; `make cosign`).
+#   PROBE            Path to the cmd/probe binary the rename leg lists scale sets
+#                    with (default .build/probe; `make build-probe`).
+#   RENAME_TIMEOUT   Seconds each wait of the rename leg may take (default 600).
 #   KATA_PLAIN_WATCH_TIMEOUT  Seconds to wait for the kata-plain job (default
 #                    1500), in place of E2E_RUN_WATCH_TIMEOUT.
 #   ROOTLESS_BUILDKIT_WATCH_TIMEOUT  The same for the rootless-buildkit job
@@ -201,6 +204,20 @@ E2E_POLL_INTERVAL=15
 # and leave the default untested.
 export E2E_MIRROR_BACKEND=distribution
 
+# The rename leg's own RunnerSet and its two names. No workflow may name either
+# label: a job on the old name would hold its drain open.
+RENAME_SET="ci-rename"
+RENAME_LABEL="gag-ci-rename"
+RENAME_LABEL_NEXT="gag-ci-rename-next"
+RENAME_TIMEOUT="${RENAME_TIMEOUT:-600}"
+RENAME_POLL_INTERVAL=5
+
+# Non-empty while the set carries RENAME_LABEL_NEXT; teardown renames it back.
+RENAME_RESTORE=""
+
+# The cmd/probe binary, set by preflight_probe.
+PROBE_BIN=""
+
 # The gate's legs, in the order they run (GATE_LEGS_ALL, lib/gate-legs.sh). Each
 # passes or fails as a unit and can be run alone with --legs.
 # The legs this run executes, set by select_legs.
@@ -229,7 +246,7 @@ tears the environment back down on exit. Requires PROJECT, CLUSTER, ZONE, and
 REPO to be exported. See the script header for the optional knobs.
 
 --legs runs only the named legs (default: all), in the gate's own order:
-  kata, crd-smoke, soak, storage, dind, dragonfly, rootless-buildkit
+  kata, crd-smoke, soak, storage, rename, dind, dragonfly, rootless-buildkit
 A stable tag publishes once CI gate runs (validate-candidate.yml) have passed
 every leg for one candidate commit, so a failed leg is re-run on its own there.
 A local run writes no evidence publish reads.
@@ -483,7 +500,7 @@ dispatch_routed_run() {
 #
 # Never gates: an unlabelled client is reported and the gate continues. Why it
 # runs here and not in e2e-reusable.yml: docs/operations/release.md § "The legs
-# the gate runs", step 9.
+# the gate runs", step 10.
 census_mirror_clients() {
 	echo "Mirror client census (Q1048)..."
 	local rc=0
@@ -648,7 +665,7 @@ dind_leg() {
 # one says nothing about Dragonfly, so e2e_leg also takes dragonfly_readings.
 # Runs after dind_leg, which leaves the DinD tenant up and E2E_VARIANT exported
 # as dind. Why Kata: docs/operations/release.md § "The legs the gate runs",
-# step 9.
+# step 10.
 dragonfly_leg() {
 	echo "Taking the DinD e2e tenant down for the Kata + Dragonfly one (e2e-stop.sh)..."
 	bash "${SCRIPT_DIR}/e2e-stop.sh"
@@ -786,7 +803,7 @@ dragonfly_interrupted() {
 # dragonfly_readings — the readings that make a Dragonfly leg say something
 # about Dragonfly. Readings, not gates: each records pass, finding or not-taken
 # and the function returns 0 whatever it finds (what each means:
-# docs/operations/release.md § "The legs the gate runs", step 9).
+# docs/operations/release.md § "The legs the gate runs", step 10).
 #
 # Lanes run concurrently and emit in a fixed order; the seed lane is serial
 # because p2p counts the seed's log lines (why, and the pod budget: same page).
@@ -1713,6 +1730,195 @@ storage_leg() {
 	done
 }
 
+# preflight_probe — set PROBE_BIN when the rename leg will run. Like
+# preflight_cosign, called before any billable work.
+preflight_probe() {
+	leg_selected rename || return 0
+	local probe="${PROBE:-${REPO_ROOT}/.build/probe}"
+	[[ -x "${probe}" ]] || {
+		echo "the scale-set probe was not found at ${probe} — build it with: make build-probe" >&2
+		echo "  (the rename leg reads GitHub's scale sets with it)" >&2
+		return 1
+	}
+	PROBE_BIN="${probe}"
+}
+
+# apply_rename_set LABEL — create the leg's RunnerSet, or rename it to LABEL.
+apply_rename_set() {
+	kubectl apply -f - <<-EOF
+		apiVersion: actions-gateway.com/v2
+		kind: RunnerSet
+		metadata:
+		  name: ${RENAME_SET}
+		  namespace: ${TENANT_NAMESPACE}
+		spec:
+		  gatewayRef:
+		    name: dogfood
+		  templateRef:
+		    name: default
+		  runnerLabels: ["$1"]
+		  maxWorkers: 1
+	EOF
+}
+
+# restore_rename_set — give the set its first name back.
+restore_rename_set() {
+	[[ -n "${RENAME_RESTORE}" ]] || return 0
+	echo "Renaming RunnerSet ${RENAME_SET} back to ${RENAME_LABEL}..."
+	apply_rename_set "${RENAME_LABEL}" || return 1
+	RENAME_RESTORE=""
+}
+
+rename_set_json() {
+	kubectl get runnerset "${RENAME_SET}" -n "${TENANT_NAMESPACE}" -o json
+}
+
+# The rename_wait conditions. Each prints something once it holds, and nothing
+# before.
+
+# rename_live_id LABEL — the id at GitHub of the scale set the AGC serves as LABEL.
+rename_live_id() {
+	rename_set_json | jq -r --arg name "$1" '.status.scaleSets[]?
+		| select(.name == $name and .retiringSince == null and (.id // 0) > 0) | .id'
+}
+
+# rename_retiring ID — the condition and the record both say ID is draining.
+rename_retiring() {
+	rename_set_json | jq -r --argjson id "$1" 'select(
+		any(.status.scaleSets[]?; .id == $id and .retiringSince != null) and
+		any(.status.conditions[]?; .type == "ScaleSetRetiring" and .status == "True")
+	) | "retiring"'
+}
+
+# rename_settled — no scale set the set gave up is left. Read it after
+# rename_live_id: the AGC records the new name and the old one's retirement in
+# one write, so before that a rename it has not seen also reads as settled.
+rename_settled() {
+	rename_set_json | jq -r 'select(all(.status.scaleSets[]?; .retiringSince == null)) | "settled"'
+}
+
+# rename_events — the set's retirement Events, one `reason: message` a line.
+rename_events() {
+	kubectl get events -n "${TENANT_NAMESPACE}" \
+		--field-selector "involvedObject.kind=RunnerSet,involvedObject.name=${RENAME_SET}" \
+		-o 'jsonpath={range .items[*]}{.reason}{": "}{.message}{"\n"}{end}'
+}
+
+# rename_retired_event ID — the ScaleSetRetired Event for ID. Matched on the id
+# because an earlier run's Event for the same name is kept for an hour.
+rename_retired_event() {
+	rename_events | awk -v id="(id $1)" '/^ScaleSetRetired: / && index($0, id) { print; exit }'
+}
+
+# probe_list URL — run the probe's listing of URL's scale sets, deleting nothing.
+# The App key goes from the Secret to the probe through a pipe, never a file or
+# a variable.
+probe_list() {
+	GITHUB_APP_PRIVATE_KEY=<(kubectl get secret github-app-v1 -n "${TENANT_NAMESPACE}" \
+		-o jsonpath='{.data.privateKey}' | base64 -d) \
+		GITHUB_APP_ID="${APP_ID}" GITHUB_APP_INSTALLATION_ID="${INSTALLATION_ID}" \
+		GITHUB_ORG_URL="$1" PROBE_SCALESET_TEST=true PROBE_SCALESET_CLEANUP=true \
+		PROBE_SCALESET_DRY_RUN=true PROBE_SCALESET_PRUNE_PREFIX="" PROBE_SCALESET_NAME="" \
+		"${PROBE_BIN}"
+}
+
+# github_scale_sets — print `<id> <name>` for each scale set registered where the
+# standing gateway registers its own.
+github_scale_sets() {
+	local url log="${WORKDIR}/rename-probe.log"
+	url="$(kubectl get actionsgateway dogfood -n "${TENANT_NAMESPACE}" -o jsonpath='{.spec.githubURL}')" || return 1
+	run_bounded "${GH_ATTEMPT_TIMEOUT}" probe_list "${url}" >"${log}" 2>&1 || {
+		echo "  the scale-set listing failed: $(tail -n 1 "${log}")" >&2
+		return 1
+	}
+	awk '/registered scale set"/ {
+		id = name = ""
+		for (i = 1; i <= NF; i++) {
+			if ($i ~ /^id=/) id = substr($i, 4)
+			if ($i ~ /^name=/) name = substr($i, 6)
+		}
+		print id, name
+	}' "${log}"
+}
+
+# github_serves ID NAME [GONE] — GitHub lists scale set ID as NAME, and none
+# named GONE. Requiring NAME is what keeps an empty or unreadable listing, or
+# one of the wrong scope, from reading as a deletion. A cut-off one still could:
+# the listing is newest first, and whether GitHub limits it is unmeasured.
+github_serves() {
+	local list
+	list="$(github_scale_sets)" || return 1
+	awk -v want="$1 $2" -v gone="${3:-}" '
+		$0 == want { found = 1 }
+		gone != "" && $2 == gone { left = 1 }
+		END { if (found && !left) print "yes" }' <<<"${list}"
+}
+
+# rename_wait WHAT CONDITION... — poll CONDITION until it prints something, and
+# print that. A failed read counts as not yet. Fails after RENAME_TIMEOUT.
+rename_wait() {
+	local what="$1" started="${SECONDS}" got
+	shift
+	while true; do
+		got="$("$@")" || got=""
+		if [[ -n "${got}" ]]; then
+			printf '%s\n' "${got}"
+			return 0
+		fi
+		((SECONDS - started < RENAME_TIMEOUT)) || break
+		sleep "${RENAME_POLL_INTERVAL}"
+	done
+	{
+		echo "error: not seen within ${RENAME_TIMEOUT}s: ${what}."
+		echo "  What RunnerSet ${RENAME_SET} reports:"
+		rename_set_json | jq -r '.status | "    scaleSets: \(.scaleSets // [] | tojson)",
+			(.conditions[]? | "    \(.type)=\(.status) \(.reason): \(.message)")' || true
+		rename_events | awk '{ print "    Event " $0 }' || true
+	} >&2
+	return 1
+}
+
+# rename_leg — rename an idle RunnerSet, require the AGC to retire the scale set
+# it gave up and GitHub to stop listing it, then rename the set back and require
+# the same of the second name. What it proves, and what it leaves unproven:
+# docs/operations/release.md § "The legs the gate runs", step 8.
+#
+# Each step returns explicitly, so a later one never follows a failed wait under
+# a caller with errexit off.
+rename_leg() {
+	gke_get_credentials_and_verify "${PROJECT}" "${ZONE}" "${CLUSTER}" || return 1
+
+	local old_id new_id back_id event
+	echo "Registering RunnerSet ${RENAME_SET} as ${RENAME_LABEL}..."
+	apply_rename_set "${RENAME_LABEL}" || return 1
+	old_id="$(rename_wait "a scale set registered as ${RENAME_LABEL}" rename_live_id "${RENAME_LABEL}")" || return 1
+	rename_wait "an earlier run's retirement ending" rename_settled >/dev/null || return 1
+	rename_wait "GitHub listing ${RENAME_LABEL} (id ${old_id})" \
+		github_serves "${old_id}" "${RENAME_LABEL}" >/dev/null || return 1
+	echo "  GitHub lists ${RENAME_LABEL} (id ${old_id})"
+
+	echo "Renaming it to ${RENAME_LABEL_NEXT}..."
+	RENAME_RESTORE=1
+	apply_rename_set "${RENAME_LABEL_NEXT}" || return 1
+	rename_wait "ScaleSetRetiring=True for ${RENAME_LABEL} (id ${old_id})" \
+		rename_retiring "${old_id}" >/dev/null || return 1
+	echo "  ScaleSetRetiring=True"
+	new_id="$(rename_wait "a scale set registered as ${RENAME_LABEL_NEXT}" rename_live_id "${RENAME_LABEL_NEXT}")" || return 1
+	event="$(rename_wait "a ScaleSetRetired Event for ${RENAME_LABEL} (id ${old_id})" \
+		rename_retired_event "${old_id}")" || return 1
+	echo "  ${event}"
+	rename_wait "GitHub listing ${RENAME_LABEL_NEXT} (id ${new_id}) and no ${RENAME_LABEL}" \
+		github_serves "${new_id}" "${RENAME_LABEL_NEXT}" "${RENAME_LABEL}" >/dev/null || return 1
+	echo "  GitHub lists ${RENAME_LABEL_NEXT} (id ${new_id}) and no longer lists ${RENAME_LABEL}"
+
+	restore_rename_set || return 1
+	back_id="$(rename_wait "a scale set registered as ${RENAME_LABEL} again" rename_live_id "${RENAME_LABEL}")" || return 1
+	rename_wait "the retirement of ${RENAME_LABEL_NEXT} (id ${new_id}) ending" rename_settled >/dev/null || return 1
+	rename_wait "GitHub listing ${RENAME_LABEL} (id ${back_id}) and no ${RENAME_LABEL_NEXT}" \
+		github_serves "${back_id}" "${RENAME_LABEL}" "${RENAME_LABEL_NEXT}" >/dev/null || return 1
+	echo "  GitHub lists ${RENAME_LABEL} (id ${back_id}) and no longer lists ${RENAME_LABEL_NEXT}"
+}
+
 # dump_diagnostics — snapshot the cluster's scheduling state to stdout before
 # teardown destroys it. Scaling the pool to 0 cordons the nodes and evicts
 # every pod, which erases the FailedScheduling (or crash-loop) evidence that
@@ -1828,6 +2034,9 @@ teardown() {
 	# the tenant's pods ceiling tightened, and nothing else here puts it back.
 	restore_e2e_quota || echo "restoring the e2e quota failed — continuing teardown" >&2
 	cancel_unfinished_runs
+	# The AGC goes down before this name's own retirement ends; the next one up
+	# finishes it.
+	restore_rename_set || echo "renaming ${RENAME_SET} back failed; the next rename leg does it — continuing teardown" >&2
 	local stopped=1
 	bash "${SCRIPT_DIR}/e2e-stop.sh" || {
 		stopped=0
@@ -2109,6 +2318,7 @@ main() {
 	require_cmd helm "https://helm.sh/docs/intro/install/"
 	# Not require_cmd: cosign is a repo-local pinned download, not a PATH tool.
 	preflight_cosign
+	preflight_probe
 
 	# The positional RC tag is the GAG image/CRD ref for the child scripts.
 	GAG_IMAGE_TAG="${rc_tag}"
@@ -2230,6 +2440,13 @@ main() {
 		storage_leg
 		progress_event storage "done"
 		evidence_leg storage
+	fi
+
+	if leg_selected rename; then
+		progress_phase rename "Renaming a runner set and reading the retired scale set at GitHub"
+		rename_leg
+		progress_event rename "done"
+		evidence_leg rename
 	fi
 
 	if leg_selected dind; then
