@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: [base-ub, base-td, sys-ub, file-ub, sysfile-ub, sysfile-rk-ub, sysfile-td, full-rk-ub]
+        v: [base-ub, base-td, base-k35-td, base-rk-ub, sys-ub, file-ub, sysfile-ub, sysfile-td]
     env: {V: "${{ matrix.v }}", KUBECONFIG: /etc/rancher/k3s/k3s.yaml}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -20,12 +20,12 @@ jobs:
         run: |
           set -euo pipefail
           if [[ $V == *-td ]]; then sudo aa-teardown; sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
-          curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=v1.36 sh -s - --write-kubeconfig-mode 644 --disable traefik,metrics-server,servicelb
+          curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=$([[ $V == *k35* ]] && echo v1.35 || echo v1.36) sh -s - --write-kubeconfig-mode 644 --disable traefik,metrics-server,servicelb
           until kubectl get node -o name | grep -q node; do sleep 2; done
           kubectl wait --for=condition=Ready node --all --timeout=90s; kubectl get node -o wide
           P=deploy/node-profiles/rootless-dind/apparmor.profile
           if [[ $V == sys* ]]; then sed -i '/deny \/sys\/\[^f\]/d' $P; fi
-          if [[ $V == *file* ]]; then sed -i 's#^  file,#  /{,**} rwlkm,\n  /{,**} ix,#' $P; fi
+          if [[ $V == *file* ]]; then sed -i 's#^  file,#  /{,**} rwlkm,\n  /{,**} ix,\n  file,#' $P; fi
           if [[ $V == full* ]]; then sed -i -e '/deny \/sys\/\[^f\]/d' -e 's#^  file,#  /{,**} rwlkm,\n  /{,**} ix,\n  userns,\n  signal,\n  ptrace,#' -e '1i abi <abi/4.0>,' $P; fi
           if [[ $V == *-rk-* ]]; then printf 'abi <abi/4.0>,\nprofile gag-rootlesskit /usr/local/bin/rootlesskit flags=(unconfined) {\n  userns,\n}\n' | sudo apparmor_parser -r; fi
           cat $P

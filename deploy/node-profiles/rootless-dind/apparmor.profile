@@ -17,7 +17,9 @@ profile gag-rootless-dind flags=(attach_disconnected,mediate_deleted) {
   signal (receive) peer=unconfined,
   signal (receive) peer=runc,
   signal (receive) peer=crun,
-  signal (send,receive) peer=gag-rootless-dind,
+  # The kernel labels processes in the nested user namespace
+  # "gag-rootless-dind//&<another profile>".
+  signal (send,receive) peer="gag-rootless-dind{,//&**}",
 
   deny @{PROC}/* w,
   deny @{PROC}/{[^1-9/],[^1-9/][^0-9/],[^1-9s/][^0-9y/][^0-9s/],[^1-9/][^0-9/][^0-9/][^0-9/]*}/** w,
@@ -34,5 +36,5 @@ profile gag-rootless-dind flags=(attach_disconnected,mediate_deleted) {
   deny /sys/devices/virtual/powercap/** rwklx,
   deny /sys/kernel/security/** rwklx,
 
-  ptrace (trace,tracedby,read,readby) peer=gag-rootless-dind,
+  ptrace (trace,tracedby,read,readby) peer="gag-rootless-dind{,//&**}",
 }

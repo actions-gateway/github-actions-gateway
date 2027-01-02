@@ -72,6 +72,9 @@ spec:
             - --host=unix:///docker-socket/docker.sock
             # The path the runner mounts into job and action containers.
             - --host=unix:///var/run/docker.sock
+            # Group 0 in the daemon's user namespace is fsGroup in the pod, so the
+            # runner can open the socket.
+            - --group=0
             # A subdirectory, because dockerd changes the mode of its data root
             # and a volume's own root is not the daemon's to change.
             - --data-root=/docker-data/docker
