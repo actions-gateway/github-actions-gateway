@@ -7224,9 +7224,16 @@ The suite held 88 assertions.
 One of the 73 the pass never aimed at named the GMC's <code>system-cluster-critical</code> ResourceQuota and compared <code>upgrade --install gag</code> against <code>wait_for_gmc</code>, an order <code>install_gag</code>'s own body guarantees whether or not the quota block runs at all; deleting the entire block left the suite at 88 ok, 0 FAIL.
 An independent review session found it by walking the assertion list and asking of each one whether it could fail.
 That is the reverse direction, and the one no mutation set supplies.</p>
-<p><strong>So reconcile the two lists</strong>, exactly as <a href="#a-bulk-mechanical-change-proves-itself-by-reconciliation-not-by-an-empty-leftover-query">a bulk mechanical change</a> reconciles counts rather than trusting an empty leftover query.
-Derive the mutation set from the assertions rather than from the mechanisms that seemed worth breaking: an assertion no mutation targets is unproven and reads exactly like one that is proven.
-Where a suite is too large to invert exhaustively, name in the PR body which assertions the pass covered, so the remainder is a stated scope rather than an implied claim.</p>
+<p><strong>So build the mutation set from two lists</strong>, because each one misses what the other finds:</p>
+<ul>
+<li><strong>The assertions in the suite.</strong> One that no mutation targets is unproven, and reads exactly like one that is proven.</li>
+<li><strong>The rules in the code under test.</strong> A rule that no assertion covers can be deleted with the suite still green, and walking the assertions never reaches it.
+  For a gate or a check, list every condition it enforces and delete each one once.</li>
+</ul>
+<p>The release gate's <code>rename</code> leg needed the second list (<a href="https://github.com/actions-gateway/github-actions-gateway/pull/2794">#2794</a>).
+Its author deleted four rules and each turned the suite red.
+A reviewer deleted ten, and five left it green, among them the check at GitHub after the set is renamed back.</p>
+<p>Where a suite is too large to invert exhaustively, name in the PR body which assertions the pass covered, so the remainder is a stated scope rather than an implied claim.</p>
 <p><strong>Ordering assertions are where this concentrates</strong>, because one can be satisfied by construction.
 Two needles whose relative order the code cannot change assert nothing, and that failure is silent in both directions: it passes today, and it passes after the mechanism between them is deleted.
 Anchor one of them on a marker only the mechanism itself produces; the same deletion then moves that index off 0, which is the discrimination the assertion was supposed to carry.</p>
