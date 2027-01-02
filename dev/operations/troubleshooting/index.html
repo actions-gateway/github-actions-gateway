@@ -8076,7 +8076,7 @@ An event is recorded on the owner's next reconcile, so it can trail the underlyi
 <tr>
 <td><code>EvictionRerunFailed</code></td>
 <td>Warning</td>
-<td>A disrupted run's automatic re-run was never accepted by GitHub — the run had not concluded 24 hours after the disruption, or a terminal API error (Q503). The budget slot is spent; the named run needs a manual re-run.</td>
+<td>A disrupted run's automatic re-run was never accepted by GitHub — the run had not concluded 24 hours after the disruption, or a terminal API error (Q503). It is also recorded where one job was re-run and the failure ledger could not record it, so the jobs cancelled beside it were not (Q1529). The budget slot is spent; the named run needs a manual re-run.</td>
 <td><a href="#evicted-worker-pods-exhausting-retry-budget">Evicted Worker Pods Exhausting Retry Budget</a></td>
 </tr>
 <tr>
@@ -9119,6 +9119,8 @@ A 4xx or an undecodable 2xx on that same check lands in <code>api_error</code> i
 Every cause reads the run once before reserving its budget, to learn the attempt the job failed in, and the same two reasons cover that read.</p>
 <p><code>reason="budget_unrecorded"</code> means the budget decision could not be written to <code>scaleset-failures-&lt;set&gt;</code>, so the re-run was withheld rather than made without a slot (Q1182).
 The AGC log line <code>could not record the run's re-run budget decision</code> carries the cause: a <code>configmaps</code> write the tenant <code>Role</code> refuses, a ledger at its 512 KiB cap, or <code>requires writer version</code>: a newer AGC wrote the ConfigMap with a schema this one may not write, which a rollback produces and which clears once the newer AGC is back.
+The same reason counts a killed job that <strong>was</strong> re-run alone where the ledger then refused the record of it, for the same causes, so the jobs GitHub cancelled beside it are not re-run (Q1529).
+The <code>EvictionRerunFailed</code> Event says <code>the failure ledger could not record it</code> and names the job that was re-run: once the run concludes, re-run its failed jobs by hand.
 Inspect it with <code>kubectl get configmap -n &lt;namespace&gt; scaleset-failures-&lt;runnerset&gt; -o jsonpath='{.data.failures\.json}'</code>.</p>
 <p><strong>A disrupted worker with no re-run and no counter at all</strong> was most likely merged: the AGC log says <code>a re-run is already reserved for this run attempt</code>.
 The worker joins that attempt's parked re-run, whose release takes its job too: with the others, or in a turn and a slot of its own where another job of the attempt failed on its own.</p>

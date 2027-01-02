@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1529/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1561/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>A refused ledger write after a re-run drops the cancelled jobs beside it - GitHub Actions Gateway</title>
+        <title>A job killed again before its re-run is recorded is not re-run - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#a-refused-ledger-write-after-a-re-run-drops-the-cancelled-jobs-beside-it" class="md-skip">
+        <a href="#a-job-killed-again-before-its-re-run-is-recorded-is-not-re-run" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              A refused ledger write after a re-run drops the cancelled jobs beside it
+              A job killed again before its re-run is recorded is not re-run
             
           </span>
         </div>
@@ -2779,20 +2779,19 @@
   
 
 
-<h1 id="a-refused-ledger-write-after-a-re-run-drops-the-cancelled-jobs-beside-it">A refused ledger write after a re-run drops the cancelled jobs beside it<a class="headerlink" href="#a-refused-ledger-write-after-a-re-run-drops-the-cancelled-jobs-beside-it" title="Permanent link">&para;</a></h1>
-<p>When a killed matrix leg is re-run alone and the ledger write that follows is refused once, the jobs GitHub cancelled beside it are never re-run, and no Event says so.</p>
-<p><code>finishPendingRerun</code> records the attempt the re-run started (<code>startedAttempt</code>), which is what gives the cancelled jobs their turn.
-Where that write fails, its warning says it will be retried, but nothing repeats it.
-The next sweep reads the new attempt as somebody else's re-run and drops the entry.</p>
-<p>Measured on 2026-12-26 with a throwaway test on the <code>matrixJobs("cancelled", "cancelled")</code> fixture: with every write accepted the re-runs are <code>r-a</code>, then <code>failed-jobs</code>.
-With that one update answered by an error, only <code>r-a</code> is re-run, nothing is left pending, and there are no Events.
-How often an apiserver refuses this write is not measured.</p>
-<p>A write that times out is already repeated until it is answered, in the release goroutine of <code>sweepPendingRerun</code>.
-That loop cannot simply take every error: a ledger that is full (<code>errRerunLedgerFull</code>) or written by a newer AGC (<code>errRerunLedgerReadOnly</code>) refuses the write each time.</p>
-<p>Not Q1478, where the cancelled jobs' turn comes and is dropped beside another failure.
-Here the turn never comes.</p>
-<p><strong>A fix:</strong> repeat the write on any error but those two, and where it is given up, record the Event that tells the operator to re-run the run's failed jobs by hand.</p>
-<p><strong>Done when</strong> a test refuses that write once and sees both re-runs, and one that refuses it for good sees the Event.</p>
+<h1 id="a-job-killed-again-before-its-re-run-is-recorded-is-not-re-run">A job killed again before its re-run is recorded is not re-run<a class="headerlink" href="#a-job-killed-again-before-its-re-run-is-recorded-is-not-re-run" title="Permanent link">&para;</a></h1>
+<p>A killed job is re-run alone, and its new worker is killed too before the AGC has written the first re-run into the failure ledger.
+The second kill is then lost: the job is not re-run, nothing stays pending, and no Event says so.</p>
+<p><code>parkRerun</code> keeps one entry for each job of a run, and returns early while that entry still lists a killed worker.
+The entry lists the first worker until <code>finishPendingRerun</code> records the re-run.
+When the record does land, the turn of the jobs cancelled beside it sees the job's second failure as one of its own, and drops.</p>
+<p>Measured 2027-01-01 in the review of #2783, by a throwaway test against a fake GitHub: one re-run accepted, nothing pending, no Event.
+By reading, not run: before that change the same kill is lost until the next sweep.
+The gap is normally one ledger write wide; where the apiserver refuses the write it lasts as long as the write is repeated, up to 15 minutes.
+How often a job is killed twice inside it is not measured.</p>
+<p>Not Q1408, which is about which out-of-memory kills qualify for a re-run: here the kill qualifies, by any cause, and its record is dropped.</p>
+<p><strong>A fix to weigh:</strong> let <code>parkRerun</code> add the new worker to the entry where its failed attempt is later than the entry's, so the record keeps it as it already keeps a worker killed since the entry was read.</p>
+<p><strong>Done when</strong> a test kills a job again between its re-run and the record of it, and sees the job re-run once more.</p>
 
 
 

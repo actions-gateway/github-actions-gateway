@@ -4512,7 +4512,7 @@ Ten seconds is a third of the 30 the watch path has for a whole recovery, so a c
 </tr>
 <tr>
 <td>Recording the attempt a killed job's own re-run started</td>
-<td>Makes the write again until it is answered. Without it the next sweep takes that attempt for somebody else's, and drops the jobs GitHub cancelled beside the killed one</td>
+<td>Makes the write again until it is answered; one answered with a refusal <a href="#the-jobs-a-killed-job-took-with-it-q1401">is repeated for 15 minutes</a>. Without it the next sweep takes that attempt for somebody else's, and drops the jobs GitHub cancelled beside the killed one</td>
 </tr>
 <tr>
 <td>Ending an abandoned run's wait when its window closes</td>
@@ -4896,12 +4896,17 @@ The one exception beside another failure is a job <a href="#the-jobs-gags-own-fo
 <ul>
 <li>A restart between GitHub accepting the call and the record of it, or a call whose response is lost.
   The ledger holds what GAG meant to call, not that the attempt was its own, and after a person's <code>rerun-failed-jobs</code> every red job would read as a dependent.</li>
+<li>A ledger that refuses the record.
+  A write the apiserver refuses is made again every 30 seconds for 15 minutes, and one refused because the ledger is at its size cap or was written by a newer AGC is given up at once, since asking again changes neither (Q1529).
+  Repeating it cannot re-run a job twice: no call to GitHub is repeated, and a write that was applied though it was answered with an error is found in the ledger and not made again.</li>
 <li>A killed job no red job needs, handled before the leg whose aggregate is red.
   It takes a slot and shows no dependent, so the leg and the siblings then need two more; the other order recovers all three on two.</li>
 <li>A list GitHub refuses, or two jobs of the called job's name, since the dependents are then unknown.</li>
 <li>Another set's re-run of the same run in between, whose own last release takes the cancelled jobs where that set's ledger allows it.</li>
 </ul>
-<p>Only the spent budget, a run gone at GitHub and the end of the 24 hours are reported in an Event; a dropped turn is a log line.</p>
+<p>Only the spent budget, a run gone at GitHub, the end of the 24 hours and a record the ledger refused for good are reported in an Event; a dropped turn is a log line.
+The last is an <code>EvictionRerunFailed</code> naming the job that was re-run, counted as <code>reason="budget_unrecorded"</code>, and only where a cancelled job was waiting on the record.
+While another killed job is still parked, the report waits for the siblings' turn: that job's own re-run can take the red aggregate along and bring the turn back, and nothing is reported then.</p>
 <h5 id="the-jobs-gags-own-force-cancel-ended-q1478">The jobs GAG's own force-cancel ended (Q1478)<a class="headerlink" href="#the-jobs-gags-own-force-cancel-ended-q1478" title="Permanent link">&para;</a></h5>
 <p>An <a href="#stuck-pending-worker-pod">abandoned</a> run's force-cancel ends every unfinished job of the run, healthy ones included, so beside a job that failed on its own the siblings' turn re-runs those jobs and nothing else.
 Each gets a single-job call and a budget slot of its own, under the siblings' key with the job's name appended, once the attempt before it concludes.

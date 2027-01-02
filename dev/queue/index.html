@@ -3372,14 +3372,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>The only switch on automatic re-runs is <code>maxEvictionRetries</code> on the <code>RunnerSet</code>, so a job that must not be repeated cannot say so.</td>
 </tr>
 <tr>
-<td><a href="Q1529/">Q1529</a></td>
-<td><a href="../design/04-operational-flows/#the-jobs-a-killed-job-took-with-it-q1401">A refused ledger write after a re-run drops the cancelled jobs beside it</a></td>
-<td><code>bug</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>When a killed matrix leg is re-run alone and the ledger write that follows is refused once, the jobs GitHub cancelled beside it are never …</td>
-</tr>
-<tr>
 <td><a href="Q1484/">Q1484</a></td>
 <td><a href="../development/testing/#what-the-disruption-and-egress-specs-measure">e2e: drive the abandoned re-run's capacity gate past a force-cancel</a></td>
 <td><code>tests</code></td>
@@ -5138,6 +5130,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>M</td>
 <td>A person's cancel that lands between the AGC's read of a run and its force-cancel reads as GAG's, so the AGC re-runs jobs the person had …</td>
+</tr>
+<tr>
+<td><a href="Q1561/">Q1561</a></td>
+<td><a href="../design/04-operational-flows/#the-jobs-a-killed-job-took-with-it-q1401">A job killed again before its re-run is recorded is not re-run</a></td>
+<td><code>bug</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>A killed job is re-run alone, and its new worker is killed too before the AGC has written the first re-run into the failure ledger.</td>
 </tr>
 <tr>
 <td><a href="Q1546/">Q1546</a></td>
