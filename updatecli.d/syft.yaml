@@ -48,6 +48,9 @@ targets:
   version:
     name: 'SYFT_VERSION in scripts/ci/pins.env'
     kind: file
+    # A version pushed without its checksum fails every download of it.
+    dependson:
+      - 'source#syftChecksum'
     disablesourceinput: true
     scmid: workflow
     spec:
