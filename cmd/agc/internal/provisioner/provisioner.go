@@ -385,6 +385,9 @@ type Provisioner struct {
 	// wait a no-op. Its zero value is ready to use. See scaleuplimiter.go.
 	scaleUp scaleUpLimiter
 
+	// starts is the worker pods being created (worker_starts.go).
+	starts workerStarts
+
 	// claimMu serialises this process's writes to a recovery-claim ledger, so the
 	// ConfigMap's own optimistic lock arbitrates between replicas rather than between
 	// the goroutines of one AGC (recovery_claims.go).
@@ -590,29 +593,29 @@ func (p *Provisioner) ProvisionScaleSetWorker(ctx context.Context, target Target
 		_ = p.deleteSecret(dctx, key.Namespace, secretName)
 	}
 
-	// 2. Priority-tier selection (capacity is gated upstream; a held result is a race).
-	var count int32
+	// 2. Claim a slot under the ceiling, which also selects the priority tier.
+	var slot workerSlot
 	if err = traceStep(ctx, "countActivePods", func(ctx context.Context) error {
 		var cErr error
-		count, cErr = p.activePodCount(ctx, key.Namespace, target.PodOwnerLabels())
+		slot, cErr = p.claimWorkerSlot(ctx, target, spec, podName)
 		return cErr
 	}); err != nil {
 		unstage()
 		return fmt.Errorf("provisioner: count active pods: %w", err)
 	}
-	priorityClass, held := ceilingCheck(spec, count)
+	defer func() { slot.settle(err == nil) }()
 	span.SetAttributes(
-		attribute.Int("gateway.active_pods", int(count)),
-		attribute.Bool("gateway.ceiling_held", held),
-		attribute.String("gateway.priority_class", priorityClass),
+		attribute.Int("gateway.active_pods", int(slot.active)),
+		attribute.Bool("gateway.ceiling_held", slot.held),
+		attribute.String("gateway.priority_class", slot.priorityClass),
 	)
-	if held {
+	if slot.held {
 		unstage()
 		// Typed, so the listener re-offers the job on a backoff instead of holding the
 		// queue cursor for an immediate redelivery that would find the same full ceiling.
 		// The listener normally asks CheckScaleSetCapacity before it mints the
 		// JIT config, so reaching this is the race that check cannot close.
-		return &CeilingReachedError{ActivePods: count}
+		return &CeilingReachedError{ActivePods: slot.active}
 	}
 
 	// 3. Scale-up rate limit: the backstop behind AdvertiseCapacity's rate rung, so a
@@ -633,7 +636,7 @@ func (p *Provisioner) ProvisionScaleSetWorker(ctx context.Context, target Target
 	//    this job, so the pod itself has to be the durable, restart-safe record of
 	//    which run to re-run if it is evicted — the same reason the
 	//    reap deadline is on the pod rather than in memory.
-	pod := p.buildPod(target, spec, podName, secretName, priorityClass, job.jobMeta())
+	pod := p.buildPod(target, spec, podName, secretName, slot.priorityClass, job.jobMeta())
 	pod.Labels[LabelAcquisitionProtocol] = AcquisitionProtocolScaleSet
 	if job.RunnerName != "" {
 		if pod.Annotations == nil {
@@ -660,7 +663,7 @@ func (p *Provisioner) ProvisionScaleSetWorker(ctx context.Context, target Target
 	if exists {
 		return p.adoptExistingScaleSetPod(ctx, key.Namespace, podName, secretName, unstage, log)
 	}
-	log.Debug("scale-set worker pod created", "priorityClass", priorityClass)
+	log.Debug("scale-set worker pod created", "priorityClass", slot.priorityClass)
 	p.handScaleSetSecretToPod(ctx, key.Namespace, podName, pod.UID, secretName, log)
 	return nil
 }

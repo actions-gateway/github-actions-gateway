@@ -274,7 +274,7 @@ func (p *Provisioner) scaleUpCapacity(ctx context.Context, target Target, max in
 	if !limited {
 		return 0, false
 	}
-	active, err := p.activePodCount(ctx, key.Namespace, target.PodOwnerLabels())
+	active, err := p.activePodCount(ctx, target)
 	if err != nil {
 		return 0, false
 	}

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -54,7 +55,7 @@ func newRetireRig(t *testing.T, objs ...client.Object) *retireRig {
 	g := &retireRig{t: t, srv: scalesettest.New()}
 	g.srv.SetPollTimeout(10 * time.Millisecond)
 	t.Cleanup(g.srv.Close)
-	g.c = recordClient(t, interceptor.Funcs{}, objs...)
+	g.c = recordClient(t, interceptor.Funcs{Create: createPodPending}, objs...)
 	g.r = &RunnerSetReconciler{
 		Client: g.c, APIReader: g.c,
 		Provisioner:             provisioner.NewProvisioner(g.c, nil, slog.Default()),
@@ -74,6 +75,16 @@ func newRetireRig(t *testing.T, objs ...client.Object) *retireRig {
 	}
 	t.Cleanup(func() { <-g.r.stopListeners() })
 	return g
+}
+
+// createPodPending gives a new pod the phase and creation time the apiserver would. The worker
+// ceiling counts pods by phase, and the reaper deletes one Pending since the zero time.
+func createPodPending(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
+	if pod, ok := obj.(*corev1.Pod); ok {
+		pod.Status.Phase = corev1.PodPending
+		pod.CreationTimestamp = metav1.Now()
+	}
+	return c.Create(ctx, obj, opts...)
 }
 
 type refuseSessions struct {
@@ -225,23 +236,38 @@ func (g *retireRig) savedJobs(job string) map[string]bool {
 	return out
 }
 
-// Jobs of the old name come off what the live scale set offers, and the old name takes no
-// more than the live one leaves.
-func TestRetire_BothListenersShareTheCeiling(t *testing.T) {
+// renamedAtThree returns a set with maxWorkers 3 that was renamed with one job assigned, and
+// the ids of its old and live scale sets. The old one never finishes draining.
+func renamedAtThree(t *testing.T) (g *retireRig, id, live int) {
+	t.Helper()
 	rs := recordSet("ci")
 	workers := int32(3)
 	rs.Spec.MaxWorkers = &workers
-	g := newRetireRig(t, recordGateway(), tmplObj("tmpl", "ns"), rs)
+	g = newRetireRig(t, recordGateway(), tmplObj("tmpl", "ns"), rs)
 	g.r.ScaleSetDrainReadingGap = time.Hour
-	id := g.serve()
+	id = g.serve()
 	g.holdJob(id)
 	g.rename("ci-large")
-	var live int
 	g.until("the new name is served", func() bool {
 		var ok bool
 		live, ok = g.srv.ScaleSetIDByName("ci-large")
 		return ok && g.srv.HasActiveSession(live) && g.srv.HasActiveSession(id)
 	})
+	return g, id, live
+}
+
+// polled waits for a poll of scale set id, sent after the first since calls, that offered
+// capacity slots with its cursor at last.
+func (g *retireRig) polled(id, capacity, last, since int) {
+	g.t.Helper()
+	want := fmt.Sprintf("poll id=%d cap=%d last=%d", id, capacity, last)
+	require.Eventually(g.t, func() bool { return slices.Contains(g.srv.Calls()[since:], want) }, 5*time.Second, time.Millisecond, want)
+}
+
+// Jobs of the old name come off what the live scale set offers, and the old name offers no
+// more than the live one leaves, from the first poll after it has read the live one's count.
+func TestRetire_BothListenersShareTheCeiling(t *testing.T) {
+	g, id, live := renamedAtThree(t)
 	require.Eventually(t, func() bool {
 		return testutil.ToFloat64(g.r.ScaleSetMetrics.CapacityWithheld.WithLabelValues("ns", "set", withheldForRetiring)) == 1 &&
 			testutil.ToFloat64(g.r.ScaleSetMetrics.AdvertisedCapacity.WithLabelValues("ns", "set")) == 2
@@ -251,8 +277,32 @@ func TestRetire_BothListenersShareTheCeiling(t *testing.T) {
 		g.srv.EnqueueJob(live)
 	}
 	require.Eventually(t, func() bool { return g.srv.AssignedJobCount(live) == 2 }, 5*time.Second, time.Millisecond)
+	g.polled(id, 1, 1, 0) // 3 less the live name's 2
 	g.srv.EnqueueJob(id)
 	require.Never(t, func() bool { return g.srv.AssignedJobCount(id)+g.srv.AssignedJobCount(live) > 3 }, 300*time.Millisecond, 5*time.Millisecond)
+}
+
+// A poll already waiting at GitHub keeps the capacity it was sent with, so the two scale
+// sets can be assigned more jobs than the ceiling. The extra ones wait for a worker.
+func TestRetire_JobsPastTheCeilingWaitForAWorker(t *testing.T) {
+	g, id, live := renamedAtThree(t)
+	pods := func() int {
+		var l corev1.PodList
+		require.NoError(t, g.c.List(context.Background(), &l))
+		return len(l.Items)
+	}
+	require.Eventually(t, func() bool { return pods() == 1 }, 5*time.Second, time.Millisecond)
+
+	g.srv.SetPollTimeout(time.Minute)
+	g.polled(id, 3, 1, len(g.srv.Calls()))
+	for range 2 {
+		g.srv.EnqueueJob(live)
+	}
+	require.Eventually(t, func() bool { return g.srv.AssignedJobCount(live) == 2 }, 5*time.Second, time.Millisecond)
+	g.srv.EnqueueJob(id)
+	require.Eventually(t, func() bool { return g.srv.AssignedJobCount(id) == 2 }, 5*time.Second, time.Millisecond)
+	require.Eventually(t, func() bool { return pods() == 3 }, 5*time.Second, time.Millisecond)
+	require.Never(t, func() bool { return pods() > 3 }, 300*time.Millisecond, 5*time.Millisecond)
 }
 
 func TestRetire_WaitingRerunHoldsTheName(t *testing.T) {

@@ -265,6 +265,11 @@ Three properties follow, and they are why this is not merely the classic gate in
 Because every rung can only *lower* the number, a rung that cannot read what it needs (no quota, an unreadable quota, an unresolved template) contributes no bound and the set advertises its declared ceiling — exactly the behavior that predates this rung.
 The provisioner's post-create ceiling check and quota-retry loop remain the backstops for the races an advertised integer cannot close (a sibling AGC, a stale `.status.used`).
 
+**A renamed set can be assigned more jobs than its ceiling, and still runs no more workers than that.** Its old and new scale sets each have a listener, and each offers the ceiling less the other's last assigned count.
+A poll already waiting at GitHub keeps the number it was sent with, so its count can be one long poll (~50s) out of date, and GitHub can fill both.
+The extra jobs wait for a free worker like any job the ceiling holds.
+What makes that safe is that a worker start claims its slot before it creates the pod ([`worker_starts.go`](../../cmd/agc/internal/provisioner/worker_starts.go)): the other listener counts a pod that is still being created, or that the informer cache does not show yet.
+
 **What an operator sees.** `actions_gateway_scaleset_advertised_capacity` is the number most recently advertised, and `actions_gateway_scaleset_capacity_withheld{reason}` attributes the gap to the rung that took it (`quota`, `capacity`, `scaleup`).
 The per-job `actions_gateway_jobs_admission_rejected_total` is structurally unreachable on this tier — there is no rejected job to count — so these two gauges are its counterpart, alongside the `WorkerQuotaPressure`/`WorkerQuotaExceeded` and `WorkerCapacityDeclined` conditions the set publishes.
 The rate rung does not increment `actions_gateway_worker_scaleup_throttled_total` when it lowers the advertisement, for the same reason: a counter ticking once per long-poll would measure the poll interval and not the throttling, and would not compare with the per-job count the classic tier keeps under that name.

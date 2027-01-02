@@ -236,6 +236,7 @@ Today everything about a listener is keyed by `RunnerSet`, so five things have t
   The live listener always owns `guards.json`, which is the only key an older AGC reads.
 - **Worker capacity.** The live listener's advertised capacity drops by the number of jobs assigned to the old name.
   The old queue is finite and holds up the name, so it goes first.
+  For up to one long poll either listener can act on an old count, so the two can be assigned more jobs than the ceiling; [the worker ceiling still holds](../design/04-operational-flows.md#the-ladder-as-an-integer-scale-set-tier-q443).
 - **Conditions and gauges.** A listener publishes a healthy baseline when it starts, which would overwrite the live listener's state.
   The draining one reports through the [retirement signals](#what-an-operator-sees) only.
 - **Runner records.** The worker reaper removes a runner's record at GitHub only if the one listener it knows created the name (`deregisterScaleSetRunner`).
