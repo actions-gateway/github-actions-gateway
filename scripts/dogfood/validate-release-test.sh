@@ -1547,6 +1547,17 @@ signal_rc=0
 check "kata-plain: a signal ends the gate" 143 "${signal_rc}"
 check_contains "kata-plain: a signal cancels the run" "gh run cancel 78" "$(cat "${LEG_LOG}")"
 
+# GitHub accepting the connection and never answering must not hold the nodes.
+hang_start="${SECONDS}"
+(
+	# shellcheck disable=SC2329  # reached through the sourced gate's functions
+	gh() { command sleep 60; }
+	KATA_PLAIN_RUN_ID=79 KATA_PLAIN_CANCEL_TIMEOUT=1
+	cancel_kata_plain_run
+) >/dev/null 2>&1
+check "kata-plain: a hung cancel is abandoned" "yes" \
+	"$( ((SECONDS - hang_start < 45)) && echo yes)"
+
 check_contains "kata-plain: teardown cancels before the stop scripts" "yes" \
 	"$([[ "$(declare -f teardown)" == *cancel_kata_plain_run*e2e-stop.sh* ]] && echo yes)"
 check_contains "kata-plain: the kata leg runs it before recording evidence" "yes" \

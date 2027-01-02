@@ -128,6 +128,9 @@ KATA_PLAIN_RUNNER='"gag-ci-kata-plain"'
 # limit is 10 minutes.
 KATA_PLAIN_WATCH_TIMEOUT="${KATA_PLAIN_WATCH_TIMEOUT:-1500}"
 
+# Seconds teardown gives GitHub to accept the cancel.
+KATA_PLAIN_CANCEL_TIMEOUT=30
+
 # E2E_RESOLVED_RUN_ID is the run id of the last dispatched run. dispatch_routed_run
 # sets it; the leg that dispatched then watches it.
 E2E_RESOLVED_RUN_ID=""
@@ -607,7 +610,8 @@ kata_plain_leg() {
 cancel_kata_plain_run() {
 	[[ -n "${KATA_PLAIN_RUN_ID}" ]] || return 0
 	echo "Cancelling kata-plain run ${KATA_PLAIN_RUN_ID}..."
-	gh run cancel "${KATA_PLAIN_RUN_ID}" --repo "${REPO}" ||
+	# Bounded: the stop scripts that release billable nodes run after this.
+	run_bounded "${KATA_PLAIN_CANCEL_TIMEOUT}" gh run cancel "${KATA_PLAIN_RUN_ID}" --repo "${REPO}" ||
 		echo "could not cancel it (it may have finished) — continuing teardown" >&2
 }
 
