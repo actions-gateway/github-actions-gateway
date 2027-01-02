@@ -1,0 +1,73 @@
+name: podman-trial
+on:
+  push:
+    branches: [claude/podman-trial]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [ctl-privileged, pm-userns-tun-default, pm-host-none, pm-host-mknod, pm-userns-none, pm-userns-tun, pm-userns-tun-plus, dk-userns-tun, dk-userns-tun-plus, dk-host-mknod]
+    env: {V: "${{ matrix.v }}", KUBECONFIG: /etc/rancher/k3s/k3s.yaml}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Node
+        run: |
+          set -euo pipefail
+          curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=v1.36 sh -s - --write-kubeconfig-mode 644 --disable traefik,metrics-server,servicelb
+          until kubectl get node -o name | grep -q node; do sleep 2; done
+          kubectl wait --for=condition=Ready node --all --timeout=90s
+          kubectl get node -o wide; sudo k3s crictl info | grep -iE '"?(runtimeVersion|version)' | head -3 || true
+          sudo modprobe tun; ls -l /dev/net/tun; sysctl kernel.apparmor_restrict_unprivileged_userns
+          python3 - <<'PY'
+          import json
+          p=json.load(open("probe/seccomp-gag.json"))
+          p["syscalls"].append({"names":["fsopen","fsconfig","fsmount","fspick","open_tree","move_mount","mount_setattr","setdomainname","keyctl","bpf","umount","chroot"],"action":"SCMP_ACT_ALLOW"})
+          json.dump(p,open("probe/seccomp-plus.json","w"))
+          PY
+          sudo install -D -m644 probe/seccomp-gag.json /var/lib/kubelet/seccomp/gag.json
+          sudo install -D -m644 probe/seccomp-plus.json /var/lib/kubelet/seccomp/gag-plus.json
+          sudo apparmor_parser -r probe/apparmor.profile
+          NS=baseline; [[ $V == ctl-privileged ]] && NS=privileged
+          kubectl create ns t && kubectl label ns t pod-security.kubernetes.io/enforce=$NS
+          if [[ $V == *-tun* ]]; then
+          kubectl -n kube-system apply -f - <<'Y'
+          apiVersion: v1
+          kind: Pod
+          metadata: {name: devplugin}
+          spec:
+            hostNetwork: true
+            containers:
+              - name: p
+                image: ghcr.io/squat/generic-device-plugin
+                args: ["--device", "{name: tun, groups: [{count: 100, paths: [{path: /dev/net/tun}]}]}"]
+                securityContext: {privileged: true}
+                volumeMounts: [{name: dp, mountPath: /var/lib/kubelet/device-plugins}, {name: dev, mountPath: /dev}]
+            volumes: [{name: dp, hostPath: {path: /var/lib/kubelet/device-plugins}}, {name: dev, hostPath: {path: /dev}}]
+          Y
+          for _ in $(seq 60); do [[ $(kubectl get node -o jsonpath='{.items[0].status.allocatable.squat\.ai/tun}') == 100 ]] && break; sleep 1; done
+          kubectl get node -o jsonpath='{.items[0].status.allocatable}'; echo
+          fi
+          for _ in $(seq 30); do kubectl -n t get sa default >/dev/null 2>&1 && break; sleep 1; done
+      - name: Admission control (must be refused at baseline)
+        if: matrix.v != 'ctl-privileged'
+        run: |
+          if kubectl -n t run neg --image=busybox --privileged --restart=Never; then echo "PSA NOT ENFORCING"; exit 1; fi
+      - name: Trial
+        run: |
+          set -euo pipefail
+          python3 probe/gen.py "$V" > pod.yaml; kubectl -n t apply -f pod.yaml
+          kubectl -n t wait --for=condition=Ready pod/trial --timeout=240s
+          for _ in $(seq 60); do kubectl -n t exec trial -c runner -- docker info >/dev/null 2>&1 && break; sleep 1; done
+          kubectl -n t exec -i trial -c runner -- bash -s < probe/calls.sh
+      - name: Diagnostics
+        if: always()
+        run: |
+          kubectl -n t get pod -o wide; kubectl -n t get events --sort-by=.lastTimestamp | tail -12
+          kubectl -n t logs trial -c engine --tail=70 || true
+          sudo dmesg | grep -iE 'apparmor="DENIED"|audit.*seccomp' | tail -12 || true

@@ -1,0 +1,61 @@
+"""Render one trial pod. usage: gen.py VARIANT"""
+import sys, json
+V = sys.argv[1]
+eng = "podman" if V.startswith("pm") else "docker"
+userns, mknod, plugin = "-userns" in V, "-mknod" in V, "-tun" in V
+priv = V == "ctl-privileged"
+RUNNER = "ghcr.io/actions/actions-runner:2.339.1"
+sec = {"runAsUser": 1000, "runAsGroup": 1000, "runAsNonRoot": True, "allowPrivilegeEscalation": True}
+if "-default" in V:
+    sec["seccompProfile"] = {"type": "RuntimeDefault"}
+else:
+    prof = "gag-plus.json" if "-plus" in V else "gag.json"
+    sec["seccompProfile"] = {"type": "Localhost", "localhostProfile": prof}
+    sec["appArmorProfile"] = {"type": "Localhost", "localhostProfile": "gag-rootless-buildkit"}
+if userns: sec["procMount"] = "Unmasked"
+mounts = [{"name": "work", "mountPath": "/home/runner/_work"}, {"name": "ext", "mountPath": "/home/runner/externals"}]
+conf = """[containers]
+cgroups = "disabled"
+cgroupns = "host"
+log_driver = "k8s-file"
+default_sysctls = []
+%s
+[engine]
+cgroup_manager = "cgroupfs"
+events_logger = "file"
+runtime = "crun"
+""" % ("" if userns else 'volumes = ["/proc:/proc"]')
+if priv:
+    side = {"name": "engine", "image": "docker:29-dind", "env": [{"name": "DOCKER_TLS_CERTDIR", "value": ""}],
+            "args": ["--host=unix:///var/run/docker.sock", "--host=unix:///sock/docker.sock", "--group=1001"]}
+    sec = {"privileged": True}; mounts.append({"name": "sock", "mountPath": "/sock"})
+elif eng == "docker":
+    side = {"name": "engine", "image": "docker:29-dind-rootless", "env": [{"name": "DOCKER_TLS_CERTDIR", "value": ""}],
+            "command": ["sh", "-c", "(until [ -S /sock/docker.sock ]; do sleep 1; done; chmod 666 /sock/docker.sock) & exec dockerd-entrypoint.sh --host=unix:///var/run/docker.sock --host=unix:///sock/docker.sock"]}
+    mounts += [{"name": "sock", "mountPath": "/sock"}, {"name": "store", "mountPath": "/home/rootless/.local/share/docker"}]
+else:
+    side = {"name": "engine", "image": "quay.io/podman/stable",
+            "env": [{"name": "CONTAINERS_CONF", "value": "/tmp/c.conf"}, {"name": "CONF", "value": conf}, {"name": "XDG_RUNTIME_DIR", "value": "/tmp/xdg"}, {"name": "HOME", "value": "/home/podman"}],
+            "command": ["bash", "-c", """printf %s "$CONF" > /tmp/c.conf; mkdir -p -m 700 /tmp/xdg ~/.config/containers
+printf '[[registry]]\nlocation="localhost:5000"\ninsecure=true\n' > ~/.config/containers/registries.conf.d.conf
+mkdir -p ~/.config/containers/registries.conf.d; mv ~/.config/containers/registries.conf.d.conf ~/.config/containers/registries.conf.d/local.conf
+podman info 2>&1 | grep -iE 'version|graphDriverName|rootless|networkBackend|executable'
+(until [ -S /var/run/docker.sock ]; do sleep 1; done; chmod 666 /var/run/docker.sock) & exec podman system service --time=0 unix:///var/run/docker.sock"""]}
+    mounts += [{"name": "sock", "mountPath": "/var/run"}, {"name": "store", "mountPath": "/home/podman/.local/share/containers"}]
+side.update(restartPolicy="Always", securityContext=sec)
+init = [{"name": "externals", "image": RUNNER, "command": ["sh", "-c", "cp -a /home/runner/externals/. /x/"], "securityContext": {"runAsUser": 1001},
+         "volumeMounts": [{"name": "ext", "mountPath": "/x"}]}]
+if mknod:
+    init.append({"name": "tun", "image": "busybox", "command": ["sh", "-c", "mknod /n/tun c 10 200 && chmod 666 /n/tun && ls -l /n"],
+                 "securityContext": {"runAsUser": 0}, "volumeMounts": [{"name": "net", "mountPath": "/n"}]})
+    mounts.append({"name": "net", "mountPath": "/dev/net"})
+if plugin: side["resources"] = {"limits": {"squat.ai/tun": "1"}}
+side["volumeMounts"] = mounts
+spec = {"automountServiceAccountToken": False, "restartPolicy": "Never", "securityContext": {"fsGroup": 1000},
+        "initContainers": init + [side],
+        "containers": [{"name": "runner", "image": RUNNER, "command": ["sleep", "infinity"], "env": [{"name": "DOCKER_HOST", "value": "unix:///sock/docker.sock"}],
+                        "securityContext": {"runAsUser": 1001, "runAsNonRoot": True},
+                        "volumeMounts": [{"name": "work", "mountPath": "/home/runner/_work"}, {"name": "ext", "mountPath": "/home/runner/externals"}, {"name": "sock", "mountPath": "/sock"}]}],
+        "volumes": [{"name": n, "emptyDir": {}} for n in ("work", "ext", "sock", "store", "net")]}
+if userns: spec["hostUsers"] = False
+json.dump({"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "trial"}, "spec": spec}, sys.stdout, indent=1)
