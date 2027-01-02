@@ -4199,8 +4199,8 @@ A gate that fails at either wait says the publish needs attention, not the candi
 A local gate and a CI one read the same lease, so whichever starts second refuses rather than resizing the cluster under the first (<a href="#a-killed-gate-is-reclaimed-by-the-next-one">why</a>).</p>
 <p><strong>One command runs the whole gate</strong>, with nothing to type at it after the first confirmation.
 A green <code>v1.3.0-rc.4</code> run took 39 minutes end to end with one e2e leg; the gate now runs three, Kata, then privileged DinD, then Kata on the Dragonfly mirror back end, and a healthy e2e leg takes 25–33 minutes.
-A rootless BuildKit image build follows them, whose duration on GKE is not measured yet.
-<code>validate-release.sh</code> bakes in all the env and ordering below — deploy → route CI → on-demand e2e → dispatch the e2e matrix (run-scoped routing) → one job on the <code>kata-plain</code> template → sizing → capacity → CRD smoke → soak readings → storage sweep → a runner-set rename → the e2e matrix again on privileged DinD → the e2e matrix on Kata with the Dragonfly back end → a rootless BuildKit image build → teardown — is idempotent, and self-cleans back to 0 nodes on exit (success or failure — and on Ctrl-C, though <a href="#a-killed-gate-is-reclaimed-by-the-next-one">not on every ending</a>).
+A rootless BuildKit image build and a rootless Docker run follow them, whose durations on GKE are not measured yet.
+<code>validate-release.sh</code> bakes in all the env and ordering below — deploy → route CI → on-demand e2e → dispatch the e2e matrix (run-scoped routing) → one job on the <code>kata-plain</code> template → sizing → capacity → CRD smoke → soak readings → storage sweep → a runner-set rename → the e2e matrix again on privileged DinD → the e2e matrix on Kata with the Dragonfly back end → a rootless BuildKit image build → container jobs on rootless Docker → teardown — is idempotent, and self-cleans back to 0 nodes on exit (success or failure — and on Ctrl-C, though <a href="#a-killed-gate-is-reclaimed-by-the-next-one">not on every ending</a>).
 On failure it first dumps a cluster snapshot (nodes, pods, unhealthy-pod detail, events) to the gate's output, because the teardown's scale-to-0 evicts every pod and destroys the evidence — read the <code>Failure diagnostics</code> section of a failed run's log (e.g. the <code>FailedScheduling</code> events) instead of re-running the gate to watch it fail again.
 Once it is fixed, <a href="#re-run-only-the-leg-that-failed">re-run only the leg that failed</a>.
 The <a href="#the-legs-the-gate-runs">legs it runs</a> are documented at the end of this section, and are the recovery path if one needs re-running by hand.</p>
@@ -4212,8 +4212,8 @@ The per-run group is in the workflow file on <code>main</code>, so it holds only
 Past that the gate fails with exit 124, names the run, and tears the cluster back down to 0 nodes as it would for any other e2e failure.
 <strong>The run itself keeps going on GitHub</strong> — the deadline releases the nodes the <em>gate</em> is holding, not the ones the run is queued for, so cancel the run by hand if it is genuinely wedged.
 A healthy leg finishes in 25–33 minutes; raise the variable rather than removing the bound if yours is legitimately slower.
-The <code>kata-plain</code> job has its own limit, <code>KATA_PLAIN_WATCH_TIMEOUT</code> (default 1500 seconds), and so does the rootless BuildKit build, <code>ROOTLESS_BUILDKIT_WATCH_TIMEOUT</code> (default 2700 seconds).
-The teardown cancels either run if it has not passed.</p>
+The <code>kata-plain</code> job has its own limit, <code>KATA_PLAIN_WATCH_TIMEOUT</code> (default 1500 seconds), and each rootless run has <code>ROOTLESS_WATCH_TIMEOUT</code> (default 2700 seconds).
+The teardown cancels any of them if it has not passed.</p>
 <p>The gate also checks every local tool it needs up front — including the pinned <code>cosign</code> the final CRD-smoke leg verifies with (<code>make cosign</code> downloads it to <code>.build/cosign</code>; <code>COSIGN=&lt;path&gt;</code> overrides) — so a missing binary fails the run before it spends anything, not 25 minutes in.
 The rename leg likewise needs <code>.build/probe</code>, which <code>make build-probe</code> builds; <code>PROBE=&lt;path&gt;</code> overrides it.</p>
 <h5 id="the-gates-ci-identity">The gate's CI identity<a class="headerlink" href="#the-gates-ci-identity" title="Permanent link">&para;</a></h5>
@@ -4257,7 +4257,7 @@ Set the <code>legs</code> input when dispatching the workflow:</p>
 </code></pre></div>
 <p>It runs the named legs, in the gate's own order, between the usual deploy and teardown.
 <code>validate-release.sh --legs dragonfly vX.Y.Z-rc.N</code> does the same locally, for diagnosis.</p>
-<p>The legs are <code>kata</code>, <code>crd-smoke</code>, <code>soak</code>, <code>storage</code>, <code>rename</code>, <code>dind</code>, <code>dragonfly</code> and <code>rootless-buildkit</code>.
+<p>The legs are <code>kata</code>, <code>crd-smoke</code>, <code>soak</code>, <code>storage</code>, <code>rename</code>, <code>dind</code>, <code>dragonfly</code>, <code>rootless-buildkit</code> and <code>rootless-dind</code>.
 For a candidate on a line older than 1.10, pass <code>legs</code> without <code>storage</code>: that line's <code>gag-migrate</code> has no <code>storage-version</code> command, so the leg fails there, and its own tag's leg list never requires it.
 On a line older than 2.3, leave out <code>rename</code> for the same reason: that line's AGC retires nothing.
 <code>kata</code> includes the <code>kata-plain</code> job and the sizing and capacity checks, because all three use what its overlay leaves up.
@@ -4670,6 +4670,13 @@ It runs in the gate rather than as a step in the e2e workflow because it reads t
     This is what lets <a href="../runner-template-library/#rootless-buildkit"><code>rootless-buildkit</code></a> ship: the job builds one of this repository's images with no Docker daemon, pushes it to a registry beside it, and reads it back.
     Its namespace is at Pod Security <code>baseline</code>, so a template that came to need more fails here with no worker pod created.
     A red build is a red gate.</p>
+</li>
+<li>
+<p><strong>Run container jobs on the rootless Docker template.</strong> <code>scripts/dogfood/e2e-stop.sh</code>, then <code>E2E_VARIANT=rootless-dind scripts/dogfood/e2e-start.sh</code>, then <code>gh workflow run rootless-docker.yml --ref main -f runner='"gag-ci-e2e"'</code> and watch it.
+    This is what lets <a href="../runner-template-library/#rootless-dind"><code>rootless-dind</code></a> ship: one job builds an image and runs it, and proves a privileged container cannot reach the node, and a second runs inside a <code>container:</code> with a Postgres service.
+    <code>e2e-start.sh</code> starts one e2e node itself for this variant, because <a href="../runner-template-library/#a-pool-at-zero-nodes-may-never-start">the autoscaler cannot</a>.
+    Its namespace is at Pod Security <code>baseline</code>, as in the previous step.
+    A red run is a red gate.</p>
 </li>
 <li>
 <p><strong>Tear down.</strong> <code>scripts/dogfood/e2e-stop.sh</code>, then <code>scripts/dogfood/stop.sh</code> (dogfood scales to 0 at rest).

@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/plan/rootless-docker-template/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1566/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>A rootless Docker template for nodes that cannot run Kata - GitHub Actions Gateway</title>
+        <title>Jobs in a container: fail on both shipped DinD templates - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#a-rootless-docker-template-for-nodes-that-cannot-run-kata" class="md-skip">
+        <a href="#jobs-in-a-container-fail-on-both-shipped-dind-templates" class="md-skip">
           Skip to content
         </a>
       
@@ -142,7 +142,7 @@
             <div class="md-banner__inner md-grid md-typeset">
               You're not viewing the latest release.
   <a href="https://actions-gateway.com/dev"><strong>Go to the current docs.</strong></a>
-    <a href="../../queue/">See the working backlog.</a>
+    <a href="../">See the working backlog.</a>
 
             </div>
             <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              A rootless Docker template for nodes that cannot run Kata
+              Jobs in a container: fail on both shipped DinD templates
             
           </span>
         </div>
@@ -2771,91 +2771,6 @@
     
   
   
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#the-gap" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The gap
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#the-recommendation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The recommendation
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#what-was-measured" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        What was measured
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#what-the-pod-needs" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        What the pod needs
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#limits-to-document" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Limits to document
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#what-is-still-open" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        What is still open
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#reproducing-it" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Reproducing it
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
 </nav>
                   </div>
                 </div>
@@ -2874,175 +2789,27 @@
   
 
 
-<h1 id="a-rootless-docker-template-for-nodes-that-cannot-run-kata">A rootless Docker template for nodes that cannot run Kata<a class="headerlink" href="#a-rootless-docker-template-for-nodes-that-cannot-run-kata" title="Permanent link">&para;</a></h1>
-<blockquote>
-<p><strong>Status: trialled on 2027-01-02, not built.</strong> Rootless Docker passed every check in a replay of the GitHub runner's Docker calls, in a namespace at Pod Security <code>baseline</code>, with no privileged container in the pod.
-Building the template is <a href="../../queue/Q1564/">Q1564</a>.
-Nothing here has run on Google Kubernetes Engine (GKE) or under a real GitHub job.</p>
-</blockquote>
-<h2 id="the-gap">The gap<a class="headerlink" href="#the-gap" title="Permanent link">&para;</a></h2>
-<p>A job that uses <code>container:</code>, <code>services:</code> or <code>docker run</code> needs a Docker daemon.
-<code>kata-dind</code> supplies one behind a VM boundary, but it needs nested virtualization, which <a href="../q727-container-steps/#what-was-measured">GKE Autopilot, AMD and Arm node families, and most AWS instances do not offer</a>.
-Those users are left with <code>privileged-dind</code>, where a container escape reaches the node as root.</p>
-<h2 id="the-recommendation">The recommendation<a class="headerlink" href="#the-recommendation" title="Permanent link">&para;</a></h2>
-<p>Ship <code>rootless-dind</code>: the official <code>docker:dind-rootless</code> image as a sidecar, in a pod with its own user namespace.
-Recommend it over <code>privileged-dind</code>, and keep <code>kata-dind</code> first wherever Kata runs, because a rootless daemon still shares the node's kernel.</p>
-<p>Rootless Podman was the starting candidate and came second:</p>
-<table>
-<thead>
-<tr>
-<th></th>
-<th>Rootless Docker 29.10.2</th>
-<th>Rootless Podman 6.2.1</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Checks passed</td>
-<td>34 of 34</td>
-<td>33 of 34</td>
-</tr>
-<tr>
-<td><code>docker buildx build</code></td>
-<td>Works</td>
-<td>Fails: the client tries to start a BuildKit container, which the pod cannot run</td>
-</tr>
-<tr>
-<td><code>docker build</code></td>
-<td>Works</td>
-<td>Needs <code>DOCKER_BUILDKIT=0</code>, Docker's legacy builder</td>
-</tr>
-<tr>
-<td>Service health checks</td>
-<td>Built in</td>
-<td>Stay at <code>starting</code> without a helper loop, because Podman schedules them through systemd</td>
-</tr>
-<tr>
-<td>Seccomp, on top of Q1370's <code>rootless-buildkit</code> profile</td>
-<td>One more call, <code>keyctl</code></td>
-<td>Nothing more, with <code>keyring = false</code></td>
-</tr>
-</tbody>
-</table>
-<p>GitHub does not support Podman either (<a href="https://github.com/actions/runner/issues/505">actions/runner#505</a>, open since 2020), so choosing it would mean owning that compatibility.</p>
-<h2 id="what-was-measured">What was measured<a class="headerlink" href="#what-was-measured" title="Permanent link">&para;</a></h2>
-<p>The trial replayed the Docker calls in <code>actions/runner</code> v2.339.1 (<code>DockerCommandManager.cs</code>, <code>ContainerOperationProvider.cs</code>) from the stock runner image.
-It ran on GitHub-hosted Ubuntu 26.04 machines with k3s, and with Ubuntu's own AppArmor policy unloaded except where the table says otherwise.
-The checks cover a job container, a Postgres service reached by name and by published port, a Dockerfile action, image builds, a registry that requires a login, and outbound traffic.</p>
-<table>
-<thead>
-<tr>
-<th>Setup</th>
-<th>Result</th>
-<th>Run</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Privileged Docker, the control</td>
-<td>32 of 34: fails only the two node-protection checks</td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/53260221953">53260221953</a></td>
-</tr>
-<tr>
-<td>Rootless Docker, Kubernetes 1.36.8 and 1.35.12</td>
-<td>34 of 34</td>
-<td>same</td>
-</tr>
-<tr>
-<td>Rootless Docker, with Ubuntu's own AppArmor policy loaded</td>
-<td>34 of 34, after two node changes</td>
-<td>same</td>
-</tr>
-<tr>
-<td>Rootless Docker, no <code>/dev/net/tun</code></td>
-<td>Daemon does not start</td>
-<td>same</td>
-</tr>
-<tr>
-<td>Rootless Podman, Kubernetes 1.34.13</td>
-<td>Pod refused at <code>baseline</code>: <code>procMount: Unmasked</code></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/53259882929">53259882929</a></td>
-</tr>
-</tbody>
-</table>
-<p><strong>The two node-protection checks are the isolation evidence.</strong> The job starts a <code>--privileged</code> container, which then writes <code>kernel.core_pattern</code> and reads the kernel log.
-Both succeed under privileged Docker and both are refused under rootless Docker and Podman.
-Two checks are not a security review: a kernel exploit still reaches the node.</p>
-<h2 id="what-the-pod-needs">What the pod needs<a class="headerlink" href="#what-the-pod-needs" title="Permanent link">&para;</a></h2>
-<p><strong>Kubernetes 1.35 or later.</strong> Pod Security <code>baseline</code> accepts <code>procMount: Unmasked</code> from 1.35, and only on a pod with its own user namespace.
-GAG's template webhook runs the same upstream checks and gave the same answer: refused without <code>hostUsers: false</code>, accepted with it.</p>
-<table>
-<thead>
-<tr>
-<th>Requirement</th>
-<th>Why</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>hostUsers: false</code></td>
-<td>It is what lets <code>baseline</code> admit the next row. Root in the pod is an unprivileged user on the node.</td>
-</tr>
-<tr>
-<td><code>procMount: Unmasked</code> on the daemon</td>
-<td>Inner containers need their own <code>/proc</code>, and their networks need writable network settings. Without it both engines failed.</td>
-</tr>
-<tr>
-<td><code>/dev/net/tun</code>, from a device plugin</td>
-<td>The daemon's outbound network. The trial used <a href="https://github.com/squat/generic-device-plugin">generic-device-plugin</a>. An init container can create the device at <code>baseline</code>, but only without <code>hostUsers: false</code>.</td>
-</tr>
-<tr>
-<td><code>allowPrivilegeEscalation: true</code> on the daemon</td>
-<td><code>newuidmap</code> is setuid, so the template is not for <code>restricted</code> namespaces.</td>
-</tr>
-<tr>
-<td><code>/etc/subuid</code> and <code>/etc/subgid</code> inside 0–65535</td>
-<td>The image maps from 100000, which is outside the pod's own range. The trial used <code>rootless:1:999</code> and <code>rootless:1001:64535</code>.</td>
-</tr>
-<tr>
-<td>A data directory below the volume's mount point</td>
-<td><code>dockerd</code> changes the mode of its data directory, and the mount point belongs to root.</td>
-</tr>
-</tbody>
-</table>
-<p>Both node profiles start from the ones Q1370 adds for <code>rootless-buildkit</code>.</p>
-<ul>
-<li><strong>Seccomp:</strong> add <code>keyctl</code>.
-  Without it <code>runc</code> fails with <code>unable to join session keyring</code>.</li>
-<li><strong>AppArmor:</strong> allow <code>userns</code>, <code>signal</code> and <code>ptrace</code>; allow writes under <code>/proc/sys/net</code>; allow opening and executing files with no path, such as namespace files and in-memory binaries; and drop the rule that denies writes under <code>/sys</code> outside <code>/sys/fs</code>.
-  Restoring the <code>/proc/sys</code> rule alone, or removing <code>signal</code> and <code>ptrace</code> together, breaks it.
-  The other changes were made together, so which of them are needed is not isolated.</li>
-</ul>
-<p><strong>Ubuntu nodes need two more changes.</strong> Ubuntu ships AppArmor profiles keyed by program path, and they apply inside containers.
-The trial loaded a profile that lets <code>/usr/local/bin/rootlesskit</code> create user namespaces, and removed the host's <code>pasta</code> profile.
-Docker does not use <code>pasta</code>, so the removal is probably needed for Podman alone; that was not tested.</p>
-<h2 id="limits-to-document">Limits to document<a class="headerlink" href="#limits-to-document" title="Permanent link">&para;</a></h2>
-<ul>
-<li><strong><code>kind</code> does not work.</strong> It stops at <code>running kind with rootless provider requires setting systemd property "Delegate=yes"</code>, because the pod controls no cgroup.
-  <code>kind</code> jobs stay on <code>kata-dind</code>.</li>
-<li><strong>Per-container resource limits are ignored.</strong> <code>docker run --memory 64m</code> is accepted and the container reads <code>memory.max</code> as <code>max</code>.</li>
-<li><strong>Running out of memory takes down the whole engine.</strong> The sidecar's own limit holds, and reaching it kills the daemon and every container beside the greedy one, not just that one.
-  With a 3Gi limit, a container that kept allocating ended the engine as <code>OOMKilled</code>, exit 137 (<a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/53261007452">run 53261007452</a>).
-  Kubernetes restarts the sidecar, but the job's containers are gone.
-  Privileged Docker in the same run let a container take 8 GB under the same 3Gi limit, so this is a stricter bound as well as a harsher failure.</li>
-<li><strong>Files a job container writes belong to user 1000</strong>, not to the runner's user 1001.</li>
-</ul>
-<h2 id="what-is-still-open">What is still open<a class="headerlink" href="#what-is-still-open" title="Permanent link">&para;</a></h2>
-<ol>
-<li><strong>GKE.</strong> The profiles, user namespaces and the device plugin need a run on both node images, Container-Optimized OS and Ubuntu.</li>
-<li><strong>A real GitHub job</strong> with <code>container:</code> and <code>services:</code>, which the <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/templates/README.md#what-may-ship-here">library gate</a> requires on every release candidate.</li>
-<li><strong>The device plugin.</strong> Ship one, or list it as a prerequisite the way the Kata entries list their runtime.</li>
-<li><strong>Autopilot.</strong> Whether it admits the profile installer and the device plugin is unchecked.</li>
-</ol>
-<h2 id="reproducing-it">Reproducing it<a class="headerlink" href="#reproducing-it" title="Permanent link">&para;</a></h2>
-<p>The harness is on the throwaway branch <code>claude/podman-trial</code>: <a href="https://github.com/actions-gateway/github-actions-gateway/blob/9c8d6fc889032b3f70700c4de9bd4e5fd0c2c95f/probe/gen.py">the pod generator</a>, <a href="https://github.com/actions-gateway/github-actions-gateway/blob/9c8d6fc889032b3f70700c4de9bd4e5fd0c2c95f/probe/calls.sh">the replayed calls</a> and <a href="https://github.com/actions-gateway/github-actions-gateway/blob/9c8d6fc889032b3f70700c4de9bd4e5fd0c2c95f/.github/workflows/podman-trial.yml">the workflow</a>, which also writes the profiles.
-Keep the branch until Q1564 closes.</p>
+<h1 id="jobs-in-a-container-fail-on-both-shipped-dind-templates">Jobs in a container: fail on both shipped DinD templates<a class="headerlink" href="#jobs-in-a-container-fail-on-both-shipped-dind-templates" title="Permanent link">&para;</a></h1>
+<p>A job that sets <code>container:</code>, or uses a container action, fails on <code>privileged-dind</code> and by reading on <code>kata-dind</code>, which GAG's docs name as the answer for those jobs.
+<code>services:</code>, <code>docker run</code> and image builds work.</p>
+<p>The runner asks the daemon to mount <code>/home/runner/externals</code> (its own Node.js) and <code>/home/runner/_work</code> (the job's files) into the container, by path.
+<code>dockerd</code> resolves both in the sidecar, where neither template mounts anything, so Docker creates empty directories instead.</p>
+<p>Measured 2027-01-02 in <a href="https://github.com/actions-gateway/github-actions-gateway/actions/runs/53278052774">run 53278052774</a>, which replayed the runner's Docker calls on the <code>privileged-dind</code> pod shape on k3s: starting Node in the job container failed with <code>stat /__e/node24/bin/node: no such file or directory</code>, and the workspace was empty.
+<code>kata-dind</code> declares no such mount either and was not run.</p>
+<p><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/templates/rootless-dind/template.yaml"><code>rootless-dind</code></a> has the fix: an init container copies <code>externals</code> into a volume, and both containers mount that and the work directory.
+On Kata the shared volumes cross into the guest, so measure that <code>externals</code> starts fast enough there.</p>
+<p><a href="../Q1396/">Q1396</a> is a different defect on the same template: its memory limit does not cap a job's containers.</p>
+<p>GAG's own CI does not catch this, because its end-to-end suite uses no <code>container:</code>.</p>
+<p><strong>Done when</strong> both templates run a <code>container:</code> job in the release gate, and the note in <a href="../../operations/runner-template-library/#kata-dind-and-privileged-dind">the operator page</a> is gone.</p>
 
 
 
 
 
 
+
+  
+  
 
 
 

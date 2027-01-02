@@ -3007,11 +3007,6 @@ A plan with only deferred residuals is ✅, not ⚠️ — see <a href="../devel
 <td>ⓘ Ongoing goal doc. All four criteria are now closed: two by build in 1.5 (Q712, Q726, 2026-08-11) and two by decision. Q719 closed 2026-08-24 and Q727 closed 2026-08-25 as a permanent decline (<a href="q727-container-steps/">q727-container-steps.md</a>); the sequencing exposed that the blocker was never storage but the API token ARC's hook needs inside the worker. <a href="../queue/Q765/">Q765</a> needs an appliance and <a href="../queue/Q998/">Q998</a> carries the deferred pod-per-step design</td>
 </tr>
 <tr>
-<td><a href="rootless-docker-template/">rootless-docker-template.md</a></td>
-<td>A worker template for <code>container:</code> and <code>services:</code> jobs on nodes that cannot run Kata: rootless Docker against rootless Podman, what the pod and node need, and what does not work</td>
-<td>❌ Trialled 2027-01-02 and recommended; building it is <a href="../queue/Q1564/">Q1564</a></td>
-</tr>
-<tr>
 <td><a href="q727-container-steps/">q727-container-steps.md</a></td>
 <td>The Q727 decision record: why ARC's <code>containerMode: kubernetes</code> mechanism cannot be adopted, the four options costed against it, and what the decline costs the population that cannot run Kata</td>
 <td>✅ Decided 2026-08-25 as a permanent decline of the mechanism, with Docker-in-Docker under Kata as the supported answer. The durable rationale is promoted to <a href="../design/appendix-d-alternatives-considered/#d15-pod-per-step-container-execution-arcs-containermode-kubernetes">D.15</a>. Not archived: <a href="../queue/Q998/">Q998</a> carries the deferred broker-mediated design and still references it</td>
@@ -3952,6 +3947,11 @@ The doc remains available — the rationale is often more valuable than the diff
 <td><a href="archive/q1253-azure-egress-residual/">archive/q1253-azure-egress-residual.md</a></td>
 <td>What GitHub's published Actions ranges let a worker reach on Azure: the bound from <code>/meta</code> against Azure's service tags, the in-cluster probe, and which backends can be narrowed</td>
 <td>Archived 2026-12-25, Q1350. The residual is recorded in 05-security.md from public data, the cluster probe was skipped, and the FQDN backends now admit only GitHub's published accounts</td>
+</tr>
+<tr>
+<td><a href="archive/rootless-docker-template/">archive/rootless-docker-template.md</a></td>
+<td>A worker template for <code>container:</code> and <code>services:</code> jobs on nodes that cannot run Kata: rootless Docker against rootless Podman, what the pod and node need, and what does not work</td>
+<td>✅ Shipped as the <code>rootless-dind</code> template (Q1564)</td>
 </tr>
 </tbody>
 </table>

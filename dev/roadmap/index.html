@@ -2953,7 +2953,7 @@ Each waits on a real operator need, a measured limit, or a gating release before
   Waits on access to an appliance.</p>
 </li>
 <li>
-<p><strong><a href="../design/appendix-d-alternatives-considered/#d15-pod-per-step-container-execution-arcs-containermode-kubernetes">Pod-per-step <code>container:</code> and <code>services:</code> without Kata</a></strong> <!-- q:Q998 --> Docker-in-Docker under Kata is the answer today, and Kata needs nested virtualization that GKE Autopilot and most AMD, Arm and GPU instances cannot provide.
+<p><strong><a href="../design/appendix-d-alternatives-considered/#d15-pod-per-step-container-execution-arcs-containermode-kubernetes">Pod-per-step <code>container:</code> and <code>services:</code> without Kata</a></strong> <!-- q:Q998 --> The <a href="../operations/runner-template-library/#rootless-dind"><code>rootless-dind</code> template</a> runs both without Kata, but it needs access to the nodes, which GKE Autopilot restricts.
   ARC's own mechanism is declined permanently: it needs a Kubernetes API token inside the pod running your workflow.
   A broker-mediated design keeps that invariant, and waits on demand.</p>
 </li>

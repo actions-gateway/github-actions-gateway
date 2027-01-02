@@ -2790,10 +2790,11 @@
 
 
 <h1 id="broker-mediated-pod-per-step-container-and-services-execution">Broker-mediated pod-per-step <code>container:</code> and <code>services:</code> execution<a class="headerlink" href="#broker-mediated-pod-per-step-container-and-services-execution" title="Permanent link">&para;</a></h1>
-<p><strong>Demand:</strong> an adopter who cannot run Kata reports the gap.
+<p><strong>Demand:</strong> an adopter who can run neither Kata nor <code>rootless-dind</code> reports the gap.
 Q727 declined ARC's <code>containerMode: kubernetes</code> permanently on 2026-08-25: its hook needs a pod-<code>create</code> grant RBAC cannot scope below a namespace, and GAG puts many runner shapes plus every job's registration Secret in that one namespace, so the grant is a credential-theft path between jobs.
 Docker-in-Docker under Kata is the supported answer, and it needs nested virtualization, which GKE Autopilot, GKE E2/C2D/N2D, and every AMD, Graviton, or GPU EC2 family cannot provide.
-That population gets a platform-granted privileged template where ARC needed no <em>pod</em> privilege, having taken a namespace-wide API grant instead, and closing that trade is what this row is for.
+Of that population, <a href="../../operations/runner-template-library/#rootless-dind"><code>rootless-dind</code></a> serves whoever runs Kubernetes 1.35 or later and can install software on the nodes.
+The rest, which probably includes Autopilot, gets a platform-granted privileged template where ARC needed no <em>pod</em> privilege, having taken a namespace-wide API grant instead, and closing that trade is what this row is for.
 The design keeps the token invariant: a GAG container-hooks implementation in the worker requests step pods from the AGC, so the AGC stays the only component that creates pods.
 Costed in the plan doc: it needs an authenticated worker-to-AGC endpoint reachable from untrusted job code through a NetworkPolicy that today allows the per-tenant proxy alone, plus step-pod lifecycle, quota accounting, and <code>fsGroup</code> propagation.
 Serves both acquisition paths, unlike a provisioning-time translation, because the hook runs at job time.</p>

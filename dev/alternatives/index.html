@@ -3189,7 +3189,7 @@ ARC models the first two as one person, which is coherent for a single-owner clu
 <tr>
 <td><code>container:</code>/<code>services:</code> without privilege</td>
 <td>ARC, via <code>containerMode: kubernetes</code></td>
-<td>Docker-in-Docker inside a Kata micro-VM, which runs them with no privileged container and needs nested virtualization. ARC's mechanism was <a href="../design/appendix-d-alternatives-considered/#d15-pod-per-step-container-execution-arcs-containermode-kubernetes">declined 2026-08-25</a></td>
+<td>The <a href="../operations/runner-template-library/#rootless-dind"><code>rootless-dind</code> template</a>, from <code>v2.4.0</code>: an unprivileged Docker daemon, on Kubernetes 1.35 or later with some node setup. ARC's mechanism was <a href="../design/appendix-d-alternatives-considered/#d15-pod-per-step-container-execution-arcs-containermode-kubernetes">declined 2026-08-25</a></td>
 </tr>
 <tr>
 <td>GHES tested on a real appliance</td>

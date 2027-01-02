@@ -761,6 +761,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-rootless-docker-costs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What rootless Docker costs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-privileged-dind-costs" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2934,6 +2945,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-rootless-docker-costs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What rootless Docker costs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-privileged-dind-costs" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3000,6 +3022,8 @@ flowchart TD
     kplain["kata-plain&lt;br&gt;no daemon, in a micro-VM"]
     rootless["rootless-buildkit&lt;br&gt;no daemon"]
     kata["kata-dind&lt;br&gt;Docker in a micro-VM"]
+    rdind["rootless-dind&lt;br&gt;Docker without root on the node"]
+    q7(["Does it need kind, or root&lt;br&gt;on the node itself?"])
     priv["privileged-dind&lt;br&gt;on an isolated node pool"]
     q1(["Does the job need&lt;br&gt;a Docker daemon?"])
     q2(["Is the daemon only&lt;br&gt;for building images?"])
@@ -3016,9 +3040,11 @@ flowchart TD
     q6 -- yes --&gt; kata
     q2 -- "no: kind, compose,&lt;br&gt;container: or services:" --&gt; q3
     q3 -- yes --&gt; q4
-    q3 -- no --&gt; priv
+    q3 -- no --&gt; q7
     q4 -- yes --&gt; kata
-    q4 -- no --&gt; priv
+    q4 -- no --&gt; q7
+    q7 -- no --&gt; rdind
+    q7 -- yes --&gt; priv
     style kata stroke-width:3px</code></pre>
 <table>
 <thead>
@@ -3053,6 +3079,12 @@ flowchart TD
 <td>a throwaway guest kernel inside a KVM micro-VM, not the node</td>
 <td>nested-virtualization nodes, a Kata install, a block volume per worker, and a larger pod (<a href="#what-kata-costs">below</a>)</td>
 <td>anything on GKE Autopilot, most AMD and Arm machine families, or most of EC2, and GPU jobs on managed cloud nodes (<a href="#where-kata-cannot-run">below</a>)</td>
+</tr>
+<tr>
+<td><code>rootless-dind</code></td>
+<td>the node's kernel, as an unprivileged user, through a container that may also create user namespaces and mount inside them</td>
+<td>Kubernetes 1.35, two security profiles and a device plugin on the nodes, and usually one warm node (<a href="#what-rootless-docker-costs">below</a>)</td>
+<td><code>kind</code>, and anything that needs root on the node</td>
 </tr>
 <tr>
 <td><code>privileged-dind</code></td>
@@ -3100,7 +3132,18 @@ That rules out more clusters than it sounds like:</p>
 <li><strong>On EC2 it is Intel only.</strong> AWS listed sixteen families on 2026-08-12, every one of them an Intel family from the 7th and 8th instance generations, with no AMD, Graviton, P or G family among them.
   Anything else means a <code>.metal</code> instance.</li>
 </ul>
-<p>If your nodes or your jobs fall outside these limits, the honest choice is between <code>privileged-dind</code> and dropping the daemon, not between <code>privileged-dind</code> and Kata.</p>
+<p>If your nodes or your jobs fall outside these limits, start from <code>rootless-dind</code>, and use <code>privileged-dind</code> only for the jobs that fail on it.</p>
+<h2 id="what-rootless-docker-costs">What rootless Docker costs<a class="headerlink" href="#what-rootless-docker-costs" title="Permanent link">&para;</a></h2>
+<p><code>rootless-dind</code> runs the Docker daemon as an ordinary user, in a pod whose root is not root on the node.
+In GAG's trial a container the job started with <code>--privileged</code> could change a node-wide kernel setting and read the node's kernel log under <code>privileged-dind</code>, and could do neither under this shape.
+The kernel is still shared, so a job that exploits a kernel bug reaches the node, and Kata is the stronger boundary wherever it runs.</p>
+<p>The cost is in what the nodes have to provide:</p>
+<ul>
+<li><strong>Kubernetes 1.35 or later.</strong> Older versions refuse the pod.</li>
+<li><strong>An installer on the nodes</strong>, for two security profiles looser than the defaults and a device plugin.</li>
+<li><strong>One warm node in the pool, on most clusters.</strong> An autoscaler cannot see in advance that a new node will offer the device the worker asks for, so a pool at zero may stay there (<a href="../operations/runner-template-library/#a-pool-at-zero-nodes-may-never-start">why</a>).
+  Every other shape here can start from an empty pool.</li>
+</ul>
 <h2 id="what-privileged-dind-costs">What privileged DinD costs<a class="headerlink" href="#what-privileged-dind-costs" title="Permanent link">&para;</a></h2>
 <p><code>privileged-dind</code> runs the same Docker daemon with full access to the node's kernel, so plan for a job escaping to the node, whoever wrote the workflow.
 A trusted repository still pulls third-party actions and dependencies, and a workflow pushed with a stolen token runs as its author.</p>

@@ -5131,6 +5131,11 @@ Kernel code reachable only that way has had privilege-escalation bugs, so a buil
 Three things bound it: the profiles exist only on nodes where a cluster admin <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/node-profiles/rootless-buildkit/README.md">installs them</a>, only the builder container uses them, and they otherwise follow containerd's defaults.
 Two of AppArmor's other rules come out weaker, and <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/node-profiles/rootless-buildkit/README.md#what-the-profiles-loosen">the profiles' README</a> says which.
 The shape is opt-in, and for untrusted pull requests <code>kata-dind</code> remains the stronger choice.</p>
+<p><strong>Rootless Docker at <code>baseline</code> widens it further, behind a user namespace.</strong> <code>rootless-dind</code> runs a Docker daemon under profiles looser than rootless BuildKit's, and mounts <code>/proc</code> unmasked.
+What makes that acceptable is <code>hostUsers: false</code>: every user in the pod, root included, is unprivileged on the node, so the kernel refuses writes to node-wide settings by ownership and not by a profile.
+Pod Security applies the same reasoning, allowing an unmasked <code>/proc</code> at <code>baseline</code> only for such a pod, from Kubernetes 1.35.
+Removing that one field from the template would leave its loosened profiles with nothing behind them.
+<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/node-profiles/rootless-dind/README.md#what-this-loosens">The node setup's README</a> lists each change.</p>
 <h3 id="privileged-eligibility-is-a-platform-decision">Privileged eligibility is a platform decision<a class="headerlink" href="#privileged-eligibility-is-a-platform-decision" title="Permanent link">&para;</a></h3>
 <p>The tenant owns the <code>ActionsGateway</code> CR, so a tenant can <em>self-select</em> <code>securityProfile: privileged</code> at create — only <em>downgrades</em> of an existing CR are otherwise gated (see <a href="#no-silent-profile-downgrades">No silent profile downgrades</a> below).
 That left a self-granted-escalation gap: <code>privileged</code> makes the GMC stamp the namespace PSA to <code>privileged</code>, the cluster's least-restrictive pod-security posture, so a tenant who could create an <code>ActionsGateway</code> could grant their own namespace that posture at will (Q133).</p>
@@ -5219,7 +5224,8 @@ The pattern:</p>
 Privileged-inside-Kata grants the workload full control of a microVM kernel, not the host kernel — a container escape lands in a throwaway guest kernel rather than on the node.
 See <a href="../appendix-b-worker-isolation/">Appendix B</a> for the full tradeoff between <code>runc</code>, <code>gvisor</code>, and <code>kata-containers</code>.
 (The <code>RuntimeClass</code> name is whatever the platform admin registered; the Q226 reference architecture registers <code>kata</code> → handler <code>kata-qemu</code>.)</p>
-<p>Where no sandbox runtime is possible (GPU builds, machine families without nested virtualisation), a privileged worker's escape lands on the node, and fork refusal and egress limits lower its likelihood without containing it.
+<p>Where no sandbox runtime is possible (GPU builds, machine families without nested virtualisation), <a href="../../operations/runner-template-library/#rootless-dind"><code>rootless-dind</code></a> runs most Docker jobs without a privileged container.
+Where that is not enough either, a privileged worker's escape lands on the node, and fork refusal and egress limits lower its likelihood without containing it.
 The operator then limits what the node holds: <a href="../../operations/runner-template-library/#running-privileged-dind-assume-the-node-is-lost">Running <code>privileged-dind</code>: assume the node is lost</a> lists the node identity, Workload Identity, and taint requirements.</p>
 <p><strong>Kata bounds the kernel, not the pod network.</strong> A micro-VM does not isolate the cloud metadata server: Q226 measured the node's GCE service-account token endpoint returning <code>HTTP 200</code> from <em>inside</em> a Kata guest on GKE.
 Escaping the container is no longer a path to the node, but minting node credentials over the pod network still is.

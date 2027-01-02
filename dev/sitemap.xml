@@ -537,10 +537,6 @@
          <lastmod>2027-01-02</lastmod>
     </url>
     <url>
-         <loc>https://actions-gateway.com/dev/plan/rootless-docker-template/</loc>
-         <lastmod>2027-01-02</lastmod>
-    </url>
-    <url>
          <loc>https://actions-gateway.com/dev/plan/runner-sizing-profiles/</loc>
          <lastmod>2027-01-02</lastmod>
     </url>
@@ -1098,6 +1094,10 @@
     </url>
     <url>
          <loc>https://actions-gateway.com/dev/plan/archive/required-status-checks/</loc>
+         <lastmod>2027-01-02</lastmod>
+    </url>
+    <url>
+         <loc>https://actions-gateway.com/dev/plan/archive/rootless-docker-template/</loc>
          <lastmod>2027-01-02</lastmod>
     </url>
     <url>
@@ -2045,11 +2045,11 @@
          <lastmod>2027-01-02</lastmod>
     </url>
     <url>
-         <loc>https://actions-gateway.com/dev/queue/Q1564/</loc>
+         <loc>https://actions-gateway.com/dev/queue/Q1565/</loc>
          <lastmod>2027-01-02</lastmod>
     </url>
     <url>
-         <loc>https://actions-gateway.com/dev/queue/Q1565/</loc>
+         <loc>https://actions-gateway.com/dev/queue/Q1566/</loc>
          <lastmod>2027-01-02</lastmod>
     </url>
     <url>

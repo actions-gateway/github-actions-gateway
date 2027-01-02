@@ -3333,7 +3333,14 @@ Under a concurrent matrix the pool strands (the same failure class as a pod stuc
 <td>Build in a separate <code>baseline</code> namespace (<a href="#mixing-build-and-non-build-workloads">mixing workloads</a>), or outside the cluster.</td>
 </tr>
 <tr>
-<td>"Real" inner Docker daemon / <code>systemd</code> (compose, nested containers) without <code>privileged</code></td>
+<td>A Docker daemon for <code>container:</code>, <code>services:</code> or <code>docker run</code> in code you trust, without <code>privileged</code></td>
+<td><strong>Rootless Docker</strong></td>
+<td><code>baseline</code></td>
+<td>No</td>
+<td>Ships as the <a href="../runner-template-library/#rootless-dind"><code>rootless-dind</code></a> template. Needs Kubernetes 1.35 and node setup.</td>
+</tr>
+<tr>
+<td><code>systemd</code> or nested containers that manage cgroups, without <code>privileged</code></td>
 <td><strong>Sysbox</strong> (<code>runtimeClassName</code>)</td>
 <td><code>baseline</code></td>
 <td>No</td>
