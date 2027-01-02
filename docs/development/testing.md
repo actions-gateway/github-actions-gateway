@@ -2754,8 +2754,16 @@ One of the 73 the pass never aimed at named the GMC's `system-cluster-critical` 
 An independent review session found it by walking the assertion list and asking of each one whether it could fail.
 That is the reverse direction, and the one no mutation set supplies.
 
-**So reconcile the two lists**, exactly as [a bulk mechanical change](#a-bulk-mechanical-change-proves-itself-by-reconciliation-not-by-an-empty-leftover-query) reconciles counts rather than trusting an empty leftover query.
-Derive the mutation set from the assertions rather than from the mechanisms that seemed worth breaking: an assertion no mutation targets is unproven and reads exactly like one that is proven.
+**So build the mutation set from two lists**, because each one misses what the other finds:
+
+- **The assertions in the suite.** One that no mutation targets is unproven, and reads exactly like one that is proven.
+- **The rules in the code under test.** A rule that no assertion covers can be deleted with the suite still green, and walking the assertions never reaches it.
+  For a gate or a check, list every condition it enforces and delete each one once.
+
+The release gate's `rename` leg needed the second list ([#2794](https://github.com/actions-gateway/github-actions-gateway/pull/2794)).
+Its author deleted four rules and each turned the suite red.
+A reviewer deleted ten, and five left it green, among them the check at GitHub after the set is renamed back.
+
 Where a suite is too large to invert exhaustively, name in the PR body which assertions the pass covered, so the remainder is a stated scope rather than an implied claim.
 
 **Ordering assertions are where this concentrates**, because one can be satisfied by construction.
