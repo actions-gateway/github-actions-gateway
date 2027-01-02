@@ -101,3 +101,5 @@ patches:
 An overlay that stops consuming the library fails it too.
 
 Excluded for exactly this reason, and revisited when the evidence changes: gVisor and sysbox have no template-level coverage in this repo, so shipping them would claim a validation that does not exist ([appendix-b-worker-isolation.md](../../docs/design/appendix-b-worker-isolation.md)).
+
+The release candidate jobs run in GAG's own setup, so a new entry also needs [three checks done by hand](../../docs/development/testing.md#before-you-add-a-template).
