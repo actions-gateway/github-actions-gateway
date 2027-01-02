@@ -27,7 +27,7 @@ targets:
 // covered is a tree in which every pin has an updater or a reason.
 func covered() map[string]string {
 	return map[string]string{
-		docPath: "# Pins\n\n" + manualHeading + "\n\n- **`NODE_IMAGE`** and `test/nfs/server.yaml`, in `scripts/e2e/up.sh`\n- `run/Dockerfile`\n\n## Next\n\n`OTHER_VERSION`\n",
+		docPath: "# Pins\n\n" + manualHeading + "\n\n- **`NODE_IMAGE`** and `test/nfs/server.yaml`, in `scripts/e2e/up.sh`\n- `run/Dockerfile`\n- `ghcr.io/own/base`\n\n## Next\n\n`OTHER_VERSION`\n",
 		dependabotPath: `
 updates:
   - {package-ecosystem: gomod, directories: ["/api"]}
@@ -41,6 +41,7 @@ updates:
 		"sub/requirements.txt":        "x==1.0\n",
 		"Dockerfile":                  "# syntax=docker/dockerfile:1.7@sha256:aa\nFROM golang:1.27 AS build\nFROM build\nFROM scratch\n",
 		"run/Dockerfile":              "# syntax=docker/dockerfile:1.7@sha256:aa\nFROM own/runner:2.1\nARG HELM_VERSION=v4.3.1\n",
+		"run2/Dockerfile":             "FROM ghcr.io/own/base:2.1-2@sha256:aa\n",
 		"deploy/app/deployment.yaml":  "apiVersion: v1\nkind: Pod\nspec:\n  containers:\n  - image: redis:8.0\n",
 		"test/nfs/server.yaml":        "apiVersion: v1\nkind: Pod\nspec:\n  containers:\n  - image: nfs:1.4\n",
 		"test/ca/deployment.yaml":     "apiVersion: v1\nkind: Pod\nimage: registry.k8s.io/autoscaler:CA_VERSION\n",
@@ -77,10 +78,10 @@ func TestCoveredTreePasses(t *testing.T) {
 		t.Fatalf("findings on a covered tree:\n%s", strings.Join(res.findings, "\n"))
 	}
 	// TOOL_VERSION, one go.mod, two requirements files, two pins in one
-	// Dockerfile and three in the other, two manifest images, and the node image
+	// Dockerfile, three in the next and one in the last, two manifest images, and the node image
 	// in a workflow and a script.
-	if res.pins != 13 || res.targets != 2 {
-		t.Errorf("checked %d pins and %d targets, want 13 and 2", res.pins, res.targets)
+	if res.pins != 14 || res.targets != 2 {
+		t.Errorf("checked %d pins and %d targets, want 14 and 2", res.pins, res.targets)
 	}
 }
 
@@ -102,6 +103,8 @@ func TestFindings(t *testing.T) {
 		"go module":                          {"devtools/go.mod", "module d\n", `no gomod entry in .github/dependabot.yml lists "/devtools"`},
 		"requirements two levels down":       {"a/b/requirements.txt", "x==1\n", `no pip entry in .github/dependabot.yml reaches "/a/b"`},
 		"dockerfile directory":               {"scripts/run/Dockerfile", "FROM runner:2.1\n", `lists "/scripts/run", which pins runner:2.1`},
+		"image beside a documented one":      {"run2/Dockerfile", "FROM ghcr.io/own/base-x:2.1\n", "which pins ghcr.io/own/base-x:2.1"},
+		"ARG on a documented image":          {"run2/Dockerfile", "FROM ghcr.io/own/base:2.1\nARG HELM_VERSION=v4.3.1\n", "run2/Dockerfile:2: HELM_VERSION=v4.3.1"},
 		"dockerfile frontend":                {"Dockerfile", "# syntax=other/frontend:1.0\nFROM golang:1.27\n", "the frontend other/frontend:1.0 has no updatecli target"},
 		"manifest directory":                 {"deploy/new/pod.yaml", "apiVersion: v1\nkind: Pod\nspec:\n  containers:\n  - image: redis:8.0\n", `lists "/deploy/new", which pins redis:8.0`},
 		"manifest in a later document":       {"deploy/new/pod.yaml", "apiVersion: v1\nkind: Namespace\n---\napiVersion: v1\nkind: Pod\nimage: redis:8.0\n", `lists "/deploy/new"`},

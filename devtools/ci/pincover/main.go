@@ -7,7 +7,8 @@
 //   - an updatecli.d/ file target whose matchpattern matches the pin's own line
 //   - a Dependabot entry listing the pin's directory
 //   - a person, because the "Deliberately manual pins" section of that page
-//     names in backticks its key, or the Dockerfile or manifest that holds it
+//     names in backticks its key, the untagged image a FROM line builds on, or
+//     the Dockerfile or manifest that holds it
 //
 // It also fails on a target whose matchpattern matches nothing in its file, or
 // whose file is a workflow, which updatecli's token cannot push.
@@ -197,6 +198,7 @@ func check(root string, files []string) (*result, error) {
 					if !overlaps(moved[f], ref.start, ref.end) {
 						res.add("%s: the frontend %s has no updatecli target, and Dependabot reads FROM lines only", f, ref.image)
 					}
+				case manual[untagged(ref.image)]:
 				case !bot.covers("docker", dir):
 					res.add("%s: no docker entry in %s lists %q, which pins %s", f, dependabotPath, dir, ref.image)
 				}
@@ -373,6 +375,15 @@ var (
 	// placeholder that a script substitutes.
 	versionedImage = regexp.MustCompile(`@sha256:|:[^/]*\d[^/]*$`)
 )
+
+// untagged returns image without its tag and digest.
+func untagged(image string) string {
+	image, _, _ = strings.Cut(image, "@")
+	if i := strings.LastIndex(image, ":"); i > strings.LastIndex(image, "/") {
+		image = image[:i]
+	}
+	return image
+}
 
 func dockerfileImages(content []byte) []imageRef {
 	var out []imageRef

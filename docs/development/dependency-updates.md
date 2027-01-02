@@ -28,7 +28,8 @@ This doc is the map of those channels: what is automated, by what, and where the
 | promtool (Prometheus) version + checksum | `PROMETHEUS_VERSION` / `PROMETHEUS_SHA256` in `pins.env`, read by `manifest-validate.yml` | **updatecli** ([`updatecli.d/prometheus.yaml`](../../updatecli.d/prometheus.yaml), weekly) |
 | yamllint version | `YAMLLINT_VERSION` in `pins.env`, read by `manifest-validate.yml` | **updatecli** ([`updatecli.d/yamllint.yaml`](../../updatecli.d/yamllint.yaml), weekly) |
 | updatecli CLI version | `UPDATECLI_VERSION` in `pins.env`, read by [`updatecli.yml`](../../.github/workflows/updatecli.yml) | **updatecli** ([`updatecli.d/updatecli.yaml`](../../updatecli.d/updatecli.yaml), weekly). The bump PR runs [`updatecli-dry-run.yml`](../../.github/workflows/updatecli-dry-run.yml) with the new version |
-| BuildKit Dockerfile frontend (2 files) | the `# syntax=docker/dockerfile:…` line of the root `Dockerfile` and `scripts/dogfood/runner/Dockerfile` | **updatecli** ([`updatecli.d/dockerfile-frontend.yaml`](../../updatecli.d/dockerfile-frontend.yaml), weekly) |
+| BuildKit Dockerfile frontend (3 files) | the `# syntax=docker/dockerfile:…` line of the root `Dockerfile` and both `scripts/dogfood/` runner Dockerfiles | **updatecli** ([`updatecli.d/dockerfile-frontend.yaml`](../../updatecli.d/dockerfile-frontend.yaml), weekly) |
+| Helm and kubectl in the dogfood e2e runner image | `HELM_VERSION` / `KUBECTL_VERSION` in [`scripts/dogfood/e2e-runner/Dockerfile`](../../scripts/dogfood/e2e-runner/Dockerfile), and the image's tag in both `deploy/dogfood-e2e/overlays/` | **updatecli** ([`updatecli.d/dogfood-e2e-runner.yaml`](../../updatecli.d/dogfood-e2e-runner.yaml), weekly) |
 | buildkit builder image digest | `BUILDKIT_IMAGE` in `pins.env`, read by `e2e-reusable.yml`, `security-scan.yml` **and** `publish.yml` | **updatecli** ([`updatecli.d/buildkit.yaml`](../../updatecli.d/buildkit.yaml), weekly) |
 | envtest Kubernetes version (3 files) | `ENVTEST_K8S_VERSION` in `pins.env` (read by [`integration-test.yml`](../../.github/workflows/integration-test.yml)) **and** `cmd/gmc/Makefile` + `cmd/agc/Makefile` | **updatecli** ([`updatecli.d/envtest.yaml`](../../updatecli.d/envtest.yaml), weekly — rewrites all three, so they can't drift; resolved from controller-tools' `envtest-releases.yaml`, **no auto-merge** since it moves the tested Kubernetes version — keep it on the same minor as `KIND_NODE_IMAGE`. The review-gated PR doubles as a **latest-Kubernetes compatibility canary**: it runs the integration tier against the newest envtest release, so a green PR confirms the project still works on the latest version) |
 | kind node image | `KIND_NODE_IMAGE` in `e2e-reusable.yml` | **manual** (changes the tested Kubernetes version — a deliberate choice; keep the envtest version above on the same Kubernetes minor, and raise the charts' `kubeVersion` floor with it unless another lane tests the old one, which `scripts/e2e/validate-cluster-test.sh` asserts) |
@@ -91,7 +92,7 @@ They share a shape:
      The pinned v3.1.4 verifies the bundle with `--new-bundle-format`, which v3 accepts as deprecated; passing it names the format rather than leaving it to detection.
 3. **File targets** — regex-replace each pin in place and open one PR.
 
-Not every source is a `githubrelease`: `yamllint.yaml` reads git tags, the three test-image manifests read the registry's tag list, and three manifests need more explanation.
+Not every source is a `githubrelease`: `yamllint.yaml` reads git tags, the three test-image manifests read the registry's tag list, and four manifests need more explanation.
 [`buildkit.yaml`](../../updatecli.d/buildkit.yaml) pins a Docker image *digest*, not a release tarball, so its source is a `dockerdigest` (resolving the current digest of the floating `buildx-stable-1` tag); it still ends in a file target, rewriting the `@sha256:…` suffix of `BUILDKIT_IMAGE` in `pins.env`.
 [`envtest.yaml`](../../updatecli.d/envtest.yaml) has no GitHub release to track (envtest binaries are an index, not tagged releases), so its source is a `shell` script ([`scripts/updatecli/latest-envtest-version.sh`](../../scripts/updatecli/latest-envtest-version.sh)) that reads controller-tools' `envtest-releases.yaml` and prints the latest stable `1.<minor>.x` — guaranteeing the chosen minor has published binaries — then rewrites `ENVTEST_K8S_VERSION` in `pins.env` and both controller Makefiles.
 
@@ -100,6 +101,11 @@ It reads the current `CA_VERSION` out of [`scripts/e2e/autoscaler-cluster.sh`](.
 The minor belongs to the kind bump (cluster-autoscaler ships one series per Kubernetes minor, and the harness runs kind's default node image), so letting this manifest cross one would manufacture exactly the version skew the drift gate exists to report.
 Both invariants are asserted by `scripts/updatecli/latest-cluster-autoscaler-patch-test.sh` under `make scripts-test`.
 Its source is the registry's own OCI tag list rather than GitHub releases: the harness pulls `registry.k8s.io/autoscaling/cluster-autoscaler`, a git tag exists before its image is published, and the release tags (`cluster-autoscaler-1.36.1`) are not semver anyway.
+
+[`dogfood-e2e-runner.yaml`](../../updatecli.d/dogfood-e2e-runner.yaml) also raises a tag, because an edit to that Dockerfile needs a new one ([Dogfood runner images](building.md#dogfood-runner-images)).
+[`next-e2e-runner-tag.sh`](../../scripts/updatecli/next-e2e-runner-tag.sh) works the tag out from `main`, not from an open bump PR, so a PR left unmerged for weeks is not raised again each week.
+Its kubectl takes the newest patch of `KIND_NODE_IMAGE`'s Kubernetes minor, so a new node image moves it on the next run.
+Helm takes the newest release, majors included.
 
 | Manifest | Pins | Checksum strategy |
 |---|---|---|
@@ -117,7 +123,8 @@ Its source is the registry's own OCI tag list rather than GitHub releases: the h
 | [`updatecli.yaml`](../../updatecli.d/updatecli.yaml) | `UPDATECLI_VERSION` in `pins.env` | none (version-only; updatecli-action downloads the CLI by version) |
 | [`syft.yaml`](../../updatecli.d/syft.yaml) | `SYFT_VERSION` + `SYFT_SHA256` in `pins.env` | published `syft_<version>_checksums.txt` line |
 | [`cosign.yaml`](../../updatecli.d/cosign.yaml) | `COSIGN_VERSION` in the `Makefile` and `pins.env`, and the four per-platform digests in `download-cosign.sh` | signature-verified `cosign_checksums.txt` lines (one shell source per platform) |
-| [`dockerfile-frontend.yaml`](../../updatecli.d/dockerfile-frontend.yaml) | the `docker/dockerfile` tag and digest in two Dockerfiles | none (`dockerimage` picks the tag, then `dockerdigest` resolves its digest) |
+| [`dockerfile-frontend.yaml`](../../updatecli.d/dockerfile-frontend.yaml) | the `docker/dockerfile` tag and digest in three Dockerfiles | none (`dockerimage` picks the tag, then `dockerdigest` resolves its digest) |
+| [`dogfood-e2e-runner.yaml`](../../updatecli.d/dogfood-e2e-runner.yaml) | `HELM_VERSION` + `KUBECTL_VERSION` in `scripts/dogfood/e2e-runner/Dockerfile`, and the image's tag in both e2e overlays | none (version-only; `shell` sources pick the kubectl patch and the next tag) |
 | [`buildkit.yaml`](../../updatecli.d/buildkit.yaml) | `BUILDKIT_IMAGE` digest in `pins.env` | none (`dockerdigest` resolves the digest directly) |
 | [`envtest.yaml`](../../updatecli.d/envtest.yaml) | `ENVTEST_K8S_VERSION` in `pins.env` and both controller Makefiles | none (version-only; `shell` source from the envtest-releases index) |
 | [`cluster-autoscaler.yaml`](../../updatecli.d/cluster-autoscaler.yaml) | `CA_VERSION` patch in `scripts/e2e/autoscaler-cluster.sh` | none (version-only; `file` source reads the current pin, `shell` source resolves the newest patch in its minor from the registry tag list) |
@@ -171,7 +178,7 @@ Give the pin one of these:
 
 - an `updatecli.d/` file target whose `matchpattern` matches the pin's line, in every file that repeats it
 - a directory in the matching [`.github/dependabot.yml`](../../.github/dependabot.yml) entry
-- a name in backticks under [Deliberately manual pins](#deliberately-manual-pins), with the reason
+- a name in backticks under [Deliberately manual pins](#deliberately-manual-pins), with the reason: the pin's key, its file, or the untagged image of a `FROM` line
 
 It also fails when a `matchpattern` stops matching its file.
 
@@ -220,7 +227,7 @@ These are pinned but **not** on the updatecli cadence, for a concrete reason rat
   A bump is worth taking when the worker pod's volume or security handling changes, and only alongside a `make test-rwx-storage` run in the same PR.
 - **`COSIGN_COMPAT_VERSION`** and its four digests (`COSIGN_COMPAT_DARWIN_AMD64_SHA256`, `COSIGN_COMPAT_DARWIN_ARM64_SHA256`, `COSIGN_COMPAT_LINUX_AMD64_SHA256`, `COSIGN_COMPAT_LINUX_ARM64_SHA256`) in `pins.env`: the old cosign that a release is checked against, because operators still run it.
   Moving it forward would drop the version it exists to test.
-- **`scripts/dogfood/e2e-runner/Dockerfile`**, every pin in it: a bump has to move the image's tag in both e2e overlays too, which no updater here does ([Dogfood runner images](building.md#dogfood-runner-images)).
-  Its kubectl follows `KIND_NODE_IMAGE`'s Kubernetes minor.
+- **`ghcr.io/actions-gateway/dogfood-runner`**, the base image of the dogfood e2e runner: this project builds it, so its tag moves in the pull request that changes it ([Dogfood runner images](building.md#dogfood-runner-images)).
+  The `dogfood-images` workflow fails when that tag is missed.
 - **`OOM_REPORTER_VERSION`** in [`scripts/dogfood/lib/oom-reporter.sh`](../../scripts/dogfood/lib/oom-reporter.sh): this project's own release, moved after the release it names is published.
 - **`MANIFEST_K8S_VERSION`** in [`scripts/manifest/manifest-validate.sh`](../../scripts/manifest/manifest-validate.sh): the oldest Kubernetes version the charts support, so it moves with their `kubeVersion` floor.

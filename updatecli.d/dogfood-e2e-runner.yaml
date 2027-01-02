@@ -1,0 +1,104 @@
+# Keep HELM_VERSION and KUBECTL_VERSION in scripts/dogfood/e2e-runner/Dockerfile
+# current, and raise the image's tag in both e2e overlays in the same PR, which
+# dogfood-images.yml requires of any edit to that Dockerfile. kubectl takes the
+# newest patch of the Kubernetes minor that KIND_NODE_IMAGE runs.
+# docs/development/dependency-updates.md
+name: 'Bump Helm and kubectl in the dogfood e2e runner image'
+
+scms:
+  repo:
+    kind: github
+    spec:
+      owner: '{{ requiredEnv "UPDATECLI_OWNER" }}'
+      repository: '{{ requiredEnv "UPDATECLI_REPO" }}'
+      branch: main
+      username: '{{ requiredEnv "UPDATECLI_ACTOR" }}'
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      user: 'github-actions[bot]'
+      email: '41898282+github-actions[bot]@users.noreply.github.com'
+
+actions:
+  pr:
+    kind: github/pullrequest
+    scmid: repo
+    spec:
+      labels:
+        - dependencies
+
+sources:
+  helmVersion:
+    name: 'Latest Helm release tag'
+    kind: githubrelease
+    spec:
+      owner: helm
+      repository: helm
+      token: '{{ requiredEnv "UPDATECLI_GITHUB_TOKEN" }}'
+      versionfilter:
+        kind: semver
+  nodeMinor:
+    name: 'Kubernetes minor of KIND_NODE_IMAGE in e2e-reusable.yml'
+    kind: file
+    spec:
+      file: .github/workflows/e2e-reusable.yml
+      matchpattern: 'KIND_NODE_IMAGE: kindest/node:v\d+\.\d+'
+    transformers:
+      - trimprefix: 'KIND_NODE_IMAGE: kindest/node:v'
+  kubectlVersion:
+    name: 'Newest kubectl patch within that minor'
+    kind: shell
+    dependson:
+      - nodeMinor
+    spec:
+      command: 'scripts/updatecli/latest-kubectl-patch.sh {{ source "nodeMinor" }}'
+      environments:
+        - name: PATH
+  # Runs in the workflow's checkout of main. Reading the bump PR's branch instead
+  # would raise the tag again on every weekly run.
+  imageTag:
+    name: 'Image tag for those two versions'
+    kind: shell
+    dependson:
+      - helmVersion
+      - kubectlVersion
+    spec:
+      command: 'scripts/updatecli/next-e2e-runner-tag.sh {{ source "helmVersion" }} {{ source "kubectlVersion" }}'
+      environments:
+        - name: PATH
+
+targets:
+  helm:
+    name: 'HELM_VERSION in scripts/dogfood/e2e-runner/Dockerfile'
+    kind: file
+    disablesourceinput: true
+    scmid: repo
+    spec:
+      file: scripts/dogfood/e2e-runner/Dockerfile
+      matchpattern: '(ARG HELM_VERSION=)v\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "helmVersion" }}'
+  kubectl:
+    name: 'KUBECTL_VERSION in scripts/dogfood/e2e-runner/Dockerfile'
+    kind: file
+    disablesourceinput: true
+    scmid: repo
+    spec:
+      file: scripts/dogfood/e2e-runner/Dockerfile
+      matchpattern: '(ARG KUBECTL_VERSION=)v\d+\.\d+\.\d+'
+      replacepattern: '${1}{{ source "kubectlVersion" }}'
+  dindOverlay:
+    name: 'the image tag in deploy/dogfood-e2e/overlays/dind'
+    kind: file
+    disablesourceinput: true
+    scmid: repo
+    spec:
+      file: deploy/dogfood-e2e/overlays/dind/kustomization.yaml
+      matchpattern: '(dogfood-e2e-runner:)\d+\.\d+\.\d+-\d+'
+      replacepattern: '${1}{{ source "imageTag" }}'
+  kataOverlay:
+    name: 'the image tag in deploy/dogfood-e2e/overlays/kata'
+    kind: file
+    disablesourceinput: true
+    scmid: repo
+    spec:
+      file: deploy/dogfood-e2e/overlays/kata/kustomization.yaml
+      matchpattern: '(dogfood-e2e-runner:)\d+\.\d+\.\d+-\d+'
+      replacepattern: '${1}{{ source "imageTag" }}'

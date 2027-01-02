@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
-# ^ BuildKit frontend pinned by digest (re-pin when bumping the 1.7 tag:
-#   docker buildx imagetools inspect docker/dockerfile:1.7).
+# ^ BuildKit frontend pinned by digest; updatecli.d/dockerfile-frontend.yaml
+#   bumps it. updatecli.d/dogfood-e2e-runner.yaml bumps Helm and kubectl.
 #
 # Build-capable dogfood e2e runner image (Q231). Extends the dogfood-runner
 # image (Q239: build-essential on the upstream actions-runner) with the tools the
@@ -49,7 +49,7 @@ RUN set -eux; \
 
 # kubectl + jq — `make e2e-cluster` and the e2e suite use them (preinstalled on
 # GitHub-hosted ubuntu-latest; absent from the actions-runner base). kubectl is
-# pinned to the kind node image's Kubernetes version. (kustomize/cosign are NOT
+# on the kind node image's Kubernetes minor. (kustomize/cosign are NOT
 # in the e2e-cluster path — only the separate manifest-validate gate — so omitted.)
 ARG KUBECTL_VERSION=v1.35.0
 # hadolint ignore=DL3008
