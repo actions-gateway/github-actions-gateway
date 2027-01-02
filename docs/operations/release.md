@@ -407,7 +407,7 @@ It runs the named legs, in the gate's own order, between the usual deploy and te
 
 The legs are `kata`, `crd-smoke`, `soak`, `storage`, `dind` and `dragonfly`.
 For a candidate on a line older than 1.10, pass `legs` without `storage`: that line's `gag-migrate` has no `storage-version` command, so the leg fails there, and its own tag's leg list never requires it.
-`kata` includes the sizing and capacity checks, because both read the Kata tenant its e2e matrix leaves up.
+`kata` includes the `kata-plain` job and the sizing and capacity checks, because all three use what its overlay leaves up.
 Deploy and teardown run every time, since the cluster is at 0 nodes between runs.
 
 `check-validated-candidate.sh` names the legs a candidate still needs, and passes once runs have covered them all.
@@ -677,6 +677,16 @@ From a detached checkout of the RC tag (`git switch --detach vX.Y.Z-rc.N`):
     **Node contention:** the on-demand e2e AGC (~500m CPU) does not fit on the single `e2-standard-2` system node beside the always-on CI AGCs (the CI AGC goes `Pending`/`Insufficient cpu`), so temporarily add a system node (e.g. scale `default-pool` to 2) for the duration of the e2e leg and scale it back after.
     **CPU budget:** running the legs by hand skips the reservation the gate applies, so if the e2e pool reports `FailedScaleUp` here, read [the reservation section above](#the-gate-reserves-the-e2e-pools-cpu-budget) rather than the family quotas.
     Require the matrix **green** — this is GAG running its own CI end-to-end on the RC images.
+
+    **Then run one job on the `kata-plain` template.** The Kata overlay also applies a second RunnerSet, `ci-kata-plain` in `gag-dogfood`, whose job needs no Docker daemon:
+
+    ```bash
+    gh workflow run kata-plain.yml --ref main -f runner='"gag-ci-kata-plain"'
+    ```
+
+    The job fails unless it is running in a Kata guest with the vCPUs the template asks for, as a non-root user, with no Docker daemon offered.
+    It runs on the stock runner image, which is what an operator applying the template gets.
+    It lives in `gag-dogfood` because that namespace is at `baseline`, where the AGC's security gap-fill applies; the e2e tenant is at `privileged`, where it does not.
 
 3. **Assert the sizing profiles actuated.** A profile that silently falls back to `Static` still provisions a healthy pod and still runs the matrix green, so without this leg every other check reports success while the release's headline feature sits inert.
    `sizing_leg` treats the two profiles differently on purpose:

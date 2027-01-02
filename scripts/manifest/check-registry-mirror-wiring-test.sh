@@ -233,11 +233,7 @@ expect 'Kata carrying the open posture fails' 1 "${KATA}: E2E_EGRESS_POSTURE mus
 
 if ((have_kubectl)); then
 	root="$(fixture)"
-	cat >>"${root}/${KATA}" <<'EOF'
-      - op: add
-        path: /spec/podTemplate/spec/containers/0/env/-
-        value: {name: E2E_EGRESS_POSTURE, value: open}
-EOF
+	mutate "${root}/${KATA}" 's = s.replace("              key: registry-mirrors\n", "              key: registry-mirrors\n      - op: add\n        path: /spec/podTemplate/spec/containers/0/env/-\n        value: {name: E2E_EGRESS_POSTURE, value: open}\n", 1)'
 	run_checker "${root}"
 	expect 'a flow-style opt-out on Kata fails at render' 1 "overlays/kata renders E2E_EGRESS_POSTURE ['open'], want absent"
 

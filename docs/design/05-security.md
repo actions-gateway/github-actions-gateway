@@ -1222,7 +1222,7 @@ See [Running DinD workloads under Kata § What Kata does not buy you](../operati
 
 **The platform can enforce this pairing, and no longer only recommend it.** `runtimeClassName` lives in the `PodTemplate`, but in v2 the `PodTemplate` need not be tenant-owned: a cluster-scoped `ClusterRunnerTemplate` is platform-authored, and the Q172 resolution ladder (`templateRef` → `ActionsGateway.spec.defaultTemplateRef` → the annotated cluster-default `ClusterRunnerTemplate`, then fail closed) means a `RunnerSet` that names no template of its own resolves to one the platform wrote.
 Marking a sandbox-runtime template as the cluster default makes the pairing the outcome a tenant gets by default rather than one they have to choose.
-GAG ships the pod shape for this as `kata-dind` in the [runner template library](../operations/runner-template-library.md), which deliberately does **not** ship marked as a default: which template a cluster defaults to is the platform team's decision to make, not the project's.
+GAG ships the pod shape for this as `kata-plain`, or `kata-dind` for jobs that need a Docker daemon, in the [runner template library](../operations/runner-template-library.md), which deliberately does **not** ship marked as a default: which template a cluster defaults to is the platform team's decision to make, not the project's.
 
 What remains tenant-owned is a `RunnerSet` that authors its own namespaced `RunnerTemplate` and names it explicitly.
 The GMC webhook holds that template to the Pod Security Standards `baseline` level on every profile, and to the volume types the `restricted` level allows (Q1322), so the escape hatch it offers is a weaker pod shape, not a more privileged one.
@@ -1291,6 +1291,9 @@ The hardening scales to the namespace's PSA profile (propagated to the AGC via t
 | `baseline` *(default)* | Pod-level `runAsNonRoot: true` + `runAsUser: 1001` + `seccompProfile: RuntimeDefault`. Deliberately **not** `allowPrivilegeEscalation: false` or capability drop — `baseline` PSA permits in-job privilege escalation (`sudo`) and many CI jobs rely on it. |
 | `restricted` | The above, plus the per-container PSA-restricted floor: `allowPrivilegeEscalation: false` and `capabilities.drop: [ALL]`. Without these the namespace's PodSecurity admission would reject the pod, so the AGC stamps them to make the profile usable rather than self-blocking. |
 | `privileged` | None — this profile exists precisely so DinD / host-capability workloads can opt in via their own `PodTemplate`. |
+
+**Under a Kata `runtimeClassName` the seccomp stamp satisfies admission and filters nothing.** The guest's processes run with seccomp off (`Seccomp: 0` in `/proc/self/status`, against `2` for the same pod on `runc`; Kata 3.32.0), so the syscall surface they meet is the whole guest kernel and the VM is the boundary.
+The non-root user, the capability drop and `no_new_privs` do apply inside the guest.
 
 **Why `runAsUser: 1001` accompanies `runAsNonRoot: true`.** kubelet's `runAsNonRoot` enforcement can only *prove* a container is non-root against a **numeric** UID.
 The default worker image (`ghcr.io/actions/actions-runner`, and the `cmd/worker` image built from it) declares its user **by name** — `USER runner` — which kubelet cannot resolve to a UID at admission.

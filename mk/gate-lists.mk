@@ -262,4 +262,5 @@ SCRIPTS_TESTS := agent/claude-go-throttle-hook-test agent/local-throttle-test \
                  ci/check-comment-header-test \
                  ci/check-comment-body-test \
                  lib/bounded-test \
-                 ci/check-pin-updaters-test updatecli/dry-run-test
+                 ci/check-pin-updaters-test updatecli/dry-run-test \
+                 dogfood/kata-plain-check-test

@@ -159,7 +159,7 @@ Each cell there carries the chart version and the date it was read at, so read t
 
     - `RunnerTemplate` per many sets
     - Platform `ClusterRunnerTemplate`
-    - [Three validated templates ship in-box](operations/runner-template-library.md)
+    - [Four validated templates ship in-box](operations/runner-template-library.md)
     - Identical templates collapse
     - Migrate v1→v2 with `gag-migrate`
 

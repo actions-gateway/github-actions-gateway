@@ -23,8 +23,9 @@
 #      with a notice when kubectl is absent.
 #   8. Same render: every patch `target:` (group/version/kind/name) selects a
 #      resource the overlay's render holds.
-#   9. Every overlay sets its own workerImage to the build-capable e2e runner,
-#      read from the overlay's patches and again from the render.
+#   9. Every overlay sets workerImage to the build-capable e2e runner on each entry
+#      it consumes, read from the overlay's patches and again from the render,
+#      except STOCK_IMAGE_ENTRIES, which it must leave on the AGC's default.
 #
 # Backs `make template-library-check`; assertions in check-template-library-test.sh
 # under `make scripts-test`.
@@ -61,6 +62,10 @@ INERT_ENTRIES=(plain)
 # The image scripts/dogfood/e2e-runner/Dockerfile builds. The tag moves with the
 # runner, so it is not pinned here.
 E2E_RUNNER_IMAGE="ghcr.io/actions-gateway/dogfood-e2e-runner"
+
+# Entries whose dogfood job runs on the AGC's default runner image. An overlay
+# that set workerImage on one would stop testing what an operator applies.
+STOCK_IMAGE_ENTRIES=(kata-plain)
 
 while (($# > 0)); do
 	case "$1" in
@@ -294,22 +299,31 @@ check_patch_form() {
 	done <<<"$report"
 }
 
-# patched_worker_images KUSTOMIZATION — the value of every JSON 6902 op that
-# sets /spec/workerImage, one per line. Empty for a removed or commented-out op.
+# patched_worker_images KUSTOMIZATION ENTRY — the value of every JSON 6902 op
+# that sets /spec/workerImage in a patch targeting ENTRY, one per line. Empty for
+# a removed or commented-out op.
 patched_worker_images() {
-	awk '
+	awk -v entry="$2" '
+		/^  - / { name = "" }
+		/^      name: / { name = $2 }
 		/^[[:space:]]+- op: / { op = $3; path = "" }
 		/^[[:space:]]+path: / { path = $2 }
-		/^[[:space:]]+value: / && path == "/spec/workerImage" && op != "remove" && op != "test" { print $2; path = "" }
+		/^[[:space:]]+value: / && name == entry && path == "/spec/workerImage" && op != "remove" && op != "test" { print $2; path = "" }
 	' "$1"
 }
 
-# check_worker_image OVERLAY WHERE IMAGES — rule 9. Fails unless IMAGES is one
-# line naming a tag or digest of the e2e runner. WHERE says which reading it is.
+# check_worker_image OVERLAY ENTRY WHERE IMAGES — rule 9. Fails unless IMAGES is
+# one line naming a tag or digest of the e2e runner, or is empty for a
+# STOCK_IMAGE_ENTRIES entry. WHERE says which reading it is.
 check_worker_image() {
-	local overlay="$1" where="$2" images="$3"
+	local overlay="$1" entry="$2" where="$3" images="$4"
+	if contains "$entry" "${STOCK_IMAGE_ENTRIES[@]}"; then
+		[[ -z "$images" ]] && return 0
+		fail "overlay '$overlay' $where workerImage '$images' on '$entry', want none. That entry's job proves the template runs on the AGC's default runner image, which is what an operator applying it gets."
+		return 0
+	fi
 	[[ "$images" =~ ^"$E2E_RUNNER_IMAGE"[:@][^[:space:]]+$ ]] && return 0
-	fail "overlay '$overlay' $where workerImage '${images:-<none>}', want one $E2E_RUNNER_IMAGE tag. The library base sets none, so without it the AGC's default runner is used, which lacks helm, kubectl and jq, and the e2e suite dies mid-run."
+	fail "overlay '$overlay' $where workerImage '${images:-<none>}' on '$entry', want one $E2E_RUNNER_IMAGE tag. The library base sets none, so without it the AGC's default runner is used, which lacks helm, kubectl and jq, and the e2e suite dies mid-run."
 }
 
 # check_patch_indent KUSTOMIZATION — fails when a `patches:` item sits anywhere
@@ -333,6 +347,21 @@ check_patch_indent() {
 		fail "$kust has a patches: key line other than a bare \`patches:\`, or items not at two-space indent, which rules 5 and 8 cannot read, so their checks would pass unread. Use a bare key and indent each item by two spaces:
 $(awk '{ print "         " $0 }' <<<"$bad")"
 	fi
+}
+
+# names_template ENTRY OVERLAY_DIR — true when a templateRef in the overlay's own
+# manifests names ENTRY.
+names_template() {
+	local entry="$1" dir="$2" file
+	for file in "$dir"/*.yaml; do
+		awk -v entry="$entry" '
+			/^[[:space:]]+templateRef:[[:space:]]*$/ { in_ref = 1; next }
+			in_ref && /^[[:space:]]+(name|kind): / { if ($1 == "name:" && $2 == entry) found = 1; next }
+			{ in_ref = 0 }
+			END { exit !found }
+		' "$file" && return 0
+	done
+	return 1
 }
 
 # An overlay directory the start script cannot select, or a selectable variant
@@ -364,8 +393,6 @@ for overlay in "${overlays[@]}"; do
 
 	if ((${#consumed[@]} == 0)); then
 		fail "overlay '$overlay' consumes no $TEMPLATES_DIR entry; the shipped artifact and the exercised one have separated"
-	elif ((${#consumed[@]} > 1)); then
-		fail "overlay '$overlay' consumes ${#consumed[@]} library entries (${consumed[*]}); one overlay validates one worker shape"
 	fi
 
 	for name in "${consumed[@]}"; do
@@ -373,9 +400,16 @@ for overlay in "${overlays[@]}"; do
 			fail "overlay '$overlay' bases on '$name', which is not an entry under $TEMPLATES_DIR"
 			continue
 		fi
+		# An applied template no RunnerSet names runs no job.
+		if ! names_template "$name" "$OVERLAYS_DIR/$overlay"; then
+			fail "overlay '$overlay' applies '$name', but no RunnerSet in it names that template, so no job runs on it"
+			continue
+		fi
 		if grep -qx -- "$overlay" <<<"$selectable"; then
 			exercised+=("$name")
 		fi
+		# Rule 9, from the overlay itself.
+		check_worker_image "$overlay" "$name" "patches in" "$(patched_worker_images "$kust" "$name")"
 	done
 
 	# Rule 4: the overlay's own resources must not re-declare a template.
@@ -393,9 +427,6 @@ for overlay in "${overlays[@]}"; do
 
 	# Rule 5.
 	check_patch_form "$kust"
-
-	# Rule 9, from the overlay itself.
-	check_worker_image "$overlay" "patches in" "$(patched_worker_images "$kust")"
 done
 
 # ------------------------------------------------------------ rule 3, both ----
@@ -477,14 +508,17 @@ if ((RENDER)) && command -v kubectl >/dev/null 2>&1; then
 		' "$1"
 	}
 
-	# rendered_worker_images — stdin: kustomize output; stdout: spec.workerImage of
-	# each ClusterRunnerTemplate. kustomize prints kind ahead of spec.
-	rendered_worker_images() {
-		awk '
-			/^---/ { kind = ""; in_spec = 0 }
+	# rendered_template NAME — stdin: kustomize output; stdout: the one document
+	# that is ClusterRunnerTemplate NAME.
+	rendered_template() {
+		awk -v want="$1" '
+			function emit() { if (kind == "ClusterRunnerTemplate" && name == want) printf "%s", doc; doc = kind = name = ""; in_meta = 0 }
+			/^---/ { emit(); next }
+			{ doc = doc $0 "\n" }
 			/^kind: / { kind = $2 }
-			/^[^[:space:]]/ { in_spec = ($0 == "spec:") }
-			in_spec && kind == "ClusterRunnerTemplate" && /^  workerImage: / { print $2 }
+			/^[^[:space:]]/ { in_meta = ($0 == "metadata:") }
+			in_meta && /^  name: / { name = $2 }
+			END { emit() }
 		'
 	}
 
@@ -504,9 +538,6 @@ $render"
 			continue
 		}
 
-		# Rule 9, from what the overlay applies.
-		check_worker_image "$overlay" "renders" "$(rendered_worker_images <<<"$render")"
-
 		# Rule 8: every targeted patch selects a resource the render holds.
 		docs_in_render="$(render_docs <<<"$render")"
 		while IFS='|' read -r t_gv t_kind t_name; do
@@ -516,19 +547,27 @@ $render"
 			fi
 		done < <(patch_targets "$kust")
 
-		base=""
+		# Compared against the entry's own document: a line another template in the
+		# render also carries would otherwise hide its loss from this one.
 		while IFS= read -r res; do
-			[[ "$res" == */templates/* ]] && base="$TEMPLATES_DIR/$(basename "$res")"
-		done < <(kustomize_resources "$kust")
-		[[ -n "$base" && -d "$base" ]] || continue
+			[[ "$res" == */templates/* ]] || continue
+			name="$(basename "$res")"
+			base="$TEMPLATES_DIR/$name"
+			[[ -d "$base" ]] || continue
+			template="$(rendered_template "$name" <<<"$render")"
 
-		base_render="$(kubectl kustomize "$base" 2>/dev/null)" || continue
-		lost="$(comm -23 <(markers <<<"$base_render") <(markers <<<"$render"))"
-		if [[ -n "$lost" ]]; then
-			fail "overlay '$overlay' renders WITHOUT load-bearing lines its base $base declares:
+			# Rule 9, from what the overlay applies.
+			check_worker_image "$overlay" "$name" "renders" \
+				"$(awk '/^  workerImage: / { print $2 }' <<<"$template")"
+
+			base_render="$(kubectl kustomize "$base" 2>/dev/null)" || continue
+			lost="$(comm -23 <(markers <<<"$base_render") <(markers <<<"$template"))"
+			if [[ -n "$lost" ]]; then
+				fail "overlay '$overlay' renders WITHOUT load-bearing lines its base $base declares:
 $(awk '{ print "         " $0 }' <<<"$lost")
        This is the signature of a strategic-merge patch replacing a list wholesale."
-		fi
+			fi
+		done < <(kustomize_resources "$kust")
 	done
 else
 	printf 'note: kubectl not on PATH (it is e2e-tier in scripts/ci/check-tools.sh), so the render assertions were skipped\n'

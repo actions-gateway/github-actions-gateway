@@ -1,0 +1,6 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Library entry `kata-plain` (../README.md). Patch it with JSON 6902 wherever a
+# patch reaches into a list; ../kata-dind/kustomization.yaml says why.
+resources:
+  - template.yaml

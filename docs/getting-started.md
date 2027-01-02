@@ -151,7 +151,7 @@ stringData:
 The **v2 API** (`actions-gateway.com/v2`) is a set of small, composable kinds: an `ActionsGateway` (identity + GitHub binding), a `RunnerTemplate` (a reusable pod shape), a `RunnerSet` per runner type, and an optional `EgressProxy`.
 The set below is a proxied gateway with a GPU runner set (priority tiers) and a Linux runner set.
 
-**You can skip authoring the template.** GAG ships three validated worker pod shapes; `kubectl apply -k deploy/templates/plain` gives you the baseline one, and a `RunnerSet` then points at it with `templateRef: { name: plain, kind: ClusterRunnerTemplate }` in place of the inline `RunnerTemplate` below.
+**You can skip authoring the template.** GAG ships four validated worker pod shapes; `kubectl apply -k deploy/templates/plain` gives you the baseline one, and a `RunnerSet` then points at it with `templateRef: { name: plain, kind: ClusterRunnerTemplate }` in place of the inline `RunnerTemplate` below.
 If your jobs build container images, start from `kata-dind` instead.
 See the [runner template library](operations/runner-template-library.md).
 

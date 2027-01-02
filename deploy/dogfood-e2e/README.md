@@ -20,6 +20,10 @@ Two consequences worth knowing before editing an overlay:
   `make template-library-check` fails on it, on an overlay that stops consuming the library, and on one that stops setting `workerImage` to the build-capable e2e runner.
 - The template objects are named for the library entry (`kata-dind`, `privileged-dind`), not for this tenant.
 
+**The kata overlay also runs the `kata-plain` entry**, through the RunnerSet in [`kata-plain.yaml`](overlays/kata/kata-plain.yaml).
+That set is in the `gag-dogfood` tenant, so `scripts/dogfood/setup.sh` must have run first, and it stays registered there after `e2e-stop.sh`.
+The release gate sends it one job ([`kata-plain.yml`](../../.github/workflows/kata-plain.yml)).
+
 ## The two variants
 
 | | **dind** (privileged) | **kata** |

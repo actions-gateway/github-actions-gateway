@@ -1,0 +1,19 @@
+# The dogfood consumer of the kata-plain library entry, run by the release gate.
+#
+# In gag-dogfood, not this overlay's own namespace: that one is at the
+# `privileged` profile, where the AGC's security gap-fill is a no-op, so a job
+# there would not show the entry composing with it.
+apiVersion: actions-gateway.com/v2
+kind: RunnerSet
+metadata:
+  name: ci-kata-plain
+  namespace: gag-dogfood
+spec:
+  gatewayRef:
+    name: dogfood
+  templateRef:
+    name: kata-plain
+    kind: ClusterRunnerTemplate
+  # Must match KATA_PLAIN_RUNNER in scripts/dogfood/validate-release.sh.
+  runnerLabels: ["gag-ci-kata-plain"]
+  maxWorkers: 1

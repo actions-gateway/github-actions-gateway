@@ -250,7 +250,7 @@ expect_red "an unexercised entry cannot ship" "$F" "no reachable dogfood e2e ove
 build_fixture "$F"
 # Point the dind overlay at the inert entry: `plain` becomes exercised, so its
 # exemption is stale and must be surrendered rather than kept.
-sed 's|templates/privileged-dind|templates/plain|' "$F/overlays/dind/kustomization.yaml" >"$F/t" &&
+sed 's|privileged-dind|plain|' "$F/overlays/dind/kustomization.yaml" >"$F/t" &&
 	mv "$F/t" "$F/overlays/dind/kustomization.yaml"
 expect_red "a stale inert exemption is caught" "$F" "declared inert but an overlay exercises it"
 
@@ -267,6 +267,71 @@ build_fixture "$F"
 sed '/templates\/privileged-dind/d' "$F/overlays/dind/kustomization.yaml" >"$F/t" &&
 	mv "$F/t" "$F/overlays/dind/kustomization.yaml"
 expect_red "an overlay must consume the library" "$F" "consumes no"
+
+# add_second_entry — have the kata overlay also run `kata-plain`, a stock-image
+# entry sharing kata-dind's runtimeClassName.
+add_second_entry() {
+	local root="$1" entry
+	mkdir -p "$root/templates/kata-plain"
+	cp "$root/templates/plain/kustomization.yaml" "$root/templates/kata-plain/kustomization.yaml"
+	sed 's/^  name: plain$/  name: kata-plain/' "$root/templates/plain/template.yaml" \
+		>"$root/templates/kata-plain/template.yaml"
+	for entry in kata-plain kata-dind; do
+		sed 's/^    spec:$/    spec:\n      runtimeClassName: kata/' "$root/templates/$entry/template.yaml" >"$root/t" &&
+			mv "$root/t" "$root/templates/$entry/template.yaml"
+	done
+	printf 'kata-plain\n' >>"$root/README.md"
+	sed 's|^  - resources.yaml$|  - resources.yaml\n  - ../../templates/kata-plain\n  - kata-plain.yaml|' \
+		"$root/overlays/kata/kustomization.yaml" >"$root/t" &&
+		mv "$root/t" "$root/overlays/kata/kustomization.yaml"
+	cat >"$root/overlays/kata/kata-plain.yaml" <<-'EOF'
+		apiVersion: actions-gateway.com/v2beta1
+		kind: RunnerSet
+		metadata:
+		  name: ci-kata-plain
+		  namespace: fixture
+		spec:
+		  gatewayRef:
+		    name: fixture
+		  templateRef:
+		    name: kata-plain
+		    kind: ClusterRunnerTemplate
+	EOF
+}
+
+# patch_second_entry ROOT OP... — append a patch on kata-plain to the overlay.
+patch_second_entry() {
+	local root="$1"
+	shift
+	{
+		printf '  - target:\n      group: actions-gateway.com\n      version: v2beta1\n'
+		printf '      kind: ClusterRunnerTemplate\n      name: kata-plain\n    patch: |\n'
+		printf '      %s\n' "$@"
+	} >>"$root/overlays/kata/kustomization.yaml"
+}
+
+build_fixture "$F"
+add_second_entry "$F"
+expect_green "one overlay may run two entries" "$F"
+
+build_fixture "$F"
+add_second_entry "$F"
+sed 's/^    name: kata-plain$/    name: kata-dind/' "$F/overlays/kata/kata-plain.yaml" >"$F/t" &&
+	mv "$F/t" "$F/overlays/kata/kata-plain.yaml"
+expect_red "an entry no RunnerSet names is not exercised" "$F" "no RunnerSet in it names that template"
+
+build_fixture "$F"
+add_second_entry "$F"
+patch_second_entry "$F" '- op: replace' '  path: /spec/workerImage' \
+	'  value: ghcr.io/actions-gateway/dogfood-e2e-runner:1'
+expect_red "a stock-image entry keeps the stock image" "$F" "on 'kata-plain', want none"
+
+# The image op on the other entry must not stand in for this one's.
+build_fixture "$F"
+add_second_entry "$F"
+sed 's|^      name: kata-dind$|      name: kata-plain|' "$F/overlays/kata/kustomization.yaml" >"$F/t" &&
+	mv "$F/t" "$F/overlays/kata/kustomization.yaml"
+expect_red "an image op on the wrong entry is caught" "$F" "patches in workerImage '<none>' on 'kata-dind'"
 
 # --- rule 4: no overlay-local template ---------------------------------------
 
@@ -427,6 +492,20 @@ if command -v kubectl >/dev/null 2>&1; then
 		bad "render catches a list replacement" "failed for another reason: $GATE_OUT"
 	else
 		ok "render catches a list replacement" "reported the lost base lines"
+	fi
+
+	# Two entries share the line, so the one that kept it must not hide the loss.
+	build_fixture "$F"
+	add_second_entry "$F"
+	patch_second_entry "$F" '- op: remove' '  path: /spec/podTemplate/spec/runtimeClassName'
+	run_gate "$F"
+	die_if_killed "a loss another entry masks is caught" "$RC"
+	if ((RC == 0)); then
+		bad "a loss another entry masks is caught" "gate PASSED an overlay whose kata-plain lost its runtimeClassName"
+	elif [[ "$GATE_OUT" != *"runtimeClassName: kata"* ]]; then
+		bad "a loss another entry masks is caught" "failed for another reason: $GATE_OUT"
+	else
+		ok "a loss another entry masks is caught" "reported the lost line"
 	fi
 
 	# Rule 8: the template moves to a new apiVersion, the overlay's target does
