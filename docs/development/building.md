@@ -90,6 +90,7 @@ Each image's tag lives in the file that uses it:
 
 **To change either image, edit its Dockerfile and give it a new tag in the same pull request.** A tag is `<runner version>-<n>`: raise `<n>` for any edit, and restart it at 1 when the runner version moves.
 A new `dogfood-runner` tag edits the e2e Dockerfile, so that image needs a new tag too.
+The weekly updatecli run does this for the e2e image's Helm and kubectl ([Automated dependency updates](dependency-updates.md#the-manifests)).
 
 A published tag is never overwritten.
 Each image carries a hash of its Dockerfile, comments and the `# syntax=` line left out, and the workflow fails when a tag is already published from a different one.
