@@ -4,7 +4,7 @@
 set -uo pipefail
 L=probe1; NET=github_network_$L; W=/home/runner/_work; X=/home/runner/externals
 pass=0; fail=0
-t() { local n=$1 out rc; shift; out=$(timeout 150 bash -c "$*" 2>&1); rc=$?
+t() { local n=$1 out rc; shift; out=$(timeout 150 bash -c "$*" 2>&1 </dev/null); rc=$?
   if ((rc == 0)); then pass=$((pass+1)); echo "PASS $n | $(tail -1 <<<"$out" | cut -c1-140)"; else fail=$((fail+1)); echo "FAIL $n rc=$rc"; tail -5 <<<"$out" | cut -c1-400 | sed 's/^/     /'; fi; }
 mkdir -p $W/r/r $W/_temp $W/_actions $W/_tool $W/_temp/_github_home $W/_temp/_github_workflow; echo from-runner >$W/r/r/file
 export L NET W X
@@ -15,7 +15,7 @@ t network-prune 'docker network prune --force --filter "label=$L"'
 t pull 'docker pull -q postgres:17-alpine && docker pull -q node:22-bookworm-slim && docker pull -q alpine:3.22'
 t run-plain 'docker run --rm alpine:3.22 echo plain-ok'
 t run-proc 'docker run --rm alpine:3.22 sh -c "echo pid=\$\$; ps | wc -l"'
-t run-egress 'docker run --rm alpine:3.22 wget -q -O /dev/null https://api.github.com/zen && echo egress-ok'
+t run-egress 'docker run --rm alpine:3.22 wget -q -O /dev/null https://example.com && echo egress-ok'
 t network-create 'docker network create --label $L $NET'
 t svc-create 'docker create --name pg --label $L --network $NET --network-alias postgres -p 5432:5432 --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 10 -e "POSTGRES_PASSWORD=x" -e GITHUB_ACTIONS=true -e CI=true postgres:17-alpine'
 t svc-start 'docker start pg'
@@ -27,7 +27,7 @@ t job-start 'docker start job && docker ps --all --filter id=$(docker inspect -f
 t job-exec-node 'docker exec -i -e CI=true --workdir /__w/r/r job /__e/$(ls $X | grep -E "^node[0-9]+$" | tail -1)/bin/node -e "console.log(require(\"fs\").readFileSync(\"file\",\"utf8\").trim())"'
 t job-write 'docker exec job sh -c "echo from-job > /__w/r/r/job && mkdir -p /github/home/x && id -u" && cat $W/r/r/job && ls -ln $W/r/r/job'
 t job-reaches-svc 'docker exec job node -e "require(\"net\").connect(5432,\"postgres\").on(\"connect\",()=>{console.log(\"alias-ok\");process.exit(0)}).on(\"error\",e=>{console.log(e.message);process.exit(1)})"'
-t job-egress 'docker exec job node -e "fetch(\"https://api.github.com/zen\").then(r=>{console.log(r.status);process.exit(r.status?0:1)}).catch(e=>{console.log(e.cause);process.exit(1)})"'
+t job-egress 'docker exec job node -e "fetch(\"https://example.com\").then(r=>{console.log(r.status);process.exit(r.status?0:1)}).catch(e=>{console.log(e.cause);process.exit(1)})"'
 t job-socket 'docker exec job sh -c "test -S /var/run/docker.sock" && docker exec job node -e "require(\"http\").get({socketPath:\"/var/run/docker.sock\",path:\"/_ping\"},r=>{console.log(r.statusCode);process.exit(0)}).on(\"error\",e=>{console.log(e.message);process.exit(1)})"'
 mkdir -p $W/_actions/a; printf 'FROM alpine:3.22\nRUN apk add --no-cache git && adduser -D u\nRUN chown -R u /home/u\nENTRYPOINT ["sh","-c","git --version; cat file; echo r >> $GITHUB_OUTPUT"]\n' >$W/_actions/a/Dockerfile
 t action-build 'docker build -t $L:act -f "$W/_actions/a/Dockerfile" "$W/_actions/a"'
@@ -41,5 +41,5 @@ t registry-pull 'docker --config $W/_temp/cfg pull localhost:5000/p:1'
 t logs 'docker logs --details pg 2>&1 | tail -1'
 t memory-limit 'docker run --rm --memory 64m alpine:3.22 cat /sys/fs/cgroup/memory.max'
 t cleanup 'docker rm --force job pg && docker network rm $NET'
-echo "INFO uid_map in container:"; docker run --rm alpine:3.22 sh -c 'cat /proc/self/uid_map; grep -E "Seccomp:|CapEff" /proc/self/status' 2>&1 | sed 's/^/     /'
+echo "INFO uid_map in container:"; docker run --rm alpine:3.22 </dev/null sh -c 'cat /proc/self/uid_map; grep -E "Seccomp:|CapEff" /proc/self/status' 2>&1 | sed 's/^/     /'
 echo "RESULT pass=$pass fail=$fail"

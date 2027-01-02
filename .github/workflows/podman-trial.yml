@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: [ctl-privileged, pm-userns-tun-default, pm-host-none, pm-host-mknod, pm-userns-none, pm-userns-tun, pm-userns-tun-plus, dk-userns-tun, dk-userns-tun-plus, dk-host-mknod]
+        v: [ctl-privileged, pm-userns-tun-default, pm-host-none, pm-host-mknod, pm-userns-none, pm-userns-tun, pm-userns-tun-plus, dk-userns-tun, dk-userns-tun-plus, dk-host-mknod, dk-host-mknod-plus, pm-host-mknod-plus]
     env: {V: "${{ matrix.v }}", KUBECONFIG: /etc/rancher/k3s/k3s.yaml}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,8 +33,10 @@ jobs:
           sudo install -D -m644 probe/seccomp-gag.json /var/lib/kubelet/seccomp/gag.json
           sudo install -D -m644 probe/seccomp-plus.json /var/lib/kubelet/seccomp/gag-plus.json
           sudo apparmor_parser -r probe/apparmor.profile
+          sed -e 's/^profile gag-rootless-buildkit/profile gag-plus/' -e '/sys\/\[^k\]/d' -e 's/^}/  userns,\n  signal,\n  ptrace,\n}/' probe/apparmor.profile > /tmp/plus.profile
+          { echo 'abi <abi/4.0>,'; cat /tmp/plus.profile; } > /tmp/plus2.profile; sudo apparmor_parser -r /tmp/plus2.profile; sudo aa-status | grep gag
           NS=baseline; [[ $V == ctl-privileged ]] && NS=privileged
-          kubectl create ns t && kubectl label ns t pod-security.kubernetes.io/enforce=$NS
+          kubectl create ns t && kubectl -n t create configmap subid --from-literal=s=$'rootless:1:999\nrootless:1001:64535\n' && kubectl label ns t pod-security.kubernetes.io/enforce=$NS
           if [[ $V == *-tun* ]]; then
           for _ in $(seq 60); do kubectl -n kube-system get sa default >/dev/null 2>&1 && break; sleep 1; done
           kubectl -n kube-system apply -f - <<'Y'
@@ -51,7 +53,7 @@ jobs:
                 volumeMounts: [{name: dp, mountPath: /var/lib/kubelet/device-plugins}, {name: dev, mountPath: /dev}]
             volumes: [{name: dp, hostPath: {path: /var/lib/kubelet/device-plugins}}, {name: dev, hostPath: {path: /dev}}]
           Y
-          for _ in $(seq 60); do [[ $(kubectl get node -o jsonpath='{.items[0].status.allocatable.squat\.ai/tun}') == 100 ]] && break; sleep 1; done
+          for _ in $(seq 60); do [[ $(kubectl get node -o jsonpath='{.items[0].status.allocatable.devic\.es/tun}') == 100 ]] && break; sleep 1; done
           kubectl get node -o jsonpath='{.items[0].status.allocatable}'; echo
           fi
           for _ in $(seq 30); do kubectl -n t get sa default >/dev/null 2>&1 && break; sleep 1; done
@@ -62,13 +64,14 @@ jobs:
       - name: Trial
         run: |
           set -euo pipefail
+          [[ $V != *-userns* ]] || echo 'pod has its own user namespace'
           python3 probe/gen.py "$V" > pod.yaml; kubectl -n t apply -f pod.yaml
           for _ in $(seq 90); do
             s=$(kubectl -n t get pod trial -o jsonpath='{.status.phase} {.status.conditions[?(@.type=="Ready")].status} {.status.initContainerStatuses[*].state.waiting.reason}')
             case "$s" in *" True"*) break;; Failed*|*CrashLoop*|*CreateContainerError*) echo "POD BROKEN: $s"; exit 1;; esac; sleep 2
           done
           for _ in $(seq 60); do kubectl -n t exec trial -c runner -- docker info >/dev/null 2>&1 && break; sleep 1; done
-          kubectl -n t exec -i trial -c runner -- bash -s < probe/calls.sh
+          kubectl -n t exec -i trial -c runner -- bash -s < probe/calls.sh | tee r.txt; grep -q '^RESULT' r.txt
       - name: Diagnostics
         if: always()
         run: |
