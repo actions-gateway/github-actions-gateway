@@ -23,7 +23,7 @@
     
     
       
-        <title>Candidate gate never renames a set, so retirement skips GitHub - GitHub Actions Gateway</title>
+        <title>Read the rename leg's first gate run against a published candidate - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#candidate-gate-never-renames-a-set-so-retirement-skips-github" class="md-skip">
+        <a href="#read-the-rename-legs-first-gate-run-against-a-published-candidate" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Candidate gate never renames a set, so retirement skips GitHub
+              Read the rename leg's first gate run against a published candidate
             
           </span>
         </div>
@@ -2789,17 +2789,19 @@
   
 
 
-<h1 id="candidate-gate-never-renames-a-set-so-retirement-skips-github">Candidate gate never renames a set, so retirement skips GitHub<a class="headerlink" href="#candidate-gate-never-renames-a-set-so-retirement-skips-github" title="Permanent link">&para;</a></h1>
-<p><strong>Nothing checks scale-set retirement against GitHub before <code>v2.3.0</code> ships it.</strong> The tests of drain, delete and <code>Cancel</code> run against the fake GitHub, in the unit, envtest and end-to-end suites.
-Read on 2027-01-01 at <code>140eb6841</code>: no script under <code>scripts/</code> and no workflow names <code>scaleSetDrainTimeout</code> or <code>ScaleSetRetiring</code>, and no end-to-end spec renames a set or waits for a drain.
-The end-to-end teardown helper deletes each set with the drain turned off (<code>DeleteRunnerSet</code> in <code>cmd/gmc/test/utils/resources.go</code>), and asserts nothing about the scale set; whether that delete reaches GitHub on the dogfood lanes is unmeasured.</p>
-<p><strong>Add a leg to the gate that renames an idle set.</strong> The gate's legs are listed in <code>scripts/dogfood/lib/gate-legs.sh</code>, and <code>scripts/release/check-validated-candidate.sh</code> refuses a stable tag until each has passed for the candidate's commit, so a new leg is enforced for every tag cut after it lands.
-That check reads the leg list from the tagged tree, so <code>v2.3.0</code> is held to this leg only once it is on <code>main</code>, which is why the row carries <code>2.3-gate</code>.
-The leg changes the first <code>runnerLabel</code> of one <code>RunnerSet</code> with no job queued or running, waits for <code>ScaleSetRetiring</code> and then the <code>ScaleSetRetired</code> Event, confirms at GitHub that the old scale set is gone, and changes the label back.
-An idle scale set takes a little over a minute, because the AGC checks twice, 60 seconds apart.</p>
-<p>How the leg reads GitHub is not decided: <code>cmd/probe</code> lists scale sets with the GitHub App's credentials, and whether the gate's CI identity can run it is unmeasured.
-A drain with jobs queued, the deadline and <code>Cancel</code> are out of scope, and stay unrun against GitHub.</p>
-<p><strong>Done when</strong> a gate run passes the leg against a published candidate, and the leg fails when the <code>ScaleSetRetired</code> Event does not arrive.</p>
+<h1 id="read-the-rename-legs-first-gate-run-against-a-published-candidate">Read the rename leg's first gate run against a published candidate<a class="headerlink" href="#read-the-rename-legs-first-gate-run-against-a-published-candidate" title="Permanent link">&para;</a></h1>
+<p>Blocked on a published <code>v2.3.0</code> candidate, and on Karl approving its gate run.</p>
+<p>The release gate's <code>rename</code> leg renames an idle runner set, waits for the AGC to retire the old scale set, and checks at GitHub that it is gone.
+<strong>The leg has run only against fakes, so nothing has yet checked the retirement against GitHub.</strong> A red first run can be a fault in the leg as easily as one in the AGC.</p>
+<p>These parts of the leg have never met the real system:</p>
+<ul>
+<li>The gate's CI identity piping the GitHub App's key from the cluster's Secret to <code>cmd/probe</code>.</li>
+<li>The list of scale sets the probe reads for the dogfood repository, its length included, since a cut-off list could pass as a deletion.</li>
+<li>How long an idle scale set takes to retire, against the 600 seconds each wait allows.</li>
+</ul>
+<p><code>v2.3.0</code> is held to the leg only if the tagged tree contains it, because <code>scripts/release/check-validated-candidate.sh</code> reads its list of legs from there.
+A drain with jobs queued, the deadline and <code>Cancel</code> are out of the leg's scope, and stay unrun against GitHub.</p>
+<p><strong>Done when</strong> a CI gate run passes the <code>rename</code> leg against a published candidate, and its log shows the <code>ScaleSetRetired</code> Event and both GitHub readings.</p>
 
 
 

@@ -2956,7 +2956,7 @@ The ledger takes a row for each other item that merges onto the released surface
 <td><a href="../../queue/Q1562/">Q1562</a></td>
 <td>Rename a runner set in the candidate gate</td>
 <td><code>2.3-gate</code></td>
-<td>🔲 open</td>
+<td>🔲 open; the leg is in the gate and waits for its first run against a candidate</td>
 </tr>
 <tr>
 <td>Q1369</td>
@@ -3172,7 +3172,7 @@ Nothing in this section holds the candidate any more.</p>
 <p>None of the five is a <code>2.3-gate</code> row: they hold the candidate, and the tag follows from the candidate's verdict.
 The candidate pre-flight reads <code>2.3-gate</code> labels and does not read this section, so whoever cuts the candidate checks all five.</p>
 <h2 id="the-candidate-gate-gains-a-rename">The candidate gate gains a rename<a class="headerlink" href="#the-candidate-gate-gains-a-rename" title="Permanent link">&para;</a></h2>
-<p>Nothing checks Q1344's retirement against GitHub: its tests run against a fake, and no dogfood script, validation workflow or end-to-end spec renames a runner set or waits for a drain.
+<p>Q1344's tests run against a fake GitHub, and no end-to-end spec renames a runner set or waits for a drain.
 Q1562 adds a leg to the candidate gate that renames an idle set, waits for the old scale set to be retired, confirms at GitHub that it is gone, and renames the set back.</p>
 <p>The candidate's validation waits for that leg.
 It changes the gate's scripts and nothing the release ships, so it can land after the candidate is cut.

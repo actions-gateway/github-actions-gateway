@@ -2919,11 +2919,11 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 </tr>
 <tr>
 <td><a href="Q1562/">Q1562</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/validate-release.sh">Candidate gate never renames a set, so retirement skips GitHub</a></td>
+<td><a href="../operations/release/#the-legs-the-gate-runs">Read the rename leg's first gate run against a published candidate</a></td>
 <td><code>dogfood</code> <code>tests</code> <code>2.3-gate</code></td>
-<td>🔲</td>
-<td>M</td>
-<td><strong>Nothing checks scale-set retirement against GitHub before <code>v2.3.0</code> ships it.</strong> The tests of drain, delete and <code>Cancel</code> run against the …</td>
+<td>🚫</td>
+<td>S</td>
+<td>Blocked on a published <code>v2.3.0</code> candidate, and on Karl approving its gate run.</td>
 </tr>
 <tr>
 <td><a href="Q1541/">Q1541</a></td>

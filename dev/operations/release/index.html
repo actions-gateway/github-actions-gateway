@@ -4200,7 +4200,7 @@ A local gate and a CI one read the same lease, so whichever starts second refuse
 <p><strong>One command runs the whole gate</strong>, with nothing to type at it after the first confirmation.
 A green <code>v1.3.0-rc.4</code> run took 39 minutes end to end with one e2e leg; the gate now runs three, Kata, then privileged DinD, then Kata on the Dragonfly mirror back end, and a healthy e2e leg takes 25–33 minutes.
 A rootless BuildKit image build follows them, whose duration on GKE is not measured yet.
-<code>validate-release.sh</code> bakes in all the env and ordering below — deploy → route CI → on-demand e2e → dispatch the e2e matrix (run-scoped routing) → one job on the <code>kata-plain</code> template → sizing → capacity → CRD smoke → soak readings → storage sweep → the e2e matrix again on privileged DinD → the e2e matrix on Kata with the Dragonfly back end → a rootless BuildKit image build → teardown — is idempotent, and self-cleans back to 0 nodes on exit (success or failure — and on Ctrl-C, though <a href="#a-killed-gate-is-reclaimed-by-the-next-one">not on every ending</a>).
+<code>validate-release.sh</code> bakes in all the env and ordering below — deploy → route CI → on-demand e2e → dispatch the e2e matrix (run-scoped routing) → one job on the <code>kata-plain</code> template → sizing → capacity → CRD smoke → soak readings → storage sweep → a runner-set rename → the e2e matrix again on privileged DinD → the e2e matrix on Kata with the Dragonfly back end → a rootless BuildKit image build → teardown — is idempotent, and self-cleans back to 0 nodes on exit (success or failure — and on Ctrl-C, though <a href="#a-killed-gate-is-reclaimed-by-the-next-one">not on every ending</a>).
 On failure it first dumps a cluster snapshot (nodes, pods, unhealthy-pod detail, events) to the gate's output, because the teardown's scale-to-0 evicts every pod and destroys the evidence — read the <code>Failure diagnostics</code> section of a failed run's log (e.g. the <code>FailedScheduling</code> events) instead of re-running the gate to watch it fail again.
 Once it is fixed, <a href="#re-run-only-the-leg-that-failed">re-run only the leg that failed</a>.
 The <a href="#the-legs-the-gate-runs">legs it runs</a> are documented at the end of this section, and are the recovery path if one needs re-running by hand.</p>
@@ -4214,7 +4214,8 @@ Past that the gate fails with exit 124, names the run, and tears the cluster bac
 A healthy leg finishes in 25–33 minutes; raise the variable rather than removing the bound if yours is legitimately slower.
 The <code>kata-plain</code> job has its own limit, <code>KATA_PLAIN_WATCH_TIMEOUT</code> (default 1500 seconds), and so does the rootless BuildKit build, <code>ROOTLESS_BUILDKIT_WATCH_TIMEOUT</code> (default 2700 seconds).
 The teardown cancels either run if it has not passed.</p>
-<p>The gate also checks every local tool it needs up front — including the pinned <code>cosign</code> the final CRD-smoke leg verifies with (<code>make cosign</code> downloads it to <code>.build/cosign</code>; <code>COSIGN=&lt;path&gt;</code> overrides) — so a missing binary fails the run before it spends anything, not 25 minutes in.</p>
+<p>The gate also checks every local tool it needs up front — including the pinned <code>cosign</code> the final CRD-smoke leg verifies with (<code>make cosign</code> downloads it to <code>.build/cosign</code>; <code>COSIGN=&lt;path&gt;</code> overrides) — so a missing binary fails the run before it spends anything, not 25 minutes in.
+The rename leg likewise needs <code>.build/probe</code>, which <code>make build-probe</code> builds; <code>PROBE=&lt;path&gt;</code> overrides it.</p>
 <h5 id="the-gates-ci-identity">The gate's CI identity<a class="headerlink" href="#the-gates-ci-identity" title="Permanent link">&para;</a></h5>
 <p><strong>The CI gate holds no stored credential.</strong> The job proves who it is with its own GitHub OIDC token, which Workload Identity Federation exchanges for a short-lived token of one service account.
 A service-account key would contradict the no-PEM workload identity this project ships, so none exists.
@@ -4233,6 +4234,9 @@ That reviewer is the same account <code>gh</code> authenticates as, so approving
 The setup script creates the environment before any GCP write, because a workflow naming a missing environment creates it with no protection rules at all.</p>
 <p>The service account's roles are what the gate's <code>gcloud</code> and <code>kubectl</code> calls need: it resizes node pools, updates the cluster, writes the GMC's Helm release and the CRDs, and reads the project's CPU quota and managed instance groups.
 The runner is GitHub-hosted, never dogfood, because the gate scales the dogfood cluster from zero and redeploys the gateway its own runners depend on.</p>
+<p><strong>The identity can read the dogfood GitHub App's private key, and the rename leg does.</strong> <code>roles/container.admin</code> covers Secrets, and <code>setup.sh</code> already fetches the one holding the key to compare its App and installation IDs.
+The leg pipes the key from that Secret to the probe's process on the gate's host, because GitHub's scale-set API accepts only the App's credentials.
+It is never written to disk, put in an environment variable or printed, and the workflow builds the probe from <code>main</code> before it takes any cloud access.</p>
 <h5 id="the-gate-records-its-verdict-and-publish-reads-it">The gate records its verdict, and publish reads it<a class="headerlink" href="#the-gate-records-its-verdict-and-publish-reads-it" title="Permanent link">&para;</a></h5>
 <p>Each CI gate run uploads an artifact, <code>gate-evidence-&lt;attempt&gt;</code>, naming the candidate tag, the commit it points at, and every leg that passed.
 It is uploaded on a failed run too, with the legs that passed before the failure.
@@ -4253,8 +4257,9 @@ Set the <code>legs</code> input when dispatching the workflow:</p>
 </code></pre></div>
 <p>It runs the named legs, in the gate's own order, between the usual deploy and teardown.
 <code>validate-release.sh --legs dragonfly vX.Y.Z-rc.N</code> does the same locally, for diagnosis.</p>
-<p>The legs are <code>kata</code>, <code>crd-smoke</code>, <code>soak</code>, <code>storage</code>, <code>dind</code>, <code>dragonfly</code> and <code>rootless-buildkit</code>.
+<p>The legs are <code>kata</code>, <code>crd-smoke</code>, <code>soak</code>, <code>storage</code>, <code>rename</code>, <code>dind</code>, <code>dragonfly</code> and <code>rootless-buildkit</code>.
 For a candidate on a line older than 1.10, pass <code>legs</code> without <code>storage</code>: that line's <code>gag-migrate</code> has no <code>storage-version</code> command, so the leg fails there, and its own tag's leg list never requires it.
+On a line older than 2.3, leave out <code>rename</code> for the same reason: that line's AGC retires nothing.
 <code>kata</code> includes the <code>kata-plain</code> job and the sizing and capacity checks, because all three use what its overlay leaves up.
 Deploy and teardown run every time, since the cluster is at 0 nodes between runs.</p>
 <p><code>check-validated-candidate.sh</code> names the legs a candidate still needs, and passes once runs have covered them all.</p>
@@ -4566,19 +4571,56 @@ The next run's <code>e2e-start.sh</code> reapplies the overlay and repairs it an
    The dry run refuses, and writes nothing, while a CRD does not store <code>v2</code> or an <code>EgressProxy</code> still names <code>CiliumFQDN</code> or <code>CalicoFQDN</code>, so the <a href="../upgrade/#before-upgrading-to-v200-no-egressproxy-still-names-a-deprecated-fqdn-alias">alias check</a> runs as part of it.
    <strong>This changes the cluster for good.</strong> Once pruned, <code>storedVersions</code> stays <code>["v2"]</code>, so a later run takes the sweep's no-op path and still asserts the reading.
    A refused precondition, a refused object, or any other value fails the leg.</li>
-<li><strong>Run the e2e matrix again on privileged DinD (Q1159).</strong> <code>scripts/dogfood/e2e-stop.sh</code>, then <code>E2E_VARIANT=dind scripts/dogfood/e2e-start.sh</code>, then step 2's dispatch and watch.
+<li>
+<p><strong>Rename a runner set and read GitHub.</strong> The AGC drains and deletes the scale set a renamed <code>RunnerSet</code> gives up, and the other tests of that run against a fake GitHub.
+   The leg applies a <code>RunnerSet</code> of its own, <code>ci-rename</code> in <code>gag-dogfood</code>, whose labels no workflow names, so no job can be queued on it and a failure strands no CI runner.
+   It renames the set from <code>gag-ci-rename</code> to <code>gag-ci-rename-next</code> and fails unless each of these follows:</p>
+<table>
+<thead>
+<tr>
+<th>What must appear</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gag-ci-rename</code> is registered before the rename</td>
+<td>GitHub's list of scale sets</td>
+</tr>
+<tr>
+<td><code>ScaleSetRetiring</code> is <code>True</code></td>
+<td>the set's conditions</td>
+</tr>
+<tr>
+<td>A <code>ScaleSetRetired</code> Event names the old scale set's id</td>
+<td>the set's Events</td>
+</tr>
+<tr>
+<td><code>gag-ci-rename-next</code> is listed and <code>gag-ci-rename</code> is not</td>
+<td>GitHub's list of scale sets</td>
+</tr>
+</tbody>
+</table>
+<p>It then renames the set back and requires GitHub to list only the first name again.
+Each wait may take <code>RENAME_TIMEOUT</code> seconds (default 600); an idle scale set takes <a href="../troubleshooting/#runnerset-reports-scalesetretiring">a little over a minute</a>.</p>
+<p>Both readings of GitHub require the name that should be there, so a listing that fails, comes back empty or covers the wrong repository cannot pass as a deletion.
+A cut-off list could: GitHub returns the newest scale sets first, and whether it limits how many is unmeasured, so a limit would drop the old name and keep the new one.
+The list comes from <code>cmd/probe</code>'s <a href="../security-operations/#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted">cleanup mode</a> as a dry run, against the gateway's own <code>githubURL</code>.</p>
+<p>Teardown renames the set back if the leg failed part-way.
+The AGC goes down before the second name is retired then, so <code>gag-ci-rename-next</code> can stay listed at GitHub until the next time the cluster is up.
+<strong>The leg covers the rename of an idle set.</strong> A drain with jobs queued, the drain deadline, <code>scaleSetDrainTimeoutAction: Cancel</code> and a deleted set are not run against GitHub.
+9. <strong>Run the e2e matrix again on privileged DinD (Q1159).</strong> <code>scripts/dogfood/e2e-stop.sh</code>, then <code>E2E_VARIANT=dind scripts/dogfood/e2e-start.sh</code>, then step 2's dispatch and watch.
    Step 2 runs the Kata variant, the one untrusted pull requests need, so without this the shipped <code>privileged-dind</code> template reaches operators with no job ever having run on it; 1.9 moved its daemon from <code>docker:27-dind</code> to <code>docker:28-dind</code> that way.
    It runs last because the two variants share one namespace, RunnerSet and node pool, and the sizing and capacity legs read the Kata tenant's state.
    The DinD tenant pulls through the mirrors too, so a mirror outage can redden this leg as well as step 2's: the rewritten refs have no fallback to their upstream.
-   The mirror census is still Kata-only: the DinD tenant keeps open egress, so a client there that skips the mirrors succeeds anyway and its census would be a partial set.</li>
-<li>
-<p><strong>Run the e2e matrix on Kata with the Dragonfly mirror back end (Q1160).</strong> <code>scripts/dogfood/e2e-stop.sh</code>, then <code>E2E_MIRROR_BACKEND=dragonfly E2E_DRAGONFLY_NODES=1 scripts/dogfood/e2e-start.sh</code>, then step 2's dispatch and watch.
-   The mirrors can fetch through a Dragonfly seed peer instead of from their upstreams directly (Dragonfly is a peer-to-peer image distribution system); without this leg every gate run tests the default Distribution back end alone, and the Dragonfly one has run only on kind.
-   It is Kata because only the Kata tenant's egress is mirror-only; DinD is wired to the mirrors but keeps open egress, so a pull that skipped the back end would still succeed there.
-   It also installs Dragonfly's node client on the e2e pool (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/dragonfly-node/README.md"><code>deploy/dragonfly-node/</code></a>), so the kubelet pulls worker images through it: this leg is the one full e2e run that recipe gets.
-   <code>E2E_DRAGONFLY_NODES=0</code> runs the leg without it.
-   A red matrix is a red gate.
-   A green one says nothing about Dragonfly, because the mirrors serve either way, so the leg also takes the mirror census and four readings, six with the node client, before <code>e2e-stop.sh</code> scales the seed peer, and its log, away:</p>
+   The mirror census is still Kata-only: the DinD tenant keeps open egress, so a client there that skips the mirrors succeeds anyway and its census would be a partial set.
+10. <strong>Run the e2e matrix on Kata with the Dragonfly mirror back end (Q1160).</strong> <code>scripts/dogfood/e2e-stop.sh</code>, then <code>E2E_MIRROR_BACKEND=dragonfly E2E_DRAGONFLY_NODES=1 scripts/dogfood/e2e-start.sh</code>, then step 2's dispatch and watch.
+The mirrors can fetch through a Dragonfly seed peer instead of from their upstreams directly (Dragonfly is a peer-to-peer image distribution system); without this leg every gate run tests the default Distribution back end alone, and the Dragonfly one has run only on kind.
+It is Kata because only the Kata tenant's egress is mirror-only; DinD is wired to the mirrors but keeps open egress, so a pull that skipped the back end would still succeed there.
+It also installs Dragonfly's node client on the e2e pool (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/dragonfly-node/README.md"><code>deploy/dragonfly-node/</code></a>), so the kubelet pulls worker images through it: this leg is the one full e2e run that recipe gets.
+<code>E2E_DRAGONFLY_NODES=0</code> runs the leg without it.
+A red matrix is a red gate.
+A green one says nothing about Dragonfly, because the mirrors serve either way, so the leg also takes the mirror census and four readings, six with the node client, before <code>e2e-stop.sh</code> scales the seed peer, and its log, away:</p>
 <table>
 <thead>
 <tr>
