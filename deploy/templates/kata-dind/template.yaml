@@ -208,6 +208,32 @@ spec:
           volumeDevices:
             - name: docker-blk
               devicePath: /dev/dockerblk
+          # The runner gives the daemon paths on its own disk when it starts a job
+          # or action container, so both containers hold these at the same path.
+          volumeMounts:
+            - name: work
+              mountPath: /home/runner/_work
+            - name: externals
+              mountPath: /home/runner/externals
+        # The node binaries the runner mounts into a job container. The version has
+        # to match the runner's. After dind, so a patch on initContainers/0 still
+        # reaches the daemon.
+        - name: externals
+          image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+          command: [cp, -R, /home/runner/externals/., /externals/]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: externals
+              mountPath: /externals
       containers:
         - name: runner
           # image omitted: spec.workerImage above supplies it. The AGC injects
@@ -225,6 +251,9 @@ spec:
             limits:
               cpu: "4"
               memory: 4Gi
+          volumeMounts:
+            - name: work
+              mountPath: /home/runner/_work
       volumes:
         # Per-worker raw block device for /var/lib/docker (step 1 above). A
         # generic ephemeral volume so each ephemeral worker pod gets its own
@@ -244,3 +273,7 @@ spec:
                 resources:
                   requests:
                     storage: 100Gi
+        - name: work
+          emptyDir: {}
+        - name: externals
+          emptyDir: {}
