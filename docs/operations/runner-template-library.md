@@ -484,7 +484,7 @@ Only what CI exercises.
 A shipped golden template is an implicit claim that it works, so membership is gated on evidence rather than on plausibility:
 
 - every entry is applied to a real API server on each integration run, which proves it satisfies the CRD schema and the v2 reserved-field validation rules;
-- every entry but `plain` is additionally a base GAG's own dogfood cluster runs real jobs on, for every release candidate (`kata-plain` and `rootless-buildkit` from `v2.3.0`, `rootless-dind` from `v2.4.0`).
+- every entry but `plain` is additionally a base GAG's own dogfood cluster runs real jobs on, for every release candidate (`kata-plain`, `rootless-buildkit` and `rootless-dind` from `v2.3.0`).
 
 `make template-library-check` reconciles the shipped set against the exercised set on every run of the local gate and in CI, in both directions. gVisor and sysbox are excluded for exactly this reason: they have no template-level coverage here, so shipping them would claim a validation that does not exist.
 

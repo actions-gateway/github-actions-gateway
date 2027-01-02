@@ -441,7 +441,7 @@ GAG's own CI runs this way, building a `kind` cluster inside a worker pod with z
 **Who that answer does not serve.** Kata boots a KVM guest, so it needs nested virtualization, and that is a hardware prerequisite ARC does not impose.
 Measured 2026-08-02 against the GCP API and 2026-08-12 against AWS's guide: GKE Autopilot does not allow nested virtualization at all, GKE Standard excludes E2, C2D, and N2D, and on EC2 every supporting family is Intel, with no AMD, no Graviton, and no P or G GPU family, so those need `.metal` or nothing.
 A team on Autopilot, on AMD or Arm nodes, or on most AWS fleets has no Kata available.
-From `v2.4.0` most of them can use [`rootless-dind`](../operations/runner-template-library.md#rootless-dind), which runs an unprivileged Docker daemon on Kubernetes 1.35 or later where a cluster admin can prepare the nodes.
+From `v2.3.0` most of them can use [`rootless-dind`](../operations/runner-template-library.md#rootless-dind), which runs an unprivileged Docker daemon on Kubernetes 1.35 or later where a cluster admin can prepare the nodes.
 Where they cannot, as is likely on Autopilot, the answer is still a platform-granted privileged `ClusterRunnerTemplate`.
 State that as the trade it is rather than as a straight loss.
 ARC needs no *pod* privilege for this workload because it holds a namespace-wide API grant instead, and the two fail differently: the grant is standing authorized access that a job simply uses, while a privileged container has to be escaped first.

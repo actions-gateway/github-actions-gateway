@@ -13,7 +13,7 @@ Two changes give an operator a reason to upgrade beyond those fixes:
 - **The published chart carries its own image digests.** Today an operator copies four digests from the docs into the install command, and a version bump that misses them installs the new chart with the previous release's images.
 - **The Actions Gateway Controller (AGC) retires a scale set nobody serves any more.** Today a renamed or deleted `RunnerSet` leaves its scale set at GitHub, and the next tenant to claim the name receives the jobs still queued on it.
 
-Two hardened worker templates are named beside them.
+Three hardened worker templates are named beside them.
 [The candidate waits](#what-the-candidate-waits-for) until each has landed or moved to a later release, and a negative reading never holds the tag, for [the reason below](#q1369-and-q1370-ride).
 
 ## What this release must NOT do
@@ -22,7 +22,7 @@ Two hardened worker templates are named beside them.
 
 **It must not let an unpinned image render.** Baking digests into the published chart leaves [render-time enforcement](../design/05-security.md#first-party-digests-are-enforced-at-chart-render-time) as it is: a chart rendered from a checkout still fails while any of the four is empty.
 
-**It must not ship a template nothing runs.** The [library's membership rule](../../deploy/templates/README.md#what-may-ship-here) holds for both new entries: each needs a dogfood job that runs on every candidate.
+**It must not ship a template nothing runs.** The [library's membership rule](../../deploy/templates/README.md#what-may-ship-here) holds for all three new entries: each needs a dogfood job that runs on every candidate.
 
 ## Scope ledger
 
@@ -37,6 +37,8 @@ The ledger takes a row for each other item that merges onto the released surface
 | [Q1562](../queue/Q1562.md) | Rename a runner set in the candidate gate | `2.3-gate` | 🔲 open; the leg is in the gate and waits for its first run against a candidate |
 | Q1369 | Ship a CI-validated `kata-plain` template | rides | ✅ landed; its first job on dogfood runs with the candidate |
 | Q1370 | Ship a CI-validated rootless BuildKit template | rides | ✅ landed; it needs two profiles on the nodes, and its dogfood job first runs on the next candidate |
+| Q1564 | Ship a rootless Docker template for jobs that need Docker without Kata | rides | ✅ landed; its dogfood jobs first run on the next candidate |
+| [Q1566](../queue/Q1566.md) | Run `container:` jobs on the two existing Docker templates | rides | 🔲 open |
 | Q1134 | Keep GitHub's `latest` on the highest stable version | rides | ✅ landed (#2733) |
 | Q1439 | Deprecate the four condition reasons nothing sets | rides | ✅ landed (#2737) |
 | [Q1493](../queue/Q1493.md) | Take deleted backlog IDs out of the operator docs | rides | 🔲 open |
@@ -65,7 +67,7 @@ The ledger takes a row for each other item that merges onto the released surface
 | Q1553 | Keep a working `EgressProxy` off `Degraded` on Calico 3.29 to 3.31 | rides | ✅ landed (#2784) |
 | Q1551 | Read the assigned job count where GitHub sends it | rides | ✅ landed (#2785) |
 | [Q1557](../queue/Q1557.md) | Hold `maxWorkers` across a renamed set's two listeners | rides | ✅ landed (#2787); watched as a flake |
-| - | RC validated on dogfood | gates | 🔲 no candidate cut; the [five items](#what-the-candidate-waits-for) it waited for have landed |
+| - | RC validated on dogfood | gates | 🔲 no candidate cut; it waits for [Q1566](#what-the-candidate-waits-for) |
 
 ## Why the gating rows gate
 
@@ -84,9 +86,9 @@ What was left was GAG's own [design](q1344-scaleset-retirement.md), which made t
 
 ## What the candidate waits for
 
-No candidate is cut until Q1489, Q1554 and Q1557 have landed, and Q1369 and Q1370 have each landed or been moved to a later release.
-All five have landed: Q1489 (#2777), Q1554 (#2780), Q1557 (#2787), Q1369 (#2786) and Q1370 (#2792).
-Nothing in this section holds the candidate any more.
+No candidate is cut until Q1489, Q1554 and Q1557 have landed, and Q1369, Q1370, Q1564 and Q1566 have each landed or been moved to a later release.
+Q1489 (#2777), Q1554 (#2780), Q1557 (#2787), Q1369 (#2786), Q1370 (#2792) and Q1564 have landed.
+Q1566 still holds the candidate.
 
 - **Q1554:** its fix changes the Actions Gateway Controller, so a candidate cut before it would not carry it and would have to be cut again.
 - **Q1489:** its fix moves the dogfood e2e runner images to `actions/runner` 2.339.1.
@@ -95,9 +97,12 @@ Nothing in this section holds the candidate any more.
   Its fix changes the Actions Gateway Controller, so a candidate cut before it would not carry it and would have to be cut again.
 - **Q1369 and Q1370:** both templates were started on 2027-01-01, and the candidate waits so they ship in `v2.3.0` if their readings allow it.
   [The rule below](#q1369-and-q1370-ride) still decides a negative reading: that template moves to a later release, and stops holding the candidate.
+- **Q1564 and Q1566:** both change the shipped worker templates and add a job to the candidate gate, so the candidate has to carry them for that job to run on it.
+  Neither has run on GKE.
+  If one of them fails there and the fix is not small, it moves to a later release.
 
-None of the five is a `2.3-gate` row: they hold the candidate, and the tag follows from the candidate's verdict.
-The candidate pre-flight reads `2.3-gate` labels and does not read this section, so whoever cuts the candidate checks all five.
+None of these is a `2.3-gate` row: they hold the candidate, and the tag follows from the candidate's verdict.
+The candidate pre-flight reads `2.3-gate` labels and does not read this section, so whoever cuts the candidate checks each one.
 
 ## The candidate gate gains a rename
 
