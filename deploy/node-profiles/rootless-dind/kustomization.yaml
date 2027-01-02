@@ -13,3 +13,4 @@ configMapGenerator:
     files:
       - seccomp.json
       - apparmor.profile
+      - rootlesskit.apparmor.profile

@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: [base-ub, base-td, base-k35-td, base-rk-ub, sys-ub, file-ub, sysfile-ub, sysfile-td]
+        v: [base-ub, base-td, nomirror-td, localhost-td]
     env: {V: "${{ matrix.v }}", KUBECONFIG: /etc/rancher/k3s/k3s.yaml}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,7 +42,9 @@ jobs:
           kubectl -n t create deployment mirror --image=registry:3 --port=5000
           kubectl -n t set env deployment/mirror REGISTRY_PROXY_REMOTEURL=https://registry-1.docker.io OTEL_TRACES_EXPORTER=none
           kubectl -n t expose deployment mirror --port=5000; kubectl -n t rollout status deployment/mirror --timeout=90s
-          kubectl -n t create configmap cfg --from-literal=daemon.json='{"registry-mirrors":["http://mirror.t.svc.cluster.local:5000"],"insecure-registries":["mirror.t.svc.cluster.local:5000"]}'
+          I='"mirror.t.svc.cluster.local:5000"'; if [[ $V == localhost* ]]; then I="$I,\"localhost:5000\""; fi
+          J='{"registry-mirrors":["http://mirror.t.svc.cluster.local:5000"],"insecure-registries":['"$I"']}'; if [[ $V == nomirror* ]]; then J='{}'; fi
+          echo "$J"; kubectl -n t create configmap cfg --from-literal=daemon.json="$J"
       - name: Trial
         run: |
           set -euo pipefail

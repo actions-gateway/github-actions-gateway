@@ -43,15 +43,14 @@ spec:
                 echo "AppArmor is not enabled on this node; nothing to load"
                 exit 0
               fi
-              profile=/profiles/apparmor.profile
-              # Ubuntu can refuse user namespaces to a profile with no userns rule,
-              # which older parsers cannot compile.
-              if [ "$(cat /host/proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then
-                { echo 'abi <abi/4.0>,'; sed 's/^  file,$/  file,\n  userns,/' "$profile"; } > /tmp/apparmor.profile
-                profile=/tmp/apparmor.profile
-              fi
               # The node's own parser, so the profile compiles for its kernel.
-              chroot /host apparmor_parser --replace --skip-cache < "$profile"
+              chroot /host apparmor_parser --replace --skip-cache < /profiles/apparmor.profile
+              # Ubuntu can take a new user namespace's capabilities away unless a
+              # profile for the program allows them.
+              if [ "$(cat /host/proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then
+                chroot /host apparmor_parser --replace --skip-cache < /profiles/rootlesskit.apparmor.profile
+                echo "allowed rootlesskit to create user namespaces"
+              fi
               grep '^gag-rootless-dind ' /host/sys/kernel/security/apparmor/profiles
           volumeMounts:
             - name: profiles
