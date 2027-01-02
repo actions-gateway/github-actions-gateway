@@ -62,6 +62,11 @@ theme:
   icon:
     repo: fontawesome/brands/github
   palette:
+    - media: "(prefers-color-scheme)"
+      primary: black
+      toggle:
+        icon: material/brightness-auto
+        name: Switch to light mode
     - media: "(prefers-color-scheme: light)"
       scheme: default
       primary: black
@@ -73,7 +78,7 @@ theme:
       primary: black
       toggle:
         icon: material/weather-sunny
-        name: Switch to light mode
+        name: Switch to system preference
 
 extra_css:
   - stylesheets/extra.css
