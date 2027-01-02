@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Prepares nodes for ../../templates/rootless-dind: two profiles and a device
+# plugin. Applied by a cluster admin; no GAG controller applies it. See README.md.
+namespace: gag-rootless-dind-nodes
+resources:
+  - namespace.yaml
+  - daemonset.yaml
+# The generated name carries a content hash, so editing a profile rolls the
+# DaemonSet and reinstalls it on every node.
+configMapGenerator:
+  - name: rootless-dind-profiles
+    files:
+      - seccomp.json
+      - apparmor.profile

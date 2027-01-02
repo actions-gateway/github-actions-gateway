@@ -1,0 +1,150 @@
+# Rootless Docker-in-Docker: a real Docker daemon that is not root on the node,
+# with no privileged container, in a namespace at Pod Security `baseline`. Runs a
+# job's `container:` and `services:`, `docker run` and image builds.
+#
+# CLUSTER PREREQUISITES, which the controllers never install:
+#   - Kubernetes 1.35 or later. Earlier versions refuse procMount: Unmasked at
+#     `baseline`.
+#   - ../../node-profiles/rootless-dind on every node these workers can land on:
+#     two security profiles and the /dev/net/tun device plugin.
+# Detail: docs/operations/runner-template-library.md § "rootless-dind".
+#
+# SECURITY INVARIANTS:
+#   - `hostUsers: false` stays. It makes every uid in the pod an unprivileged one
+#     on the node, and it is what lets `baseline` admit procMount: Unmasked.
+#   - The two Localhost profiles and procMount belong to the dind container only.
+#
+# The node's kernel is still shared, so ../kata-dind is the stronger boundary.
+# Not for `restricted` namespaces: newuidmap is setuid, so the daemon needs
+# allowPrivilegeEscalation, which `restricted` forbids.
+apiVersion: actions-gateway.com/v2
+kind: ClusterRunnerTemplate
+metadata:
+  name: rootless-dind
+spec:
+  # workerImage is unset, so the AGC gap-fills its default, which already ships
+  # the docker CLI and buildx.
+  podTemplate:
+    spec:
+      hostUsers: false
+      securityContext:
+        # Group 1000 is the daemon's. It owns the socket, and fsGroup is what
+        # lets the runner container, which is another uid, open it.
+        fsGroup: 1000
+      initContainers:
+        # The runner mounts its own node binaries into a job container by path,
+        # and the daemon resolves that path in its own container. The version has
+        # to match the runner's, as in the repository's Dockerfile.
+        - name: externals
+          image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+          command: [cp, -R, /home/runner/externals/., /externals/]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: externals
+              mountPath: /externals
+        # The image maps container uids from 100000, which is outside the 65536
+        # this pod has. These ranges fit inside it, leaving out the daemon's 1000.
+        - name: subid
+          image: docker:29.10.2-dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9
+          command: [sh, -c, "printf 'rootless:1:999\\nrootless:1001:64535\\n' > /subid/map"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: subid
+              mountPath: /subid
+        # A native sidecar, so the pod completes when the runner container exits.
+        - name: dind
+          image: docker:29.10.2-dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9
+          restartPolicy: Always
+          args:
+            # Naming dockerd stops the entrypoint adding its own listener, an
+            # unauthenticated one on TCP 2375.
+            - dockerd
+            - --host=unix:///docker-socket/docker.sock
+            # The path the runner mounts into job and action containers.
+            - --host=unix:///var/run/docker.sock
+            # A subdirectory, because dockerd changes the mode of its data root
+            # and a volume's own root is not the daemon's to change.
+            - --data-root=/docker-data/docker
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: true
+            procMount: Unmasked
+            seccompProfile:
+              type: Localhost
+              localhostProfile: gag/rootless-dind.json
+            appArmorProfile:
+              type: Localhost
+              localhostProfile: gag-rootless-dind
+          # Holds the runner container back until dockerd answers.
+          startupProbe:
+            exec:
+              command: [docker, "--host=unix:///docker-socket/docker.sock", version]
+            periodSeconds: 2
+            failureThreshold: 60
+          # The memory limit bounds the daemon and every container it runs, and
+          # reaching it kills them all.
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+            limits:
+              memory: 4Gi
+              devic.es/tun: 1
+          volumeMounts:
+            - name: docker-socket
+              mountPath: /docker-socket
+            - name: docker-data
+              mountPath: /docker-data
+            - name: work
+              mountPath: /home/runner/_work
+            - name: externals
+              mountPath: /home/runner/externals
+            - name: subid
+              mountPath: /etc/subuid
+              subPath: map
+              readOnly: true
+            - name: subid
+              mountPath: /etc/subgid
+              subPath: map
+              readOnly: true
+      containers:
+        - name: runner
+          env:
+            - name: DOCKER_HOST
+              value: unix:///docker-socket/docker.sock
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              memory: 2Gi
+          volumeMounts:
+            - name: docker-socket
+              mountPath: /docker-socket
+            # Same path as in the dind container: the daemon bind-mounts the
+            # job's workspace by the path the runner gives it.
+            - name: work
+              mountPath: /home/runner/_work
+      volumes:
+        - name: docker-socket
+          emptyDir: {}
+        - name: docker-data
+          emptyDir: {}
+        - name: work
+          emptyDir: {}
+        - name: externals
+          emptyDir: {}
+        - name: subid
+          emptyDir: {}
