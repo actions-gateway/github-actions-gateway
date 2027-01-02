@@ -986,6 +986,7 @@ What loses that turn, where a killed job still parked goes one at a time instead
 
 Only the spent budget, a run gone at GitHub, the end of the 24 hours and a record the ledger refused for good are reported in an Event; a dropped turn is a log line.
 The last is an `EvictionRerunFailed` naming the job that was re-run, counted as `reason="budget_unrecorded"`, and only where a cancelled job was waiting on the record.
+While another killed job is still parked, the report waits for the siblings' turn: that job's own re-run can take the red aggregate along and bring the turn back, and nothing is reported then.
 
 ##### The jobs GAG's own force-cancel ended (Q1478)
 

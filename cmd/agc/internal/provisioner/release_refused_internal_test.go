@@ -183,3 +183,91 @@ func TestReleaseRefused_OnAForceCancelledJobsTurn(t *testing.T) {
 		})
 	}
 }
+
+// TestReleaseRefused_WithAnotherKilledJobParked: whether the cancelled jobs lose their turn
+// turns on whether the parked job's own re-run takes the red gate along.
+func TestReleaseRefused_WithAnotherKilledJobParked(t *testing.T) {
+	otherMatrix := []runJob{
+		{name: "x", runner: "r-x", conclusion: "failure"},
+		{name: "y", runner: "r-y", conclusion: "cancelled"},
+		{name: "gatex", runner: "r-gatex", conclusion: "failure", needs: []string{"x", "y"}, gate: true},
+	}
+	first := func(n int) bool { return n == 1 }
+	every := func(int) bool { return true }
+	for _, tc := range []struct {
+		name   string
+		jobs   []runJob
+		other  string
+		refuse func(n int) bool
+		want   []string
+		events []string
+	}{
+		{"of the same matrix, once", matrixJobs("failure", "cancelled"), "b", first, []string{"r-a", "r-b", "failed-jobs"}, nil},
+		{"of the same matrix, every time", matrixJobs("failure", "cancelled"), "b", every, []string{"r-a", "r-b"}, []string{"EvictionRerunFailed"}},
+		{"of another matrix, once", matrixJobs("cancelled", "cancelled", otherMatrix...), "x", first, []string{"r-a", "r-x"}, []string{"EvictionRerunFailed"}},
+		{"of another matrix, every time", matrixJobs("cancelled", "cancelled", otherMatrix...), "x", every, []string{"r-a", "r-x"}, []string{"EvictionRerunFailed"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, runs, target, clock, _ := jobsFixture(t, tc.jobs...)
+			target.spec.MaxEvictionRetries = 5
+			parkKill(p, target, "pod-a", "a", "r-a")
+			parkKill(p, target, "pod-"+tc.other, tc.other, "r-"+tc.other)
+			refuseReleaseWrites(p, false, func(n int) error {
+				if tc.refuse(n) {
+					return errRerunLedgerFull
+				}
+				return nil
+			})
+			sweepAttempts(p, runs, clock)
+			assert.Equal(t, tc.want, runs.accepted())
+			assert.Equal(t, tc.events, target.events)
+			assert.Equal(t, float64(len(tc.events)), budgetUnrecorded(p))
+			assert.Empty(t, readLedger(t, p, target).Pending)
+			assert.Empty(t, p.pendingSets.lost)
+		})
+	}
+}
+
+// TestRecordRelease_WhatIsRepeated: a write that times out is repeated past the window that
+// ends a refused one's, and a turn that started no single-job re-run is not repeated.
+func TestRecordRelease_WhatIsRepeated(t *testing.T) {
+	const timeouts = 3
+	for _, tc := range []struct {
+		name    string
+		started startedJob
+		writes  int
+		wantErr error
+	}{
+		{"a timeout after the window closed", startedJob{2, "a", "r-a"}, 1 + timeouts + 1, nil},
+		{"nothing started", startedJob{}, 1, errWriteRefused},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, _, target, _, _ := jobsFixture(t, matrixJobs("cancelled", "cancelled")...)
+			parkKill(p, target, "pod-a", "a", "r-a")
+			closed := make(chan time.Time)
+			close(closed)
+			p.rerunWindowC = func(time.Duration) (<-chan time.Time, func()) { return closed, func() {} }
+			p.rerunRetryC = func(time.Duration) <-chan time.Time { return nil }
+			p.ledgerWriteContext = newExpiringContext
+			writes := 0
+			p.Client = interceptor.NewClient(p.Client.(client.WithWatch), interceptor.Funcs{
+				Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
+					writes++
+					switch {
+					case writes == 1:
+						return errWriteRefused
+					case writes <= 1+timeouts:
+						ctx.Value(expireKey{}).(func())()
+						return ctx.Err()
+					}
+					return c.Update(ctx, obj, opts...)
+				},
+			})
+			for key, e := range readLedger(t, p, target).Pending {
+				_, err := p.recordRelease(context.Background(), target, key, *e, nil, tc.started, releaseReadings{}, discardLog)
+				require.ErrorIs(t, err, tc.wantErr)
+			}
+			assert.Equal(t, tc.writes, writes)
+		})
+	}
+}
