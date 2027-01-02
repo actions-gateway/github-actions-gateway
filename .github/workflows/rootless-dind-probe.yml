@@ -1,0 +1,61 @@
+name: rootless-dind-probe
+on:
+  push:
+    branches: [claude/rootless-dind-probe]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [base-ub, base-td, sys-ub, file-ub, sysfile-ub, sysfile-rk-ub, sysfile-td, full-rk-ub, pdind-ub]
+    env: {V: "${{ matrix.v }}", KUBECONFIG: /etc/rancher/k3s/k3s.yaml}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Node
+        run: |
+          set -euo pipefail
+          if [[ $V == *-td ]]; then sudo aa-teardown; sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
+          curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=v1.36 sh -s - --write-kubeconfig-mode 644 --disable traefik,metrics-server,servicelb
+          until kubectl get node -o name | grep -q node; do sleep 2; done
+          kubectl wait --for=condition=Ready node --all --timeout=90s; kubectl get node -o wide
+          P=deploy/node-profiles/rootless-dind/apparmor.profile
+          if [[ $V == sys* ]]; then sed -i '/deny \/sys\/\[^f\]/d' $P; fi
+          if [[ $V == *file* ]]; then sed -i 's#^  file,#  /{,**} rwlkm,\n  /{,**} ix,#' $P; fi
+          if [[ $V == full* ]]; then sed -i -e '/deny \/sys\/\[^f\]/d' -e 's#^  file,#  /{,**} rwlkm,\n  /{,**} ix,\n  userns,\n  signal,\n  ptrace,#' -e '1i abi <abi/4.0>,' $P; fi
+          if [[ $V == *-rk-* ]]; then printf 'abi <abi/4.0>,\nprofile gag-rootlesskit /usr/local/bin/rootlesskit flags=(unconfined) {\n  userns,\n}\n' | sudo apparmor_parser -r; fi
+          cat $P
+          if [[ $V != pdind* ]]; then
+            kubectl apply -k deploy/node-profiles/rootless-dind
+            kubectl -n gag-rootless-dind-nodes rollout status ds/rootless-dind-node --timeout=120s || { kubectl -n gag-rootless-dind-nodes describe pod; exit 1; }
+            kubectl -n gag-rootless-dind-nodes logs ds/rootless-dind-node --all-containers
+            for _ in $(seq 60); do [[ $(kubectl get node -o jsonpath='{.items[0].status.allocatable.devic\.es/tun}') == 100 ]] && break; sleep 1; done
+            kubectl get node -o jsonpath='{.items[0].status.allocatable}'; echo
+          fi
+          NS=baseline; [[ $V == pdind* ]] && NS=privileged
+          kubectl create ns t; kubectl label ns t pod-security.kubernetes.io/enforce=$NS
+          kubectl -n t create deployment mirror --image=registry:3 --port=5000
+          kubectl -n t set env deployment/mirror REGISTRY_PROXY_REMOTEURL=https://registry-1.docker.io OTEL_TRACES_EXPORTER=none
+          kubectl -n t expose deployment mirror --port=5000; kubectl -n t rollout status deployment/mirror --timeout=90s
+          kubectl -n t create configmap cfg --from-literal=daemon.json='{"registry-mirrors":["http://mirror.t.svc.cluster.local:5000"],"insecure-registries":["mirror.t.svc.cluster.local:5000"]}'
+      - name: Trial
+        run: |
+          set -euo pipefail
+          T=rootless-dind; [[ $V == pdind* ]] && T=privileged-dind
+          if [[ $T == rootless-dind ]] && kubectl -n t run neg --image=busybox --privileged --restart=Never; then echo "PSA NOT ENFORCING"; exit 1; fi
+          python3 probe/pod.py $T > pod.yaml; kubectl -n t apply -f pod.yaml
+          for _ in $(seq 100); do
+            s=$(kubectl -n t get pod trial -o jsonpath='{.status.phase} {.status.conditions[?(@.type=="Ready")].status} {.status.initContainerStatuses[*].state.waiting.reason}')
+            case "$s" in *" True"*) break;; Failed*|*CrashLoop*|*CreateContainerError*) echo "POD BROKEN: $s"; exit 1;; esac; sleep 2
+          done
+          kubectl -n t exec -i trial -c runner -- bash -s < probe/calls.sh | tee r.txt; grep -q '^RESULT' r.txt
+      - name: Diagnostics
+        if: always()
+        run: |
+          kubectl -n t get pod -o wide; kubectl -n t get events --sort-by=.lastTimestamp | tail -12
+          for c in externals subid dind; do echo "--- logs $c"; kubectl -n t logs trial -c $c --tail=60 || true; done
+          sudo dmesg | grep -iE 'apparmor="DENIED"|audit.*seccomp' | tail -25 || true
