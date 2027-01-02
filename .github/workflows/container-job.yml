@@ -1,0 +1,57 @@
+# Runs a job's `container:` and `services:` on a library template that offers a
+# Docker daemon. The release gate (scripts/dogfood/validate-release.sh) dispatches
+# it at the kata-dind and privileged-dind tenants, and rootless-docker.yml calls it
+# for rootless-dind.
+name: container-job
+run-name: container-job on ${{ inputs.runner }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'JSON-encoded runs-on, e.g. ''"gag-ci-e2e"''. The tenant must be up.'
+        type: string
+        required: true
+  workflow_call:
+    inputs:
+      runner:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  container:
+    name: Run a job in a container with a service
+    runs-on: ${{ fromJSON(inputs.runner) }}
+    timeout-minutes: 20
+    container: node:22-bookworm-slim
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          # Reachable only from this job's own network.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      # A JavaScript action runs on the runner's own node binary, mounted into
+      # this container from the worker pod.
+      - name: Run a JavaScript action in the container
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            require('fs').writeFileSync('from-action', process.version)
+
+      - name: Reach the service by name
+        run: |
+          set -eu
+          echo "the action ran on node $(cat from-action), this container's is $(node --version)"
+          node -e '
+            require("net").connect(5432, "postgres")
+              .on("connect", () => { console.log("connected"); process.exit(0); })
+              .on("error", (e) => { console.error(e.message); process.exit(1); });'

@@ -39,6 +39,8 @@
 #   RENAME_TIMEOUT   Seconds each wait of the rename leg may take (default 600).
 #   KATA_PLAIN_WATCH_TIMEOUT  Seconds to wait for the kata-plain job (default
 #                    1500), in place of E2E_RUN_WATCH_TIMEOUT.
+#   CONTAINER_JOB_WATCH_TIMEOUT  The same for the container job on each DinD
+#                    template (default 2100).
 #   ROOTLESS_WATCH_TIMEOUT  The same for the rootless-buildkit and rootless-dind
 #                    runs, each (default 2700).
 #   ASSUME_YES=1     Skip the wrapper's one interactive confirmation (automation).
@@ -133,6 +135,9 @@ KATA_PLAIN_RUNNER='"gag-ci-kata-plain"'
 # limit is 10 minutes.
 KATA_PLAIN_WATCH_TIMEOUT="${KATA_PLAIN_WATCH_TIMEOUT:-1500}"
 
+# The same bound for the container job; its own limit is 20 minutes.
+CONTAINER_JOB_WATCH_TIMEOUT="${CONTAINER_JOB_WATCH_TIMEOUT:-2100}"
+
 # The same bound for each rootless leg's run; the longest job limit is 30 minutes.
 ROOTLESS_WATCH_TIMEOUT="${ROOTLESS_WATCH_TIMEOUT:-2700}"
 
@@ -145,6 +150,7 @@ E2E_RESOLVED_RUN_ID=""
 
 # The runs teardown must cancel; each is empty once it has passed.
 KATA_PLAIN_RUN_ID=""
+CONTAINER_JOB_RUN_ID=""
 ROOTLESS_RUN_ID=""
 
 # COSIGN_BIN is the cosign binary the CRD smoke verifies with. preflight_cosign
@@ -627,13 +633,33 @@ kata_plain_leg() {
 	echo "  kata-plain job GREEN"
 }
 
-# cancel_unfinished_runs — cancel a kata-plain or rootless run that has
+# container_job_leg TEMPLATE — run a job in a container, with a service, on the
+# DinD tenant that is up. The e2e matrix sets no `container:`, so it cannot tell
+# whether the template shares the runner's files with its daemon.
+container_job_leg() {
+	local template="$1"
+	dispatch_routed_run container-job.yml "${GAG_E2E_RUNNER_INPUT}" || return 1
+	CONTAINER_JOB_RUN_ID="${E2E_RESOLVED_RUN_ID}"
+	local watch_rc=0
+	REPO="${REPO}" E2E_RUN_WATCH_TIMEOUT="${CONTAINER_JOB_WATCH_TIMEOUT}" \
+		bash "${SCRIPT_DIR}/e2e-run-watch.sh" "${CONTAINER_JOB_RUN_ID}" || watch_rc=$?
+	if ((watch_rc != 0)); then
+		((watch_rc != 124)) ||
+			echo "  For this leg the limit to raise is CONTAINER_JOB_WATCH_TIMEOUT (${CONTAINER_JOB_WATCH_TIMEOUT}s)." >&2
+		progress_event container-job fail "run ${CONTAINER_JOB_RUN_ID} on ${template} did not conclude success"
+		return "${watch_rc}"
+	fi
+	CONTAINER_JOB_RUN_ID=""
+	echo "  container job on ${template} GREEN"
+}
+
+# cancel_unfinished_runs — cancel a kata-plain, container-job or rootless run that has
 # not passed. The stop scripts drain no queue for the kata-plain label, so its job
-# would outlive the gate; e2e-stop.sh does wait for the other's, up to its limit,
+# would outlive the gate; e2e-stop.sh does wait for the others', up to its limit,
 # and then refuses with the nodes still up.
 cancel_unfinished_runs() {
 	local run_id
-	for run_id in "${KATA_PLAIN_RUN_ID}" "${ROOTLESS_RUN_ID}"; do
+	for run_id in "${KATA_PLAIN_RUN_ID}" "${CONTAINER_JOB_RUN_ID}" "${ROOTLESS_RUN_ID}"; do
 		[[ -n "${run_id}" ]] || continue
 		echo "Cancelling unfinished run ${run_id}..."
 		# Bounded: the stop scripts that release billable nodes run after this.
@@ -2408,6 +2434,10 @@ main() {
 		kata_plain_leg
 		progress_event kata-plain "done"
 
+		progress_phase container-job "Running a job in a container on the kata-dind template"
+		container_job_leg kata-dind
+		progress_event container-job "done"
+
 		progress_phase sizing "Asserting the derived worker sizing profiles"
 		sizing_leg
 		progress_event sizing "done"
@@ -2453,6 +2483,10 @@ main() {
 		progress_phase dind "Running the e2e matrix on the privileged-dind template (Q1159)"
 		dind_leg
 		progress_event dind "done"
+
+		progress_phase container-job "Running a job in a container on the privileged-dind template"
+		container_job_leg privileged-dind
+		progress_event container-job "done"
 		evidence_leg dind
 	fi
 

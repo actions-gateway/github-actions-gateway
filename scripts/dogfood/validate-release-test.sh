@@ -1566,6 +1566,46 @@ check_contains "kata-plain: the kata leg runs it before recording evidence" "yes
 check "kata-plain: an unregistered set fails the gate" 1 "$(READY_RC=1 kata_plain_case)"
 check_not_contains "kata-plain: queues nothing on an unregistered set" "workflow run" "$(cat "${LEG_LOG}")"
 
+# --- the container job ------------------------------------------------
+#
+# WATCH_RC is the watched run's verdict.
+container_job_case() {
+	: >"${LEG_LOG}"
+	local rc=0
+	(
+		set -e
+		gh() {
+			printf 'gh %s\n' "$*" >>"${LEG_LOG}"
+			[[ "$1 $2" != "workflow run" ]] || echo "https://github.com/o/r/actions/runs/81"
+		}
+		bash() {
+			printf 'bash %s %s timeout=%s\n' "${1##*/}" "$2" "${E2E_RUN_WATCH_TIMEOUT:-}" >>"${LEG_LOG}"
+			return "${WATCH_RC:-0}"
+		}
+		trap cancel_unfinished_runs EXIT
+		container_job_leg kata-dind
+	) >/dev/null 2>&1 || rc=$?
+	echo "${rc}"
+}
+
+check "container-job: a green run passes" 0 "$(container_job_case)"
+log="$(cat "${LEG_LOG}")"
+check_contains "container-job: routes the run to the e2e set" \
+	"workflow run container-job.yml --repo ${REPO} --ref main -f runner=${GAG_E2E_RUNNER_INPUT}" "${log}"
+check_contains "container-job: watches the run it dispatched" \
+	"bash e2e-run-watch.sh 81 timeout=${CONTAINER_JOB_WATCH_TIMEOUT}" "${log}"
+check_not_contains "container-job: leaves a green run alone" "run cancel" "${log}"
+
+check "container-job: a red run fails the gate" 1 "$(WATCH_RC=1 container_job_case)"
+check_contains "container-job: cancels a run that did not pass" "gh run cancel 81" "$(cat "${LEG_LOG}")"
+
+# Each call has to sit between its tenant coming up and that leg's evidence.
+main_body="$(declare -f main)"
+check_contains "container-job: the kata leg runs it on the Kata tenant" "yes" \
+	"$([[ "${main_body}" == *kata_plain_leg*"container_job_leg kata-dind"*"evidence_leg kata"* ]] && echo yes)"
+check_contains "container-job: the dind leg runs it on the DinD tenant" "yes" \
+	"$([[ "${main_body}" == *dind_leg*"container_job_leg privileged-dind"*"evidence_leg dind"* ]] && echo yes)"
+
 # --- the rename leg ---------------------------------------------------
 #
 # A model of the AGC and GitHub behind fake kubectl and probe. Renaming the set
