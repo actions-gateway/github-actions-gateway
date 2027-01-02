@@ -54,6 +54,7 @@ What all but `plain` still need is cluster groundwork, not edits:
   That image installs the docker static bundle into `/usr/bin` and ships a buildx plugin, so the runner container already has the client the dockerd sidecar is the daemon for.
   Set the field only when your jobs need more: `docker compose` or a CLI and buildx GAG pins itself (`ghcr.io/actions-gateway/build-runner`, pinned by digest from the release notes), or a toolchain of your own — [`scripts/dogfood/e2e-runner/Dockerfile`](../../scripts/dogfood/e2e-runner/Dockerfile) is a worked example.
 - **`rootless-buildkit` needs a seccomp and an AppArmor profile on its nodes**, which [`deploy/node-profiles/rootless-buildkit`](../node-profiles/rootless-buildkit/README.md) installs once a cluster admin applies it.
+  Its builder also needs [a route to your registries](../../docs/operations/runner-template-library.md#rootless-buildkit), which GAG's default egress policy does not give it.
 - **`kata-plain` and both DinD entries need cluster prerequisites GAG deliberately never installs**: node pools, Kata runtime handlers, `RuntimeClass` objects, PSA labels.
   Each template's header comment lists its own; the operator doc collects them.
 

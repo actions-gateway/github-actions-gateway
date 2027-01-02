@@ -1509,7 +1509,7 @@ kata_plain_case() {
 			return "${WATCH_RC:-0}"
 		}
 		# The gate's own shape: the leg's failure ends the process, teardown follows.
-		trap cancel_kata_plain_run EXIT
+		trap cancel_unfinished_runs EXIT
 		kata_plain_leg
 	) >/dev/null 2>&1 || rc=$?
 	echo "${rc}"
@@ -1540,7 +1540,7 @@ signal_rc=0
 		[[ "$1 $2" != "workflow run" ]] || echo "https://github.com/o/r/actions/runs/78"
 	}
 	bash() { kill -TERM "${BASHPID}"; }
-	trap cancel_kata_plain_run EXIT
+	trap cancel_unfinished_runs EXIT
 	trap 'exit 143' TERM
 	kata_plain_leg
 ) >/dev/null 2>&1 || signal_rc=$?
@@ -1552,14 +1552,14 @@ hang_start="${SECONDS}"
 (
 	# shellcheck disable=SC2329  # reached through the sourced gate's functions
 	gh() { command sleep 60; }
-	KATA_PLAIN_RUN_ID=79 KATA_PLAIN_CANCEL_TIMEOUT=1
-	cancel_kata_plain_run
+	KATA_PLAIN_RUN_ID=79 RUN_CANCEL_TIMEOUT=1
+	cancel_unfinished_runs
 ) >/dev/null 2>&1
 check "kata-plain: a hung cancel is abandoned" "yes" \
 	"$( ((SECONDS - hang_start < 45)) && echo yes)"
 
 check_contains "kata-plain: teardown cancels before the stop scripts" "yes" \
-	"$([[ "$(declare -f teardown)" == *cancel_kata_plain_run*e2e-stop.sh* ]] && echo yes)"
+	"$([[ "$(declare -f teardown)" == *cancel_unfinished_runs*e2e-stop.sh* ]] && echo yes)"
 check_contains "kata-plain: the kata leg runs it before recording evidence" "yes" \
 	"$([[ "$(declare -f main)" == *kata_plain_leg\;*"evidence_leg kata"* ]] && echo yes)"
 
@@ -1637,6 +1637,31 @@ check "rootless-buildkit leg: swaps the tenant, then dispatches and watches its 
 rc=0
 (rb_leg_stubs; FAKE_WATCH_RC=1; rootless_buildkit_leg >/dev/null 2>&1) || rc=$?
 check "rootless-buildkit leg: a red build fails the leg" "1" "${rc}"
+
+# A run left queued would hold e2e-stop.sh's drain, and with it the nodes.
+rb_teardown_case() {
+	: >"${LEG_LOG}"
+	(
+		set -e
+		rb_leg_stubs
+		# shellcheck disable=SC2329  # reached through the sourced gate's functions
+		gh() { echo "gh $*" >>"${LEG_LOG}"; }
+		bash() {
+			echo "bash ${1##*/} timeout=${E2E_RUN_WATCH_TIMEOUT:-}" >>"${LEG_LOG}"
+			[[ "${1##*/}" != e2e-run-watch.sh ]] || return "${WATCH_RC}"
+		}
+		WATCH_RC="$1"
+		trap cancel_unfinished_runs EXIT
+		rootless_buildkit_leg
+	) >/dev/null 2>&1 || true
+	cat "${LEG_LOG}"
+}
+check_contains "rootless-buildkit leg: teardown cancels a run that did not pass" \
+	"gh run cancel 42" "$(rb_teardown_case 124)"
+check_not_contains "rootless-buildkit leg: teardown leaves a green run alone" \
+	"run cancel" "$(rb_teardown_case 0)"
+check_contains "rootless-buildkit leg: bounds the watch by its own limit" \
+	"bash e2e-run-watch.sh timeout=${ROOTLESS_BUILDKIT_WATCH_TIMEOUT}" "$(rb_teardown_case 0)"
 
 # The census records one reading per mirror back end, so the Dragonfly leg's
 # census cannot overwrite the plain Kata leg's in soak-readings.sh.

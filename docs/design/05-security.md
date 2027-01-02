@@ -1097,7 +1097,8 @@ The [In-runner image builds](../operations/in-runner-image-builds.md) operator g
 
 **Rootless BuildKit at `baseline` still widens what a build can reach in the kernel.** Its builder container names a seccomp and an AppArmor profile that allow user namespaces and mounts, which the defaults block.
 Kernel code reachable only that way has had privilege-escalation bugs, so a build that exploits one reaches the node.
-Three things bound it: the profiles exist only on nodes where a cluster admin [installs them](../../deploy/node-profiles/rootless-buildkit/README.md), only the builder container uses them, and every other rule in containerd's default profiles stays in force.
+Three things bound it: the profiles exist only on nodes where a cluster admin [installs them](../../deploy/node-profiles/rootless-buildkit/README.md), only the builder container uses them, and they otherwise follow containerd's defaults.
+Two of AppArmor's other rules come out weaker, and [the profiles' README](../../deploy/node-profiles/rootless-buildkit/README.md#what-the-profiles-loosen) says which.
 The shape is opt-in, and for untrusted pull requests `kata-dind` remains the stronger choice.
 
 ### Privileged eligibility is a platform decision

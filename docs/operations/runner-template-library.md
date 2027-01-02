@@ -116,6 +116,16 @@ On both of GKE's node images, Container-Optimized OS and Ubuntu, a build failed 
 Pod Security `baseline` refuses `Unconfined` for both and allows `Localhost`, which is why the template names profiles instead of switching them off.
 [What they loosen](../../deploy/node-profiles/rootless-buildkit/README.md#what-the-profiles-loosen) is worth reading before you apply them.
 
+**Give the sidecar a route to your registries.** By default a worker reaches cluster DNS and GAG's egress proxy, which carries GitHub traffic only ([the default posture](security-operations.md#tenant-egress-posture--deliberate-widening)).
+`buildkitd` does the pulling and pushing, and the proxy settings GAG gives the runner container do not reach it.
+So on a cluster whose network plugin enforces NetworkPolicy, a build that pulls from Docker Hub times out until you add one of these:
+
+- **In-cluster registry mirrors**, for base images from public registries.
+  Deploy [`deploy/registry-mirror`](../../deploy/registry-mirror/README.md) and mount a `buildkitd.toml` that names the mirrors, as [the dogfood overlay](../../deploy/dogfood-e2e/overlays/rootless-buildkit/kustomization.yaml) does.
+- **An extra NetworkPolicy**, for a registry with fixed addresses ([example](security-operations.md#tenant-egress-posture--deliberate-widening)).
+
+A `RUN` step that downloads packages needs a route too.
+
 **Point the job's `buildx` at the sidecar.** The runner image already has the client:
 
 ```yaml
@@ -128,11 +138,11 @@ steps:
 
 There is no Docker daemon, so `docker run`, `docker compose`, `load: true`, and a job's `container:` or `services:` do not work here.
 
-**If a worker does not start,** the pod says which profile is missing:
+**If a worker does not start,** the pod says why:
 
 | The pod shows | Cause | Fix |
 |---|---|---|
-| `Init:CreateContainerError`, `cannot load seccomp profile` | The node has no profile yet | Install it. The pod recovers by itself, so a worker that lands on a new node before the DaemonSet does only waits. |
+| `Init:CreateContainerError`, with `apparmor profile not found gag-rootless-buildkit`, or `cannot load seccomp profile` where the node runs no AppArmor | The node has no profile yet | Install it. The pod recovers by itself if the profile arrives before GAG deletes it for staying `Pending`, after 10 minutes by default (`spec.pendingPodDeadline`). |
 | Status `AppArmor`, `AppArmor is not enabled on the host` | The node runs no AppArmor, as on distributions that use SELinux | Remove the field with the patch below. The pod does not recover. |
 
 ```yaml
@@ -149,6 +159,7 @@ patches:
 
 That patch was tested on kind, whose nodes have no AppArmor.
 It has not been tested on an SELinux node.
+The `apparmor profile not found` text is read from containerd 2.2.7's source, not reproduced.
 
 **Three limits:**
 
@@ -252,7 +263,7 @@ What stands between the job and your node is the VM, so count on that and not on
 ## Nothing ships as a cluster default
 
 Every entry is opt-in and applied on its own.
-There is no aggregate kustomization that applies all four, and no entry carries the `actions-gateway.com/is-default-template` annotation.
+There is no aggregate kustomization that applies them all, and no entry carries the `actions-gateway.com/is-default-template` annotation.
 
 That is a deliberate line rather than an oversight.
 A `ClusterRunnerTemplate` marked as the cluster default applies to every `RunnerSet` that names no template, so shipping one as a default would silently hand a privileged pod shape to sets that never asked for it.

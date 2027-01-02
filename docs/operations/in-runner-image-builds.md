@@ -18,7 +18,7 @@ Three values exist, ranked least-to-most restrictive as `privileged → baseline
 | Profile | What it admits | Relevance to builds |
 |---|---|---|
 | `baseline` *(default)* | No privileged containers, no host namespaces, no `hostPath`, no dangerous capabilities. **Permits** running as root (uid 0) inside the container, and a `Localhost` seccomp or AppArmor profile. **Forbids** `Unconfined` for both. | The home of rootless build tooling: BuildKit-rootless and Sysbox-backed DinD fit here. |
-| `restricted` | The `baseline` set **plus** `runAsNonRoot: true`, `capabilities.drop: [ALL]`, `allowPrivilegeEscalation: false`, and an explicit `seccompProfile` of `RuntimeDefault` or `Localhost`. | None of the approaches here fits: each needs root in the container or privilege escalation. |
+| `restricted` | The `baseline` set **plus** `runAsNonRoot: true`, `capabilities.drop: [ALL]`, `allowPrivilegeEscalation: false`, and an explicit `seccompProfile` of `RuntimeDefault` or `Localhost`. | None of the recommended approaches fits: each needs root in the container or privilege escalation. |
 | `privileged` | No admission restrictions at all. | The only profile that admits a `privileged: true` container — i.e. classic DinD. High container-escape risk; gated behind a platform-granted namespace label. |
 
 Two GAG behaviours shape what a build pod may do:
@@ -34,7 +34,7 @@ Two GAG behaviours shape what a build pod may do:
 
 `buildkitd` in rootless mode (`docker buildx` against a rootless BuildKit instance, or the `moby/buildkit:*-rootless` image as a sidecar/standalone pod) builds images entirely in user space — no daemon socket, no privileged container.
 
-**Start from the shipped template.** [`rootless-buildkit`](runner-template-library.md#rootless-buildkit) is this approach as a library entry, with the node profiles it needs, and a job builds through it on every release candidate.
+**Start from the shipped template.** [`rootless-buildkit`](runner-template-library.md#rootless-buildkit) is this approach as a library entry, with the node profiles it needs, and from `v2.3.0` a job builds through it on every release candidate.
 
 - **Required profile:** `baseline`, with a `Localhost` seccomp profile and a `Localhost` AppArmor profile on the `buildkitd` container.
   Rootless BuildKit creates a user namespace and mounts inside it.

@@ -1,9 +1,9 @@
 # AppArmor profile for the buildkitd container of deploy/templates/rootless-buildkit.
 #
 # containerd v2.3.1's default container profile (contrib/apparmor/template.go)
-# with one rule changed: `deny mount` became `mount` and `pivot_root`. The rest
-# is that profile's own. `unix` stands in for its abstractions/base import, so
-# the file compiles on a node without the abstractions installed.
+# with two changes. `deny mount` became `mount` and `pivot_root`. `unix` replaces
+# its abstractions/base import, so the file compiles on a node without the
+# abstractions installed; it is broader than the import, allowing every peer.
 @{PROC}=/proc/
 
 profile gag-rootless-buildkit flags=(attach_disconnected,mediate_deleted) {

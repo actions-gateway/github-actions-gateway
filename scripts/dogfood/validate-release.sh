@@ -36,6 +36,8 @@
 #   COSIGN           Path to the cosign binary (default .build/cosign; `make cosign`).
 #   KATA_PLAIN_WATCH_TIMEOUT  Seconds to wait for the kata-plain job (default
 #                    1500), in place of E2E_RUN_WATCH_TIMEOUT.
+#   ROOTLESS_BUILDKIT_WATCH_TIMEOUT  The same for the rootless-buildkit job
+#                    (default 2700).
 #   ASSUME_YES=1     Skip the wrapper's one interactive confirmation (automation).
 #   GH_RETRIES       Retries after the first attempt on every `gh` READ the gate
 #                    makes (default 5), on the jittered schedule GH_RETRY_DELAY
@@ -128,15 +130,19 @@ KATA_PLAIN_RUNNER='"gag-ci-kata-plain"'
 # limit is 10 minutes.
 KATA_PLAIN_WATCH_TIMEOUT="${KATA_PLAIN_WATCH_TIMEOUT:-1500}"
 
-# Seconds teardown gives GitHub to accept the cancel.
-KATA_PLAIN_CANCEL_TIMEOUT=30
+# The same bound for the rootless-buildkit job, whose own limit is 30 minutes.
+ROOTLESS_BUILDKIT_WATCH_TIMEOUT="${ROOTLESS_BUILDKIT_WATCH_TIMEOUT:-2700}"
+
+# Seconds teardown gives GitHub to accept each cancel.
+RUN_CANCEL_TIMEOUT=30
 
 # E2E_RESOLVED_RUN_ID is the run id of the last dispatched run. dispatch_routed_run
 # sets it; the leg that dispatched then watches it.
 E2E_RESOLVED_RUN_ID=""
 
-# The kata-plain run teardown must cancel; empty once it has passed.
+# The runs teardown must cancel; each is empty once it has passed.
 KATA_PLAIN_RUN_ID=""
+ROOTLESS_BUILDKIT_RUN_ID=""
 
 # COSIGN_BIN is the cosign binary the CRD smoke verifies with. preflight_cosign
 # sets it BEFORE any billable work; crd_smoke only consumes it.
@@ -604,15 +610,19 @@ kata_plain_leg() {
 	echo "  kata-plain job GREEN"
 }
 
-# cancel_kata_plain_run — cancel a kata-plain run that has not passed. The stop
-# scripts drain no queue for its label, so a job still queued would outlive the
-# gate and take the set's one slot in the next dogfood window.
-cancel_kata_plain_run() {
-	[[ -n "${KATA_PLAIN_RUN_ID}" ]] || return 0
-	echo "Cancelling kata-plain run ${KATA_PLAIN_RUN_ID}..."
-	# Bounded: the stop scripts that release billable nodes run after this.
-	run_bounded "${KATA_PLAIN_CANCEL_TIMEOUT}" gh run cancel "${KATA_PLAIN_RUN_ID}" --repo "${REPO}" ||
-		echo "could not cancel it (it may have finished) — continuing teardown" >&2
+# cancel_unfinished_runs — cancel a kata-plain or rootless-buildkit run that has
+# not passed. The stop scripts drain no queue for the kata-plain label, so its job
+# would outlive the gate; e2e-stop.sh does wait for the other's, up to its limit,
+# and then refuses with the nodes still up.
+cancel_unfinished_runs() {
+	local run_id
+	for run_id in "${KATA_PLAIN_RUN_ID}" "${ROOTLESS_BUILDKIT_RUN_ID}"; do
+		[[ -n "${run_id}" ]] || continue
+		echo "Cancelling unfinished run ${run_id}..."
+		# Bounded: the stop scripts that release billable nodes run after this.
+		run_bounded "${RUN_CANCEL_TIMEOUT}" gh run cancel "${run_id}" --repo "${REPO}" ||
+			echo "could not cancel it (it may have finished) — continuing teardown" >&2
+	done
 }
 
 # dind_leg — the same e2e matrix on the shipped privileged-dind library
@@ -676,12 +686,18 @@ rootless_buildkit_leg() {
 
 	local E2E_WORKFLOW=rootless-build.yml
 	dispatch_e2e_run
-	local run_id="${E2E_RESOLVED_RUN_ID}"
-	echo "Watching run ${run_id} to completion..."
-	REPO="${REPO}" bash "${SCRIPT_DIR}/e2e-run-watch.sh" "${run_id}" || {
-		progress_event rootless-buildkit fail "run ${run_id} did not conclude success"
-		return 1
-	}
+	ROOTLESS_BUILDKIT_RUN_ID="${E2E_RESOLVED_RUN_ID}"
+	echo "Watching run ${ROOTLESS_BUILDKIT_RUN_ID} to completion..."
+	local watch_rc=0
+	REPO="${REPO}" E2E_RUN_WATCH_TIMEOUT="${ROOTLESS_BUILDKIT_WATCH_TIMEOUT}" \
+		bash "${SCRIPT_DIR}/e2e-run-watch.sh" "${ROOTLESS_BUILDKIT_RUN_ID}" || watch_rc=$?
+	if ((watch_rc != 0)); then
+		((watch_rc != 124)) ||
+			echo "  For this leg the limit to raise is ROOTLESS_BUILDKIT_WATCH_TIMEOUT (${ROOTLESS_BUILDKIT_WATCH_TIMEOUT}s)." >&2
+		progress_event rootless-buildkit fail "run ${ROOTLESS_BUILDKIT_RUN_ID} did not conclude success"
+		return "${watch_rc}"
+	fi
+	ROOTLESS_BUILDKIT_RUN_ID=""
 	echo "  rootless BuildKit build GREEN"
 }
 
@@ -1811,7 +1827,7 @@ teardown() {
 	# Before the stop scripts, and unconditionally: a gate that died mid-leg left
 	# the tenant's pods ceiling tightened, and nothing else here puts it back.
 	restore_e2e_quota || echo "restoring the e2e quota failed — continuing teardown" >&2
-	cancel_kata_plain_run
+	cancel_unfinished_runs
 	local stopped=1
 	bash "${SCRIPT_DIR}/e2e-stop.sh" || {
 		stopped=0

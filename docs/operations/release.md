@@ -347,7 +347,8 @@ The per-run group is in the workflow file on `main`, so it holds only for a disp
 Past that the gate fails with exit 124, names the run, and tears the cluster back down to 0 nodes as it would for any other e2e failure.
 **The run itself keeps going on GitHub** — the deadline releases the nodes the *gate* is holding, not the ones the run is queued for, so cancel the run by hand if it is genuinely wedged.
 A healthy leg finishes in 25–33 minutes; raise the variable rather than removing the bound if yours is legitimately slower.
-The `kata-plain` job has its own limit, `KATA_PLAIN_WATCH_TIMEOUT` (default 1500 seconds), and the teardown cancels its run if it has not passed.
+The `kata-plain` job has its own limit, `KATA_PLAIN_WATCH_TIMEOUT` (default 1500 seconds), and so does the rootless BuildKit build, `ROOTLESS_BUILDKIT_WATCH_TIMEOUT` (default 2700 seconds).
+The teardown cancels either run if it has not passed.
 
 The gate also checks every local tool it needs up front — including the pinned `cosign` the final CRD-smoke leg verifies with (`make cosign` downloads it to `.build/cosign`; `COSIGN=<path>` overrides) — so a missing binary fails the run before it spends anything, not 25 minutes in.
 
