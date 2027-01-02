@@ -3211,12 +3211,12 @@ A job that sets <code>container:</code> or <code>services:</code>, or runs <code
 <td><code>plain</code> inside a KVM micro-VM. An escape reaches a throwaway guest kernel, and the namespace can stay at <code>baseline</code> or <code>restricted</code>.</td>
 </tr>
 <tr>
-<td>Build container images, and nothing else needs Docker</td>
+<td>Build container images from code you trust, and nothing else needs Docker</td>
 <td><code>rootless-buildkit</code></td>
 <td>No Docker daemon, no privileged container, and a namespace at Pod Security <code>baseline</code>. Needs <a href="#rootless-buildkit">two profiles installed on the nodes</a>.</td>
 </tr>
 <tr>
-<td>Run a nested cluster, or build images with a Docker daemon</td>
+<td>Run a nested cluster, build images with a Docker daemon, or build images from strangers' pull requests</td>
 <td><code>kata-dind</code></td>
 <td>A real Docker daemon inside a KVM micro-VM. An escape reaches a throwaway guest kernel, not your node.</td>
 </tr>
@@ -3228,6 +3228,8 @@ A job that sets <code>container:</code> or <code>services:</code>, or runs <code
 </tbody>
 </table>
 <p>For jobs that need Docker, prefer <code>rootless-buildkit</code> when building images is all they need it for, and <code>kata-dind</code> over <code>privileged-dind</code> when you can have it.
+<strong>For pull requests from strangers, prefer <code>kata-dind</code> even for image builds.</strong> A build in <code>rootless-buildkit</code> shares the node's kernel, so one that exploits a kernel bug reaches the node.
+Where Kata is not an option, <code>rootless-buildkit</code> is still a much stronger boundary than <code>privileged-dind</code>.
 Where your nodes run Kata, <code>kata-plain</code> is the entry to mark as <a href="#nothing-ships-as-a-cluster-default">your cluster default</a>, with <code>kata-dind</code> named only by the sets whose jobs need Docker.
 A privileged dockerd exposes the host kernel to every job that lands on that template, so a container escape from any one job reaches the node.</p>
 <p><strong>But "when you can have it" excludes more than it sounds like.</strong> Kata needs a KVM-capable host, which on a cloud provider means nested virtualisation or bare metal, and that is not universally available:</p>

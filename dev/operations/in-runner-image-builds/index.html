@@ -3319,7 +3319,7 @@ Under a concurrent matrix the pool strands (the same failure class as a pod stuc
 </thead>
 <tbody>
 <tr>
-<td>Standard <code>docker build</code> / <code>buildx</code>, no host mounts</td>
+<td>Standard <code>docker build</code> / <code>buildx</code> of code you trust, no host mounts</td>
 <td><strong>BuildKit (rootless)</strong></td>
 <td><code>baseline</code></td>
 <td>No</td>
@@ -3340,7 +3340,7 @@ Under a concurrent matrix the pool strands (the same failure class as a pod stuc
 <td>Platform admin installs the Sysbox runtime + <code>RuntimeClass</code>.</td>
 </tr>
 <tr>
-<td>Inner daemon for <strong>untrusted code</strong> (public PRs), or a VM-strength boundary wanted</td>
+<td>Image builds or an inner daemon for <strong>untrusted code</strong> (public PRs), or a VM-strength boundary wanted</td>
 <td><strong>Kata Containers</strong> (<code>runtimeClassName: kata-qemu</code>)</td>
 <td><code>privileged</code> label (capability adds exceed PSS baseline) — pod stays unprivileged</td>
 <td>No</td>

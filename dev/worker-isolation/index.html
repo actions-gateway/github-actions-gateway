@@ -3006,11 +3006,14 @@ flowchart TD
     q3(["Can the job run in a VM?&lt;br&gt;no host kernel modules or devices,&lt;br&gt;GPUs passed through whole"])
     q4(["Can your nodes boot one?&lt;br&gt;nested virtualization or bare metal"])
     q5(["Can your nodes boot a VM,&lt;br&gt;and can the job run in one?"])
+    q6(["Does it build code from&lt;br&gt;strangers, on nodes that&lt;br&gt;can boot a VM?"])
     q1 -- no --&gt; q5
     q5 -- yes --&gt; kplain
     q5 -- no --&gt; plain
     q1 -- yes --&gt; q2
-    q2 -- yes --&gt; rootless
+    q2 -- yes --&gt; q6
+    q6 -- no --&gt; rootless
+    q6 -- yes --&gt; kata
     q2 -- "no: kind, compose,&lt;br&gt;container: or services:" --&gt; q3
     q3 -- yes --&gt; q4
     q3 -- no --&gt; priv
