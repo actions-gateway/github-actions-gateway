@@ -3106,7 +3106,9 @@ They share a shape:</p>
      The sigstore project signs its releases under a Google service-account identity rather than a GitHub Actions workflow identity (measured on v2.5.2 and v3.1.4), and the script pins that identity and its issuer, so a change of release identity fails closed.
      It reads the signature from one Sigstore bundle, <code>cosign_checksums.txt.sigstore.json</code>: v3 releases ship only that and v2 releases only a detached pair, so a v2 tag 404s and fails closed too.
      The pinned v3.1.4 verifies the bundle with <code>--new-bundle-format</code>, which v3 accepts as deprecated; passing it names the format rather than leaving it to detection.</li>
-<li><strong>File targets</strong> — regex-replace each pin in place and open one PR.</li>
+<li><strong>File targets</strong> — regex-replace each pin in place and open one PR.
+   When a manifest's targets read more than one source, give each target a <code>dependson: ['source#&lt;id&gt;']</code> for every source it does not read itself but must not move without, such as a version target waiting on its checksum.
+   Otherwise updatecli may edit the version first, and if the checksum lookup then fails it still pushes that half-finished edit to the bump branch, where a PR may already be open.</li>
 </ol>
 <p>Not every source is a <code>githubrelease</code>: <code>yamllint.yaml</code> reads git tags, the three test-image manifests read the registry's tag list, and four manifests need more explanation.
 <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/buildkit.yaml"><code>buildkit.yaml</code></a> pins a Docker image <em>digest</em>, not a release tarball, so its source is a <code>dockerdigest</code> (resolving the current digest of the floating <code>buildx-stable-1</code> tag); it still ends in a file target, rewriting the <code>@sha256:…</code> suffix of <code>BUILDKIT_IMAGE</code> in <code>pins.env</code>.
