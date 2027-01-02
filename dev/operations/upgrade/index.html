@@ -1855,6 +1855,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-runnerversiontooold-judges-the-image-set-on-the-runner-container" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: RunnerVersionTooOld judges the image set on the runner container
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-deleting-a-gateway-releases-its-runnersets" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4732,6 +4743,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#non-breaking-runnerversiontooold-judges-the-image-set-on-the-runner-container" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-breaking: RunnerVersionTooOld judges the image set on the runner container
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#non-breaking-deleting-a-gateway-releases-its-runnersets" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6439,6 +6461,7 @@ For <strong>initial installation</strong> of the GMC, see <a href="../install/">
 <li><a href="#migration-notes">Migration Notes</a></li>
 <li><a href="#action-required-if-your-helm-release-stores-image-digests-clear-them-once">Action required if your Helm release stores image digests: clear them once</a></li>
 <li><a href="#action-required-if-you-rename-or-delete-runner-sets-or-grant-runnersetsstatus-the-agc-drains-and-deletes-the-old-scale-set">Action required if you rename or delete runner sets or grant runnersets/status: the AGC drains and deletes the old scale set</a></li>
+<li><a href="#non-breaking-runnerversiontooold-judges-the-image-set-on-the-runner-container">Non-breaking: <code>RunnerVersionTooOld</code> judges the image set on the runner container</a></li>
 <li><a href="#non-breaking-deleting-a-gateway-releases-its-runnersets">Non-breaking: deleting a gateway releases its RunnerSets</a></li>
 <li><a href="#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress">Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress</a></li>
 <li><a href="#action-required-if-an-egressproxy-filters-by-hostname-azure-storage-narrows-to-githubs-own-accounts">Action required if an EgressProxy filters by hostname: Azure storage narrows to GitHub's own accounts</a></li>
@@ -6796,6 +6819,12 @@ To hear about a scale set the AGC could not delete, add the <a href="../observab
 <p><strong>Rolling back.</strong> Let the drains finish first, or end them with <code>scaleSetDrainTimeout: "0s"</code>: no <code>RunnerSet</code> should show <code>True</code> under <code>Retiring</code>.
 An older AGC erases the record on its first status write and leaves the old scale set at GitHub.
 An older GMC does not read the record, so another tenant can take the name while a newer AGC is still draining it.</p>
+<h3 id="non-breaking-runnerversiontooold-judges-the-image-set-on-the-runner-container">Non-breaking: <code>RunnerVersionTooOld</code> judges the image set on the runner container<a class="headerlink" href="#non-breaking-runnerversiontooold-judges-the-image-set-on-the-runner-container" title="Permanent link">&para;</a></h3>
+<p>Nothing to do at upgrade time.</p>
+<p><strong>What changed.</strong> When a template sets <code>image</code> on its <code>runner</code> container, the condition and the worker's <code>app.kubernetes.io/version</code> label describe that image.
+They described <code>workerImage</code> or the default before, which those pods do not run.</p>
+<p><strong>What you will see.</strong> A set whose image is below GitHub's registration minimum turns <code>True</code> and counts as impaired, and one whose image names no version can read <code>Unknown</code> until the registry read lands.
+Neither changes what the pods run.</p>
 <h3 id="non-breaking-deleting-a-gateway-releases-its-runnersets">Non-breaking: deleting a gateway releases its RunnerSets<a class="headerlink" href="#non-breaking-deleting-a-gateway-releases-its-runnersets" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> anyone who deletes an <code>ActionsGateway</code> and keeps its <code>RunnerSet</code>s, or deletes them afterwards.</p>
 <p><strong>What changed.</strong> A <code>RunnerSet</code> deleted after its gateway used to stay <code>Terminating</code> until someone removed its finalizer.
@@ -6908,7 +6937,7 @@ An action that declares <code>node20</code> still loads and runs on Node 24, and
 <code>/home/runner/externals/node20</code> no longer exists.</p>
 <p><strong>What to do.</strong> Update actions pinned to a release that fails on Node 24, and replace any use of <code>/home/runner/externals/node20</code> with <code>actions/setup-node</code>.
 A <code>RunnerTemplate</code> that pins its own <code>workerImage</code> keeps the runner it was built on.
-Staying on the older runner is temporary: GitHub stops queueing jobs to a runner 30 days after a newer release.</p>
+Staying on the older runner is temporary: GitHub <a href="../troubleshooting/#when-github-stops-sending-jobs-to-a-runner-version">stops sending jobs to a runner version</a> some weeks after a newer one is released.</p>
 <h3 id="action-required-if-a-stored-gateway-sets-insecure-true-with-an-https-tracing-endpoint-it-now-exports-over-tls">Action required if a stored gateway sets <code>insecure: true</code> with an <code>https://</code> tracing endpoint: it now exports over TLS<a class="headerlink" href="#action-required-if-a-stored-gateway-sets-insecure-true-with-an-https-tracing-endpoint-it-now-exports-over-tls" title="Permanent link">&para;</a></h3>
 <p><strong>Who is affected:</strong> operators with an <code>ActionsGateway</code> stored before <code>v2.0.0</code> whose <code>spec.tracing</code> still has <code>insecure: true</code> and an <code>endpoint</code> starting <code>https://</code>.
 Admission has rejected the pair since <code>v2.0.0</code>, but a stored one was left running.</p>
@@ -9382,10 +9411,10 @@ No restart required.</p>
    If healthy, update the main <code>RunnerTemplate</code> and delete the canary set and template.</li>
 </ol>
 <h3 id="minimum-version-requirement">Minimum Version Requirement<a class="headerlink" href="#minimum-version-requirement" title="Permanent link">&para;</a></h3>
-<p>GitHub enforces a minimum runner version to register, and separately requires each new runner release be installed within 30 days of publication to keep executing jobs.
+<p>GitHub enforces a minimum runner version to register, and separately <a href="../troubleshooting/#when-github-stops-sending-jobs-to-a-runner-version">stops sending jobs to a runner version</a> some weeks after a newer one is released.
 <a href="../troubleshooting/#worker-image-runner-version">Troubleshooting § Worker Image Runner Version</a> carries the current floor and where it comes from.</p>
 <p>You do not have to wait for a failure to see this.
-Every reconcile, the AGC reads the runner version off the effective <code>workerImage</code> reference, then out of the image itself in its registry, and reports <code>RunnerVersionTooOld</code> with reason <code>WorkerImageBelowMinimum</code> (<code>True</code>), <code>WorkerImageCurrent</code> (<code>False</code>), or <code>WorkerImageVersionUnknown</code> (<code>Unknown</code>, while the registry read is pending or failed and the reference names no version, or when the image is not <code>actions/runner</code>-derived).
+Every reconcile, the AGC reads the runner version off the image the runner container will run (the pod template's own, else <code>workerImage</code>, else the default), then out of the image itself in its registry, and reports <code>RunnerVersionTooOld</code> with reason <code>WorkerImageBelowMinimum</code> (<code>True</code>), <code>WorkerImageCurrent</code> (<code>False</code>), or <code>WorkerImageVersionUnknown</code> (<code>Unknown</code>, while the registry read is pending or failed and the reference names no version, or when the image is not <code>actions/runner</code>-derived).
 Check it right after deploying a different worker image:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-107-1" name="__codelineno-107-1" href="#__codelineno-107-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>runnerset<span class="w"> </span>&lt;name&gt;<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-107-2" name="__codelineno-107-2" href="#__codelineno-107-2"></a><span class="w">  </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.status.conditions[?(@.type=="RunnerVersionTooOld")]}'</span>

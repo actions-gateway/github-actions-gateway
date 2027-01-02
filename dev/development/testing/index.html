@@ -6049,7 +6049,7 @@ The assertion was verified by injecting <code>'cmd/**.go'</code> into a real fil
 Every pair lives in one registry, <code>TWICE_WRITTEN</code> in <code>check-path-filters.sh</code>, and assertion 4 compares each as sorted sets.
 Two shapes are registered today:</p>
 <ul>
-<li><strong>A <code>pull_request</code> trigger and a push trigger</strong> — <code>dockerfile-lint.yml</code>, whose legs are each scoped by their own <code>paths:</code> list.</li>
+<li><strong>A <code>pull_request</code> trigger and a push trigger</strong>: <code>dockerfile-lint.yml</code> and <code>dogfood-images.yml</code>, whose legs are each scoped by their own <code>paths:</code> list.</li>
 <li><strong>Two lanes over one reusable workflow</strong> — <code>e2e-test.yml</code>'s <code>e2e</code> filter and <code>e2e-calico.yml</code>'s <code>calico</code>, compared only under <code>scripts/</code>, since the rest of each filter is what makes the Calico lane narrower.
   Both call <code>e2e-reusable.yml</code>, yet they disagreed by roughly 60× about which scripts it runs: the Calico lane named two of the six the reusable workflow invokes directly, so a <code>free-runner-disk.sh</code> change skipped the lane that exercises it (Q571).
   This is the one pair assertion 5 cannot discover, because it spans two workflows, so it is registered by hand.</li>
@@ -8530,6 +8530,10 @@ Nothing reaches <code>main</code> around the queue: both rulesets on it have no 
 <tr>
 <td><code>dependabot-rebase-stale</code></td>
 <td><code>main</code> moving is what makes a Dependabot pull request stale</td>
+</tr>
+<tr>
+<td><code>dogfood-images</code></td>
+<td>Publishes the <a href="../building/#dogfood-runner-images">dogfood runner images</a></td>
 </tr>
 <tr>
 <td><code>dockerfile-lint</code></td>

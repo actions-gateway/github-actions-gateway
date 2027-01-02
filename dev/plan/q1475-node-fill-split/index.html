@@ -3677,7 +3677,7 @@ The plan's abort rule covers that case; Karl decided to cancel both and go on, a
 The second push's job was assigned at 01:43:08 and got a worker at 01:43:09, whose runner logged <code>Listening for Jobs</code> and received nothing; GitHub listed the runner <code>online</code> and not busy, cancelled the assignment at 01:48:08, and re-assigned it to a new worker that did the same.
 The first push's job had gone the same way after the stranded runs cleared.
 Run 52169824193's first attempt shows the set has run no job since at least 2026-12-27 20:53: its 13 jobs on it waited about a day and were cancelled.
-That is filed as <a href="../../queue/Q1554/">Q1554</a>, with the readings; its cause is not known.
+The cause was read on 2027-01-01 (Q1554): the workers ran <code>dogfood-runner:2.337.0</code>, and GitHub's end date for runner 2.337.0 is 2026-12-25 15:32, after which it sends that version no jobs (<a href="../../operations/troubleshooting/#when-github-stops-sending-jobs-to-a-runner-version">how to read it</a>).
 With no job holding 2 GiB on the node there was no runner to fill against, so the run stopped under the plan's abort rule, with no filler pod created.</p>
 <h3 id="what-was-cleaned-up">What was cleaned up<a class="headerlink" href="#what-was-cleaned-up" title="Permanent link">&para;</a></h3>
 <p>The node debug pod, both probe runs (cancelled), and the branch <code>claude/q1475-probe-run</code> (deleted; the API reads 404).
@@ -3689,7 +3689,7 @@ Dogfood was up from 01:00 to about 03:57, two hours longer than the run needed, 
 <ul>
 <li>Whether the agent outlives a twelve-process fill on GKE, and so the runner's reason (<code>PodsLimit</code> or <code>LogPodsLimit</code>), the time to it, and what the AGC does with it.</li>
 <li>What the kernel kills once the agent sits at -997: the scores say the metrics collector's two containers, then the runner.</li>
-<li>The re-run needs a scale set that runs jobs, so it waits on Q1554.</li>
+<li>The re-run needs a scale set that runs jobs, which dogfood has again since its worker image moved to runner 2.339.1 on 2027-01-01 (Q1554).</li>
 </ul>
 <h2 id="what-else-dies-and-what-is-lost-meanwhile">What else dies, and what is lost meanwhile<a class="headerlink" href="#what-else-dies-and-what-is-lost-meanwhile" title="Permanent link">&para;</a></h2>
 <p>Arm 1 is expected to kill the filler alone.

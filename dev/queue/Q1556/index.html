@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1554/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1556/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Dogfood's scale set assigns jobs its runners never receive - GitHub Actions Gateway</title>
+        <title>Make runner-window-watch read GitHub's end date for the runner pin - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#dogfoods-scale-set-assigns-jobs-its-runners-never-receive" class="md-skip">
+        <a href="#make-runner-window-watch-read-githubs-end-date-for-the-runner-pin" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Dogfood's scale set assigns jobs its runners never receive
+              Make runner-window-watch read GitHub's end date for the runner pin
             
           </span>
         </div>
@@ -2779,24 +2779,16 @@
   
 
 
-<h1 id="dogfoods-scale-set-assigns-jobs-its-runners-never-receive">Dogfood's scale set assigns jobs its runners never receive<a class="headerlink" href="#dogfoods-scale-set-assigns-jobs-its-runners-never-receive" title="Permanent link">&para;</a></h1>
-<p>On dogfood, the <code>ci</code> set's scale set (<code>gag-ci-scaleset</code>, scale set ID 24) takes jobs and starts workers for them, and no worker ever receives its job.
-It stopped the Q1475 re-run on 2026-12-29 before any fill (<a href="../../plan/q1475-node-fill-split/#2026-12-29-re-run-on-the-221-chart-stopped-before-a-fill">the record</a>), and it has run no job since at least 2026-12-27.
-It is not <a href="../Q1551/">Q1551</a>, where a dropped assignment would go on being re-offered because a refresh carries no counts: here an assignment with a worker ready within a second never reaches that worker.
-<strong>The mechanism is not known.</strong> What follows is read, on the gateway chart <code>2.2.1-rc.1</code>, whose <code>cmd/</code> and <code>charts/</code> match <code>v2.2.1</code>.</p>
-<ul>
-<li><strong>One job, read end to end on 2026-12-29.</strong> A push dispatched job <code>hold</code> of run <code>52427307428</code> with nothing else queued on the set.
-  The AGC logged <code>scaleset: job assigned</code> at 01:43:08 and <code>worker provisioned</code> at 01:43:09.
-  The worker's runner logged <code>Session created</code> and <code>Listening for Jobs</code> and nothing after.
-  GitHub's repository runners API listed it <code>online</code>, <code>busy: false</code>.
-  At 01:48:08 the AGC logged the job <code>completed</code> with result <code>canceled</code>, and at 01:48:09 it was assigned again, to a new worker, which did the same: <code>Listening for Jobs</code> at 01:48:53 and nothing after, through 01:53.
-  GitHub showed the job <code>queued</code> throughout.</li>
-<li><strong>The worker of a cancelled assignment was not reaped.</strong> The 01:43:09 worker's pod was still <code>Running</code> at 01:52:29, 4 minutes after its assignment ended.</li>
-<li><strong>The same since 2026-12-27.</strong> Run <code>52169824193</code> (<code>unit-test</code>, dispatched by <code>scripts/dogfood/start.sh</code> at 20:52:25 on 2026-12-27) lists 13 jobs started at 20:53:02 and cancelled between 20:13 and 21:18 on 2026-12-28, about a day later; those are the job names the AGC assigned from the scale set when the run's re-run reached it on 2026-12-29.
-  On 2026-12-13, the same set ran Q1475's six probe jobs.</li>
-</ul>
-<p>Measure first: which scale set and runner GitHub names on the assignment the worker never receives, beside the scale set ID in the worker's JIT config and the listener's ID 24; and whether a set re-created under the same name (Q1344's probe runs of 2026-12-27 and 2026-12-28 delete and re-create scale sets on github.com) has left the listener on one scale set and the workers on another.
-Raw logs: <code>tmp/q1475r/run1/</code> in the <code>q1475-rerun-node-critical-52eda9</code> worktree (gitignored).</p>
+<h1 id="make-runner-window-watch-read-githubs-end-date-for-the-runner-pin">Make runner-window-watch read GitHub's end date for the runner pin<a class="headerlink" href="#make-runner-window-watch-read-githubs-end-date-for-the-runner-pin" title="Permanent link">&para;</a></h1>
+<p><code>check-runner-window.sh</code> counts 30 days from the first newer release, and GitHub no longer works that way.
+Its <a href="https://docs.github.com/en/actions/reference/runners/self-hosted-runners#runner-software-updates-on-self-hosted-runners">policy</a>, read 2027-01-01, allows 63 days from when a newer version becomes available, which can differ from the release date.
+It now publishes the date: <code>GET /repos/{owner}/{repo}/actions/runners/deprecations/{version}</code>.
+2.337.0 ended on 2026-12-25, 80 days after 2.338.0 was published, where the script's count ended on 2026-11-05.</p>
+<p>The script errs early, so it misses nothing today except a critical security update, which GitHub gives no grace period.
+It also watches only the pin in <code>names.go</code>, and dogfood ran an older image of its own (Q1554).</p>
+<p><strong>The obstacle is the token.</strong> The call needs admin access to the repository, which a workflow's <code>GITHUB_TOKEN</code> cannot have, so the scheduled run needs another credential or keeps the release feed as its source with the count corrected.
+<a href="../Q1385/">Q1385</a> changes the same script.</p>
+<p><strong>Done when</strong> the watch's verdict agrees with GitHub's date, and the "30-day window" wording is gone from the script, <code>runner-window-watch.yml</code>, <code>.github/dependabot.yml</code> and <code>scripts/README.md</code>.</p>
 
 
 

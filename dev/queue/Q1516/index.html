@@ -2780,7 +2780,7 @@
 
 
 <h1 id="signal-when-the-dogfood-e2e-runner-images-hand-moved-pins-go-stale">Signal when the dogfood e2e-runner image's hand-moved pins go stale<a class="headerlink" href="#signal-when-the-dogfood-e2e-runner-images-hand-moved-pins-go-stale" title="Permanent link">&para;</a></h1>
-<p><strong>Nothing says when the pins in <code>scripts/dogfood/e2e-runner/Dockerfile</code> fall behind.</strong> They are on the "Deliberately manual pins" list in <code>docs/development/dependency-updates.md</code>, because a merged bump PR changes nothing until someone rebuilds and pushes the image.
+<p><strong>Nothing says when the pins in <code>scripts/dogfood/e2e-runner/Dockerfile</code> fall behind.</strong> They are on the "Deliberately manual pins" list in <code>docs/development/dependency-updates.md</code>, because a bump also has to move the image's tag in both e2e overlays, and no updater here does that.
 That reason holds, and it also means <code>make pin-updaters-check</code> passes over them however old they get.</p>
 <p>The pins on 2026-12-25, against upstream's releases:</p>
 <table>
@@ -2810,14 +2810,10 @@ That reason holds, and it also means <code>make pin-updaters-check</code> passes
 </tbody>
 </table>
 <p>The Docker CLI and buildx have no pin to compare: <code>apt-get</code> takes the newest at build time, so they are as old as the image.
-Both dogfood overlays run <code>dogfood-e2e-runner:2.339.1-1</code>, built on 2027-01-01 with the pins above unchanged.</p>
-<p>How it is built: no workflow does.
-<code>e2e-reusable.yml</code> is the only one that names the image, in a comment, and the Dockerfile's header gives a <code>docker buildx build --push</code> command to run by hand.
-Claude pushed the current tag by hand for Q1489, and nothing checks an image against the commit it was built from.</p>
-<p>The answer depends on Q1305, which would build the image in CI.
-Once that lands, a bump PR does change the image, so these pins can have updaters and leave the manual list.
-Without it, the signal has to be a report, such as a scheduled check that compares each pin with upstream.</p>
-<p>The duplicate search flags Q1305, which moves the build and says nothing about the pins.</p>
+Both dogfood overlays run <code>dogfood-e2e-runner:2.339.1-2</code>, built with the pins above unchanged.</p>
+<p><code>dogfood-images.yml</code> builds and publishes the image, and fails a pull request that edits the Dockerfile without a new tag (<a href="../../development/building/#dogfood-runner-images">Dogfood runner images</a>).
+So an updater for these pins has to raise the <code>-&lt;n&gt;</code> in both overlays in the same pull request, and a bump of the pin alone stays red.
+The alternative is a report, such as a scheduled check that compares each pin with upstream.</p>
 <p><strong>Done when</strong> a pin in that Dockerfile falling behind upstream opens a PR or shows up in a report without anyone looking for it.</p>
 
 

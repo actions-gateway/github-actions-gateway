@@ -2813,6 +2813,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#dogfood-runner-images" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dogfood runner images
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#license-attribution-licenses" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2932,9 +2943,44 @@ That single constant drives, and must stay in lockstep with, two consumers:</p>
 </ul>
 <p>Dependabot bumps only the Dockerfile, so the lockstep test <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/names/runner_version_test.go"><code>cmd/agc/names/runner_version_test.go</code></a> fails CI (in the unit tier) when the <code>FROM</code> tag/digest and the constants disagree.
 To bump the version, follow the procedure in the Dockerfile header: update the <code>FROM</code> line <strong>and</strong> <code>RunnerVersion</code> + <code>WorkerImageDigest</code> together; <code>DefaultWorkerImage</code> then follows automatically.</p>
-<p>GitHub also stops queueing jobs to a runner that has not updated within 30 days of a newer release, without refusing its connection, so a pin that sits unbumped looks like jobs lapsing rather than an error.
+<p>GitHub also <a href="../../operations/troubleshooting/#when-github-stops-sending-jobs-to-a-runner-version">stops sending jobs to a runner version</a> some weeks after a newer release, without refusing its connection, so a pin that sits unbumped looks like jobs lapsing rather than an error.
 The scheduled <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/runner-window-watch.yml"><code>runner-window-watch.yml</code></a> counts the days from the first newer <em>stable</em> release's <code>publishedAt</code> and goes red at day 21; when it does, bump the pin by the procedure above.
 It is a scheduled run and not a <code>make check</code> gate because it reads GitHub's release feed and the date, so it would redden unrelated branches.</p>
+<h3 id="dogfood-runner-images">Dogfood runner images<a class="headerlink" href="#dogfood-runner-images" title="Permanent link">&para;</a></h3>
+<p>The dogfood cluster runs two images that are not release artifacts: <code>dogfood-runner</code>, which adds a build toolchain to the upstream <code>actions-runner</code>, and <code>dogfood-e2e-runner</code>, which adds the Docker, Helm and kubectl clients on top of it.
+The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/dogfood-images.yml"><code>dogfood-images</code> workflow</a> builds both on a pull request, and publishes them to the GitHub Container Registry (GHCR) when the change reaches <code>main</code>.</p>
+<p>Each image's tag lives in the file that uses it:</p>
+<table>
+<thead>
+<tr>
+<th>Image</th>
+<th>Built from</th>
+<th>Tag set in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dogfood-runner</code></td>
+<td><code>scripts/dogfood/runner/Dockerfile</code></td>
+<td>the <code>FROM</code> line of <code>scripts/dogfood/e2e-runner/Dockerfile</code></td>
+</tr>
+<tr>
+<td><code>dogfood-e2e-runner</code></td>
+<td><code>scripts/dogfood/e2e-runner/Dockerfile</code></td>
+<td><code>workerImage</code> in both <code>deploy/dogfood-e2e/overlays/</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>To change either image, edit its Dockerfile and give it a new tag in the same pull request.</strong> A tag is <code>&lt;runner version&gt;-&lt;n&gt;</code>: raise <code>&lt;n&gt;</code> for any edit, and restart it at 1 when the runner version moves.
+A new <code>dogfood-runner</code> tag edits the e2e Dockerfile, so that image needs a new tag too.</p>
+<p>A published tag is never overwritten.
+Each image carries a hash of its Dockerfile, comments and the <code># syntax=</code> line left out, and the workflow fails when a tag is already published from a different one.
+It also fails when the two images and the overlays name different runner versions, so a Dependabot bump of <code>actions-runner</code> stays red until the other files follow.
+The check is not a required one, so read it before merging: a red pull request can still be merged.</p>
+<p>Two open pull requests can pick the same next tag without a conflict.
+The second one's publish then fails on <code>main</code>; raise its tag in a follow-up.</p>
+<p>Run the same check, or a local build, with <code>scripts/dogfood/runner-build.sh check</code> or <code>build</code>.
+An overlay names its new tag a few minutes before the publish finishes, so wait for the <code>dogfood-images</code> run on <code>main</code> before starting the e2e tenant.</p>
 <h3 id="license-attribution-licenses">License attribution (<code>/licenses/</code>)<a class="headerlink" href="#license-attribution-licenses" title="Permanent link">&para;</a></h3>
 <p>Each production image <code>COPY</code>s three license files into <code>/licenses/</code> — the Red Hat/OpenShift container-certification convention, paired with the <code>org.opencontainers.image.licenses="Apache-2.0"</code> label every image carries:</p>
 <ul>

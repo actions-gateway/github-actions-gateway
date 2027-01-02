@@ -2884,6 +2884,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 </thead>
 <tbody>
 <tr>
+<td><a href="Q1557/">Q1557</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/controller/runnerset_scaleset_retire_test.go">TestRetire_BothListenersShareTheCeiling fails about one run in 24</a></td>
+<td><code>tests</code> <code>flake</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><strong>Top of queue per <a href="../development/maintaining-backlog/#flake-fixes-go-first">flakes-first rule</a>.</strong> The test, from #2773, failed under …</td>
+</tr>
+<tr>
 <td><a href="Q1552/">Q1552</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/security-scan.yml">Docker Hub refuses a trivy shard's pull through both build attempts</a></td>
 <td><code>flake</code> <code>ci</code></td>
@@ -3284,12 +3292,12 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>On github.com a session refresh answers 200 with no <code>statistics</code>: 8 of 8 refreshes on 2026-12-27, each while a job was queued …</td>
 </tr>
 <tr>
-<td><a href="Q1554/">Q1554</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/scalesetlistener/listener.go">Dogfood's scale set assigns jobs its runners never receive</a></td>
-<td><code>bug</code></td>
+<td><a href="Q1555/">Q1555</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/runnercore/runnerversion.go">Report when GitHub stops sending jobs to a set's runner version</a></td>
+<td><code>feature</code></td>
 <td>🔲</td>
 <td>M</td>
-<td>On dogfood, the <code>ci</code> set's scale set (<code>gag-ci-scaleset</code>, scale set ID 24) takes jobs and starts workers for them, and no worker ever …</td>
+<td><strong>A worker image whose runner version GitHub has expired starves its whole set, and nothing on the cluster says so.</strong> The runner connects …</td>
 </tr>
 <tr>
 <td><a href="Q822/">Q822</a></td>
@@ -4580,14 +4588,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>The charts now refuse a cluster below Kubernetes 1.35, so version checks written for older clusters no longer choose anything on a …</td>
 </tr>
 <tr>
-<td><a href="Q1305/">Q1305</a></td>
-<td>Build the dogfood runner images in CI</td>
-<td><code>dogfood</code></td>
-<td>🔲</td>
-<td>S</td>
-<td><code>dogfood-e2e-runner</code> and <code>dogfood-runner</code> are built by hand and pushed to GHCR, so a Dockerfile edit changes nothing until someone runs …</td>
-</tr>
-<tr>
 <td><a href="Q1306/">Q1306</a></td>
 <td>Tie the Helm version to the Kubernetes floor</td>
 <td><code>debt</code></td>
@@ -4698,6 +4698,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>S</td>
 <td><strong>Dropping an image from <code>publish.yml</code>'s matrix and its release-notes loop leaves every suite green</strong>, so an image can stop being signed …</td>
+</tr>
+<tr>
+<td><a href="Q1556/">Q1556</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/release/check-runner-window.sh">Make runner-window-watch read GitHub's end date for the runner pin</a></td>
+<td><code>ci</code></td>
+<td>🔲</td>
+<td>S</td>
+<td><code>check-runner-window.sh</code> counts 30 days from the first newer release, and GitHub no longer works that way.</td>
 </tr>
 <tr>
 <td><a href="Q1386/">Q1386</a></td>
