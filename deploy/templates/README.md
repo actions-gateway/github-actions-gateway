@@ -18,7 +18,7 @@ deploy/templates/
 ## Which entry
 
 Pick by what the job does, not by what the template is called.
-A job that sets `container:` or `services:` needs a Docker daemon even if it builds no image, so `plain` and `kata-plain` cannot run it.
+A job that sets `container:` or `services:` needs a Docker daemon even if it builds no image, so `plain`, `kata-plain` and `rootless-buildkit` cannot run it.
 
 "kind e2e" is not a template name: it is the DinD shape, delivered as `kata-dind` or `privileged-dind` depending on what the cluster can do.
 

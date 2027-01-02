@@ -13,7 +13,7 @@ KUBECTL="$REPO_ROOT/scripts/updatecli/latest-kubectl-patch.sh"
 TAG="$REPO_ROOT/scripts/updatecli/next-e2e-runner-tag.sh"
 
 F="$REPO_ROOT/tmp/e2e-runner-sources-test.$$"
-mkdir -p "$F/bin" "$F/scripts/dogfood/e2e-runner" "$F/deploy/dogfood-e2e/overlays/"{dind,kata}
+mkdir -p "$F/bin" "$F/scripts/dogfood/e2e-runner" "$F/deploy/dogfood-e2e/overlays/"{dind,kata,rootless-buildkit}
 trap 'rm -rf "$F"' EXIT INT TERM
 cd "$F"
 
@@ -76,7 +76,7 @@ CURL_FAILS=1 expect_refuses 'kubectl: fails when the download does' 'transport f
 
 # --- next-e2e-runner-tag.sh --------------------------------------------------
 
-# tree DIND_TAG KATA_TAG — the files the script reads, on Helm v4.3.1 and
+# tree DIND_TAG KATA_TAG [ROOTLESS_TAG=KATA_TAG] — the files the script reads, on Helm v4.3.1 and
 # kubectl v1.35.0.
 tree() {
 	printf '# ARG HELM_VERSION=v9.9.9\nFROM base:1-1\nARG HELM_VERSION=v4.3.1\nARG KUBECTL_VERSION=v1.35.0\n' \
@@ -85,6 +85,8 @@ tree() {
 		>deploy/dogfood-e2e/overlays/dind/kustomization.yaml
 	printf '        value: ghcr.io/actions-gateway/dogfood-e2e-runner:%s\n' "$2" \
 		>deploy/dogfood-e2e/overlays/kata/kustomization.yaml
+	printf '        value: ghcr.io/actions-gateway/dogfood-e2e-runner:%s\n' "${3:-$2}" \
+		>deploy/dogfood-e2e/overlays/rootless-buildkit/kustomization.yaml
 }
 
 tree 2.400.0-19 2.400.0-19
@@ -96,6 +98,8 @@ expect_refuses 'tag: needs both versions' 'usage:' "$TAG" v4.3.3
 
 tree 2.400.0-1 2.400.0-2
 expect_refuses 'tag: refuses overlays that disagree' 'different tags' "$TAG" v4.3.3 v1.35.0
+tree 2.400.0-1 2.400.0-1 2.400.0-2
+expect_refuses 'tag: refuses a third overlay that disagrees' 'rootless-buildkit 2.400.0-2' "$TAG" v4.3.3 v1.35.0
 tree latest latest
 expect_refuses 'tag: refuses a tag it cannot raise' 'not a tag of the form' "$TAG" v4.3.3 v1.35.0
 tree 2.400.0-1 2.400.0-1

@@ -4,7 +4,7 @@ kind: Kustomization
 # ../overlays/ adds only the worker-isolation delta, so
 # `diff -r overlays/dind overlays/kata` is exactly the tradeoff.
 # The GitHub App credential Secret is created out-of-band (../README.md).
-# mirror-wiring.yaml is here because both overlays mount it.
+# mirror-wiring.yaml is here because every overlay mounts it.
 resources:
   - resources.yaml
   - mirror-wiring.yaml

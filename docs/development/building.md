@@ -86,7 +86,7 @@ Each image's tag lives in the file that uses it:
 | Image | Built from | Tag set in |
 |---|---|---|
 | `dogfood-runner` | `scripts/dogfood/runner/Dockerfile` | the `FROM` line of `scripts/dogfood/e2e-runner/Dockerfile` |
-| `dogfood-e2e-runner` | `scripts/dogfood/e2e-runner/Dockerfile` | `workerImage` in both `deploy/dogfood-e2e/overlays/` |
+| `dogfood-e2e-runner` | `scripts/dogfood/e2e-runner/Dockerfile` | `workerImage` in every `deploy/dogfood-e2e/overlays/` directory |
 
 **To change either image, edit its Dockerfile and give it a new tag in the same pull request.** A tag is `<runner version>-<n>`: raise `<n>` for any edit, and restart it at 1 when the runner version moves.
 A new `dogfood-runner` tag edits the e2e Dockerfile, so that image needs a new tag too.

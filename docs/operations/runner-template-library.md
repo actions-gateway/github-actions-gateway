@@ -26,7 +26,7 @@ spec:
 ## Choosing an entry
 
 Pick by what your jobs do, and first by whether they need a Docker daemon.
-A job that sets `container:` or `services:`, or runs `docker compose`, needs one even if it builds no image, so `plain` and `kata-plain` cannot run it.
+A job that sets `container:` or `services:`, or runs `docker compose`, needs one even if it builds no image, so `plain`, `kata-plain` and `rootless-buildkit` cannot run it.
 [Which shape fits](../worker-isolation.md#which-shape-fits) has the same choice as a flowchart.
 
 Workload names are rows in this table, not template names: "kind end-to-end tests" is the Docker-in-Docker shape, delivered as `kata-dind` or `privileged-dind` depending on what your nodes can do.
