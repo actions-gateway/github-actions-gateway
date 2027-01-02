@@ -541,7 +541,7 @@ EOF
 > The `spec.credentials` discriminated-union shape is the `v1.1.0-rc.3` schema (`rc.2` used a flat `spec.githubAppRef`) — if you pin a different `$GAG_IMAGE_TAG`, match the CRD chart to that release and use its credential shape.
 
 > **Build-capable worker image (Q239).** The bare upstream `actions-runner` has no build toolchain, so this repo's `make`-based jobs fail `make: command not found` on it.
-> Build a build-capable image (adds `build-essential` etc. on top of the pinned upstream runner — [`scripts/dogfood/runner/Dockerfile`](../../scripts/dogfood/runner/Dockerfile)) with [`scripts/dogfood/runner-build.sh`](../../scripts/dogfood/runner-build.sh), then export `DOGFOOD_RUNNER_IMAGE=ghcr.io/actions-gateway/dogfood-runner:<tag>` before running `scripts/dogfood/setup.sh` — it pins the `RunnerTemplate` `workerImage` and the AGC still injects the Q235 wrapper on top.
+> Use the build-capable image the [`dogfood-images` workflow](../development/building.md#dogfood-runner-images) publishes ([`scripts/dogfood/runner/Dockerfile`](../../scripts/dogfood/runner/Dockerfile) adds `build-essential` etc. to the pinned upstream runner): export `DOGFOOD_RUNNER_IMAGE=ghcr.io/actions-gateway/dogfood-runner:<tag>` before running `scripts/dogfood/setup.sh` — it pins the `RunnerTemplate` `workerImage` and the AGC still injects the Q235 wrapper on top.
 > Validation history: [archived findings](archive/gke-dogfood-turnup-findings.md).
 
 ### B8. Validate

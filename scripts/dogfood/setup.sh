@@ -80,7 +80,8 @@ GAG_IMAGE_TAG="${GAG_IMAGE_TAG:-v1.10.0-rc.2}"
 # Optional build-capable worker image for the RunnerTemplate. When set,
 # the runner container pins this image instead of staying image-less; the AGC
 # then skips its DefaultWorkerImage gap-fill but still injects the wrapper.
-# Build + push one with scripts/dogfood/runner-build.sh. Empty (the default)
+# The dogfood-images workflow publishes one (ghcr.io/actions-gateway/dogfood-runner,
+# tagged as scripts/dogfood/e2e-runner/Dockerfile names it). Empty (the default)
 # keeps the bare upstream actions-runner, on which this repo's make-based CI
 # fails make-command-not-found.
 DOGFOOD_RUNNER_IMAGE="${DOGFOOD_RUNNER_IMAGE:-}"
@@ -588,7 +589,7 @@ ${runner_image_field}
           # worker wrapper (WRAPPER_IMAGE) so that unmodified upstream image runs
           # jobs. The bare upstream image has no build toolchain, so this repo's
           # own make-based CI fails make-command-not-found on it; export
-          # DOGFOOD_RUNNER_IMAGE (built by scripts/dogfood/runner-build.sh) to pin
+          # DOGFOOD_RUNNER_IMAGE (published by the dogfood-images workflow) to pin
           # a build-capable image above instead (Q239). Injection still applies.
           env:
             # Route Go module fetches through Athens (Q244). Workers cannot reach

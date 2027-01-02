@@ -14,16 +14,12 @@
 # kind is NOT baked — the workflow installs a pinned kind binary itself; Go comes
 # from setup-go; make/git/gcc come from the dogfood-runner base.
 #
-# This is a dev convenience, NOT a signed release artifact (publish.yml signs only
-# the six product images). Built ad hoc and pushed to GHCR with
-#   docker buildx build --platform linux/amd64 --push \
-#     -t ghcr.io/actions-gateway/dogfood-e2e-runner:<runner-version>-<n> scripts/dogfood/e2e-runner
-# then pinned as the e2e tenant RunnerTemplate workerImage. The Q235 wrapper is
-# still injected on top at provision time.
-#
-# Bump the base tag in lockstep with scripts/dogfood/runner/Dockerfile's runner
-# version when that moves.
-FROM ghcr.io/actions-gateway/dogfood-runner:2.339.1
+# This is a dev convenience, NOT a signed release artifact. The dogfood-images
+# workflow publishes it on merge, under the tag both deploy/dogfood-e2e overlays
+# pin as the e2e workerImage. An edit here needs a new tag in both overlays:
+# docs/development/building.md § "Dogfood runner images". The wrapper is still
+# injected on top at provision time.
+FROM ghcr.io/actions-gateway/dogfood-runner:2.339.1-2
 USER root
 
 # Docker CLI + buildx plugin from Docker's official apt repo. Unpinned apt

@@ -1,0 +1,54 @@
+name: dogfood-images
+on:
+  pull_request:
+    paths:
+      - 'scripts/dogfood/runner/**'
+      - 'scripts/dogfood/e2e-runner/**'
+      - 'scripts/dogfood/runner-build.sh'
+      - 'deploy/dogfood-e2e/overlays/**'
+      - '.github/workflows/dogfood-images.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/dogfood/runner/**'
+      - 'scripts/dogfood/e2e-runner/**'
+      - 'scripts/dogfood/runner-build.sh'
+      - 'deploy/dogfood-e2e/overlays/**'
+      - '.github/workflows/dogfood-images.yml'
+  workflow_dispatch:
+
+# One publish at a time, never cancelled mid-push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the tags and build both images
+        run: scripts/dogfood/runner-build.sh build
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # push the two dogfood images to GHCR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the tags that are not on GHCR yet
+        run: scripts/dogfood/runner-build.sh publish

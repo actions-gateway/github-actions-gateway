@@ -68,7 +68,7 @@ patches:
       # v5.8.1 creates it), so `make template-library-check` is what fails.
       - op: replace
         path: /spec/workerImage
-        value: ghcr.io/actions-gateway/dogfood-e2e-runner:2.339.1-1
+        value: ghcr.io/actions-gateway/dogfood-e2e-runner:2.339.1-2
       # The e2e pool: c2-standard-8 spot with nested virtualisation, tainted so
       # nothing else lands on it (scripts/dogfood/e2e-setup.sh).
       - op: add
