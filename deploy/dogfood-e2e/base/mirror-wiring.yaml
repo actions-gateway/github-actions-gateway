@@ -1,17 +1,18 @@
 # How a worker in this tenant reaches the in-cluster pull-through caches
-# (../../registry-mirror) instead of the upstream registries. Both overlays
-# mount it: on ../overlays/kata it is the worker's only registry path, on
+# (../../registry-mirror) instead of the upstream registries. Every overlay
+# mounts it: on ../overlays/kata it is the worker's only registry path, on
 # ../overlays/dind a route, so a job's pulls reach Dragonfly when the mirrors
 # fetch through it (E2E_MIRROR_BACKEND=dragonfly).
 #
-# One ConfigMap holds the same endpoint set twice, because the job's two kinds
-# of client cannot read each other's form: daemon.json for the inner dockerd,
-# registry-mirrors for scripts/lib/registry-mirror.sh. Which client reads which:
+# One ConfigMap holds the same endpoint set three times, because the clients
+# cannot read each other's form: daemon.json for the inner dockerd,
+# registry-mirrors for scripts/lib/registry-mirror.sh, buildkitd.toml for the
+# rootless-buildkit overlay's builder. Which client reads which:
 # docs/operations/kata-dind-workloads.md#wiring-the-jobs-image-clients
 #
-# Both are hand-kept copies, and so is ../../registry-mirror/base/service.yaml,
+# All are hand-kept copies, and so is ../../registry-mirror/base/service.yaml,
 # which names the Services they address.
-# scripts/manifest/check-registry-mirror-wiring.sh reconciles all three.
+# scripts/manifest/check-registry-mirror-wiring.sh reconciles them.
 #
 # NOTHING HERE ENFORCES ANYTHING: this says where a client should go, and the
 # tenant's policy set is what leaves it nowhere else.
@@ -47,3 +48,27 @@ data:
     quay.io=mirror-quay-io.gag-registry-mirror.svc.cluster.local:5000
     registry.k8s.io=mirror-registry-k8s-io.gag-registry-mirror.svc.cluster.local:5000
     gcr.io=mirror-gcr-io.gag-registry-mirror.svc.cluster.local:5000
+  # buildkitd.toml for the rootless-buildkit overlay, whose builder is a sidecar
+  # the job cannot configure. `http` goes on the mirror entry: without it buildkit
+  # dials TLS, fails, and falls back to the upstream.
+  buildkitd.toml: |
+    [registry."docker.io"]
+      mirrors = ["mirror-docker-io.gag-registry-mirror.svc.cluster.local:5000"]
+    [registry."mirror-docker-io.gag-registry-mirror.svc.cluster.local:5000"]
+      http = true
+    [registry."ghcr.io"]
+      mirrors = ["mirror-ghcr-io.gag-registry-mirror.svc.cluster.local:5000"]
+    [registry."mirror-ghcr-io.gag-registry-mirror.svc.cluster.local:5000"]
+      http = true
+    [registry."quay.io"]
+      mirrors = ["mirror-quay-io.gag-registry-mirror.svc.cluster.local:5000"]
+    [registry."mirror-quay-io.gag-registry-mirror.svc.cluster.local:5000"]
+      http = true
+    [registry."registry.k8s.io"]
+      mirrors = ["mirror-registry-k8s-io.gag-registry-mirror.svc.cluster.local:5000"]
+    [registry."mirror-registry-k8s-io.gag-registry-mirror.svc.cluster.local:5000"]
+      http = true
+    [registry."gcr.io"]
+      mirrors = ["mirror-gcr-io.gag-registry-mirror.svc.cluster.local:5000"]
+    [registry."mirror-gcr-io.gag-registry-mirror.svc.cluster.local:5000"]
+      http = true

@@ -40,7 +40,7 @@ func readLibraryTemplate(t *testing.T, path string) *apiv2.ClusterRunnerTemplate
 
 // TestTemplateLibrary_Admitted applies every shipped library entry to a real
 // apiserver. The library's admission rule is that only what CI exercises may ship,
-// because a golden template is an implicit claim that it works. The dogfood e2e lane
+// because a golden template is an implicit claim that it works. The dogfood cluster
 // runs real jobs on every entry but `plain`, on demand; this is the part that runs for
 // every entry on every integration run.
 //
@@ -53,9 +53,9 @@ func TestTemplateLibrary_Admitted(t *testing.T) {
 	paths, err := filepath.Glob(filepath.Join(templateLibraryDir, "*", "template.yaml"))
 	require.NoError(t, err)
 	// An empty glob admits every entry vacuously, which reads exactly like a
-	// pass. The library ships four entries; require the floor rather than the
+	// pass. The library ships five entries; require the floor rather than the
 	// exact count, so adding one does not fail here for the wrong reason.
-	require.GreaterOrEqualf(t, len(paths), 4, "found %d templates under %s; the glob is not reaching the library", len(paths), templateLibraryDir)
+	require.GreaterOrEqualf(t, len(paths), 5, "found %d templates under %s; the glob is not reaching the library", len(paths), templateLibraryDir)
 
 	for _, path := range paths {
 		entry := filepath.Base(filepath.Dir(path))

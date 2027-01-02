@@ -8,13 +8,15 @@ Three files hold one fact between them, and none of them can see the others:
                                                 upstream its proxy mode fetches
   deploy/registry-mirror/base/service.yaml      the ClusterIPs clients address
   deploy/dogfood-e2e/base/mirror-wiring.yaml    the tenant ConfigMap, holding
-                                                dockerd's daemon.json and the
+                                                dockerd's daemon.json, the
                                                 <upstream>=<mirror> map the ref
-                                                rewriting reads
+                                                rewriting reads, and buildkitd's
+                                                buildkitd.toml
 
 Each mirror's upstream is read from REGISTRY_PROXY_REMOTEURL, with Docker Hub's
-spelt out below. Each e2e overlay must carry both the daemon.json mount and the
-REGISTRY_MIRRORS env, and E2E_EGRESS_POSTURE=open on the DinD overlay only;
+spelt out below. Each DinD-shaped e2e overlay must carry both the daemon.json mount and
+the REGISTRY_MIRRORS env, and E2E_EGRESS_POSTURE=open on the DinD overlay only.
+The rootless-buildkit overlay has no dockerd and must mount buildkitd.toml;
 those checks run against the overlay source and again against the render, which
 without kubectl prints a skip that --require-render turns into a refusal. Why
 each: docs/development/testing.md § The registry-mirror gates.
@@ -44,6 +46,10 @@ OVERLAYS = {
     Path("deploy/dogfood-e2e/overlays/dind/kustomization.yaml"): "open",
 }
 
+# The overlay whose only registry client is buildkitd.
+BUILDKIT_OVERLAY = Path("deploy/dogfood-e2e/overlays/rootless-buildkit/kustomization.yaml")
+BUILDKIT_CONFIG = "/home/user/.config/buildkit/buildkitd.toml"
+
 PORT = "5000"
 CLUSTER_DOMAIN = "svc.cluster.local"
 
@@ -65,11 +71,17 @@ ENV_RE = re.compile(
     r"\s+name: registry-mirror-wiring\n\s+key: registry-mirrors\n")
 POSTURE_RE = re.compile(r"name: E2E_EGRESS_POSTURE\n\s+value: (\S+)\n")
 
+BUILDKIT_VOLUME_RE = re.compile(
+    r"configMap:\n\s+name: registry-mirror-wiring\n\s+items:\n\s+- key: buildkitd\.toml\n")
+BUILDKIT_MOUNT_RE = re.compile(rf"^\s+mountPath: {re.escape(BUILDKIT_CONFIG)}$", re.M)
+TOML_TABLE_RE = re.compile(r'^\[registry\."([^"]+)"\]\n\s+(.+)$', re.M)
+
 # The same facts as kustomize prints them: block style, keys sorted.
 RENDERED_ENV_RE = re.compile(
     r"- name: REGISTRY_MIRRORS\n\s+valueFrom:\n\s+configMapKeyRef:\n"
     r"\s+key: registry-mirrors\n\s+name: registry-mirror-wiring\n")
 RENDERED_MOUNT_RE = re.compile(r"^\s+- mountPath: /etc/docker/daemon\.json$", re.M)
+RENDERED_BUILDKIT_MOUNT_RE = re.compile(rf"^\s+- mountPath: {re.escape(BUILDKIT_CONFIG)}$", re.M)
 RENDERED_POSTURE_RE = re.compile(r"- name: E2E_EGRESS_POSTURE\n\s+value: (\S+)\n")
 
 
@@ -156,7 +168,7 @@ def read_wiring():
         daemon = json.loads(read_block(text, "daemon.json"))
     except json.JSONDecodeError as exc:
         raise Refusal(f"{WIRING}: daemon.json is not valid JSON: {exc}") from exc
-    return pairs, daemon
+    return pairs, daemon, dict(TOML_TABLE_RE.findall(read_block(text, "buildkitd.toml")))
 
 
 def read_text(path):
@@ -187,6 +199,11 @@ def overlay_problems():
             problems.append(
                 f"{path}: E2E_EGRESS_POSTURE must be {want or 'absent'}, have {have or 'absent'} "
                 "(scripts/e2e/egress-negatives.sh skips on 'open' alone)")
+    text = read_text(BUILDKIT_OVERLAY)
+    if not (BUILDKIT_VOLUME_RE.search(text) and BUILDKIT_MOUNT_RE.search(text)):
+        problems.append(
+            f"{BUILDKIT_OVERLAY}: buildkitd.toml from registry-mirror-wiring is not mounted at "
+            f"{BUILDKIT_CONFIG}, so buildkitd pulls direct")
     return problems
 
 
@@ -217,6 +234,13 @@ def rendered_problems(require):
             problems.append(
                 f"{overlay} renders E2E_EGRESS_POSTURE {have or 'absent'}, want {want or 'absent'} "
                 "(scripts/e2e/egress-negatives.sh skips on 'open' alone)")
+    overlay = BUILDKIT_OVERLAY.parent
+    result = subprocess.run(["kubectl", "kustomize", str(overlay)],
+                            capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        problems.append(f"`kubectl kustomize {overlay}` does not render: {result.stderr.strip()}")
+    elif not RENDERED_BUILDKIT_MOUNT_RE.search(result.stdout):
+        problems.append(f"{overlay} renders no {BUILDKIT_CONFIG} mount")
     return problems
 
 
@@ -231,7 +255,7 @@ def main(argv):
     try:
         instances = read_instances()
         services = read_services()
-        pairs, daemon = read_wiring()
+        pairs, daemon, buildkit = read_wiring()
         problems = overlay_problems() + rendered_problems(require_render)
     except Refusal as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
@@ -287,6 +311,14 @@ def main(argv):
             f"have {daemon.get('registry-mirrors', [])}, want {want_mirrors}"
         )
 
+    want_tables = {upstream: f'mirrors = ["{endpoint}"]' for upstream, endpoint in expected.items()}
+    want_tables.update(dict.fromkeys(endpoints, "http = true"))
+    for table in sorted(set(want_tables) | set(buildkit)):
+        if buildkit.get(table) != want_tables.get(table):
+            problems.append(
+                f'buildkitd.toml [registry."{table}"] is {buildkit.get(table) or "absent"}, '
+                f'want {want_tables.get(table) or "absent"}')
+
     if problems:
         print("registry-mirror wiring is inconsistent:", file=sys.stderr)
         for problem in problems:
@@ -295,13 +327,13 @@ def main(argv):
             "\nThe files that must agree:\n"
             f"  {MIRROR_DEPLOYMENTS}\n  {MIRROR_SERVICES}\n  {WIRING}\n"
             f"  {BASE_KUSTOMIZATION}\n"
-            + "".join(f"  {path}\n" for path in OVERLAYS),
+            + "".join(f"  {path}\n" for path in [*OVERLAYS, BUILDKIT_OVERLAY]),
             file=sys.stderr,
         )
         return 1
 
     print(f"registry-mirror wiring is consistent over {len(expected)} upstreams and "
-          f"{len(OVERLAYS)} overlays: " + ", ".join(sorted(expected)))
+          f"{len(OVERLAYS) + 1} overlays: " + ", ".join(sorted(expected)))
     return 0
 
 

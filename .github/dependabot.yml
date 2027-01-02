@@ -105,9 +105,11 @@ updates:
       - "/deploy/gha-cache/base"
       - "/deploy/kata-ci"
       - "/deploy/monitoring/preview"
+      - "/deploy/node-profiles/rootless-buildkit"
       - "/deploy/registry-mirror/base"
       - "/deploy/templates/kata-dind"
       - "/deploy/templates/privileged-dind"
+      - "/deploy/templates/rootless-buildkit"
     schedule:
       interval: "weekly"
     groups:

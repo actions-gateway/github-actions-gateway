@@ -36,7 +36,7 @@ The ledger takes a row for each other item that merges onto the released surface
 | Q1344 | Drain, then delete, the scale set a rename or a delete leaves behind | `2.3-gate` | ✅ landed (#2745, #2750, #2751, #2773, #2774) |
 | [Q1562](../queue/Q1562.md) | Rename a runner set in the candidate gate | `2.3-gate` | 🔲 open |
 | Q1369 | Ship a CI-validated `kata-plain` template | rides | ✅ landed; its first job on dogfood runs with the candidate |
-| [Q1370](../queue/Q1370.md) | Ship a CI-validated rootless BuildKit template | rides | 🔲 open; the seccomp profile it needs is unmeasured |
+| Q1370 | Ship a CI-validated rootless BuildKit template | rides | ✅ landed; it needs two profiles on the nodes, and its dogfood job first runs on the next candidate |
 | Q1134 | Keep GitHub's `latest` on the highest stable version | rides | ✅ landed (#2733) |
 | Q1439 | Deprecate the four condition reasons nothing sets | rides | ✅ landed (#2737) |
 | [Q1493](../queue/Q1493.md) | Take deleted backlog IDs out of the operator docs | rides | 🔲 open |
@@ -114,12 +114,13 @@ A drain with jobs queued, the deadline and `Cancel` stay unchecked against GitHu
 
 ## Q1369 and Q1370 ride
 
-Each starts with a measurement that can come back negative, and a tag cannot wait on a negative answer nobody controls, the rule [1.8 set](release-ladder.md#why-18-exists-rather-than-cutting-20-next) for its soak readings.
+Each started with a measurement that could come back negative, and a tag cannot wait on an answer nobody controls, the rule [1.8 set](release-ladder.md#why-18-exists-rather-than-cutting-20-next) for its soak readings.
 
 - **Q1369:** measured 2027-01-01, and positive: under Kata 3.32.0 the stock runner image starts without the Docker sidecar, and the pod is admitted under Pod Security Admission (PSA) `baseline` and `restricted`.
   The reading was taken on k3s on a GitHub-hosted runner, not on the dogfood cluster's nodes.
-- **Q1370:** nobody has run rootless BuildKit on GAG's nodes under the `RuntimeDefault` seccomp profile.
-  If it needs `Unconfined`, the template loses most of the reason to ship it over `kata-dind`.
+- **Q1370:** measured 2027-01-01 on both GKE node images.
+  `RuntimeDefault` fails, and so does `RuntimeDefault` for AppArmor alone; a `Localhost` profile for each works and is admitted at `baseline`.
+  So it ships, with [the two profiles](../../deploy/node-profiles/rootless-buildkit/README.md) as a cluster prerequisite.
 
 Either ships in `v2.3.0` if its reading is positive and its dogfood job lands before the candidate, and [the candidate waits](#what-the-candidate-waits-for) for that.
 If its reading is negative, it moves to a later release and the tag does not wait.

@@ -1,0 +1,88 @@
+# Rootless BuildKit: builds and pushes container images with no Docker daemon,
+# no privileged container and no added capability, in a namespace at Pod Security
+# `baseline`.
+#
+# CLUSTER PREREQUISITE, which the controllers never install: both node profiles
+# in ../../node-profiles/rootless-buildkit, on every node these workers can land
+# on. Without them the buildkitd container does not start. Why each is needed,
+# and what to change on a node without AppArmor:
+# docs/operations/runner-template-library.md § "rootless-buildkit".
+#
+# SECURITY INVARIANT: the two Localhost profiles belong to the buildkitd
+# container only. The runner container keeps RuntimeDefault for both.
+#
+# Not for `restricted` namespaces: newuidmap is setuid, so buildkitd needs
+# allowPrivilegeEscalation, which `restricted` forbids.
+apiVersion: actions-gateway.com/v2
+kind: ClusterRunnerTemplate
+metadata:
+  name: rootless-buildkit
+spec:
+  # workerImage is unset, so the AGC gap-fills its default, which already ships
+  # the docker CLI and buildx. A job connects with:
+  #   docker buildx create --use --driver remote unix:///run/buildkit/buildkitd.sock
+  podTemplate:
+    spec:
+      securityContext:
+        # Group 1000 is buildkitd's. It owns the socket, and fsGroup is what
+        # lets the runner container, which is another uid, open it.
+        fsGroup: 1000
+      # A native sidecar, so the pod completes when the runner container exits.
+      initContainers:
+        - name: buildkitd
+          image: moby/buildkit:v0.35.2-rootless@sha256:0d706fe3ed5604c894881c3c2b15a15f786f90520c3e40d3954b93c03db52585
+          restartPolicy: Always
+          args:
+            - --addr=unix:///run/buildkit/buildkitd.sock
+            # A RUN step cannot mount a fresh /proc under the container's masked
+            # one, so build steps share buildkitd's PID namespace and can signal
+            # it. The pod runs one job, so no other job is in reach.
+            - --oci-worker-no-process-sandbox
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: true
+            seccompProfile:
+              type: Localhost
+              localhostProfile: gag/rootless-buildkit.json
+            appArmorProfile:
+              type: Localhost
+              localhostProfile: gag-rootless-buildkit
+          # Holds the runner container back until buildkitd answers.
+          startupProbe:
+            exec:
+              command: [buildctl, "--addr=unix:///run/buildkit/buildkitd.sock", debug, workers]
+            periodSeconds: 2
+            failureThreshold: 60
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+            limits:
+              memory: 4Gi
+          volumeMounts:
+            - name: buildkit-socket
+              mountPath: /run/buildkit
+            - name: buildkit-state
+              mountPath: /home/user/.local/share/buildkit
+      containers:
+        - name: runner
+          env:
+            # Read by buildctl; buildx takes the address as an argument.
+            - name: BUILDKIT_HOST
+              value: unix:///run/buildkit/buildkitd.sock
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              memory: 2Gi
+          volumeMounts:
+            - name: buildkit-socket
+              mountPath: /run/buildkit
+      volumes:
+        - name: buildkit-socket
+          emptyDir: {}
+        - name: buildkit-state
+          emptyDir: {}

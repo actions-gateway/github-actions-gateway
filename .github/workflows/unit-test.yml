@@ -160,6 +160,7 @@ jobs:
               # library-only change skips the gate whose whole job is to notice it.
               - 'deploy/templates/**'
               - 'deploy/dogfood-e2e/**'
+              - 'deploy/node-profiles/**'
               # The MkDocs hooks are Python, not shell, so shellcheck skips them —
               # but `make scripts-test` asserts their behaviour, and that
               # runs in this job. Without this the announce-bar hook could change

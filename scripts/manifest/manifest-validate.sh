@@ -62,7 +62,7 @@ kubeconform_flags="-strict -summary -kubernetes-version $MANIFEST_K8S_VERSION -s
 # kubeconformed, which are yamllint-only, which gate covers what kubeconform
 # skips, and why deploy/monitoring/preview/ is excluded:
 # docs/development/testing.md § Install-artifact validation.
-yamllint_paths="charts/actions-gateway charts/actions-gateway-crds-v2 charts/oom-reporter cmd/agc/config cmd/gmc/config deploy/dogfood-metrics deploy/dogfood-oom-reporter deploy/dragonfly-core deploy/dragonfly-node deploy/gha-cache deploy/kata-ci deploy/registry-mirror deploy/templates deploy/monitoring/prometheusrule.yaml"
+yamllint_paths="charts/actions-gateway charts/actions-gateway-crds-v2 charts/oom-reporter cmd/agc/config cmd/gmc/config deploy/dogfood-metrics deploy/dogfood-oom-reporter deploy/dragonfly-core deploy/dragonfly-node deploy/gha-cache deploy/kata-ci deploy/node-profiles deploy/registry-mirror deploy/templates deploy/monitoring/prometheusrule.yaml"
 
 # The shipped Grafana dashboards. Without this step a stray comma
 # survives to whoever imports the file. jq is required-tier already.
@@ -115,7 +115,9 @@ deploy/dragonfly-core/seed-client.yaml
 deploy/dragonfly-core/networkpolicy.yaml
 deploy/dragonfly-node/namespace.yaml
 deploy/dragonfly-node/client.yaml
-deploy/dragonfly-node/scheduler-from-nodes.yaml"
+deploy/dragonfly-node/scheduler-from-nodes.yaml
+deploy/node-profiles/rootless-buildkit/namespace.yaml
+deploy/node-profiles/rootless-buildkit/daemonset.yaml"
 
 echo "==> yamllint (static manifests + chart metadata)"
 # shellcheck disable=SC2086  # path and flag lists word-split intentionally

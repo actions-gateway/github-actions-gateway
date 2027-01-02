@@ -4,7 +4,7 @@
 **Goal:** run a Docker-in-Docker (DinD) or in-runner image-build job under [Kata Containers](https://katacontainers.io/) — a Kernel-based Virtual Machine (KVM) micro-VM runtime — with **no** `privileged: true` container anywhere in the worker pod.
 
 Kata is the only approach in [In-runner image builds](in-runner-image-builds.md) that gives a real machine boundary around an *inner Docker daemon*.
-Rootless BuildKit and Kaniko avoid the daemon entirely; Sysbox runs the daemon behind a user-namespace; classic privileged DinD runs it on the host kernel.
+Rootless BuildKit avoids the daemon entirely; Sysbox runs the daemon behind a user-namespace; classic privileged DinD runs it on the host kernel.
 Kata runs the whole pod — daemon included — inside a per-pod micro-VM, so a container escape lands in a throwaway guest kernel, not on the node.
 This page is the cluster-side how-to: the node prerequisites, the runtime install, and the worker `podTemplate` field that selects it.
 
@@ -523,7 +523,7 @@ Run the negatives on **every** run rather than once: a policy that stops selecti
 - [`deploy/registry-mirror/`](../../deploy/registry-mirror/README.md): the pull-through cache manifests behind [the tight-egress posture](#untrusted-pull-requests--the-tight-egress-posture), with the storage options and the values to retarget.
 - [Reference architectures](reference-architectures.md): the supported profiles this posture belongs to, and how each was tested.
 - [Runner template library](runner-template-library.md): the shipped `kata-dind` entry this page describes, plus the other entries and how to fork one.
-- [In-runner image builds](in-runner-image-builds.md) — pick a build approach (BuildKit rootless, Kaniko, Sysbox, Kata, privileged DinD) and the security profile each needs.
+- [In-runner image builds](in-runner-image-builds.md) — pick a build approach (BuildKit rootless, Sysbox, Kata, privileged DinD) and the security profile each needs.
 - [Kata-on-GKE spike runbook](kata-ci-spike-runbook.md) — executable go/no-go steps for the unprivileged `dockerd` + `kind` runner.
 - [Kata Containers on GKE](../plan/archive/kata-on-gke.md) — design rationale, the options rejected (Sysbox, rootless, kindbox), and the provider-agnostic reference architecture.
 - [Appendix B — Worker isolation](../design/appendix-b-worker-isolation.md) — `runc` vs gVisor vs Kata sandbox-runtime trade-offs.

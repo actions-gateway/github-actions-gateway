@@ -4720,10 +4720,13 @@ CI persists kubeconform's downloaded JSON schemas in an `actions/cache` keyed on
 - **`deploy/registry-mirror`** is the untrusted-PR pull-through cache, applied with `kubectl apply -k`, and a security surface: its NetworkPolicies are the workers' only registry path.
   Its base manifests are plain native kinds, so kubeconform covers them as standalone manifests; the `kustomization.yaml` files are not Kubernetes manifests and are yamllint-only, as `deploy/kata-ci/kata-values.yaml` is.
   `deploy/dragonfly-core` (the mirrors' peer-to-peer back end, whose `ca-chart` is linted and rendered like the CRD chart) and `deploy/dragonfly-node` (its node client) are the same class, and so is `deploy/gha-cache`, the per-tenant cache server.
+- **`deploy/node-profiles`** holds the DaemonSet that installs the rootless BuildKit profiles on nodes, applied with `kubectl apply -k`; kubeconform covers its Namespace and DaemonSet.
+  Nothing in CI compiles `apparmor.profile` or loads `seccomp.json`: the release gate's `rootless-buildkit` leg is the first thing that runs them.
 - **`deploy/dogfood-metrics`** is the dogfood Google Managed Prometheus scrape, applied with `kubectl apply -k`; kubeconform covers its Role and RoleBinding and skips the `PodMonitoring`, a GMP kind.
 
 This workflow renders none of them with kustomize.
 Three have a render gate of their own, below: `deploy/templates`, `deploy/registry-mirror` and `deploy/gha-cache`.
+The template-library gate also renders `deploy/node-profiles`, through the dogfood overlay that includes it.
 `deploy/dogfood-metrics`, `deploy/dragonfly-core` and `deploy/dragonfly-node` have none; only the `dragonfly-core` `ca-chart` is rendered, with `helm template`.
 
 ### The runner template-library gate
@@ -4762,6 +4765,7 @@ The upstream a mirror serves is read from `REGISTRY_PROXY_REMOTEURL` rather than
 Docker Hub is the one instance whose remote URL is not its upstream host (`registry-1.docker.io` is the v2 API host), and the script spells that out rather than pattern-matching it.
 Each e2e overlay's template patch is what reaches the worker, the `daemon.json` mount on the DinD sidecar and the `REGISTRY_MIRRORS` env on the runner, and an overlay that drops either renders clean and pulls direct, so each overlay is checked for both.
 The DinD overlay keeps open egress and must say so with `E2E_EGRESS_POSTURE=open`, or `scripts/e2e/egress-negatives.sh` fails every run there; the Kata overlay must not carry it, or the battery that proves Kata's posture skips.
+The rootless BuildKit overlay has no Docker client to wire: its builder reads `buildkitd.toml`, so the gate checks that file's endpoints and its mount instead.
 The per-overlay checks run twice.
 Against the overlay source they need only `python3`, so they hold in a `make check` without kubectl, but they read one file in one YAML style.
 Against `kubectl kustomize` output they also see a value set in flow style, in another key order, or in the template or base the overlay pulls in, because kustomize normalizes all of it; without kubectl that half prints a skip, and `--require-render`, which CI passes, turns the skip into a refusal.

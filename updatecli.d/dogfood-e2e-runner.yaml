@@ -1,5 +1,5 @@
 # Keep HELM_VERSION and KUBECTL_VERSION in scripts/dogfood/e2e-runner/Dockerfile
-# current, and raise the image's tag in both e2e overlays in the same PR, which
+# current, and raise the image's tag in every e2e overlay in the same PR, which
 # dogfood-images.yml requires of any edit to that Dockerfile. kubectl takes the
 # newest patch of the Kubernetes minor that KIND_NODE_IMAGE runs.
 # docs/development/dependency-updates.md
@@ -105,5 +105,14 @@ targets:
     scmid: repo
     spec:
       file: deploy/dogfood-e2e/overlays/kata/kustomization.yaml
+      matchpattern: '(dogfood-e2e-runner:)\d+\.\d+\.\d+-\d+'
+      replacepattern: '${1}{{ source "imageTag" }}'
+  rootlessBuildkitOverlay:
+    name: 'the image tag in deploy/dogfood-e2e/overlays/rootless-buildkit'
+    kind: file
+    disablesourceinput: true
+    scmid: repo
+    spec:
+      file: deploy/dogfood-e2e/overlays/rootless-buildkit/kustomization.yaml
       matchpattern: '(dogfood-e2e-runner:)\d+\.\d+\.\d+-\d+'
       replacepattern: '${1}{{ source "imageTag" }}'

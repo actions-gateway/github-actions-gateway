@@ -51,8 +51,10 @@
 #                micro-VM — the default, live-validated green) or
 #                "dind" (privileged DinD — explicit opt-in fallback for
 #                environments without nested virtualization, per the
-#                secure-by-default rule). Selects
-#                deploy/dogfood-e2e/overlays/<variant>; the two share one base,
+#                secure-by-default rule), or "rootless-buildkit" (image builds
+#                with no daemon, at PSA baseline; it cannot run the e2e suite,
+#                and takes rootless-build.yml instead). Selects
+#                deploy/dogfood-e2e/overlays/<variant>; they share one base,
 #                so switching variants is re-running this script.
 set -euo pipefail
 shopt -s inherit_errexit
@@ -79,18 +81,18 @@ E2E_MIRROR_BACKEND="${E2E_MIRROR_BACKEND:-distribution}"
 SYSTEM_POOL="${SYSTEM_POOL:-default-pool}"
 E2E_SYSTEM_NODES="${E2E_SYSTEM_NODES:-2}"
 
-# enforce_kata_egress — remove the allow-all `e2e-open-egress` policy when the
-# Kata overlay is selected. That overlay ships no such policy, but an absent
+# enforce_mirror_only_egress — remove the allow-all `e2e-open-egress` policy when
+# any overlay but dind is selected. Those ship no such policy, but an absent
 # manifest is not a deletion: `kubectl apply -k` does not prune, and
 # e2e-stop.sh leaves the tenant's NetworkPolicies standing. Left in place,
-# every Kata worker keeps open egress the manifests deny, and no gate off the
+# every worker keeps open egress the manifests deny, and no gate off the
 # cluster can see it. --ignore-not-found because it is usually already gone.
 #
 # The dind variant is untouched: that overlay OWNS the policy, and the apply
 # above has just (re)created it.
-enforce_kata_egress() {
-	[[ "${E2E_VARIANT}" == "kata" ]] || return 0
-	echo "Removing any allow-all e2e-open-egress (Kata is mirror-only, Q408)..."
+enforce_mirror_only_egress() {
+	[[ "${E2E_VARIANT}" != "dind" ]] || return 0
+	echo "Removing any allow-all e2e-open-egress (${E2E_VARIANT} is mirror-only)..."
 	kubectl delete networkpolicy e2e-open-egress \
 		--namespace gag-dogfood-e2e --ignore-not-found
 }
@@ -219,9 +221,9 @@ main() {
 	: "${REPO:?REPO must be set}"
 
 	case "${E2E_VARIANT}" in
-		dind|kata) ;;
+		dind|kata|rootless-buildkit) ;;
 		*)
-			echo "error: E2E_VARIANT must be 'dind' or 'kata' (got '${E2E_VARIANT}')" >&2
+			echo "error: E2E_VARIANT must be 'dind', 'kata' or 'rootless-buildkit' (got '${E2E_VARIANT}')" >&2
 			exit 1
 			;;
 	esac
@@ -288,7 +290,7 @@ main() {
 	echo "Spinning up the on-demand e2e tenant (v2 ${E2E_VARIANT} overlay)..."
 	kubectl apply -k "${REPO_ROOT}/deploy/dogfood-e2e/overlays/${E2E_VARIANT}"
 
-	enforce_kata_egress
+	enforce_mirror_only_egress
 
 	echo "Waiting for the e2e gateway's AGC to become Ready..."
 	kubectl wait --namespace gag-dogfood-e2e \
@@ -316,7 +318,9 @@ main() {
 		echo "e2e-stop.sh resets vars.GAG_E2E_RUNNER — including other sessions' PRs."
 	else
 		echo "Tenant is up (${E2E_VARIANT}). Routing left untouched — send a single run:"
-		echo "  gh workflow run e2e-test.yml --repo ${REPO} --ref main -f runner='\"gag-ci-e2e\"'"
+		local workflow=e2e-test.yml
+		[[ "${E2E_VARIANT}" != "rootless-buildkit" ]] || workflow=rootless-build.yml
+		echo "  gh workflow run ${workflow} --repo ${REPO} --ref main -f runner='\"gag-ci-e2e\"'"
 		echo "(repo-wide routing is an explicit opt-in: re-run with E2E_ROUTE_VAR=1)"
 	fi
 	echo "e2e pool nodes will autoscale 0→2 as jobs arrive."

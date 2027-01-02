@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gag-node-profiles
+  labels:
+    # The installer writes to the node, so this namespace is for a cluster admin
+    # alone. Never run a tenant in it.
+    pod-security.kubernetes.io/enforce: privileged

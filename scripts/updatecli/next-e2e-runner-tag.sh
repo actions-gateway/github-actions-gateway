@@ -30,16 +30,20 @@ main() {
 	local usage='usage: next-e2e-runner-tag.sh <helm-version> <kubectl-version>'
 	local helm="${1:?${usage}}" kubectl="${2:?${usage}}"
 	local image="ghcr.io/actions-gateway/dogfood-e2e-runner:"
-	local dind kata helm_pin kubectl_pin
+	local overlay tag current="" first="" helm_pin kubectl_pin
 
-	dind="$(only_value "${image}" "${OVERLAYS}/dind/kustomization.yaml")"
-	kata="$(only_value "${image}" "${OVERLAYS}/kata/kustomization.yaml")"
-	if [[ "${dind}" != "${kata}" ]]; then
-		echo "the e2e overlays name different tags: dind ${dind}, kata ${kata}" >&2
-		return 1
-	fi
-	if [[ ! "${dind}" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-([0-9]+)$ ]]; then
-		echo "not a tag of the form <runner version>-<n>: ${dind}" >&2
+	for overlay in "${OVERLAYS}"/*/; do
+		overlay="$(basename "${overlay}")"
+		tag="$(only_value "${image}" "${OVERLAYS}/${overlay}/kustomization.yaml")"
+		if [[ -n "${current}" && "${tag}" != "${current}" ]]; then
+			echo "the e2e overlays name different tags: ${first} ${current}, ${overlay} ${tag}" >&2
+			return 1
+		fi
+		first="${first:-${overlay}}"
+		current="${tag}"
+	done
+	if [[ ! "${current}" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-([0-9]+)$ ]]; then
+		echo "not a tag of the form <runner version>-<n>: ${current:-none}" >&2
 		return 1
 	fi
 	local runner="${BASH_REMATCH[1]}" n="${BASH_REMATCH[2]}"

@@ -29,9 +29,6 @@ No pill means no release is decided for that item yet.
   Detection counts flaky jobs per runner set, and a [node reporter](operations/oom-reporter.md) names which memory limit killed a runner.
   Next, a job killed at the limit all pods share, through no fault of its tenant, is re-run.
 
-- **[A worker template that builds images without a Docker daemon](operations/runner-template-library.md)** <!-- q:Q1370 --> It runs rootless BuildKit.
-  It ships once a measurement shows it runs under the pod security profile it is meant for.
-
 
 ## Exploring / longer-term
 

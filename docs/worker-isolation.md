@@ -18,7 +18,7 @@ Start from what the jobs do, then from what the nodes can do.
 flowchart TD
     plain["plain<br>no daemon"]
     kplain["kata-plain<br>no daemon, in a micro-VM"]
-    rootless["rootless BuildKit<br>no daemon"]
+    rootless["rootless-buildkit<br>no daemon"]
     kata["kata-dind<br>Docker in a micro-VM"]
     priv["privileged-dind<br>on an isolated node pool"]
     q1(["Does the job need<br>a Docker daemon?"])
@@ -43,6 +43,7 @@ flowchart TD
 |---|---|---|---|
 | `plain` | the node's kernel, through a container with no added capabilities and the security defaults of GAG's per-tenant controller stamped on | nothing beyond a normal pod | anything that needs a Docker daemon: `kind`, `docker compose`, and a job's `container:` or `services:` |
 | `kata-plain` | a throwaway guest kernel inside a KVM micro-VM, not the node | nested-virtualization nodes, a Kata install, and the VM's reserved CPU and memory ([below](#what-kata-costs)) | what `plain` cannot run, and what [no VM can](#where-kata-cannot-run) |
+| `rootless-buildkit` | the node's kernel, through a container that may also create user namespaces and mount inside them | two security profiles installed on the nodes, and a builder sidecar per worker | anything but image builds that needs a Docker daemon |
 | `kata-dind` | a throwaway guest kernel inside a KVM micro-VM, not the node | nested-virtualization nodes, a Kata install, a block volume per worker, and a larger pod ([below](#what-kata-costs)) | anything on GKE Autopilot, most AMD and Arm machine families, or most of EC2, and GPU jobs on managed cloud nodes ([below](#where-kata-cannot-run)) |
 | `privileged-dind` | the node, as root: every pod on it, the kubelet's credential, and the node's cloud identity | a node pool sized and locked down on the assumption it will be lost ([below](#what-privileged-dind-costs)) | nothing, which is the reason it exists |
 
@@ -114,7 +115,11 @@ Inside a Kata guest the seccomp profile is set but [filters nothing](operations/
 The cost is in what the jobs give up.
 Nothing under either can start a container.
 That excludes `kind`, `docker compose`, and every job that uses `container:` or `services:`, because GAG runs one pod per job and those steps need a daemon inside it.
-Rootless BuildKit can still build images without a daemon, though it is not a library entry yet and on many kernels it needs a looser seccomp profile than `plain` allows ([in-runner image builds](operations/in-runner-image-builds.md)).
+
+Building images does not need one.
+`rootless-buildkit` runs the builder as an unprivileged sidecar in a namespace at Pod Security `baseline`.
+The builder needs two profiles looser than the defaults, which a cluster admin [installs on the nodes](operations/runner-template-library.md#rootless-buildkit); the runner container beside it keeps the same defaults as `plain`.
+
 If most of your jobs are tests, lint and deploys, that trade is free, and the daemon shapes only need to exist for the jobs that build or test containers.
 
 ## What none of them cover
