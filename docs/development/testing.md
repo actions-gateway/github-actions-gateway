@@ -128,6 +128,10 @@ The consequence to keep in mind: **a green `make check` does not imply a green `
 So after any dependency change, run `make deps-sync` (the one-shot remedy) and commit the result before pushing; see [go-workspaces.md § Changing dependencies](go-workspaces.md#changing-dependencies).
 As a backstop, `make check` prints a one-line reminder (via `scripts/ci/check-dep-advisory.sh`, its last step) whenever the change it sees touches a dependency file — advisory only, it never fails the gate, and it does not fire on an import-only change.
 
+**`make check` fails when the tree changes while it runs.** It compares the commit and every file git does not ignore at the start and the end, and names what changed, so a pass is always for the tree you have ([`steady-tree.sh`](../../scripts/ci/steady-tree.sh)).
+If the gates failed too, run it again on a still tree before looking for the cause.
+A single gate such as `make lint` has no such check.
+
 **A background run's verdict covers only the tree it saw.** `make check` is routinely launched as a *background* task so the doc updates, the backlog item, and the PR body can be written while it runs — that is the recommended shape ([parallel-dispatch.md § Run the local gate in the background](parallel-dispatch.md#run-the-local-gate-in-the-background-not-on-the-critical-path)), but it means a green report can describe a tree that no longer exists.
 Every edit made while the gate is running is unverified, and that includes the parallel work itself: `docs/queue/**`, `docs/**`, and the plan docs are gated by `queue-lint`, `queue-rules-check`, `doc-links`, `roadmap-check`, and `plan-index-check`.
 **Re-run `make check` over the final tree before concluding.** The confirming run is cheap — the gates covering that work are the fast ones, which take no heavy-build slot, and the heavy phases are cache-warm.
@@ -1428,7 +1432,8 @@ The gate exists because a derived list that can go stale quietly is worse than h
 It fails when:
 
 - a gate in either variable has no `.PHONY` declaration or no `##` help line — `make list-gates` would print it blank, and make would treat the name as a file target;
-- `check:`'s sequential phases stop matching `CHECK_HEAVY_GATES`, or its fan-out line runs anything beyond the `CHECK_FAST_GATES` expansion.
+- `check` stops running `check-gates` through [`steady-tree.sh`](../../scripts/ci/steady-tree.sh), which is what ties the verdict to the tree you have;
+- `check-gates:`'s sequential phases stop matching `CHECK_HEAVY_GATES`, or its fan-out line runs anything beyond the `CHECK_FAST_GATES` expansion.
   This is what keeps `make list-gates` complete: a gate wired straight into the recipe would run on every `make check` without ever being listed;
 - a target is declared `.PHONY` twice — the bulk block that used to restate 53 target names at the top of the `Makefile`, and that every gate-adding branch conflicted on, cannot come back;
 - `QUEUE_GATES` stops being a subset of `CHECK_FAST_GATES`, so `make queue-gates` — the seconds-long verify for a backlog-only edit — stays a strict subset of the full gate rather than a second opinion;

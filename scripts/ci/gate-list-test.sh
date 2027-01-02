@@ -66,7 +66,7 @@ printf 'root="$(git rev-parse --show-toplevel)"\nn="$(awk \047$1 == "docs/queue"
 fails=0
 
 # write_makefile PATH [EXTRA_LINE] [FANOUT_SUFFIX] [BETA_RECIPE] [BETA_MARKER] —
-# a fixture with two fast gates and two heavy ones declared, whose `check:` recipe
+# a fixture with two fast gates and two heavy ones declared, whose `check-gates:` recipe
 # fans out over CHECK_FAST_GATES and then runs heavy-one only. Recipe lines need
 # real tabs, so they are emitted rather than written inline. beta's recipe and the
 # comment above its .PHONY are the two inputs the QUEUE_GATES-completeness rule
@@ -96,6 +96,8 @@ write_makefile() {
 		printf 'CHECK_FAST_GATES := alpha beta\n'
 		printf 'CHECK_HEAVY_GATES := heavy-one\n\n'
 		printf '.PHONY: check\ncheck: ## The gate\n'
+		printf '\t@scripts/ci/steady-tree.sh $(MAKE) --no-print-directory check-gates\n\n'
+		printf '.PHONY: check-gates\ncheck-gates:\n'
 		printf '\tscripts/ci/run-parallel.sh $(foreach gate,$(CHECK_FAST_GATES),"$(gate):$(MAKE) $(gate)")%s\n' "$fanout_suffix"
 		printf '\t$(MAKE) heavy-one\n'
 	} >"$path"
@@ -146,6 +148,7 @@ write_makefile "$MK"
 # shellcheck disable=SC2016 # the suffix is make source text appended to the fan-out line
 write_makefile "$FIXTURE_DIR/Makefile.wired" '' ' "gamma:$(MAKE) gamma"'
 write_makefile "$FIXTURE_DIR/Makefile.dupe" '.PHONY: alpha beta'
+sed 's|scripts/ci/steady-tree.sh ||' "$MK" >"$FIXTURE_DIR/Makefile.unsteady"
 write_makefile "$FIXTURE_DIR/Makefile.wide" '' '' 'scripts/one/wide.sh'
 write_makefile "$FIXTURE_DIR/Makefile.opaque" '' '' 'true'
 write_makefile "$FIXTURE_DIR/Makefile.marked" '' '' 'true' \
@@ -253,6 +256,11 @@ expect_check heavy-swapped 1 --fast 'alpha beta' --heavy 'heavy-two'
 expect_check fanout-hand-wired 1 --fast 'alpha beta' --heavy 'heavy-one' \
 	--makefile "$FIXTURE_DIR/Makefile.wired"
 assert_output fanout-hand-wired CHECK_FAST_GATES
+
+# `check` calling its gates without the wrapper that watches the tree.
+expect_check check-not-steady 1 --fast 'alpha beta' --heavy 'heavy-one' \
+	--makefile "$FIXTURE_DIR/Makefile.unsteady"
+assert_output check-not-steady 'through steady-tree.sh'
 
 # A target declared .PHONY twice — the bulk block coming back.
 expect_check duplicate-phony 1 --fast 'alpha beta' --heavy 'heavy-one' \

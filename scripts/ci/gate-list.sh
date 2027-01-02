@@ -172,13 +172,13 @@ gate_help() {
 	' "$MAKEFILE"
 }
 
-# The recipe lines of the `check:` rule — tab-indented lines up to the first
+# recipe_of TARGET — the recipe lines of TARGET's rule: tab-indented lines up to the first
 # line that is not part of the recipe. Reads to EOF rather than exiting at the
 # rule's end: exiting early would SIGPIPE the joined_makefile awk upstream, and
 # pipefail turns that into a 141 the caller reads as a gate failure.
-check_recipe() {
-	joined_makefile | awk '
-		/^check:/ { in_rule = 1; next }
+recipe_of() {
+	joined_makefile | awk -v rule="$1:" '
+		index($0, rule) == 1 { in_rule = 1; next }
 		in_rule && $0 !~ /^\t/ { in_rule = 0 }
 		in_rule { print }
 	'
@@ -475,17 +475,21 @@ done
 # foreach); every other recipe line contributes its $(MAKE) target to the heavy
 # sequence. A gate wired straight into the recipe therefore lands in one bucket
 # or the other and fails the comparison.
-recipe="$(check_recipe)"
+recipe="$(recipe_of check-gates)"
+# shellcheck disable=SC2016 # the grep pattern is make source text, not a shell expansion
+if ! grep -qE 'steady-tree\.sh \$\(MAKE\)( --[a-z-]+)* check-gates$' <<<"$(recipe_of check)"; then
+	fail "\`check:\` does not run \`check-gates\` through steady-tree.sh, so its verdict can be for a tree that changed under it"
+fi
 fanout="$(grep -F 'run-parallel.sh' <<<"$recipe" || true)"
 # shellcheck disable=SC2016 # the grep patterns are make source text, not shell expansions
 if [[ -z "$fanout" ]]; then
-	fail "\`check:\` no longer fans out through run-parallel.sh; the fast-gate list is unverifiable"
+	fail "\`check-gates:\` no longer fans out through run-parallel.sh; the fast-gate list is unverifiable"
 elif ! grep -qF '$(CHECK_FAST_GATES)' <<<"$fanout"; then
-	fail "\`check:\`'s run-parallel line does not expand \$(CHECK_FAST_GATES)"
+	fail "\`check-gates:\`'s run-parallel line does not expand \$(CHECK_FAST_GATES)"
 else
 	make_refs=$(grep -oF '$(MAKE)' <<<"$fanout" | wc -l | tr -d ' ')
 	if ((make_refs != 1)); then
-		fail "\`check:\`'s run-parallel line has $make_refs \$(MAKE) references, want 1 — a gate is wired in by hand instead of via CHECK_FAST_GATES"
+		fail "\`check-gates:\`'s run-parallel line has $make_refs \$(MAKE) references, want 1 — a gate is wired in by hand instead of via CHECK_FAST_GATES"
 	fi
 fi
 
@@ -494,7 +498,7 @@ recipe_heavy="$(grep -vF 'run-parallel.sh' <<<"$recipe" | awk '
 ')"
 want_heavy="$(tr ' ' '\n' <<<"$HEAVY" | grep -v '^$' || true)"
 if [[ "$recipe_heavy" != "$want_heavy" ]]; then
-	fail "\`check:\`'s sequential phases do not match CHECK_HEAVY_GATES
+	fail "\`check-gates:\`'s sequential phases do not match CHECK_HEAVY_GATES
        recipe runs: $(tr '\n' ' ' <<<"$recipe_heavy")
        CHECK_HEAVY_GATES: $HEAVY"
 fi

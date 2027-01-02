@@ -109,7 +109,7 @@ else
 		"mk/gate-lists.mk assigns ${unmanaged[*]}, which the driver omits; appends to those still conflict by line position"
 fi
 
-# The list whose order gate-lists-check compares against the `check:` recipe.
+# The list whose order gate-lists-check compares against the `check-gates:` recipe.
 # Taken from the driver for the same reason MANAGED is.
 mapfile -t ORDERED < <("$DRIVER" --ordered-vars)
 if ((${#ORDERED[@]} == 0)) || ! contains "${ORDERED[0]}" "${ASSIGNED[@]}"; then
@@ -329,7 +329,7 @@ expect_set "a removal re-renders the block and every line still continues" "$SUB
 
 # --- an ordered list keeps the position an entry was inserted at -------------
 #
-# gate-lists-check compares $ORDERED_VAR against the `check:` recipe's sequential
+# gate-lists-check compares $ORDERED_VAR against the `check-gates:` recipe's sequential
 # phases entry for entry, so a set merge that appends the other side's insertion
 # fails `make check` on a correct merge. Measured 2026-09-30 merging main into a
 # branch that only appended to the subject list, after main inserted a heavy

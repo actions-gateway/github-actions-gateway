@@ -360,6 +360,8 @@ The confirming run `session-worker` §3 requires is cheap here for a specific re
 Only the four heavy phases re-queue, and they are cache-warm.
 A *code* change during that window is what voids the head start, and here that means anything the gate compiles or lints: a `scripts/*.sh` or `Makefile` edit counts, not only Go.
 
+The first run fails if anything changed under it, so read its log for what the gates themselves said, and take the verdict from the confirming run.
+
 A queued run reports itself now, so a background gate's log distinguishes "queued" from "hung": a heartbeat every 30 s (`==> waiting for a heavy-build slot (2 in use, queued 90s)...`) and a `==> heavy-build slot acquired after Ns queued` line on admission.
 
 **Why not stagger the workers' gate starts instead?** Staggering re-orders arrivals at a fixed-throughput server; it adds no service capacity, so the batch's aggregate queue time is unchanged, and holding a worker back while a slot sits idle is strictly worse than letting the semaphore admit it.

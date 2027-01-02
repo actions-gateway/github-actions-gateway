@@ -30,7 +30,7 @@ var managedVars = []string{
 }
 
 // orderedVars are the managed lists whose order means something:
-// gate-lists-check requires CHECK_HEAVY_GATES to match the `check:` recipe's
+// gate-lists-check requires CHECK_HEAVY_GATES to match the `check-gates:` recipe's
 // sequential phases entry for entry. Every other managed list is a set make
 // expands, so nothing reads its order.
 var orderedVars = map[string]bool{

@@ -102,6 +102,12 @@ export RUN_PARALLEL_JOBS
 
 .PHONY: check
 check: ## Fast pre-review gate — `make list-gates` names every gate it runs and what each covers
+	@scripts/ci/steady-tree.sh $(MAKE) --no-print-directory check-gates
+
+# The gates themselves. Run `check`, which also fails when the tree changes
+# under them.
+.PHONY: check-gates
+check-gates:
 	scripts/ci/run-parallel.sh $(foreach gate,$(CHECK_FAST_GATES),"$(gate):$(MAKE) $(gate)")
 	$(MAKE) build-tags-check
 	$(MAKE) api-fields-check
