@@ -19,6 +19,7 @@ conf = """[containers]
 cgroups = "disabled"
 cgroupns = "host"
 log_driver = "k8s-file"
+keyring = false
 default_sysctls = []
 %s
 [engine]
