@@ -73,7 +73,7 @@ Labelled by `runner_set` (not `runner_group`), so the `$runner_group` variable d
 | Provision errors/s | `sum by (namespace, runner_set) (rate(actions_gateway_scaleset_provision_errors_total[5m]))` | Stat (threshold: >0 = yellow) |
 | Jobs completed by result (1h) | `sum by (result) (increase(actions_gateway_scaleset_jobs_completed_total[1h]))` | Bar chart by result |
 | Worker pods reaped/s (by reason) | `sum by (namespace, runner_set, reason) (rate(actions_gateway_worker_pods_reaped_total{runner_set!=""}[5m]))` | Time series — the reaper counter's per-`RunnerSet` series, joinable with the capacity gauges above on `(namespace, runner_set)`. |
-| Queued at GitHub vs advertised capacity | `sum by (namespace, runner_set) (actions_gateway_scaleset_jobs_available)` and `…_advertised_capacity` | Time series: queued jobs holding beside advertised capacity while the assigned rate is flat means the listener is not taking work. The queued gauge holds its last reading across an empty poll, so read it as a level |
+| Queued at GitHub vs advertised capacity | `sum by (namespace, runner_set) (actions_gateway_scaleset_jobs_available)` and `…_advertised_capacity` | Time series: queued jobs holding beside advertised capacity while the assigned rate is flat means the listener is not taking work. A queued line at `0` proves nothing, because [GitHub's count misses queued jobs](observability-metrics.md#scale-set-acquisition-tier-q264) |
 
 **Row 5 — Tenant Health Conditions**
 
@@ -155,7 +155,7 @@ Fleet-wide; `$namespace` filters the cross-tenant rows.
 |-------|-------|---------------|
 | Listener sessions open by namespace | `sum by (namespace) (actions_gateway_scaleset_session_open)` | Time series |
 | Jobs assigned/min by namespace | `sum by (namespace) (rate(actions_gateway_scaleset_jobs_assigned_total[5m])) * 60` | Time series |
-| Jobs queued at GitHub by namespace | `sum by (namespace) (actions_gateway_scaleset_jobs_available)` | Time series |
+| Jobs queued at GitHub by namespace | `sum by (namespace) (actions_gateway_scaleset_jobs_available)` | Time series; `0` does not mean nothing is queued ([why](observability-metrics.md#scale-set-acquisition-tier-q264)) |
 | Pod creation p99 by namespace | `actions_gateway:pod_creation_latency_seconds:p99` | Time series |
 
 **Row 5 — Build Versions**
@@ -247,8 +247,8 @@ The rungs are gauges of worker slots, because the set declares its capacity to G
 | Withheld capacity by rung | `sum by (namespace) (actions_gateway_scaleset_advertised_capacity)` stacked under `sum by (namespace, reason) (actions_gateway_scaleset_capacity_withheld)` | Time series, stacked. The stack total is the set's declared worker ceiling, because [every evaluated rung publishes a value each poll including an explicit `0`](observability-metrics.md#scale-set-acquisition-tier-q264) and the entries sum to `ceiling − advertised`. `quota` is namespace-`ResourceQuota` headroom, `capacity` the opt-in placeability gate, `scaleup` the opt-in creation-rate limit; grouping by `reason` rather than naming the three means a rung added later arrives as a new band with no edit here. Filtered on `runner_set`, which carries the same set name as `$runner_group` |
 
 **Withheld capacity is not the same thing as suppressed spend, which is why no panel here prices it with `$rate`.** A slot a rung held back is money you did not spend only if GitHub had a job queued to fill it; on an idle set the same band is a ceiling nobody was reaching for.
-The demand signal that settles it is [`actions_gateway_scaleset_jobs_available`](observability-metrics.md#scale-set-acquisition-tier-q264), which no dashboard plots today.
-A currency figure derived without it would overstate the suppression, on a dashboard whose whole contract is that its numbers reconcile against a cost tool's.
+No metric settles it: [`actions_gateway_scaleset_jobs_available`](observability-metrics.md#scale-set-acquisition-tier-q264) reads `0` on github.com with a job queued.
+A currency figure derived without that signal would overstate the suppression, on a dashboard whose whole contract is that its numbers reconcile against a cost tool's.
 
 Read against the ResourceQuota bars beside it, the `quota` band is the same conversation from the other side: the bar says a tenant is pinned at its cap, and this band says how many worker slots that cost it.
 

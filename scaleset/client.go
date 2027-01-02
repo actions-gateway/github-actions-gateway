@@ -844,10 +844,8 @@ func (c *Client) CreateSession(ctx context.Context, scaleSetID int, ownerName st
 // place. Call it after GetMessage or AcquireJobs returns *UnauthorizedError — the
 // queue token expired (feasibility spike §2b-2).
 //
-// The response also carries the scale set's current statistics, which makes this the
-// only call that answers "what does the server still consider assigned" without a
-// delivery: a poll with nothing to deliver answers 202, and a 202 carries no
-// statistics.
+// On github.com the response carries no job counts (measured 2026-12-28); GetJobCounts
+// reads them.
 func (c *Client) RefreshSession(ctx context.Context, scaleSetID int, sess *RunnerScaleSetSession) error {
 	var out RunnerScaleSetSession
 	if err := c.svcCall(ctx, http.MethodPatch,

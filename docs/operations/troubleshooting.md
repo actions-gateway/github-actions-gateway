@@ -2453,7 +2453,7 @@ A refused job whose assignment carried no run identity is not cancelled, since t
 **Symptom.** A `RunnerSet` records an `AssignmentAbandoned` Warning Event, `actions_gateway_scaleset_jobs_abandoned_total` steps up, and `JobProvisionStalled` clears at the same moment.
 The AGC logs `scaleset: giving up on assigned jobs the scale set no longer holds` naming the job ids.
 
-**What happened.** The listener was holding one or more assignments it could not provision — a runner name that would not register, or a full worker ceiling — and the scale set's server-authoritative statistics then reported **no assigned jobs at all**, twice in a row.
+**What happened.** The listener was holding one or more assignments it could not provision — a runner name that would not register, or a full worker ceiling — and GitHub's own counts for the scale set then reported **no assigned jobs at all**, twice in a row.
 A held job is by definition assigned-and-not-complete, so GitHub counts it; a count of zero means GitHub is no longer holding any of them.
 Rather than keep re-offering assignments that no longer exist, the listener gives them up.
 
@@ -2464,6 +2464,9 @@ Re-run it from the Actions UI or `gh run rerun <run-id>`.
 Before `v1.3.0`, nothing ended those holds: the listener re-offered them forever and provisioned a worker for every re-offer that got through, which is what stopped a drain converging (`stop.sh` waits on in-flight worker pods, and the listener kept making them).
 Fifteen such assignments wedged the `ci` tenant on the `v1.3.0-rc.3` gate and cleared only by hand.
 
+**Before `v2.3.0` this check cannot fire on github.com.** It takes the count from a session refresh, which carried none there when measured in December 2026, so the listener never gives up: no Event, no count, and `JobProvisionStalled` stays `True` for a job GitHub has dropped.
+Upgrade to `v2.3.0` or later.
+
 **When to investigate.** A sustained rate with no cancellations to explain it.
 That points at assignments being lost upstream rather than completed — check for a mismatch between `…_jobs_assigned_total` and `…_jobs_completed_total` over the same window, and check the run service for jobs being concluded without a queue message.
 
@@ -2473,8 +2476,11 @@ kubectl logs -n <namespace> deploy/<gateway>-agc \
   | grep 'giving up on assigned jobs'
 ```
 
-**Convergence takes a couple of minutes.** The check reads the statistics at most once a minute and needs two consecutive zero readings, so expect a stalled set to clear roughly two to three minutes after GitHub drops the last assignment — well inside `stop.sh`'s default `DRAIN_TIMEOUT`.
+**Convergence takes a couple of minutes.** The check reads GitHub's counts at most once a minute and needs two consecutive zero readings, so expect a stalled set to clear roughly two to three minutes after GitHub drops the last assignment — well inside `stop.sh`'s default `DRAIN_TIMEOUT`.
 The wait is deliberate: a count is server state a fresh assignment may briefly lead, and a single reading could give up on a job GitHub was still waiting to have run.
+
+**If it does not converge**, look in the AGC log for `scaleset: could not read the scale set's job counts`.
+A count GitHub did not return is not read as zero, so the listener goes on holding the job until the read succeeds.
 
 ---
 

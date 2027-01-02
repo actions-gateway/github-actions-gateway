@@ -2,6 +2,7 @@ package scalesetlistener_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -12,9 +13,8 @@ import (
 )
 
 // TestListener_PublishesAvailableJobsOnSessionOpen covers the reading a set with nothing
-// to deliver would otherwise never get. The session response carries statistics and a
-// 202 does not, so without this the demand gauge stays unpublished — and "unpublished"
-// and "zero queued" are the same absence to a scrape.
+// to deliver would otherwise never get: the session response carries statistics and a
+// 202 does not.
 func TestListener_PublishesAvailableJobsOnSessionOpen(t *testing.T) {
 	srv := scalesettest.New()
 	t.Cleanup(srv.Close)
@@ -74,4 +74,27 @@ func TestListener_PublishesAvailableJobsFromDelivery(t *testing.T) {
 	n, _ := m.availableJobs()
 	assert.Equal(t, queued-1, n,
 		"one job assigned under the single slot, the other three still queued at GitHub")
+}
+
+// The counts fetched by scale set id report no queued job, so publishing them would
+// overwrite a message's reading with a false zero.
+func TestListener_TheAssignmentCheckLeavesTheAvailableGauge(t *testing.T) {
+	srv := newQuickPollServer(t)
+	m := newCountingMetrics()
+	var capacity atomicInt
+	_, ssID := startListener(t, srv, func(context.Context) int { return capacity.get() }, &recordingProvisioner{srv: srv}, m,
+		fastDeferredRetry, fastAssignmentCheck)
+
+	srv.EnqueueStalledJob(ssID, "linux-")
+	srv.EnqueueJob(ssID)
+	srv.EnqueueJob(ssID)
+	capacity.set(1)
+	require.Eventually(t, func() bool { n, _ := m.availableJobs(); return n == 2 && m.deferredCount() == 1 },
+		10*time.Second, 5*time.Millisecond, "the message must report the two jobs left queued")
+
+	readings := fmt.Sprintf("get-scaleset id=%d", ssID)
+	before := callCount(srv, readings)
+	require.Eventually(t, func() bool { return callCount(srv, readings) >= before+3 }, 10*time.Second, 5*time.Millisecond)
+	n, _ := m.availableJobs()
+	assert.Equal(t, 2, n)
 }

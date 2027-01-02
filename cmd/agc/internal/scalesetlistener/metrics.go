@@ -46,11 +46,10 @@ type Metrics struct {
 	// Every reason is published on every update, zero included, so a series never
 	// freezes at its last non-zero reading.
 	JobsDeferred *prometheus.GaugeVec
-	// AvailableJobs is the server-authoritative totalAvailableJobs from the most recent
-	// statistics reading: jobs GitHub holds queued for this scale set and has assigned to
-	// nobody. It is a last-reading gauge, not refreshed on every poll, because a 202
-	// carries no statistics. See docs/design/02-architecture.md § 2.2 ("The same
-	// statistics carry the tier's only demand signal").
+	// AvailableJobs is totalAvailableJobs from the last session open or delivered message.
+	// It does not show demand: github.com reports zero with a job queued (measured
+	// 2026-12-28). See docs/design/02-architecture.md § 2.2 ("No series shows the jobs
+	// queued at GitHub").
 	AvailableJobs *prometheus.GaugeVec
 	// JobsAbandonedTotal counts assignments the listener gave up on because the scale
 	// set stopped counting them as assigned — GitHub no longer holds the job, and no
@@ -119,7 +118,7 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 
 		AvailableJobs: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "actions_gateway_scaleset_jobs_available",
-			Help: "Jobs GitHub holds queued for the scale set and has not assigned to anyone, from the most recent statistics reading; an empty poll carries no statistics, so this holds its last reading rather than refreshing every poll, and a set advertising no capacity refreshes it every 5m.",
+			Help: "GitHub's totalAvailableJobs for the scale set, as of the last session open or delivered message. Zero does not mean no job is queued: github.com reported 0 with a job waiting on every call measured.",
 		}, []string{"namespace", "runner_set"}),
 
 		JobsAbandonedTotal: prometheus.NewCounterVec(prometheus.CounterOpts{

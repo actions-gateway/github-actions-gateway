@@ -140,20 +140,14 @@ const defaultCapacityRetryInterval = 5 * time.Second
 // defaultAssignmentCheckInterval paces the check that the assignments the Listener is
 // holding still exist at GitHub. It is deliberately far slower than either
 // re-offer schedule: a job whose stall is about to clear costs nothing by being checked
-// late, while the check itself is a session refresh rather than a free local read.
+// late, while the check itself is a GitHub call rather than a free local read.
 //
 // The Listener only makes the call while it is holding something, so a healthy set
 // never pays for it at all.
 const defaultAssignmentCheckInterval = 60 * time.Second
 
-// defaultDemandRefreshInterval paces the statistics reading a scale set advertising no
-// capacity takes on the empty-poll path, where a 202 carries no statistics and the
-// demand gauge would otherwise hold a stale reading. Its cost, and why five minutes
-// and not one: docs/design/03-api-contracts.md § 3.5 ("Per-withholding-set cost").
-const defaultDemandRefreshInterval = 5 * time.Minute
-
-// defaultSessionCheckInterval paces the session refresh of a set with free slots that is
-// delivered nothing. A deleted scale set's queue goes on answering 202, so only the
+// defaultSessionCheckInterval paces the session refresh of a set that is delivered
+// nothing. A deleted scale set's queue goes on answering 202, so only the
 // refresh shows that the scale set is gone. Its cost:
 // docs/design/03-api-contracts.md § 3.5 ("Per-idle-set cost").
 const defaultSessionCheckInterval = 15 * time.Minute
@@ -402,10 +396,9 @@ type MetricsRecorder interface {
 	// reader never has to tell "not deferring for this reason" from a series that
 	// stopped being written.
 	SetDeferredJobs(byReason map[string]int)
-	// SetAvailableJobs publishes the server's totalAvailableJobs from the reading just
-	// taken: jobs GitHub holds queued for this scale set and has assigned to nobody.
-	// Unlike the counters it is not per-event — it is written wherever a
-	// statistics snapshot arrives, and an empty poll carries none.
+	// SetAvailableJobs publishes the server's totalAvailableJobs from a session's or a
+	// message's statistics. Zero does not mean no job is queued: github.com reports zero
+	// with one waiting (measured 2026-12-28).
 	SetAvailableJobs(n int)
 	// IncJobsAbandoned counts n assignments the Listener gave up on because the scale
 	// set no longer counts them as assigned. Each is a workflow run that will
@@ -563,13 +556,8 @@ type Config struct {
 	// defaultAssignmentCheckInterval. Overridable in tests to drive the check
 	// deterministically.
 	AssignmentCheckInterval time.Duration
-	// DemandRefreshInterval is the wait between the statistics readings a set advertising
-	// no capacity takes so its demand gauge does not go stale. Non-positive selects
-	// defaultDemandRefreshInterval. Overridable in tests to drive the refresh
-	// deterministically.
-	DemandRefreshInterval time.Duration
-	// SessionCheckInterval is the wait before an idle set with free slots checks that its
-	// session still exists. Non-positive selects defaultSessionCheckInterval. Overridable
+	// SessionCheckInterval is the wait before an idle set checks that its session still
+	// exists. Non-positive selects defaultSessionCheckInterval. Overridable
 	// in tests.
 	SessionCheckInterval time.Duration
 }
@@ -585,7 +573,6 @@ type Listener struct {
 	deferredBackoff    time.Duration
 	capacityInterval   time.Duration
 	assignmentInterval time.Duration
-	demandInterval     time.Duration
 	sessionInterval    time.Duration
 
 	// Session-failure condition state, owned by Start and then the run
@@ -607,17 +594,15 @@ type Listener struct {
 	// completeJob, reconcileDeferred), so it needs no mu.
 	deferred map[string]*deferredJob
 	// Assignment-check state, same run-goroutine ownership. nextAssignmentCheck
-	// paces the session refresh the check reads its statistics from;
+	// paces the count the check reads;
 	// lastZeroAssignedAt is when the current run of zero-assigned readings began, and
 	// is zero whenever the last reading counted an assignment.
 	nextAssignmentCheck time.Time
 	lastZeroAssignedAt  time.Time
 
-	// lastStatsAt is when statistics last arrived, by whichever path carried them.
-	// Same run-goroutine ownership. It is what lets the demand refresh share a clock with
-	// every other reading rather than keeping one of its own: a set the assignment check
-	// is already refreshing, or one being delivered messages, has a fresh gauge, so the
-	// demand path sees it and adds no second call.
+	// lastStatsAt is when the session last carried statistics or was last refreshed, and
+	// paces the idle refresh. Same run-goroutine ownership. Counts fetched by scale set id
+	// leave it alone: they do not show that the session exists.
 	lastStatsAt time.Time
 
 	// sessionGone is set while the session is known to be gone and has not been reopened.
@@ -732,7 +717,6 @@ func New(cfg Config) (*Listener, error) {
 		deferredBackoff:    cfg.DeferredRetryBackoff,
 		capacityInterval:   cfg.CapacityRetryInterval,
 		assignmentInterval: cfg.AssignmentCheckInterval,
-		demandInterval:     cfg.DemandRefreshInterval,
 		sessionInterval:    cfg.SessionCheckInterval,
 		provisioned:        make(map[string]bool),
 		completed:          make(map[string]bool),
@@ -765,9 +749,6 @@ func New(cfg Config) (*Listener, error) {
 	}
 	if l.assignmentInterval <= 0 {
 		l.assignmentInterval = defaultAssignmentCheckInterval
-	}
-	if l.demandInterval <= 0 {
-		l.demandInterval = defaultDemandRefreshInterval
 	}
 	if l.sessionInterval <= 0 {
 		l.sessionInterval = defaultSessionCheckInterval
@@ -816,16 +797,14 @@ func (l *Listener) Status() Status {
 	}
 }
 
-// setLastStats records a server-authoritative statistics snapshot and publishes the
-// gauge that rides on it. Every arrival goes through here, so what an operator scrapes
-// and what Status reports are the same reading rather than two that can drift.
+// setLastStats records the statistics a session or a message carried and publishes the
+// gauge that rides on them.
 func (l *Listener) setLastStats(stats scaleset.RunnerScaleSetStatistic) {
 	l.mu.Lock()
 	l.lastStats = stats
 	l.mu.Unlock()
-	// Every reading lands here, which is what makes this the demand refresh's clock.
-	// Run-goroutine owned like the rest of the pacing state, so it is set
-	// outside mu: Start writes it before the loop goroutine exists.
+	// Run-goroutine owned, so it is set outside mu: Start writes it before the loop
+	// goroutine exists.
 	l.lastStatsAt = time.Now()
 	l.metricsSetAvailable(stats.TotalAvailableJobs)
 }
@@ -880,10 +859,7 @@ func (l *Listener) start(ctx context.Context) (<-chan struct{}, error) {
 	// Before the loop goroutine exists, so a 404 it handles cannot be overwritten here.
 	l.metricsSetSessionOpen(true)
 
-	// The session response carries the same statistics a queue message does, and it is
-	// the only reading a set with nothing to deliver ever gets: without it the demand
-	// gauge would stay unpublished until the first message, which on a set that is
-	// advertising no capacity is exactly the state an operator is trying to diagnose.
+	// The only statistics a set that is delivered nothing ever gets.
 	if sess.Statistics != nil {
 		l.setLastStats(*sess.Statistics)
 	}
@@ -1137,7 +1113,7 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 		}
 		// Drop what GitHub no longer holds before re-offering the rest, so a
 		// dangling assignment is never handed to the provisioner again.
-		l.reconcileDeferred(ctx, ssID, sess)
+		l.reconcileDeferred(ctx, ssID)
 		// Delete the messages whose jobs have all concluded. Called here and again
 		// after handleMessage because those are the two places a job concludes, and any
 		// network work between a conclusion and its delete is a window in which a stop
@@ -1177,7 +1153,7 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 			// The queue is drained, so a guard no held message assigns has nothing left
 			// to answer.
 			l.sweepStaleGuards()
-			if !l.refreshIdleSession(ctx, &ssID, sess, capacity) {
+			if !l.refreshIdleSession(ctx, &ssID, sess) {
 				return
 			}
 			// Pace the empty path: a server that did not actually hold the poll must not
@@ -1194,19 +1170,13 @@ func (l *Listener) run(ctx context.Context, ssID int, sess *scaleset.RunnerScale
 	}
 }
 
-// refreshIdleSession refreshes the session of a set that is being delivered nothing, for
-// two readings a 202 does not carry: that the session still exists, and, for a set
-// advertising no capacity, the statistics behind its demand gauge. It returns false to
-// stop the loop. ssID and sess are updated in place when the session had to be reopened.
+// refreshIdleSession refreshes the session of a set that is being delivered nothing, which
+// is what shows that the session still exists: a 202 does not. It returns false to stop the
+// loop. ssID and sess are updated in place when the session had to be reopened.
 //
-// It is paced off lastStatsAt, not a deadline of its own, so a reading any other path
-// already took counts. The intervals are argued on their defaults.
-func (l *Listener) refreshIdleSession(ctx context.Context, ssID *int, sess *scaleset.RunnerScaleSetSession, capacity int) bool {
-	interval := l.sessionInterval
-	if capacity == 0 {
-		interval = l.demandInterval
-	}
-	if time.Since(l.lastStatsAt) < interval {
+// It is paced off lastStatsAt, so a delivery restarts the wait.
+func (l *Listener) refreshIdleSession(ctx context.Context, ssID *int, sess *scaleset.RunnerScaleSetSession) bool {
+	if time.Since(l.lastStatsAt) < l.sessionInterval {
 		return true
 	}
 	// Advanced before the call, not after it: a backend that cannot answer must not be
@@ -1216,11 +1186,11 @@ func (l *Listener) refreshIdleSession(ctx context.Context, ssID *int, sess *scal
 		if isNotFound(err) {
 			return l.reopenSession(ctx, ssID, sess)
 		}
-		// Nothing depends on the reading: the gauge keeps its last value, and the poll loop
-		// refreshes its own token on a 401.
+		// The poll loop refreshes its own token on a 401.
 		l.log.Debug("scaleset: idle session refresh failed", "scaleSet", l.cfg.ScaleSetName, "err", err)
 		return true
 	}
+	// github.com sends none here (measured 2026-12-28); GHES is unmeasured.
 	if sess.Statistics != nil {
 		l.setLastStats(*sess.Statistics)
 	}
@@ -1350,8 +1320,6 @@ func (l *Listener) reopenSession(ctx context.Context, ssID *int, sess *scaleset.
 	l.mu.Lock()
 	l.lastMessageID = 0
 	l.mu.Unlock()
-	// A re-created session answers with the same statistics a first one does, and a
-	// set that is withholding capacity gets no other reading.
 	if fresh.Statistics != nil {
 		l.setLastStats(*fresh.Statistics)
 	}
@@ -1670,11 +1638,10 @@ func (l *Listener) retryDeferred(ctx context.Context, ssID int) {
 // complete, so GitHub counts it in totalAssignedJobs; a job is abandoned only once a
 // zero reading brackets it on both sides, and the cutoff walks forward each round.
 //
-// The reading comes from a session refresh, because a 202 carries no statistics. The
-// call is made only while something is held, and at most once per assignmentInterval.
+// The call is made only while something is held, and at most once per assignmentInterval.
 // See docs/design/02-architecture.md § 2.2 ("Holding a job is only safe if something
 // ends the hold").
-func (l *Listener) reconcileDeferred(ctx context.Context, ssID int, sess *scaleset.RunnerScaleSetSession) {
+func (l *Listener) reconcileDeferred(ctx context.Context, ssID int) {
 	if len(l.deferred) == 0 {
 		l.nextAssignmentCheck = time.Time{}
 		l.lastZeroAssignedAt = time.Time{}
@@ -1686,21 +1653,11 @@ func (l *Listener) reconcileDeferred(ctx context.Context, ssID int, sess *scales
 	}
 	l.nextAssignmentCheck = now.Add(l.assignmentInterval)
 
-	if err := l.cfg.Client.RefreshSession(ctx, ssID, sess); err != nil {
-		// Nothing to conclude from a failed reading, and nothing else depends on it —
-		// the poll loop refreshes its own token on a 401.
-		l.log.Debug("scaleset: session refresh for the assignment check failed",
-			"scaleSet", l.cfg.ScaleSetName, "err", err)
+	counts, known := l.readJobCounts(ctx, ssID)
+	if !known {
 		return
 	}
-	stats := sess.Statistics
-	if stats == nil {
-		// The backend reported no statistics, which is not the same as reporting zero.
-		return
-	}
-	l.setLastStats(*stats)
-
-	if stats.TotalAssignedJobs > 0 {
+	if counts.Assigned > 0 {
 		l.lastZeroAssignedAt = time.Time{}
 		return
 	}

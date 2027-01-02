@@ -290,18 +290,20 @@ It runs with RBAC permissions limited to its own namespace and manages the lifec
   A deferred job is by construction assigned-and-not-complete, so GitHub counts it in `statistics.totalAssignedJobs`; a reading of zero while the listener holds any is a contradiction with one resolution.
   So while it is holding anything, the listener reads that count once a minute and, on a **second** consecutive zero reading, gives up on every job that was already held when the first one was taken.
   Three properties make that safe.
-  The reading comes from a session refresh rather than a poll, because a stalled set has nothing to poll for and a 202 carries no statistics.
+  The reading comes from a fetch of the scale set by `id` rather than a poll, because a stalled set has nothing to poll for and a 202 carries no statistics.
+  A session refresh cannot supply it: on github.com it carried no counts in 74 samples of 74 (2026-12-28), so a check reading them there never gives up.
   Two readings rather than one, because a count is server state a fresh assignment may briefly lead — the second bracket is what keeps a just-deferred job from being dropped while GitHub still waits for it.
   And it acts only on zero: a positive count says how many assignments are live, never which, so the unambiguous case is the only one it can resolve — which is precisely the draining set this exists to unwedge.
   An abandoned job id is remembered, because a re-created session polls from cursor 0 and would otherwise replay the very assignment the check just acted on; abandoning it also releases its queue message for deletion, so the give-up survives the process rather than only the session (Q583) — and the release is followed straight away by the delete that makes it durable, because the two used to be separated by a full round of re-offers (Q603).
   Each loss is a workflow run that will not run, so it is reported as such: an `AssignmentAbandoned` Warning Event and `actions_gateway_scaleset_jobs_abandoned_total`, distinct from the deferred gauge it clears.
 
-  **The same statistics carry the tier's only demand signal (Q720).** Every other scale-set series begins at assignment, so a set that is advertising no capacity reads idle on all of them while jobs pile up at GitHub; `statistics.totalAvailableJobs` is the count of what GitHub holds queued and has assigned to nobody, and `actions_gateway_scaleset_jobs_available` publishes it.
-  It is a last-reading gauge rather than a per-poll one, for the reason the abandonment check already turns on: statistics ride on session responses and queue messages, and a 202 carries none.
-  The readings are therefore every session open, the first and the re-create after a 404 alike (which is why the listener takes one there, so a set with nothing to deliver still publishes a baseline), every delivered message, and the once-a-minute assignment check while jobs are held.
-  A set advertising `0` gets only the first of those, and that is the state the gauge exists to explain, so it would have held a stale zero exactly when an operator needed the number.
-  It therefore takes a reading of its own on the empty-poll path, a `RefreshSession` every five minutes for as long as it advertises nothing (Q960).
-  Two things keep that affordable, and [§3.5](03-api-contracts.md#35-github-api-rate-limit-budget) is what sets the interval: only a set advertising zero pays that rate, since one with a free slot reads the same statistics off the work GitHub delivers it, and the pacing runs off the last reading rather than a clock of its own, so a set the assignment check is already refreshing adds nothing on top.
+  **No series shows the jobs queued at GitHub.** Every other scale-set series begins at assignment, so a set advertising no capacity reads idle on all of them while jobs pile up.
+  `actions_gateway_scaleset_jobs_available` was added to cover that (Q720): it publishes `statistics.totalAvailableJobs` from each session open and each delivered message.
+  On github.com that count does not show demand: with one job queued, a session create, a fetch by `id` and a lookup by name each read 0, 22 samples of 22 ([readings](../plan/q1344-scaleset-retirement.md#what-the-counts-arm-found), 2026-12-28).
+  What it reads in a queue message with other jobs waiting is unmeasured.
+  The gauge stays because removing a published metric would break the dashboards that read it, and its description says a zero proves nothing.
+  The assignment check does not write it, since the fetch by `id` would replace a message's reading with that zero.
+  A set advertising `0` used to refresh its session every five minutes for this gauge alone (Q960); a refresh carries no counts, so that timer is gone.
 
   **Acking is cursor advance plus a delete, and the delete waits (Q583).** The cursor stops a message being redelivered within a session, but it is session-scoped at the backend while the queue log is scale-set-scoped — so a cursor-only ack left every message a listener had ever handled to replay to the *next* session.
   Nothing pruned that queue, so the replay was not a recent window but the scale set's whole history, and a restarted AGC met it with empty `provisioned`/`completed`/`abandoned` guards: it provisioned a worker for every job the set had ever run.
@@ -340,7 +342,7 @@ It runs with RBAC permissions limited to its own namespace and manages the lifec
   **A conclusion the listener never read needs no hard kill to strand its message (Q689).** Q583, Q603, and Q606 all start from a conclusion the listener already holds, and Q606's residual was scoped to a hard kill on that basis.
   There is a third window on the other side of the read: a job concludes at GitHub, its `JobCompleted` is written to the queue, and the process goes away before a poll delivers it.
   Nothing the listener holds says the job is over (`completed` does not name it, so its assignment is legitimately unsettled and legitimately kept), so the exit flush leaves the message, the persisted guards have nothing to persist, and the next process provisions a worker for a job that already ran.
-  The poll loop is single-goroutine, so everything it does between two polls widens that window: minting a JIT config and creating a pod, walking the runner-name ladder for a deferred job, spending a session refresh on the give-up check.
+  The poll loop is single-goroutine, so everything it does between two polls widens that window: minting a JIT config and creating a pod, walking the runner-name ladder for a deferred job, fetching the counts for the give-up check.
   A graceful stop landing there is enough; correlated over 60 stops taken at maximum pressure, all 4 that stopped before reading the completion replayed, and none of the 56 that had read it did.
   The close is symmetric with Q603's: if the loop owes deletes on the way out, it also owes the read that authorises them, so it drains the conclusions the queue is already holding before it flushes.
   The drain settles nothing on its own authority: only `completeJob`, off a terminal `JobCompleted`, on the same path the poll loop uses.
@@ -356,7 +358,7 @@ It runs with RBAC permissions limited to its own namespace and manages the lifec
 
   **A scale set deleted under a running listener is registered again (Q1344).** A session GitHub no longer has, found by the poll or by a session refresh, makes the listener open a new one.
   On github.com only the refresh finds it: for the five minutes measured, the poll of a deleted scale set kept delivering what was queued and then answered 202, while the refresh answered 400 with `RunnerScaleSetSessionExpiredException` (2026-12-27).
-  So a set that is delivered nothing refreshes its session on a timer, every 15 minutes, or every five while it advertises no capacity ([§3.5](03-api-contracts.md#35-github-api-rate-limit-budget)).
+  So a set that is delivered nothing refreshes its session on a timer, every 15 minutes ([§3.5](03-api-contracts.md#35-github-api-rate-limit-budget)).
   If opening it fails for any reason that leaves the scale set's existence open, the listener looks its name up again, creates the scale set if it is missing, and opens the session there.
   A step that fails is retried after a short wait, in place of a poll, since the 202 of a deleted queue would pass for a healthy one.
   Rejected credentials, a rate limit and a 409 do not lead to a lookup: a 409 means the scale set exists and another client holds its session.

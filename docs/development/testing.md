@@ -2937,7 +2937,7 @@ Use it when the state under test is already reached by the time the loop parks, 
 
 **It fails when the event under test is one that wakes a parked poll.** `CompleteAssignedJob` does exactly that, so Q689 could not park: the completion it needed to leave unread is the thing that would end the park.
 Q689 blocked in `Provision` instead ([unreadcompletion_q689_test.go](../../cmd/agc/internal/scalesetlistener/unreadcompletion_q689_test.go)), holding the loop inside the provisioner until the listener's context is cancelled, which puts it where it cannot read the queue at all.
-Provisioning is the widest such window to arrange and the easiest to observe, and it stands in for the narrower ones: `retryDeferred` walks the runner-name ladder against the network, and `reconcileDeferred` spends a session refresh.
+Provisioning is the widest such window to arrange and the easiest to observe, and it stands in for the narrower ones: `retryDeferred` walks the runner-name ladder against the network, and `reconcileDeferred` fetches the scale set's job counts.
 
 So ask first whether the event you are holding the loop away from is one that would wake it.
 Where it is, park nothing and block the loop inside the work instead.

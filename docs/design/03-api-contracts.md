@@ -1081,26 +1081,23 @@ The AGC's per-session and per-job request mix produces a predictable steady-stat
 * One-shot calls (`POST /sessions` once per session create, `POST /acquirejob` once per job) are negligible against the hourly budget.
   `POST /acknowledge` is confirmed optional (Investigation A) and is not counted.
 
-**Per-withholding-set cost** (a scale set advertising `0` capacity, Q960):
+**Per-holding-set cost** (a scale set holding an assigned job it cannot provision, Q553):
 
-* `PATCH` session refresh, every 5 minutes while the set advertises no capacity, so ~12 requests/hour.
-  It exists because such a set is delivered nothing and a 202 carries no statistics, so `actions_gateway_scaleset_jobs_available` would otherwise hold the reading it took at session open.
-  Only a set advertising zero pays this rate: one with a free slot reads the same statistics off the work GitHub delivers it.
-  The interval is paced off the last reading rather than a clock of its own, so a set the once-a-minute assignment check (Q553) is already refreshing adds nothing on top.
-  Five minutes rather than one: a minute would cost 60 requests an hour, comparable to the ~72 an idle session spends long-polling, to resolve a queue backing up, which is a minutes-scale state that no alert samples faster than every five minutes.
+* `GET` of the scale set by `id`, every minute while it holds one, so ~60 requests/hour.
+  It reads the assigned count that [ends the hold](02-architecture.md#22-tier-2--actions-gateway-controller-agc); a session refresh carries no counts on github.com.
 
-**Per-idle-set cost** (a scale set with a free slot that is delivered nothing, Q1344):
+**Per-idle-set cost** (a scale set that is delivered nothing, whatever capacity it advertises, Q1344):
 
 * `PATCH` session refresh, every 15 minutes, so ~4 requests/hour.
   The queue of a deleted scale set goes on answering 202, so this refresh is what shows the listener that its scale set is gone.
-  It shares the pacing above: any reading of the statistics restarts the wait.
+  A delivered message restarts the wait.
 
 **Steady-state ceiling.** A reasonable safe target is **≤ 250 concurrent sessions per installation**, leaving headroom for bursts:
 
 ```
   250 sessions × 72 message-polls/hr   = 18,000  -- already exceeds 15K alone
-  250 withholding × 12 refreshes/hr    =  3,000  -- only while every set advertises zero
-  250 idle × 4 refreshes/hr            =  1,000  -- only while every set has a free slot and no work
+  250 holding × 60 count reads/hr      = 15,000  -- only while every set holds a job it cannot run
+  250 idle × 4 refreshes/hr            =  1,000  -- only while no set has work
 ```
 
 In practice the empty-message poll budget dominates everything else.
