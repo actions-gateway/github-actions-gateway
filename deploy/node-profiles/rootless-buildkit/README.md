@@ -36,6 +36,7 @@ Each one is needed: a build fails with any one of them removed (measured on kind
 Together they let the container create a user namespace and mount inside it.
 That exposes kernel code an ordinary container cannot reach, and that code has had privilege-escalation bugs.
 A build that exploits one reaches the node, so this is a weaker boundary than `plain`, and a much stronger one than a privileged Docker daemon.
+
 **Two more AppArmor rules are weaker than containerd's.**
 
 - **`unix` is unrestricted.** containerd imports AppArmor's `abstractions/base`, which limits who a container may talk to over unix sockets.

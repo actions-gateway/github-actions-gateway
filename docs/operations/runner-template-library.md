@@ -118,12 +118,13 @@ Pod Security `baseline` refuses `Unconfined` for both and allows `Localhost`, wh
 
 **Give the sidecar a route to your registries.** By default a worker reaches cluster DNS and GAG's egress proxy, which carries GitHub traffic only ([the default posture](security-operations.md#tenant-egress-posture--deliberate-widening)).
 `buildkitd` does the pulling and pushing, and the proxy settings GAG gives the runner container do not reach it.
-So on a cluster whose network plugin enforces NetworkPolicy, a build that pulls from Docker Hub times out until you add one of these:
+So on a cluster whose network plugin enforces NetworkPolicy, a build that pulls from Docker Hub times out until you add a route:
 
 - **In-cluster registry mirrors**, for base images from public registries.
   Deploy [`deploy/registry-mirror`](../../deploy/registry-mirror/README.md) and mount a `buildkitd.toml` that names the mirrors, as [the dogfood overlay](../../deploy/dogfood-e2e/overlays/rootless-buildkit/kustomization.yaml) does.
 - **An extra NetworkPolicy**, for a registry with fixed addresses ([example](security-operations.md#tenant-egress-posture--deliberate-widening)).
 
+The mirrors only serve pulls, so a registry outside the worker's default reach needs the NetworkPolicy before you can push to it.
 A `RUN` step that downloads packages needs a route too.
 
 **Point the job's `buildx` at the sidecar.** The runner image already has the client:
