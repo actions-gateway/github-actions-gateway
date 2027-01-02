@@ -34,7 +34,7 @@ The ledger takes a row for each other item that merges onto the released surface
 | Q1354 | Bake the image digests into the published charts | `2.3-gate` | ✅ landed (#2738) |
 | [Q1547](../queue/Q1547.md) | Delete the image digests from the install commands, in the pin bump | `2.3-gate` | 🔲 open; waits for the bump |
 | Q1344 | Drain, then delete, the scale set a rename or a delete leaves behind | `2.3-gate` | ✅ landed (#2745, #2750, #2751, #2773, #2774) |
-| [Q1369](../queue/Q1369.md) | Ship a CI-validated `kata-plain` template | rides | 🔲 open; whether the runner starts under it is unmeasured |
+| Q1369 | Ship a CI-validated `kata-plain` template | rides | ✅ landed; its first job on dogfood runs with the candidate |
 | [Q1370](../queue/Q1370.md) | Ship a CI-validated rootless BuildKit template | rides | 🔲 open; the seccomp profile it needs is unmeasured |
 | Q1134 | Keep GitHub's `latest` on the highest stable version | rides | ✅ landed (#2733) |
 | Q1439 | Deprecate the four condition reasons nothing sets | rides | ✅ landed (#2737) |
@@ -92,7 +92,8 @@ The candidate pre-flight reads `2.3-gate` labels and does not read this section,
 
 Each starts with a measurement that can come back negative, and a tag cannot wait on a negative answer nobody controls, the rule [1.8 set](release-ladder.md#why-18-exists-rather-than-cutting-20-next) for its soak readings.
 
-- **Q1369:** nobody has run the stock runner image under Kata without the Docker sidecar, nor checked that the pod shape is admitted under Pod Security Admission (PSA) `baseline`.
+- **Q1369:** measured 2027-01-01, and positive: under Kata 3.32.0 the stock runner image starts without the Docker sidecar, and the pod is admitted under Pod Security Admission (PSA) `baseline` and `restricted`.
+  The reading was taken on k3s on a GitHub-hosted runner, not on the dogfood cluster's nodes.
 - **Q1370:** nobody has run rootless BuildKit on GAG's nodes under the `RuntimeDefault` seccomp profile.
   If it needs `Unconfined`, the template loses most of the reason to ship it over `kata-dind`.
 
