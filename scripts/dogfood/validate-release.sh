@@ -245,7 +245,9 @@ Runs the pre-GA dogfood validation gate for <rc-tag> (e.g. v1.1.0-rc.7) and
 tears the environment back down on exit. Requires PROJECT, CLUSTER, ZONE, and
 REPO to be exported. See the script header for the optional knobs.
 
---legs runs only the named legs (default: all), in the gate's own order:
+--legs runs only the named legs, in the gate's own order; `all` runs every one.
+The default is the legs <rc-tag>'s own tree lists, which are the ones its
+release line needs to publish. The legs:
   kata, crd-smoke, soak, storage, rename, dind, dragonfly, rootless-buildkit, rootless-dind
 A stable tag publishes once CI gate runs (validate-candidate.yml) have passed
 every leg for one candidate commit, so a failed leg is re-run on its own there.
@@ -2190,15 +2192,39 @@ confirm_target() {
 		"${GAG_IMAGE_TAG}" "${PROJECT}" "${CLUSTER}" "${ZONE}" "${REPO}")"
 }
 
-# select_legs LIST — set GATE_LEGS from a comma-separated LIST of leg names, in
-# GATE_LEGS_ALL's order whatever order LIST names them in. Empty or `all` selects
-# every leg. Exit 2 on a name the gate does not run, before anything spends.
+# tag_legs TAG — print the comma-separated legs TAG's own gate-legs.sh lists.
+# Parsed rather than sourced: the gate holds cloud credentials, so it runs no
+# code from the tag.
+tag_legs() {
+	local tag="$1" file="scripts/dogfood/lib/gate-legs.sh" text legs
+	if ! git -C "${REPO_ROOT}" rev-parse --verify --quiet "${tag}^{commit}" >/dev/null; then
+		echo "error: no tag ${tag} in this checkout, so its legs are unknown: git fetch origin tag ${tag}, or name them with --legs" >&2
+		return 1
+	fi
+	text="$(git -C "${REPO_ROOT}" show "${tag}:${file}" 2>/dev/null)" || text=""
+	legs="$(awk '/^GATE_LEGS_ALL=\([a-z0-9 -]+\)$/ {
+		sub(/^GATE_LEGS_ALL=\(/, ""); sub(/\)$/, ""); gsub(/ +/, ","); print
+	}' <<<"${text}")"
+	if [[ -z "${legs}" ]]; then
+		echo "error: ${tag} lists no legs in ${file}; name the ones to run with --legs" >&2
+		return 1
+	fi
+	printf '%s\n' "${legs}"
+}
+
+# select_legs LIST TAG — set GATE_LEGS from a comma-separated LIST of leg names,
+# in GATE_LEGS_ALL's order whatever order LIST names them in. `all` selects every
+# leg, and an empty LIST the ones TAG lists. Exit 2 on a name the gate does not
+# run or a TAG with no readable list, before anything spends.
 select_legs() {
-	local list="$1" leg known
+	local list="$1" tag="${2:-}" leg known
 	GATE_LEGS=()
-	if [[ -z "${list}" || "${list}" == all ]]; then
+	if [[ "${list}" == all ]]; then
 		GATE_LEGS=("${GATE_LEGS_ALL[@]}")
 		return 0
+	fi
+	if [[ -z "${list}" ]]; then
+		list="$(tag_legs "${tag}")" || return 2
 	fi
 	local -a requested=()
 	local -A want=()
@@ -2287,7 +2313,7 @@ main() {
 	fi
 
 	if ((!reclaim_only)); then
-		select_legs "${legs_arg}" || exit 2
+		select_legs "${legs_arg}" "${rc_tag}" || exit 2
 	fi
 
 	: "${PROJECT:?PROJECT must be set}"

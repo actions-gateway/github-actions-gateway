@@ -202,7 +202,7 @@ gh run download <id> --pattern 'gate-evidence-*' --dir tmp/evidence
 ```
 
 It names the tag, the commit and one `leg <name>` line per leg that passed; a failed run still uploads the legs that passed before it failed.
-Want the commit to equal the tag target and every leg in `scripts/dogfood/lib/gate-legs.sh` present.
+Want the commit to equal the tag target and every leg in the tag's own `scripts/dogfood/lib/gate-legs.sh` present.
 `scripts/release/check-validated-candidate.sh vX.Y.Z` answers the same question across runs, but only once the stable tag exists.
 
 ### While the gate runs, do the stable tag's docs work
