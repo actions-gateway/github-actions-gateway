@@ -13,7 +13,8 @@ kubectl apply -k deploy/node-profiles/rootless-dind
 |---|---|
 | `seccomp.json` | [`rootless-buildkit`'s profile](../rootless-buildkit/README.md) plus one system call, `keyctl`, for amd64 and arm64 |
 | `apparmor.profile` | `rootless-buildkit`'s profile with the changes [below](#what-this-loosens) |
-| `daemonset.yaml` | One pod per node: a privileged init container that installs both profiles, then the unprivileged device plugin |
+| `rootlesskit.apparmor.profile` | A rule for Docker's launcher, loaded only on [nodes that need it](#ubuntu-nodes) |
+| `daemonset.yaml` | One pod per node: a privileged init container that installs the profiles, then the unprivileged device plugin |
 | `namespace.yaml` | `gag-rootless-dind-nodes`, at Pod Security `privileged`, for this DaemonSet alone |
 
 The profiles go in before the plugin starts, so a node offers the device only once it is ready for a worker.
@@ -48,13 +49,20 @@ The device plugin gives a worker `/dev/net/tun`, which creates network interface
 The template's user namespace is what makes this acceptable: root in the pod is an unprivileged user on the node.
 Do not use these profiles in a pod without `hostUsers: false`.
 
-Only the template's `dind` container uses these profiles; the runner container beside it keeps the defaults.
+Only the template's `dind` container names these profiles; the runner container beside it keeps the defaults.
 
-Installing them does not by itself loosen anything.
-Any pod on the node can name them, though, and Pod Security `baseline` allows a `Localhost` profile, so limit the DaemonSet to nodes where that is acceptable.
+Any pod on the node can name them too, and Pod Security `baseline` allows a `Localhost` profile, so limit the DaemonSet to nodes where that is acceptable.
+
+### Ubuntu nodes
+
+Ubuntu can stop programs using a user namespace's capabilities unless an AppArmor profile allows it, and the rootless daemon then fails to start.
+Where the node's `kernel.apparmor_restrict_unprivileged_userns` is `1`, the installer also loads `rootlesskit.apparmor.profile`, which allows it for any program at `/usr/local/bin/rootlesskit`.
+
+**That profile applies by path, not by pod**, so unlike the other two it loosens the node as soon as it is loaded.
+An unprivileged process that can run its own program at that path gets past Ubuntu's restriction.
 
 ## Updating and removing
 
 Editing a profile changes the generated ConfigMap's name, which rolls the DaemonSet and reinstalls it on every node at once.
 A changed AppArmor profile applies to jobs already running under it, so edit it when none are; a changed seccomp profile reaches new containers only.
-Deleting the DaemonSet leaves both profiles on the node until it is replaced, and stops new workers being scheduled.
+Deleting the DaemonSet leaves the profiles on the node until it is replaced, and stops new workers being scheduled.

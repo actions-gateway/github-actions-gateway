@@ -197,10 +197,12 @@ kubectl apply -k deploy/node-profiles/rootless-dind
 ```
 
 It installs a seccomp and an AppArmor profile, and a device plugin that lets a worker use `/dev/net/tun`, which the daemon's network needs.
+On Ubuntu nodes that restrict user namespaces it also loads [a profile that loosens the node itself](../../deploy/node-profiles/rootless-dind/README.md#ubuntu-nodes).
 [What they loosen](../../deploy/node-profiles/rootless-dind/README.md#what-this-loosens) is worth reading before you apply them.
 
 **Give the sidecar a route to your registries**, as for [`rootless-buildkit`](#rootless-buildkit): the daemon does the pulling, and GAG's proxy settings do not reach it.
 Mount a mirror configuration at `/home/rootless/.config/docker/daemon.json`, as [the dogfood overlay](../../deploy/dogfood-e2e/overlays/rootless-dind/kustomization.yaml) does; a rootless daemon does not read `/etc/docker`.
+If your jobs push to a registry they start on `localhost`, add it to `insecure-registries` too, for example `localhost:5000`: with the mirror configured and that entry missing, Docker 29.10.2 insisted on HTTPS for it.
 
 **Jobs need no change.** `container:`, `services:`, container actions, `docker run`, `docker build` and `docker buildx build` work as they do on a GitHub-hosted runner.
 

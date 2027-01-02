@@ -1,6 +1,6 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-# Prepares nodes for ../../templates/rootless-dind: two profiles and a device
+# Prepares nodes for ../../templates/rootless-dind: security profiles and a device
 # plugin. Applied by a cluster admin; no GAG controller applies it. See README.md.
 namespace: gag-rootless-dind-nodes
 resources:
@@ -13,3 +13,4 @@ configMapGenerator:
     files:
       - seccomp.json
       - apparmor.profile
+      - rootlesskit.apparmor.profile

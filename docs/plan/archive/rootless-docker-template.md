@@ -2,6 +2,7 @@
 
 > **Status: ✅ built.** The template ships as [`rootless-dind`](../../operations/runner-template-library.md#rootless-dind), with [its node setup](../../../deploy/node-profiles/rootless-dind/README.md).
 > This page is the trial that chose it, run on 2027-01-02, and its findings are as they stood then.
+> The shipped files passed all 38 checks of a longer replay on Kubernetes 1.36 ([run 53279737645](https://github.com/actions-gateway/github-actions-gateway/actions/runs/53279737645)).
 > Neither Google Kubernetes Engine (GKE) nor a real GitHub job has run it yet; the release gate's `rootless-dind` leg will be the first.
 
 ## The gap
