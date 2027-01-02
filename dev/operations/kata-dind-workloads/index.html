@@ -3304,7 +3304,7 @@
 <p><strong>Audience:</strong> Platform engineers running a GitHub Actions Gateway (GAG) cluster.
 <strong>Goal:</strong> run a Docker-in-Docker (DinD) or in-runner image-build job under <a href="https://katacontainers.io/">Kata Containers</a> — a Kernel-based Virtual Machine (KVM) micro-VM runtime — with <strong>no</strong> <code>privileged: true</code> container anywhere in the worker pod.</p>
 <p>Kata is the only approach in <a href="../in-runner-image-builds/">In-runner image builds</a> that gives a real machine boundary around an <em>inner Docker daemon</em>.
-Rootless BuildKit and Kaniko avoid the daemon entirely; Sysbox runs the daemon behind a user-namespace; classic privileged DinD runs it on the host kernel.
+Rootless BuildKit avoids the daemon entirely; Sysbox runs the daemon behind a user-namespace; classic privileged DinD runs it on the host kernel.
 Kata runs the whole pod — daemon included — inside a per-pod micro-VM, so a container escape lands in a throwaway guest kernel, not on the node.
 This page is the cluster-side how-to: the node prerequisites, the runtime install, and the worker <code>podTemplate</code> field that selects it.</p>
 <p><strong>You do not have to transcribe the pod shape from this page.</strong> GAG ships it as <code>kata-dind</code> in the <a href="../runner-template-library/">runner template library</a>, applied with a single <code>kubectl apply -k deploy/templates/kata-dind</code>.
@@ -3869,7 +3869,7 @@ Whether support was withdrawn or the observation above was of a pool created wit
 <li><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/registry-mirror/README.md"><code>deploy/registry-mirror/</code></a>: the pull-through cache manifests behind <a href="#untrusted-pull-requests--the-tight-egress-posture">the tight-egress posture</a>, with the storage options and the values to retarget.</li>
 <li><a href="../reference-architectures/">Reference architectures</a>: the supported profiles this posture belongs to, and how each was tested.</li>
 <li><a href="../runner-template-library/">Runner template library</a>: the shipped <code>kata-dind</code> entry this page describes, plus the other entries and how to fork one.</li>
-<li><a href="../in-runner-image-builds/">In-runner image builds</a> — pick a build approach (BuildKit rootless, Kaniko, Sysbox, Kata, privileged DinD) and the security profile each needs.</li>
+<li><a href="../in-runner-image-builds/">In-runner image builds</a> — pick a build approach (BuildKit rootless, Sysbox, Kata, privileged DinD) and the security profile each needs.</li>
 <li><a href="../kata-ci-spike-runbook/">Kata-on-GKE spike runbook</a> — executable go/no-go steps for the unprivileged <code>dockerd</code> + <code>kind</code> runner.</li>
 <li><a href="../../plan/archive/kata-on-gke/">Kata Containers on GKE</a> — design rationale, the options rejected (Sysbox, rootless, kindbox), and the provider-agnostic reference architecture.</li>
 <li><a href="../../design/appendix-b-worker-isolation/">Appendix B — Worker isolation</a> — <code>runc</code> vs gVisor vs Kata sandbox-runtime trade-offs.</li>

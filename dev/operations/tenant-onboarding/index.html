@@ -4480,8 +4480,8 @@ GAG only registers the tenant's scale sets into the group you named; if the grou
   An undeclared group leaves an existing scale set where it is, so widening the boundary is always an explicit act at GitHub.</li>
 </ul>
 <h3 id="starting-from-a-shipped-template">Starting from a shipped template<a class="headerlink" href="#starting-from-a-shipped-template" title="Permanent link">&para;</a></h3>
-<p>Before hand-authoring a <code>RunnerTemplate</code>, check whether one of the four shipped entries already fits.
-<code>kubectl apply -k deploy/templates/plain</code> gives a baseline worker, and <code>kata-plain</code> the same one in a micro-VM; <code>kata-dind</code> and <code>privileged-dind</code> cover jobs that build container images.
+<p>Before hand-authoring a <code>RunnerTemplate</code>, check whether one of the five shipped entries already fits.
+<code>kubectl apply -k deploy/templates/plain</code> gives a baseline worker, and <code>kata-plain</code> the same one in a micro-VM; <code>rootless-buildkit</code> builds container images with no daemon, and <code>kata-dind</code> and <code>privileged-dind</code> cover jobs that need a Docker daemon.
 A <code>RunnerSet</code> then names one with <code>templateRef: { name: plain, kind: ClusterRunnerTemplate }</code>.
 They are cluster-scoped and platform-applied, none is marked as the cluster default, and each carries prerequisites the template cannot express: see the <a href="../runner-template-library/">runner template library</a>.</p>
 <p>A <code>RunnerTemplate</code> you author yourself has a narrower range than those entries.

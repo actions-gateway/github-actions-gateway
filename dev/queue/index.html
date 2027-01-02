@@ -3734,14 +3734,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><strong>Demand:</strong> an operator wants lightweight (non-VM) syscall-filtering for compute-only, non-DinD CI jobs — likeliest on GKE, where gVisor is …</td>
 </tr>
 <tr>
-<td><a href="Q1370/">Q1370</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/templates/README.md">Ship a CI-validated rootless BuildKit template for daemonless builds</a></td>
-<td><code>feature</code> <code>security</code></td>
-<td>🔲</td>
-<td>M</td>
-<td>The template library has no shape for a job that builds container images without a Docker daemon, so the only shipped way to run `docker …</td>
-</tr>
-<tr>
 <td><a href="Q1371/">Q1371</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/webhook/v2/runnertemplate_webhook.go">Per-namespace exemption from RunnerTemplate pod-shape rules</a></td>
 <td><code>feature</code> <code>security</code></td>
@@ -4598,14 +4590,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><strong>Decision:</strong> we decide to open a <code>v3</code> API version, for these or for any other reason.</td>
 </tr>
 <tr>
-<td><a href="Q1332/">Q1332</a></td>
-<td><a href="../operations/in-runner-image-builds/">Image-build guide says PSS baseline permits Unconfined seccomp</a></td>
-<td><code>bug</code> <code>docs</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>**<code>in-runner-image-builds.md</code> recommends rootless BuildKit on the <code>baseline</code> profile on the strength of a claim about Pod Security …</td>
-</tr>
-<tr>
 <td><a href="Q1339/">Q1339</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/claude-usage/compute_metrics.py">claude-usage: PR fetch misses a PR merged after a higher-numbered one</a></td>
 <td><code>debt</code></td>
@@ -5156,6 +5140,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>S</td>
 <td>Rule 3 of <a href="../operations/examples/apiserver-audit-policy.yaml">apiserver-audit-policy.yaml</a> logs a refused <code>list</code> or <code>watch</code> on Secrets by …</td>
+</tr>
+<tr>
+<td><a href="Q1563/">Q1563</a></td>
+<td><a href="../operations/runner-template-library/#kata-dind-and-privileged-dind">DinD templates do not say a default worker cannot reach a registry</a></td>
+<td><code>docs</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>An operator who applies <code>kata-dind</code> or <code>privileged-dind</code> on a cluster that enforces NetworkPolicy gets no warning that <code>docker pull</code> from …</td>
 </tr>
 </tbody>
 </table>

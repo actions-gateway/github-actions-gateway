@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1332/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1563/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Image-build guide says PSS baseline permits Unconfined seccomp - GitHub Actions Gateway</title>
+        <title>DinD templates do not say a default worker cannot reach a registry - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#image-build-guide-says-pss-baseline-permits-unconfined-seccomp" class="md-skip">
+        <a href="#dind-templates-do-not-say-a-default-worker-cannot-reach-a-registry" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Image-build guide says PSS baseline permits Unconfined seccomp
+              DinD templates do not say a default worker cannot reach a registry
             
           </span>
         </div>
@@ -2789,19 +2789,14 @@
   
 
 
-<h1 id="image-build-guide-says-pss-baseline-permits-unconfined-seccomp">Image-build guide says PSS baseline permits Unconfined seccomp<a class="headerlink" href="#image-build-guide-says-pss-baseline-permits-unconfined-seccomp" title="Permanent link">&para;</a></h1>
-<p><strong><code>in-runner-image-builds.md</code> recommends rootless BuildKit on the <code>baseline</code> profile on the strength of a claim about Pod Security Standards that the upstream checks contradict.</strong> The profile table says <code>baseline</code> "<strong>Permits</strong> running as root (uid 0) inside the container and <code>seccompProfile: Unconfined</code>", and Approach 1 says "<code>baseline</code> permits <code>seccompProfile: Unconfined</code> and the <code>unconfined</code> AppArmor annotation; <code>restricted</code> forbids both".</p>
-<p>Measured 2026-11-10 with the vendored <code>k8s.io/pod-security-admission/policy</code> v0.37.2 at the <code>baseline</code> level, which is the code Pod Security Admission runs: a pod-level and a container-level <code>seccompProfile.type: Unconfined</code> are each refused (<code>seccompProfile (pod must not set securityContext.seccompProfile.type to "Unconfined")</code>), and so is an <code>Unconfined</code> AppArmor profile.
-The cases are <code>pod seccomp Unconfined</code>, <code>container seccomp Unconfined</code> and <code>AppArmor Unconfined</code> in <code>TestRunnerTemplate_PodShape_Create</code> (<code>cmd/gmc/internal/webhook/v2/runnertemplate_podshape_test.go</code>).
-Not run against an apiserver; the neighbouring <code>TestUpstream_PodSecurity_BaselineAdmitsNetworkVolumes</code> shows the envtest apiserver enforcing <code>baseline</code>, so a pod case there would settle it in one run.
-Running as root is permitted at <code>baseline</code>, so that half of the table cell is right.</p>
-<p>The page now also disagrees with the tree: the <code>RunnerTemplate</code> webhook holds a namespaced template to <code>baseline</code> (Q1322), and <a href="../../operations/troubleshooting/#runnertemplate-rejected-pod-shape-past-baseline-volume-type-or-serviceaccount-token">its runbook</a> lists an <code>Unconfined</code> profile among the refusals.</p>
-<p>What is unmeasured is the consequence: whether rootless BuildKit works on the nodes GAG is tested on under <code>RuntimeDefault</code> seccomp, which decides whether Approach 1 keeps <code>baseline</code> as its recommended profile, moves to a <code>Localhost</code> profile, or needs a <code>ClusterRunnerTemplate</code> on the <code>privileged</code> profile.
-Correcting the two sentences without that answer would leave the recommendation unsupported.
-Q1370 takes that measurement as the first step of shipping a rootless BuildKit template, so its result is this row's input.</p>
-<p>The same page presents Kaniko as Approach 2 and as two rows of its decision table, and <code>GoogleContainerTools/kaniko</code> is archived (<code>archived: true</code>, last push 2025-06-03, read 2026-11-18 from the GitHub API).
-The page should say so and stop recommending it.</p>
-<p><strong>Done when</strong> the profile table and Approach 1 state what <code>baseline</code> forbids, the BuildKit recommendation names a profile it was run under, and Kaniko is marked archived.</p>
+<h1 id="dind-templates-do-not-say-a-default-worker-cannot-reach-a-registry">DinD templates do not say a default worker cannot reach a registry<a class="headerlink" href="#dind-templates-do-not-say-a-default-worker-cannot-reach-a-registry" title="Permanent link">&para;</a></h1>
+<p>An operator who applies <code>kata-dind</code> or <code>privileged-dind</code> on a cluster that enforces NetworkPolicy gets no warning that <code>docker pull</code> from Docker Hub should time out.</p>
+<p>By default a worker reaches cluster DNS and GAG's egress proxy, which carries GitHub traffic only (<code>buildWorkloadNetworkPolicyV2</code>).
+<code>buildPod</code> gives the proxy variables to the runner container, and it is <code>dockerd</code> in the sidecar that pulls.
+Only the untrusted-pull-request section of <a href="../../operations/kata-dind-workloads/#untrusted-pull-requests--the-tight-egress-posture">the Kata guide</a> covers the routes that fix it.</p>
+<p>Read from the code, not run for either DinD entry.
+The review of #2792 measured the same shape for <code>rootless-buildkit</code>: on kind, a build timed out on <code>registry-1.docker.io</code> under those egress rules and passed without them.</p>
+<p><strong>Done when</strong> a run under the default policy confirms it, and the two entries' prerequisites name the routes that <code>rootless-buildkit</code>'s section already gives.</p>
 
 
 

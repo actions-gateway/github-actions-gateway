@@ -2965,10 +2965,10 @@ The ledger takes a row for each other item that merges onto the released surface
 <td>✅ landed; its first job on dogfood runs with the candidate</td>
 </tr>
 <tr>
-<td><a href="../../queue/Q1370/">Q1370</a></td>
+<td>Q1370</td>
 <td>Ship a CI-validated rootless BuildKit template</td>
 <td>rides</td>
-<td>🔲 open; the seccomp profile it needs is unmeasured</td>
+<td>✅ landed; it needs two profiles on the nodes, and its dogfood job first runs on the next candidate</td>
 </tr>
 <tr>
 <td>Q1134</td>
@@ -3181,12 +3181,13 @@ The candidate pre-flight therefore lists Q1562 beside Q1547, and both may be ope
 <p>The leg covers a rename of an idle set.
 A drain with jobs queued, the deadline and <code>Cancel</code> stay unchecked against GitHub, which the release notes need to say.</p>
 <h2 id="q1369-and-q1370-ride">Q1369 and Q1370 ride<a class="headerlink" href="#q1369-and-q1370-ride" title="Permanent link">&para;</a></h2>
-<p>Each starts with a measurement that can come back negative, and a tag cannot wait on a negative answer nobody controls, the rule <a href="../release-ladder/#why-18-exists-rather-than-cutting-20-next">1.8 set</a> for its soak readings.</p>
+<p>Each started with a measurement that could come back negative, and a tag cannot wait on an answer nobody controls, the rule <a href="../release-ladder/#why-18-exists-rather-than-cutting-20-next">1.8 set</a> for its soak readings.</p>
 <ul>
 <li><strong>Q1369:</strong> measured 2027-01-01, and positive: under Kata 3.32.0 the stock runner image starts without the Docker sidecar, and the pod is admitted under Pod Security Admission (PSA) <code>baseline</code> and <code>restricted</code>.
   The reading was taken on k3s on a GitHub-hosted runner, not on the dogfood cluster's nodes.</li>
-<li><strong>Q1370:</strong> nobody has run rootless BuildKit on GAG's nodes under the <code>RuntimeDefault</code> seccomp profile.
-  If it needs <code>Unconfined</code>, the template loses most of the reason to ship it over <code>kata-dind</code>.</li>
+<li><strong>Q1370:</strong> measured 2027-01-01 on both GKE node images.
+  <code>RuntimeDefault</code> fails, and so does <code>RuntimeDefault</code> for AppArmor alone; a <code>Localhost</code> profile for each works and is admitted at <code>baseline</code>.
+  So it ships, with <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/node-profiles/rootless-buildkit/README.md">the two profiles</a> as a cluster prerequisite.</li>
 </ul>
 <p>Either ships in <code>v2.3.0</code> if its reading is positive and its dogfood job lands before the candidate, and <a href="#what-the-candidate-waits-for">the candidate waits</a> for that.
 If its reading is negative, it moves to a later release and the tag does not wait.</p>

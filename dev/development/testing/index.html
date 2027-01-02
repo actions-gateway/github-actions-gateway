@@ -9050,10 +9050,13 @@ CI persists kubeconform's downloaded JSON schemas in an <code>actions/cache</cod
 <li><strong><code>deploy/registry-mirror</code></strong> is the untrusted-PR pull-through cache, applied with <code>kubectl apply -k</code>, and a security surface: its NetworkPolicies are the workers' only registry path.
   Its base manifests are plain native kinds, so kubeconform covers them as standalone manifests; the <code>kustomization.yaml</code> files are not Kubernetes manifests and are yamllint-only, as <code>deploy/kata-ci/kata-values.yaml</code> is.
   <code>deploy/dragonfly-core</code> (the mirrors' peer-to-peer back end, whose <code>ca-chart</code> is linted and rendered like the CRD chart) and <code>deploy/dragonfly-node</code> (its node client) are the same class, and so is <code>deploy/gha-cache</code>, the per-tenant cache server.</li>
+<li><strong><code>deploy/node-profiles</code></strong> holds the DaemonSet that installs the rootless BuildKit profiles on nodes, applied with <code>kubectl apply -k</code>; kubeconform covers its Namespace and DaemonSet.
+  Nothing in CI compiles <code>apparmor.profile</code> or loads <code>seccomp.json</code>: the release gate's <code>rootless-buildkit</code> leg is the first thing that runs them.</li>
 <li><strong><code>deploy/dogfood-metrics</code></strong> is the dogfood Google Managed Prometheus scrape, applied with <code>kubectl apply -k</code>; kubeconform covers its Role and RoleBinding and skips the <code>PodMonitoring</code>, a GMP kind.</li>
 </ul>
 <p>This workflow renders none of them with kustomize.
 Three have a render gate of their own, below: <code>deploy/templates</code>, <code>deploy/registry-mirror</code> and <code>deploy/gha-cache</code>.
+The template-library gate also renders <code>deploy/node-profiles</code>, through the dogfood overlay that includes it.
 <code>deploy/dogfood-metrics</code>, <code>deploy/dragonfly-core</code> and <code>deploy/dragonfly-node</code> have none; only the <code>dragonfly-core</code> <code>ca-chart</code> is rendered, with <code>helm template</code>.</p>
 <h3 id="the-runner-template-library-gate">The runner template-library gate<a class="headerlink" href="#the-runner-template-library-gate" title="Permanent link">&para;</a></h3>
 <p><code>make template-library-check</code> (<code>scripts/ci/check-template-library.sh</code>) reconciles the shipped library under <code>deploy/templates/</code> with the set CI actually exercises, enforcing the admission rule in <a href="../../operations/runner-template-library/#what-may-be-added-to-the-library">runner-template-library.md</a>.
@@ -9086,6 +9089,7 @@ The upstream a mirror serves is read from <code>REGISTRY_PROXY_REMOTEURL</code> 
 Docker Hub is the one instance whose remote URL is not its upstream host (<code>registry-1.docker.io</code> is the v2 API host), and the script spells that out rather than pattern-matching it.
 Each e2e overlay's template patch is what reaches the worker, the <code>daemon.json</code> mount on the DinD sidecar and the <code>REGISTRY_MIRRORS</code> env on the runner, and an overlay that drops either renders clean and pulls direct, so each overlay is checked for both.
 The DinD overlay keeps open egress and must say so with <code>E2E_EGRESS_POSTURE=open</code>, or <code>scripts/e2e/egress-negatives.sh</code> fails every run there; the Kata overlay must not carry it, or the battery that proves Kata's posture skips.
+The rootless BuildKit overlay has no Docker client to wire: its builder reads <code>buildkitd.toml</code>, so the gate checks that file's endpoints and its mount instead.
 The per-overlay checks run twice.
 Against the overlay source they need only <code>python3</code>, so they hold in a <code>make check</code> without kubectl, but they read one file in one YAML style.
 Against <code>kubectl kustomize</code> output they also see a value set in flow style, in another key order, or in the template or base the overlay pulls in, because kustomize normalizes all of it; without kubectl that half prints a skip, and <code>--require-render</code>, which CI passes, turns the skip into a refusal.</p>

@@ -2938,15 +2938,9 @@ Some of it is planned for a named release, and a pill beside the title says whic
 That is what we intend, and it can change; the pill is read from the backlog rather than typed here, so it changes with the plan.
 No pill means no release is decided for that item yet.</p>
 <ul>
-<li>
-<p><strong><a href="../design/appendix-g-future-enhancements/#g17-opt-in-auto-retry-for-flaky-jobs-beyond-disruptions">Flaky-job detection, and acting on which memory limit killed a runner</a></strong> <!-- q:Q1408 --> A job the cluster disrupts already <a href="../operations/troubleshooting/#which-disruptions-auto-re-run-a-job-and-which-never-do">re-runs itself</a>; a flaky failure does not.
+<li><strong><a href="../design/appendix-g-future-enhancements/#g17-opt-in-auto-retry-for-flaky-jobs-beyond-disruptions">Flaky-job detection, and acting on which memory limit killed a runner</a></strong> <!-- q:Q1408 --> A job the cluster disrupts already <a href="../operations/troubleshooting/#which-disruptions-auto-re-run-a-job-and-which-never-do">re-runs itself</a>; a flaky failure does not.
   Detection counts flaky jobs per runner set, and a <a href="../operations/oom-reporter/">node reporter</a> names which memory limit killed a runner.
-  Next, a job killed at the limit all pods share, through no fault of its tenant, is re-run.</p>
-</li>
-<li>
-<p><strong><a href="../operations/runner-template-library/">A worker template that builds images without a Docker daemon</a></strong> <!-- q:Q1370 --> It runs rootless BuildKit.
-  It ships once a measurement shows it runs under the pod security profile it is meant for.</p>
-</li>
+  Next, a job killed at the limit all pods share, through no fault of its tenant, is re-run.</li>
 </ul>
 <h2 id="exploring--longer-term">Exploring / longer-term<a class="headerlink" href="#exploring--longer-term" title="Permanent link">&para;</a></h2>
 <p>Directions we expect to pursue as demand and validated evidence accumulate.

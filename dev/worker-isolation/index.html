@@ -2998,7 +2998,7 @@ GitHub Actions Gateway (GAG) ships one worker shape for each answer, as entries 
 flowchart TD
     plain["plain&lt;br&gt;no daemon"]
     kplain["kata-plain&lt;br&gt;no daemon, in a micro-VM"]
-    rootless["rootless BuildKit&lt;br&gt;no daemon"]
+    rootless["rootless-buildkit&lt;br&gt;no daemon"]
     kata["kata-dind&lt;br&gt;Docker in a micro-VM"]
     priv["privileged-dind&lt;br&gt;on an isolated node pool"]
     q1(["Does the job need&lt;br&gt;a Docker daemon?"])
@@ -3038,6 +3038,12 @@ flowchart TD
 <td>a throwaway guest kernel inside a KVM micro-VM, not the node</td>
 <td>nested-virtualization nodes, a Kata install, and the VM's reserved CPU and memory (<a href="#what-kata-costs">below</a>)</td>
 <td>what <code>plain</code> cannot run, and what <a href="#where-kata-cannot-run">no VM can</a></td>
+</tr>
+<tr>
+<td><code>rootless-buildkit</code></td>
+<td>the node's kernel, through a container that may also create user namespaces and mount inside them</td>
+<td>two security profiles installed on the nodes, and a builder sidecar per worker</td>
+<td>anything but image builds that needs a Docker daemon</td>
 </tr>
 <tr>
 <td><code>kata-dind</code></td>
@@ -3107,9 +3113,11 @@ GAG refuses fork jobs on every runner set by default, and that default should ne
 Inside a Kata guest the seccomp profile is set but <a href="../operations/runner-template-library/#kata-plain-and-kata-dind">filters nothing</a>, so <code>kata-plain</code> rests on the VM there.</p>
 <p>The cost is in what the jobs give up.
 Nothing under either can start a container.
-That excludes <code>kind</code>, <code>docker compose</code>, and every job that uses <code>container:</code> or <code>services:</code>, because GAG runs one pod per job and those steps need a daemon inside it.
-Rootless BuildKit can still build images without a daemon, though it is not a library entry yet and on many kernels it needs a looser seccomp profile than <code>plain</code> allows (<a href="../operations/in-runner-image-builds/">in-runner image builds</a>).
-If most of your jobs are tests, lint and deploys, that trade is free, and the daemon shapes only need to exist for the jobs that build or test containers.</p>
+That excludes <code>kind</code>, <code>docker compose</code>, and every job that uses <code>container:</code> or <code>services:</code>, because GAG runs one pod per job and those steps need a daemon inside it.</p>
+<p>Building images does not need one.
+<code>rootless-buildkit</code> runs the builder as an unprivileged sidecar in a namespace at Pod Security <code>baseline</code>.
+The builder needs two profiles looser than the defaults, which a cluster admin <a href="../operations/runner-template-library/#rootless-buildkit">installs on the nodes</a>; the runner container beside it keeps the same defaults as <code>plain</code>.</p>
+<p>If most of your jobs are tests, lint and deploys, that trade is free, and the daemon shapes only need to exist for the jobs that build or test containers.</p>
 <h2 id="what-none-of-them-cover">What none of them cover<a class="headerlink" href="#what-none-of-them-cover" title="Permanent link">&para;</a></h2>
 <p>A sandbox bounds the kernel, not the network.
 Measured on GKE, the cloud metadata server answered from inside a Kata guest, so Workload Identity or an equivalent metadata block is a prerequisite for every shape, Kata included (<a href="../operations/kata-dind-workloads/#the-security-rationale">the rationale</a>).

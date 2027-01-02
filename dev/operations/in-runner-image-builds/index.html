@@ -2022,10 +2022,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#approach-2--kaniko" class="md-nav__link">
+  <a href="#approach-2--kaniko-archived-not-recommended" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Approach 2 — Kaniko
+        Approach 2 — Kaniko (archived, not recommended)
       
     </span>
   </a>
@@ -2982,10 +2982,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#approach-2--kaniko" class="md-nav__link">
+  <a href="#approach-2--kaniko-archived-not-recommended" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Approach 2 — Kaniko
+        Approach 2 — Kaniko (archived, not recommended)
       
     </span>
   </a>
@@ -3105,7 +3105,7 @@
 <strong>Goal:</strong> pick an image-build approach (<code>docker build</code> and friends) that builds container images <em>inside</em> a GitHub Actions Gateway (GAG) worker pod while staying inside the strictest Pod Security Admission (PSA) profile that still works.</p>
 <p>Building container images is the single most common heavyweight runner workload, and it collides head-on with pod-security hardening: the classic recipe — Docker-in-Docker (DinD) with a privileged container — requires the cluster's least-restrictive posture.
 It is almost never the approach you actually need.
-Rootless build tooling builds the same images under <code>baseline</code> (and sometimes <code>restricted</code>) PSA, with no privileged container and no host-kernel exposure.</p>
+Rootless BuildKit builds the same images under <code>baseline</code> PSA, with no privileged container, once two security profiles are installed on the nodes.</p>
 <p>This page maps each build approach to the GAG security profile it requires, the configuration it needs, and its caveats, then gives a decision table.
 The profiles themselves — what each one admits, how the <code>privileged</code> opt-in is gated, and the floor invariants that apply at every profile — are defined in <a href="../../design/05-security/#53-security-profiles-and-the-privileged-opt-in">Security § 5.3</a>; read that first if the three profile names are unfamiliar.</p>
 <h2 id="how-the-security-profiles-constrain-a-build">How the security profiles constrain a build<a class="headerlink" href="#how-the-security-profiles-constrain-a-build" title="Permanent link">&para;</a></h2>
@@ -3122,13 +3122,13 @@ Three values exist, ranked least-to-most restrictive as <code>privileged → bas
 <tbody>
 <tr>
 <td><code>baseline</code> <em>(default)</em></td>
-<td>No privileged containers, no host namespaces, no <code>hostPath</code>, no dangerous capabilities. <strong>Permits</strong> running as root (uid 0) inside the container and <code>seccompProfile: Unconfined</code>.</td>
-<td>The home of rootless build tooling: BuildKit-rootless, Kaniko, and Sysbox-backed DinD all fit here.</td>
+<td>No privileged containers, no host namespaces, no <code>hostPath</code>, no dangerous capabilities. <strong>Permits</strong> running as root (uid 0) inside the container, and a <code>Localhost</code> seccomp or AppArmor profile. <strong>Forbids</strong> <code>Unconfined</code> for both.</td>
+<td>The home of rootless build tooling: BuildKit-rootless and Sysbox-backed DinD fit here.</td>
 </tr>
 <tr>
 <td><code>restricted</code></td>
-<td>The <code>baseline</code> set <strong>plus</strong> <code>runAsNonRoot: true</code>, <code>capabilities.drop: [ALL]</code>, <code>allowPrivilegeEscalation: false</code>, and <code>seccompProfile: RuntimeDefault</code>/<code>Localhost</code> (Unconfined is <strong>forbidden</strong>).</td>
-<td>The tightest profile some build tools can meet — but only the ones that need neither root-in-container nor a relaxed seccomp profile.</td>
+<td>The <code>baseline</code> set <strong>plus</strong> <code>runAsNonRoot: true</code>, <code>capabilities.drop: [ALL]</code>, <code>allowPrivilegeEscalation: false</code>, and an explicit <code>seccompProfile</code> of <code>RuntimeDefault</code> or <code>Localhost</code>.</td>
+<td>None of the recommended approaches fits: each needs root in the container or privilege escalation.</td>
 </tr>
 <tr>
 <td><code>privileged</code></td>
@@ -3143,27 +3143,74 @@ Three values exist, ranked least-to-most restrictive as <code>privileged → bas
   None of these block image builds, but they mean a build tool can never reach for host namespaces as an escape hatch.
   See <a href="../../design/05-security/#floor-invariants-apply-at-every-profile">Security § Floor invariants</a>.</li>
 <li><strong>Secure-by-default SecurityContext gap-fills, and the tenant can opt out.</strong> Under <code>baseline</code> the AGC stamps <code>runAsNonRoot: true</code> + <code>runAsUser: 1001</code> by default.
-  A build tool that must run as root in its container (Kaniko, a Sysbox-backed daemon) sets <code>runAsNonRoot: false</code> <strong>explicitly in its own <code>PodTemplate</code></strong> — an explicit value always wins over the gap-fill, so this needs <strong>no</strong> profile escalation.
+  A build tool that must run as root in its container (a Sysbox-backed daemon) sets <code>runAsNonRoot: false</code> <strong>explicitly in its own <code>PodTemplate</code></strong> — an explicit value always wins over the gap-fill, so this needs <strong>no</strong> profile escalation.
   See <a href="../../design/05-security/#secure-by-default-pod-securitycontext-and-resources">Security § Secure-by-default pod SecurityContext</a>.</li>
 </ul>
 <h2 id="approach-1--buildkit-rootless">Approach 1 — BuildKit (rootless)<a class="headerlink" href="#approach-1--buildkit-rootless" title="Permanent link">&para;</a></h2>
 <p><code>buildkitd</code> in rootless mode (<code>docker buildx</code> against a rootless BuildKit instance, or the <code>moby/buildkit:*-rootless</code> image as a sidecar/standalone pod) builds images entirely in user space — no daemon socket, no privileged container.</p>
+<p><strong>Start from the shipped template.</strong> <a href="../runner-template-library/#rootless-buildkit"><code>rootless-buildkit</code></a> is this approach as a library entry, with the node profiles it needs, and from <code>v2.3.0</code> a job builds through it on every release candidate.</p>
 <ul>
-<li><strong>Recommended profile:</strong> <code>baseline</code>.
-  Rootless BuildKit relies on unprivileged user namespaces and, on many kernels, needs a relaxed seccomp/AppArmor profile for the syscalls it uses to set up those namespaces.
-  <code>baseline</code> permits <code>seccompProfile: Unconfined</code> and the <code>unconfined</code> AppArmor annotation; <code>restricted</code> forbids both.</li>
-<li><strong><code>restricted</code>?</strong> Best-effort only.
-  On a recent-enough kernel where the default seccomp profile (<code>RuntimeDefault</code>) already permits the needed unshare syscalls and BuildKit runs fully as non-root, it <em>can</em> meet <code>restricted</code> — but this is kernel- and version-dependent, so treat <code>baseline</code> as the safe target and validate <code>restricted</code> on your own nodes before relying on it.</li>
-<li><strong>What it can do:</strong> full <code>Dockerfile</code> feature set, build cache, multi-stage builds, multi-arch via QEMU/emulation, registry push.</li>
-<li><strong>What it can't do:</strong> anything requiring a real privileged daemon (it doesn't need one).
-  Some host-bind-mount build features are unavailable in rootless mode.</li>
-<li><strong>Config notes:</strong> run <code>buildkitd</code> as a non-root user; do <strong>not</strong> set <code>securityContext.privileged</code>.
-  Registry credentials are read from a mounted <code>~/.docker/config.json</code> (or a BuildKit secret), never from an environment variable — see <a href="#registry-authentication-for-all-approaches">Registry authentication</a>.</li>
+<li><strong>Required profile:</strong> <code>baseline</code>, with a <code>Localhost</code> seccomp profile and a <code>Localhost</code> AppArmor profile on the <code>buildkitd</code> container.
+  Rootless BuildKit creates a user namespace and mounts inside it.
+  <code>RuntimeDefault</code> blocks both steps, and <code>baseline</code> refuses the <code>Unconfined</code> setting that upstream's Kubernetes examples use.
+  Measured 2027-01-01 with BuildKit's rootless image on GKE 1.36:</li>
 </ul>
-<h2 id="approach-2--kaniko">Approach 2 — Kaniko<a class="headerlink" href="#approach-2--kaniko" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>seccomp</th>
+<th>AppArmor</th>
+<th>Build on Container-Optimized OS and on Ubuntu</th>
+<th>Admitted at <code>baseline</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RuntimeDefault</code></td>
+<td><code>RuntimeDefault</code></td>
+<td>fails creating the user namespace</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>Localhost</code></td>
+<td><code>RuntimeDefault</code></td>
+<td>fails on the first mount</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>Unconfined</code></td>
+<td><code>RuntimeDefault</code></td>
+<td>fails on the first mount</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>Localhost</code></td>
+<td><code>Localhost</code></td>
+<td><strong>succeeds</strong></td>
+<td><strong>yes</strong></td>
+</tr>
+<tr>
+<td><code>Unconfined</code></td>
+<td><code>Unconfined</code></td>
+<td>succeeds</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p>A node without AppArmor needs only the seccomp profile.
+- <strong><code>restricted</code>?</strong> No. <code>newuidmap</code>, which sets up the user namespace, is a setuid binary, and <code>restricted</code> requires <code>allowPrivilegeEscalation: false</code>.
+- <strong>What it can do:</strong> full <code>Dockerfile</code> feature set, build cache, multi-stage builds, multi-arch via QEMU/emulation, registry push.
+- <strong>What it can't do:</strong> anything requiring a real privileged daemon (it doesn't need one).
+  Some host-bind-mount build features are unavailable in rootless mode.
+- <strong>Config notes:</strong> run <code>buildkitd</code> as a non-root user; do <strong>not</strong> set <code>securityContext.privileged</code>.
+  Registry credentials are read from a mounted <code>~/.docker/config.json</code> (or a BuildKit secret), never from an environment variable — see <a href="#registry-authentication-for-all-approaches">Registry authentication</a>.</p>
+<h2 id="approach-2--kaniko-archived-not-recommended">Approach 2 — Kaniko (archived, not recommended)<a class="headerlink" href="#approach-2--kaniko-archived-not-recommended" title="Permanent link">&para;</a></h2>
+<p><strong>Do not start new work on Kaniko.</strong> Its repository, <a href="https://github.com/GoogleContainerTools/kaniko">GoogleContainerTools/kaniko</a>, is archived and was last pushed to on 2025-06-03 (read 2026-11-18), so it gets no security fixes.
+Use <a href="#approach-1--buildkit-rootless">rootless BuildKit</a> instead.
+What follows is for jobs that already depend on it.</p>
 <p>Kaniko (<code>gcr.io/kaniko-project/executor</code>) builds from a <code>Dockerfile</code> without a daemon and <strong>without privileged mode</strong>, executing each build step inside its own container and snapshotting the filesystem.</p>
 <ul>
-<li><strong>Recommended profile:</strong> <code>baseline</code>.
+<li><strong>Profile it needs:</strong> <code>baseline</code>.
   Kaniko extracts the base image and executes <code>RUN</code> steps against the container's own root filesystem, so it conventionally runs as root (uid 0) in its container.
   Under <code>baseline</code>, set <code>runAsNonRoot: false</code> explicitly in the worker <code>PodTemplate</code> (the gap-filled default is <code>runAsNonRoot: true</code>); no privileged container and no profile escalation are required.</li>
 <li><strong><code>restricted</code>?</strong> Possible with care: Kaniko can run as a non-root user, but you must ensure every path it writes is owned by that user (the filesystem it manipulates is the container root), which is fragile for arbitrary base images.
@@ -3189,7 +3236,7 @@ It is selected per-pod with a <code>RuntimeClass</code>.</p>
     The GMC never installs runtime handlers or <code>RuntimeClass</code> objects — that is a cluster-admin operation, the same model as the gVisor/Kata sandbox runtimes in <a href="../../design/appendix-b-worker-isolation/">Appendix B</a>.</li>
 <li>The tenant references it in the worker <code>PodTemplate</code>: <code>spec.runtimeClassName: sysbox-runc</code>.
     The AGC honours a tenant-set <code>runtimeClassName</code> and applies no override that strips it.</li>
-<li>Sysbox is itself an isolation boundary (user-namespace + filesystem virtualization), so it is the recommended way to run DinD-style workloads when you cannot adopt rootless BuildKit/Kaniko and want to avoid the <code>privileged</code> profile.</li>
+<li>Sysbox is itself an isolation boundary (user-namespace + filesystem virtualization), so it is the recommended way to run DinD-style workloads when you cannot adopt rootless BuildKit and want to avoid the <code>privileged</code> profile.</li>
 <li><strong>Config notes:</strong> set <code>runtimeClassName</code>, run the inner daemon as root in-container (<code>runAsNonRoot: false</code> in the <code>PodTemplate</code>), and <strong>do not</strong> set <code>privileged: true</code>.</li>
 </ul>
 <h2 id="approach-4--plain-privileged-dind-avoid-where-possible">Approach 4 — Plain privileged DinD (avoid where possible)<a class="headerlink" href="#approach-4--plain-privileged-dind-avoid-where-possible" title="Permanent link">&para;</a></h2>
@@ -3203,7 +3250,7 @@ It is selected per-pod with a <code>RuntimeClass</code>.</p>
   See <a href="../../design/05-security/#privileged-eligibility-is-a-platform-decision">Privileged eligibility is a platform decision</a> and the <a href="../tenant-onboarding/">tenant-onboarding privileged checklist</a>.</li>
 <li><strong>The security trade-off.</strong> A privileged container is effectively root on the node's kernel: a container escape escapes to the <em>host</em>, breaking the cross-tenant isolation the per-tenant model promises.
   Container-escape risk is High by design — admission imposes no restrictions.</li>
-<li><strong>Steer away from it.</strong> BuildKit-rootless or Kaniko cover the vast majority of <code>docker build</code> needs at <code>baseline</code> with no privileged container; Sysbox covers the cases that genuinely need an inner daemon.
+<li><strong>Steer away from it.</strong> BuildKit-rootless covers the vast majority of <code>docker build</code> needs at <code>baseline</code> with no privileged container; Sysbox covers the cases that genuinely need an inner daemon.
   Reach for plain privileged DinD only when none of those fit.</li>
 <li><strong>If you must, add a sandbox runtime.</strong> Pair <code>privileged</code> with <code>runtimeClassName: kata-containers</code> (or <code>gvisor</code>) so the privileged workload escapes only into a microVM/sandbox kernel, not the host.
   This pattern is documented in <a href="../../design/05-security/#pairing-privileged-with-a-sandbox-runtime">Security § Pairing privileged with a sandbox runtime</a> and the runtime trade-offs in <a href="../../design/appendix-b-worker-isolation/">Appendix B</a>.</li>
@@ -3276,21 +3323,14 @@ Under a concurrent matrix the pool strands (the same failure class as a pod stuc
 <td><strong>BuildKit (rootless)</strong></td>
 <td><code>baseline</code></td>
 <td>No</td>
-<td>Tightest common path; try <code>restricted</code> only after validating on your kernel.</td>
+<td>Ships as the <a href="../runner-template-library/#rootless-buildkit"><code>rootless-buildkit</code></a> template. Needs two profiles installed on the nodes.</td>
 </tr>
 <tr>
-<td><code>Dockerfile</code> build, no daemon wanted, registry-side cache</td>
-<td><strong>Kaniko</strong></td>
-<td><code>baseline</code> (set <code>runAsNonRoot: false</code>)</td>
-<td>No</td>
-<td>Not a sandbox — PSA is the boundary; plan a cache repo + auth.</td>
-</tr>
-<tr>
-<td>Compliance mandate forces <code>restricted</code>, you control the <code>Dockerfile</code></td>
-<td><strong>Kaniko (non-root)</strong> <em>or</em> <strong>BuildKit-rootless (validated)</strong></td>
-<td><code>restricted</code></td>
-<td>No</td>
-<td>Kernel/ownership-sensitive; verify end to end first.</td>
+<td>Image builds under a mandate for <code>restricted</code></td>
+<td>none of these</td>
+<td>n/a</td>
+<td>n/a</td>
+<td>Build in a separate <code>baseline</code> namespace (<a href="#mixing-build-and-non-build-workloads">mixing workloads</a>), or outside the cluster.</td>
 </tr>
 <tr>
 <td>"Real" inner Docker daemon / <code>systemd</code> (compose, nested containers) without <code>privileged</code></td>
