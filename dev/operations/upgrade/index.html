@@ -6900,7 +6900,7 @@ A compromised AGC can no longer enumerate a tenant namespace's Secrets, though i
 <p><strong>What you will see.</strong> Nothing from the AGC.
 In the API-server audit log, a Secret <code>list</code> by an AGC ServiceAccount is now refused with a <code>403</code>, and is a signal of compromise.</p>
 <p><strong>What to do.</strong> If you copied the AGC alerts from <a href="../security-operations/#audit-log-abuse-detections">Audit-log abuse detections</a>, take the new predicates.
-If you installed the <a href="../examples/apiserver-audit-policy.yaml">sample audit policy</a>, add <code>patch</code> to the verbs of its AGC rule, because a <code>patch</code> response also returns the Secret.
+If you installed the <a href="../examples/apiserver-audit-policy.yaml">sample audit policy</a>, add <code>patch</code> and <code>delete</code> to the verbs of its AGC rule: a <code>patch</code> response also returns the Secret, and a <code>delete</code> response can.
 If you bound <code>agc-tenant-role</code> to a ServiceAccount of your own that lists or updates Secrets, grant it those verbs in a Role of yours.</p>
 <p>Upgrading from 1.10 straight to this release, an AGC serving a <code>Classic</code> set lists and updates its agent Secrets, so it can log <code>secrets is forbidden</code> between the chart upgrade and the GMC replacing it.</p>
 <h3 id="non-breaking-the-kubelet-restarts-an-agc-or-gmc-whose-loop-has-stopped">Non-breaking: the kubelet restarts an AGC or GMC whose loop has stopped<a class="headerlink" href="#non-breaking-the-kubelet-restarts-an-agc-or-gmc-whose-loop-has-stopped" title="Permanent link">&para;</a></h3>

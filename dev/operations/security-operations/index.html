@@ -4476,7 +4476,7 @@ Each row of <a href="../../design/05-security/#51-gmc-level-threats-cluster-scop
 </tr>
 <tr>
 <td><strong>AGC overpermissioned Secret access</strong> (<a href="../../design/05-security/#52-agc--proxy-level-threats-namespace-scoped">§5.2</a>, H-2) — compromised AGC binary enumerating or reading Secrets</td>
-<td>AGC ServiceAccount <code>list</code> or <code>watch</code> on <code>secrets</code> in the audit log, which RBAC refuses, or a <code>get</code> or <code>patch</code> on a Secret <a href="#audit-log-abuse-detections">its source never touches</a></td>
+<td>AGC ServiceAccount <code>list</code> or <code>watch</code> on <code>secrets</code> in the audit log, which RBAC refuses, or a <code>get</code>, <code>patch</code> or <code>delete</code> on a Secret <a href="#audit-log-abuse-detections">its source never touches</a></td>
 <td>Audit log</td>
 <td>Page</td>
 </tr>
@@ -4695,6 +4695,12 @@ The table specifies <em>what to alert on</em> once that policy is in place.</p>
 <td>As above, and compare the Secret with its source, since a <code>patch</code> can also have changed it.</td>
 </tr>
 <tr>
+<td><strong>AGC Secret delete outside its own names</strong></td>
+<td><code>verb=delete resource=secrets</code> by the AGC SA where <code>objectRef.name</code> is not <code>job-ss-*</code></td>
+<td>The AGC deletes only a job's staged Secret. A <code>delete</code> can also be a read: with foreground or orphan propagation, or on a Secret carrying a finalizer, the response carries the stored object, and a dry run with foreground propagation returns it while deleting nothing (measured on envtest, Kubernetes v1.35.0, 2026-12-27). A plain <code>delete</code> returns a <code>Status</code>.</td>
+<td>As above, and check whether the Secret still exists; restore it from its source if it does not.</td>
+</tr>
+<tr>
 <td><strong>GMC Secret reads beyond reconcile cadence</strong></td>
 <td><code>verb=get resource=secrets</code> by the GMC SA (<code>system:serviceaccount:gmc-system:gmc-controller-manager</code>) at a rate far above the reconcile/requeue cadence</td>
 <td>The GMC reads each <code>spec.credentials.githubApp</code> Secret only during reconcile (cache-bypassed <code>Get</code>). A high <code>get</code> rate is credential harvesting.</td>
@@ -4742,8 +4748,8 @@ Inside a tenant namespace the audit policy is the only detective control for the
 <ol>
 <li><strong>GMC Secret reads</strong> (<code>get</code>/<code>list</code>/<code>watch secrets</code>) by the GMC ServiceAccount, cluster-wide — surfaces credential harvesting and any read outside the GMC's tenant namespaces.</li>
 <li><strong>GMC out-of-tenant write attempts</strong> (<code>create</code>/<code>update</code>/<code>patch</code>/<code>delete</code>) on the kinds the <code>gmc-tenant-resource-guard</code> and <code>namespace-psa-guard</code> VAPs confine — a <code>403</code> <code>responseStatus</code> is a successful block but a signal the binary tried.</li>
-<li><strong>AGC Secret reads</strong> (<code>get</code>/<code>list</code>/<code>watch</code>/<code>patch secrets</code>) by each AGC ServiceAccount — surfaces a refused <code>list</code> or <code>watch</code>, and a <code>get</code> or <code>patch</code> on a Secret the AGC's source never touches.
-   <code>patch</code> is here because its response returns the Secret.</li>
+<li><strong>AGC Secret reads</strong> (<code>get</code>/<code>list</code>/<code>watch</code>/<code>patch</code>/<code>delete secrets</code>) by each AGC ServiceAccount — surfaces a refused <code>list</code> or <code>watch</code>, and a <code>get</code>, <code>patch</code> or <code>delete</code> on a Secret the AGC's source never touches.
+   <code>patch</code> is here because its response returns the Secret, and <code>delete</code> because its response can.</li>
 </ol>
 <p><strong>Why <code>Metadata</code>, not <code>RequestResponse</code>.</strong> A Secret <code>get</code>/<code>list</code> <em>response</em> body contains <code>.data</code> — the GitHub App private keys this control protects.
 Logging at <code>RequestResponse</code> would copy that key material into the audit backend, creating a second exfiltration surface.
@@ -4806,8 +4812,8 @@ The provider's default policy is broader than this sample (it logs more than the
 <a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="k">and</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">user</span><span class="p">.</span><span class="n">username</span><span class="w"> </span><span class="p">==</span><span class="w"> </span><span class="s">"system:serviceaccount:gmc-system:gmc-controller-manager"</span>
 <a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="p">|</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">responseStatus</span><span class="p">.</span><span class="n">code</span><span class="w"> </span><span class="p">==</span><span class="w"> </span><span class="mi">403</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">isempty</span><span class="p">(</span><span class="n">e</span><span class="p">.</span><span class="n">objectRef</span><span class="p">.</span><span class="n">namespace</span><span class="p">)</span>
 </code></pre></div>
-<p>Repeat the per-provider queries for each AGC ServiceAccount (<code>system:serviceaccount:&lt;tenant-ns&gt;:&lt;gateway&gt;-agc</code>), alerting on <code>verb</code> <code>list</code> or <code>watch</code>, or a <code>get</code> or <code>patch</code> on a Secret outside <a href="#audit-log-abuse-detections">the names the AGC uses</a>.
-On GKE, add <code>patch</code> to the verbs in the <code>methodName</code> pattern.</p>
+<p>Repeat the per-provider queries for each AGC ServiceAccount (<code>system:serviceaccount:&lt;tenant-ns&gt;:&lt;gateway&gt;-agc</code>), alerting on <code>verb</code> <code>list</code> or <code>watch</code>, or a <code>get</code>, <code>patch</code> or <code>delete</code> on a Secret outside <a href="#audit-log-abuse-detections">the names the AGC uses</a>.
+On GKE, add <code>patch</code> and <code>delete</code> to the verbs in the <code>methodName</code> pattern.</p>
 </li>
 </ul>
 <p><strong>Read the events.</strong> Audit events are one JSON object per line.
@@ -4821,7 +4827,7 @@ To see GMC Secret reads (substitute your GMC user string):</p>
 <p>A baseline is one <code>get</code> per <code>spec.credentials.githubApp</code> Secret per reconcile, plus one <code>list</code> and a long-lived <code>watch</code> per tenant namespace from its metadata-only informer, issued when the GMC starts and whenever a watch is re-established, all in tenant namespaces.</p>
 <p>Alert on: any <code>403</code> (RBAC refused a read outside the tenant namespaces); a <code>list</code>/<code>watch</code> with no namespace, which is a cluster-wide read the GMC no longer holds; or a <code>get</code> rate well above the reconcile cadence.
 For the GMC write rule, a <code>responseStatus.code</code> of <code>403</code> is a VAP block — investigate the binary that attempted it.</p>
-<p>For AGC reads, filter by each AGC user string and alert on any <code>list</code> or <code>watch</code>, which RBAC refuses, a <code>get</code> on a name other than <code>job-ss-*</code>, <code>proxy-attribution*</code> or a pull secret, or a <code>patch</code> on a name other than <code>job-ss-*</code>.
+<p>For AGC reads, filter by each AGC user string and alert on any <code>list</code> or <code>watch</code>, which RBAC refuses, a <code>get</code> on a name other than <code>job-ss-*</code>, <code>proxy-attribution*</code> or a pull secret, or a <code>patch</code> or <code>delete</code> on a name other than <code>job-ss-*</code>.
 The registry read <code>get</code>s each <code>imagePullSecrets</code> entry the worker pod template names, or, when it names none, those on the worker ServiceAccount, which it reads with one <code>get</code> on <code>serviceaccounts</code>; it repeats on a failure's backoff (one minute doubling to an hour) and on each hourly re-check of a tag-addressed image.
 A <code>get</code> on a ServiceAccount other than the worker ServiceAccount, or on a Secret that neither names, is outside it.</p>
 <hr />
@@ -4878,7 +4884,7 @@ Delete those pods as well if their jobs must stop.</p>
 <li>
 <p><strong>Rotate.</strong> Rotate the tenant's GitHub App key (<a href="../runbook/#github-app-key-compromise">runbook.md § GitHub App Key Compromise</a>) — the AGC held it in memory.</p>
 </li>
-<li><strong>Scope.</strong> Check the API-server audit log for Secret <code>get</code>/<code>list</code>/<code>patch</code> calls by the AGC ServiceAccount; enumerate which tenant Secrets may have been read.</li>
+<li><strong>Scope.</strong> Check the API-server audit log for Secret <code>get</code>/<code>list</code>/<code>patch</code>/<code>delete</code> calls by the AGC ServiceAccount; enumerate which tenant Secrets may have been read.</li>
 <li><strong>Verify the image.</strong> Confirm the running AGC image digest matches the GMC-pinned <code>AGC_IMAGE</code> (digest pinning is enforced — see <a href="../../design/05-security/#52-agc--proxy-level-threats-namespace-scoped">§5.2 Supply-Chain</a>).</li>
 </ol>
 <h3 id="suspected-compromised-gmc-cluster-scoped-tier-0">Suspected compromised GMC (cluster-scoped, Tier-0)<a class="headerlink" href="#suspected-compromised-gmc-cluster-scoped-tier-0" title="Permanent link">&para;</a></h3>

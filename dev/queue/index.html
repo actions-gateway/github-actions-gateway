@@ -3412,14 +3412,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>A worker's job can read its runner's just-in-time (JIT) config, and what the job can do with it while its own job runs has never been run …</td>
 </tr>
 <tr>
-<td><a href="Q1544/">Q1544</a></td>
-<td><a href="../operations/examples/apiserver-audit-policy.yaml">Sample audit policy misses AGC Secret deletes that return the Secret</a></td>
-<td><code>security</code> <code>docs</code></td>
-<td>🔲</td>
-<td>S</td>
-<td>Rule 3 of <a href="../operations/examples/apiserver-audit-policy.yaml">apiserver-audit-policy.yaml</a> logs the Actions Gateway Controller's (AGC) …</td>
-</tr>
-<tr>
 <td><a href="Q1396/">Q1396</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/templates/privileged-dind/template.yaml">privileged-dind's memory limit does not bound a job's containers</a></td>
 <td><code>bug</code> <code>security</code></td>
@@ -5162,6 +5154,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>🔲</td>
 <td>XS</td>
 <td><code>TestE2E_RefusesALineAJobForged</code> passes when the worker agent's log reader has refused any line with a key twice, and does not tie that …</td>
+</tr>
+<tr>
+<td><a href="Q1560/">Q1560</a></td>
+<td><a href="../operations/examples/apiserver-audit-policy.yaml">Sample audit policy omits AGC Secret deletecollection attempts</a></td>
+<td><code>security</code> <code>docs</code></td>
+<td>🔲</td>
+<td>S</td>
+<td>Rule 3 of <a href="../operations/examples/apiserver-audit-policy.yaml">apiserver-audit-policy.yaml</a> logs a refused <code>list</code> or <code>watch</code> on Secrets by …</td>
 </tr>
 </tbody>
 </table>

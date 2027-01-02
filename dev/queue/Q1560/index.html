@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1544/">
+        <link rel="canonical" href="https://actions-gateway.com/dev/queue/Q1560/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Sample audit policy misses AGC Secret deletes that return the Secret - GitHub Actions Gateway</title>
+        <title>Sample audit policy omits AGC Secret deletecollection attempts - GitHub Actions Gateway</title>
       
     
     
@@ -118,7 +118,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#sample-audit-policy-misses-agc-secret-deletes-that-return-the-secret" class="md-skip">
+        <a href="#sample-audit-policy-omits-agc-secret-deletecollection-attempts" class="md-skip">
           Skip to content
         </a>
       
@@ -174,7 +174,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Sample audit policy misses AGC Secret deletes that return the Secret
+              Sample audit policy omits AGC Secret deletecollection attempts
             
           </span>
         </div>
@@ -2779,42 +2779,12 @@
   
 
 
-<h1 id="sample-audit-policy-misses-agc-secret-deletes-that-return-the-secret">Sample audit policy misses AGC Secret deletes that return the Secret<a class="headerlink" href="#sample-audit-policy-misses-agc-secret-deletes-that-return-the-secret" title="Permanent link">&para;</a></h1>
-<p>Rule 3 of <a href="../../operations/examples/apiserver-audit-policy.yaml">apiserver-audit-policy.yaml</a> logs the Actions Gateway Controller's (AGC) <code>get</code>, <code>list</code>, <code>watch</code> and <code>patch</code> on Secrets, and omits <code>delete</code>.
-Its comment gives the reason <code>patch</code> is there: the response returns the Secret.
-A <code>delete</code> can return it too, so a read of a Secret's data by that verb leaves no audit record under the sample policy.</p>
-<p><strong>Measured 2026-12-27 on envtest v1.35.0</strong>, by the reviewer of the change that filed this row:</p>
-<table>
-<thead>
-<tr>
-<th>Delete request</th>
-<th>Response body</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>plain</td>
-<td>a <code>Status</code></td>
-</tr>
-<tr>
-<td>foreground or orphan propagation</td>
-<td>the Secret, with its data</td>
-</tr>
-<tr>
-<td>plain, on a Secret carrying a finalizer</td>
-<td>the Secret, with its data</td>
-</tr>
-<tr>
-<td>dry run with foreground propagation</td>
-<td>the Secret, with its data, and nothing is deleted</td>
-</tr>
-</tbody>
-</table>
-<p>This grants the AGC no access it lacks: its Role holds <code>get</code> on Secrets by name, so it can already read any Secret it can delete.
-What is missing is the record, which is the gap the policy's <code>patch</code> entry closes for that verb.</p>
-<p><strong>What to do:</strong> add <code>delete</code> to rule 3's verbs and say why in its comment, as the comment does for <code>patch</code>.
-<a href="../../operations/security-operations/">security-operations.md</a> alerts on <code>get</code> and <code>patch</code> by Secret name pattern, so a logged <code>delete</code> needs an alert there as well, one that leaves out the <code>job-ss-*</code> Secrets the AGC deletes in normal work.
-Untested: replay a foreground-propagation delete under the amended policy and read the event, and check the Role comment in <code>charts/actions-gateway/files/agc-tenant-role-rules.yaml</code> and that page's audit section for a sentence that says only <code>patch</code> returns the object.</p>
+<h1 id="sample-audit-policy-omits-agc-secret-deletecollection-attempts">Sample audit policy omits AGC Secret deletecollection attempts<a class="headerlink" href="#sample-audit-policy-omits-agc-secret-deletecollection-attempts" title="Permanent link">&para;</a></h1>
+<p>Rule 3 of <a href="../../operations/examples/apiserver-audit-policy.yaml">apiserver-audit-policy.yaml</a> logs a refused <code>list</code> or <code>watch</code> on Secrets by the Actions Gateway Controller (AGC), but not a refused <code>deletecollection</code>.
+The AGC's Role grants no <code>deletecollection</code>, so an attempt means code holding its token tried to act on every Secret in the namespace, and the sample policy leaves no event for it.
+The reviewer of actions-gateway/github-actions-gateway#2782 reported this; the 403 was not re-measured when this row was filed.
+It differs from Q1544, which added <code>delete</code>: that verb can succeed and return a Secret, while this one is refused and is only an attempt signal.</p>
+<p><strong>What to do:</strong> add the verb to rule 3 and to the <code>list</code>/<code>watch</code> alert in <a href="../../operations/security-operations/">security-operations.md</a>.</p>
 
 
 
