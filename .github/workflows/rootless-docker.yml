@@ -1,0 +1,112 @@
+# Runs a job's `container:` and `services:`, a container action's shape and an
+# image build through the rootless-dind library template, which is what lets
+# deploy/templates/ ship that entry. Dispatched by the release gate's
+# rootless-dind leg (scripts/dogfood/validate-release.sh) onto the dogfood e2e
+# tenant.
+name: rootless-docker
+run-name: rootless-docker on ${{ inputs.runner }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'JSON-encoded runs-on, e.g. ''"gag-ci-e2e"''. The tenant must be up on E2E_VARIANT=rootless-dind.'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  daemon:
+    name: Build and run with rootless Docker
+    runs-on: ${{ fromJSON(inputs.runner) }}
+    timeout-minutes: 20
+    steps:
+      # Without this, a tenant left on a DinD overlay would pass every step but
+      # the last.
+      - name: Check the worker is the rootless shape
+        run: |
+          set -euo pipefail
+          docker version
+          security="$(docker info --format '{{join .SecurityOptions " "}}')"
+          echo "daemon security options: ${security}"
+          if [[ "${security}" != *name=rootless* ]]; then
+            echo "::error::this worker's Docker daemon is not rootless"
+            exit 1
+          fi
+          if (( $(id -u) == 0 )); then
+            echo "::error::the runner container runs as root"
+            exit 1
+          fi
+          if ! grep -q '^Seccomp:[[:space:]]*2$' /proc/self/status; then
+            echo "::error::the runner container has no seccomp filter"
+            exit 1
+          fi
+          # Uid 0 here must be an unprivileged uid on the node.
+          read -r _ host_uid _ </proc/self/uid_map
+          if (( host_uid == 0 )); then
+            echo "::error::the pod has no user namespace of its own"
+            exit 1
+          fi
+
+      - name: Build an image and run it on the job's files
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/image"
+          printf 'FROM alpine:3.22\nRUN adduser -D builder && echo built > /built\nENTRYPOINT ["sh", "-c", "cat /built /work/input > /work/output"]\n' \
+            >"${RUNNER_TEMP}/image/Dockerfile"
+          docker build --tag rootless-check "${RUNNER_TEMP}/image"
+          echo from-runner >input
+          docker run --rm --volume "${PWD}:/work" rootless-check
+          [[ "$(cat output)" == $'built\nfrom-runner' ]]
+
+      - name: Check a privileged container cannot reach the node
+        run: |
+          set -euo pipefail
+          # The positive control: the same container runs, so a refusal below is
+          # the node's and not a daemon that starts nothing.
+          docker run --rm --privileged alpine:3.22 true
+          if docker run --rm --privileged alpine:3.22 \
+            sh -c 'v="$(cat /proc/sys/kernel/core_pattern)" && printf %s "$v" >/proc/sys/kernel/core_pattern'; then
+            echo "::error::a job's container can write the node's kernel settings"
+            exit 1
+          fi
+          if docker run --rm --privileged alpine:3.22 dmesg >/dev/null; then
+            echo "::error::a job's container can read the node's kernel log"
+            exit 1
+          fi
+
+  container:
+    name: Run a job in a container with a service
+    runs-on: ${{ fromJSON(inputs.runner) }}
+    timeout-minutes: 20
+    container: node:22-bookworm-slim
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          # Reachable only from this job's own network.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      # A JavaScript action runs on the runner's own node binary, mounted into
+      # this container from the worker pod.
+      - name: Run a JavaScript action in the container
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            require('fs').writeFileSync('from-action', process.version)
+
+      - name: Reach the service by name
+        run: |
+          set -eu
+          echo "the action ran on node $(cat from-action), this container's is $(node --version)"
+          node -e '
+            require("net").connect(5432, "postgres")
+              .on("connect", () => { console.log("connected"); process.exit(0); })
+              .on("error", (e) => { console.error(e.message); process.exit(1); });'

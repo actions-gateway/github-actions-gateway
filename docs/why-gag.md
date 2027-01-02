@@ -280,7 +280,7 @@ Built for shared clusters running other teams' code: the multi-tenant hardening 
     - Default-deny ingress, cluster-only DNS
     - Per-tenant egress IPs, mutual-TLS metrics
     - Signed images, SBOM, and SLSA provenance
-    - [Five worker templates](operations/runner-template-library.md), one `kubectl apply -k`
+    - [Six worker templates](operations/runner-template-library.md), one `kubectl apply -k`
 
 </div>
 </div>

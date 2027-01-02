@@ -1,0 +1,104 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Rootless Docker variant: a Docker daemon that is not root on the node, in a
+# namespace at Pod Security `baseline`. It cannot run the e2e suite, because kind
+# refuses a rootless daemon that manages no cgroup, so
+# .github/workflows/rootless-docker.yml is the job that exercises it.
+#
+# The worker pod shape is the shipped library entry
+# ../../../templates/rootless-dind, consumed as a base. This overlay adds the
+# runner image, the GKE node pool and taint, and the mirror wiring. Like ../kata
+# it ships no egress policy of its own.
+resources:
+  - ../../base
+  - ../../../templates/rootless-dind
+  - ../../../node-profiles/rootless-dind
+patches:
+  # Namespace -> baseline, which is the property this variant proves: the API
+  # server refuses the worker pod if the template ever needs more.
+  - patch: |
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: gag-dogfood-e2e
+        labels:
+          actions-gateway.com/security-profile: baseline
+          pod-security.kubernetes.io/enforce: baseline
+  - patch: |
+      apiVersion: actions-gateway.com/v2
+      kind: RunnerSet
+      metadata:
+        name: ci-e2e
+        namespace: gag-dogfood-e2e
+      spec:
+        templateRef:
+          name: rootless-dind
+          kind: ClusterRunnerTemplate
+  # The node setup onto the e2e pool and no other. Maps and a list this
+  # DaemonSet does not set, so a strategic merge is safe.
+  - patch: |
+      apiVersion: apps/v1
+      kind: DaemonSet
+      metadata:
+        name: rootless-dind-node
+        namespace: gag-rootless-dind-nodes
+      spec:
+        template:
+          spec:
+            nodeSelector:
+              cloud.google.com/gke-nodepool: e2e
+            tolerations:
+              - key: dedicated
+                value: e2e
+                effect: NoSchedule
+  # Cluster specifics onto the library template. JSON 6902, not a strategic
+  # merge; the reason is in ../kata/kustomization.yaml. The dind container is the
+  # third init container.
+  - target:
+      group: actions-gateway.com
+      version: v2
+      kind: ClusterRunnerTemplate
+      name: rootless-dind
+    patch: |
+      - op: replace
+        path: /spec/workerImage
+        value: ghcr.io/actions-gateway/dogfood-e2e-runner:2.339.1-2
+      - op: add
+        path: /spec/podTemplate/spec/nodeSelector
+        value:
+          cloud.google.com/gke-nodepool: e2e
+      - op: add
+        path: /spec/podTemplate/spec/tolerations
+        value:
+          - key: dedicated
+            value: e2e
+            effect: NoSchedule
+      # A rootless daemon reads its config from the home directory, not
+      # /etc/docker.
+      - op: add
+        path: /spec/podTemplate/spec/volumes/-
+        value:
+          name: docker-config
+          configMap:
+            name: registry-mirror-wiring
+            items:
+              - key: daemon.json
+                path: daemon.json
+      - op: test
+        path: /spec/podTemplate/spec/initContainers/2/name
+        value: dind
+      - op: add
+        path: /spec/podTemplate/spec/initContainers/2/volumeMounts/-
+        value:
+          name: docker-config
+          mountPath: /home/rootless/.config/docker/daemon.json
+          subPath: daemon.json
+          readOnly: true
+      - op: add
+        path: /spec/podTemplate/spec/containers/0/env/-
+        value:
+          name: REGISTRY_MIRRORS
+          valueFrom:
+            configMapKeyRef:
+              name: registry-mirror-wiring
+              key: registry-mirrors

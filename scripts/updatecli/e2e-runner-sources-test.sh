@@ -13,7 +13,7 @@ KUBECTL="$REPO_ROOT/scripts/updatecli/latest-kubectl-patch.sh"
 TAG="$REPO_ROOT/scripts/updatecli/next-e2e-runner-tag.sh"
 
 F="$REPO_ROOT/tmp/e2e-runner-sources-test.$$"
-mkdir -p "$F/bin" "$F/scripts/dogfood/e2e-runner" "$F/deploy/dogfood-e2e/overlays/"{dind,kata,rootless-buildkit}
+mkdir -p "$F/bin" "$F/scripts/dogfood/e2e-runner" "$F/deploy/dogfood-e2e/overlays/"{dind,kata,rootless-buildkit,rootless-dind}
 trap 'rm -rf "$F"' EXIT INT TERM
 cd "$F"
 
@@ -87,6 +87,7 @@ tree() {
 		>deploy/dogfood-e2e/overlays/kata/kustomization.yaml
 	printf '        value: ghcr.io/actions-gateway/dogfood-e2e-runner:%s\n' "${3:-$2}" \
 		>deploy/dogfood-e2e/overlays/rootless-buildkit/kustomization.yaml
+	cp deploy/dogfood-e2e/overlays/{rootless-buildkit,rootless-dind}/kustomization.yaml
 }
 
 tree 2.400.0-19 2.400.0-19

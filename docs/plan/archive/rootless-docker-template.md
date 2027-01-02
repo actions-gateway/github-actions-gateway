@@ -1,13 +1,14 @@
 # A rootless Docker template for nodes that cannot run Kata
 
-> **Status: trialled on 2027-01-02, not built.** Rootless Docker passed every check in a replay of the GitHub runner's Docker calls, in a namespace at Pod Security `baseline`, with no privileged container in the pod.
-> Building the template is [Q1564](../queue/Q1564.md).
-> Nothing here has run on Google Kubernetes Engine (GKE) or under a real GitHub job.
+> **Status: ✅ built.** The template ships as [`rootless-dind`](../../operations/runner-template-library.md#rootless-dind), with [its node setup](../../../deploy/node-profiles/rootless-dind/README.md).
+> This page is the trial that chose it, run on 2027-01-02, and its findings are as they stood then.
+> The shipped files passed all 38 checks of a longer replay on Kubernetes 1.36 ([run 53279737645](https://github.com/actions-gateway/github-actions-gateway/actions/runs/53279737645)).
+> Neither Google Kubernetes Engine (GKE) nor a real GitHub job has run it yet; the release gate's `rootless-dind` leg will be the first.
 
 ## The gap
 
 A job that uses `container:`, `services:` or `docker run` needs a Docker daemon.
-`kata-dind` supplies one behind a VM boundary, but it needs nested virtualization, which [GKE Autopilot, AMD and Arm node families, and most AWS instances do not offer](q727-container-steps.md#what-was-measured).
+`kata-dind` supplies one behind a VM boundary, but it needs nested virtualization, which [GKE Autopilot, AMD and Arm node families, and most AWS instances do not offer](../q727-container-steps.md#what-was-measured).
 Those users are left with `privileged-dind`, where a container escape reaches the node as root.
 
 ## The recommendation
@@ -82,14 +83,12 @@ Docker does not use `pasta`, so the removal is probably needed for Podman alone;
   Privileged Docker in the same run let a container take 8 GB under the same 3Gi limit, so this is a stricter bound as well as a harsher failure.
 - **Files a job container writes belong to user 1000**, not to the runner's user 1001.
 
-## What is still open
+## What the trial left open
 
-1. **GKE.** The profiles, user namespaces and the device plugin need a run on both node images, Container-Optimized OS and Ubuntu.
-2. **A real GitHub job** with `container:` and `services:`, which the [library gate](../../deploy/templates/README.md#what-may-ship-here) requires on every release candidate.
-3. **The device plugin.** Ship one, or list it as a prerequisite the way the Kata entries list their runtime.
-4. **Autopilot.** Whether it admits the profile installer and the device plugin is unchecked.
+1. **GKE, and a real GitHub job.** The release gate's `rootless-dind` leg covers both, on every candidate.
+2. **The device plugin.** The node setup ships one.
+3. **Autopilot.** Whether it admits the node setup is unchecked.
 
 ## Reproducing it
 
 The harness is on the throwaway branch `claude/podman-trial`: [the pod generator](https://github.com/actions-gateway/github-actions-gateway/blob/9c8d6fc889032b3f70700c4de9bd4e5fd0c2c95f/probe/gen.py), [the replayed calls](https://github.com/actions-gateway/github-actions-gateway/blob/9c8d6fc889032b3f70700c4de9bd4e5fd0c2c95f/probe/calls.sh) and [the workflow](https://github.com/actions-gateway/github-actions-gateway/blob/9c8d6fc889032b3f70700c4de9bd4e5fd0c2c95f/.github/workflows/podman-trial.yml), which also writes the profiles.
-Keep the branch until Q1564 closes.

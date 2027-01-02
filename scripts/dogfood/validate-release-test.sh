@@ -1807,11 +1807,11 @@ check_contains "dragonfly leg: E2E_DRAGONFLY_NODES=0 runs it without the node cl
 	"bash e2e-start.sh variant=kata backend=dragonfly nodes=0" "$(cat "${LEG_LOG}")"
 check_contains "dragonfly leg: a red matrix still takes the readings" "dragonfly-readings" "$(cat "${LEG_LOG}")"
 
-# --- the rootless BuildKit leg -----------------------------------------------
+# --- the rootless legs -------------------------------------------------------
 #
-# It follows dragonfly_leg, which exports the Kata variant and the Dragonfly
-# back end, so it must undo both, and it must dispatch its own workflow: the e2e
-# matrix needs a Docker daemon this template does not have.
+# They follow dragonfly_leg, which exports the Kata variant and the Dragonfly
+# back end, so each must undo both, and each must dispatch its own workflow: the
+# e2e matrix needs a kind cluster neither template can run.
 
 rb_leg_stubs() {
 	df_leg_stubs
@@ -1822,12 +1822,17 @@ rb_leg_stubs() {
 	progress_event() { :; }
 }
 : >"${LEG_LOG}"
-(rb_leg_stubs; export E2E_VARIANT=kata E2E_MIRROR_BACKEND=dragonfly E2E_DRAGONFLY_NODES=1; rootless_buildkit_leg >/dev/null 2>&1)
+(rb_leg_stubs; export E2E_VARIANT=kata E2E_MIRROR_BACKEND=dragonfly E2E_DRAGONFLY_NODES=1; rootless_leg rootless-buildkit rootless-build.yml >/dev/null 2>&1)
 check "rootless-buildkit leg: swaps the tenant, then dispatches and watches its own workflow" \
 	"bash e2e-stop.sh variant=kata backend=dragonfly nodes=1|bash e2e-start.sh variant=rootless-buildkit backend=distribution nodes=0|dispatch rootless-build.yml|bash e2e-run-watch.sh variant=rootless-buildkit backend=distribution nodes=0" \
 	"$(paste -sd'|' "${LEG_LOG}")"
+: >"${LEG_LOG}"
+(rb_leg_stubs; export E2E_VARIANT=rootless-buildkit E2E_MIRROR_BACKEND=distribution E2E_DRAGONFLY_NODES=0; rootless_leg rootless-dind rootless-docker.yml >/dev/null 2>&1)
+check "rootless-dind leg: swaps the tenant, then dispatches and watches its own workflow" \
+	"bash e2e-stop.sh variant=rootless-buildkit backend=distribution nodes=0|bash e2e-start.sh variant=rootless-dind backend=distribution nodes=0|dispatch rootless-docker.yml|bash e2e-run-watch.sh variant=rootless-dind backend=distribution nodes=0" \
+	"$(paste -sd'|' "${LEG_LOG}")"
 rc=0
-(rb_leg_stubs; FAKE_WATCH_RC=1; rootless_buildkit_leg >/dev/null 2>&1) || rc=$?
+(rb_leg_stubs; FAKE_WATCH_RC=1; rootless_leg rootless-buildkit rootless-build.yml >/dev/null 2>&1) || rc=$?
 check "rootless-buildkit leg: a red build fails the leg" "1" "${rc}"
 
 # A run left queued would hold e2e-stop.sh's drain, and with it the nodes.
@@ -1844,7 +1849,7 @@ rb_teardown_case() {
 		}
 		WATCH_RC="$1"
 		trap cancel_unfinished_runs EXIT
-		rootless_buildkit_leg
+		rootless_leg rootless-buildkit rootless-build.yml
 	) >/dev/null 2>&1 || true
 	cat "${LEG_LOG}"
 }
@@ -1853,7 +1858,7 @@ check_contains "rootless-buildkit leg: teardown cancels a run that did not pass"
 check_not_contains "rootless-buildkit leg: teardown leaves a green run alone" \
 	"run cancel" "$(rb_teardown_case 0)"
 check_contains "rootless-buildkit leg: bounds the watch by its own limit" \
-	"bash e2e-run-watch.sh timeout=${ROOTLESS_BUILDKIT_WATCH_TIMEOUT}" "$(rb_teardown_case 0)"
+	"bash e2e-run-watch.sh timeout=${ROOTLESS_WATCH_TIMEOUT}" "$(rb_teardown_case 0)"
 
 # The census records one reading per mirror back end, so the Dragonfly leg's
 # census cannot overwrite the plain Kata leg's in soak-readings.sh.
@@ -2237,9 +2242,9 @@ check "readings: a killed gate's lanes do not hold its output open" "closed" \
 # --- --legs: run one leg alone, record each leg, mark the candidate once all pass ---
 
 select_legs ""
-check "legs: no --legs selects every leg in order" "kata crd-smoke soak storage rename dind dragonfly rootless-buildkit" "${GATE_LEGS[*]}"
+check "legs: no --legs selects every leg in order" "kata crd-smoke soak storage rename dind dragonfly rootless-buildkit rootless-dind" "${GATE_LEGS[*]}"
 select_legs all
-check "legs: 'all' selects every leg" "kata crd-smoke soak storage rename dind dragonfly rootless-buildkit" "${GATE_LEGS[*]}"
+check "legs: 'all' selects every leg" "kata crd-smoke soak storage rename dind dragonfly rootless-buildkit rootless-dind" "${GATE_LEGS[*]}"
 # Order is the gate's, never the caller's: dind and dragonfly each take down the
 # tenant the leg before them left up.
 select_legs "dragonfly, kata,dragonfly"
@@ -2247,7 +2252,7 @@ check "legs: a list runs in the gate's order, once each" "kata dragonfly" "${GAT
 rc=0
 select_legs "kata,dragonfli" 2>"${SCRATCH}/legs-err" || rc=$?
 check "legs: an unknown leg is a usage error" "2" "${rc}"
-check_contains "  ...that names the legs the gate runs" "kata crd-smoke soak storage rename dind dragonfly rootless-buildkit" "$(cat "${SCRATCH}/legs-err")"
+check_contains "  ...that names the legs the gate runs" "kata crd-smoke soak storage rename dind dragonfly rootless-buildkit rootless-dind" "$(cat "${SCRATCH}/legs-err")"
 rc=0
 select_legs "," 2>/dev/null || rc=$?
 check "legs: a list naming no leg is a usage error" "2" "${rc}"

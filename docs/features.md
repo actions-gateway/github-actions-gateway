@@ -62,7 +62,7 @@ The <span class="gag-v2-badge">v2</span> badge marks a capability available only
 ## Security posture
 
 - **[Secure-by-default hardening](design/05-security.md)**: Pod Security Admission per namespace, default-deny NetworkPolicies, and credentials kept out of environment variables, all reconciled rather than opt-in.
-- **[Runner template library](operations/runner-template-library.md)**: five shipped worker pod shapes (`plain`, `kata-plain`, `rootless-buildkit`, `kata-dind`, `privileged-dind`), each applied with one `kubectl apply -k`, so a tenant starts from a validated template instead of a blank one.
+- **[Runner template library](operations/runner-template-library.md)**: six shipped worker pod shapes (`plain`, `kata-plain`, `rootless-buildkit`, `kata-dind`, `rootless-dind`, `privileged-dind`), each applied with one `kubectl apply -k`, so a tenant starts from a validated template instead of a blank one.
   Only templates CI exercises may ship, and a gate enforces it.
 - **[Shared worker storage](operations/worker-shared-storage.md)**: a validated reference architecture for a `ReadWriteMany` volume several jobs mount to pass files, with its `fsGroup` requirement measured.
   The classes it was exercised against are named; a harness validates yours.

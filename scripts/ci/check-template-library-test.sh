@@ -604,7 +604,7 @@ if command -v kubectl >/dev/null 2>&1; then
 
 	# The tracked overlays, each with the op removed, so both readings are known
 	# to reach the files that ship and not only the fixture's shape.
-	for overlay in kata dind rootless-buildkit; do
+	for overlay in kata dind rootless-buildkit rootless-dind; do
 		rm -rf "$F"
 		mkdir -p "$F"
 		cp -R deploy/templates deploy/dogfood-e2e deploy/node-profiles "$F/"

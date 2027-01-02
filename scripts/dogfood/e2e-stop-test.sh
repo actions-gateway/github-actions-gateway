@@ -74,6 +74,7 @@ kubectl() {
 	get\ deployment\ --namespace\ gag-dragonfly*) cat "${DRAGONFLY_FILE}" ;;
 	get\ namespace\ gag-dragonfly-node*) cat "${DRAGONFLY_NODES_FILE}" ;;
 	get\ namespace\ gag-node-profiles*) cat "${NODE_PROFILES_FILE}" ;;
+	get\ namespace\ gag-rootless-dind-nodes*) printf '%s' "${ROOTLESS_DIND_NODES:-}" ;;
 	get\ deployment*) cat "${MIRRORS_FILE}" ;;
 	esac
 	return 0
@@ -444,6 +445,17 @@ run_main
 check "a rootless-buildkit window tears down cleanly" 0 "${MAIN_RC}"
 check_contains "deletes the node-profile installer" \
 	"kubectl delete -k ${REPO_ROOT}/deploy/node-profiles/rootless-buildkit" "$(cat "${CALL_LOG}")"
+check_not_contains "  ...and not the one this window never applied" \
+	"node-profiles/rootless-dind" "$(cat "${CALL_LOG}")"
+
+reset_stubs gag-dogfood gag-dogfood-ci
+mirror_deployed
+ROOTLESS_DIND_NODES=namespace/gag-rootless-dind-nodes
+run_main
+check "a rootless-dind window tears down cleanly" 0 "${MAIN_RC}"
+check_contains "deletes the rootless-dind node installer" \
+	"kubectl delete -k ${REPO_ROOT}/deploy/node-profiles/rootless-dind" "$(cat "${CALL_LOG}")"
+unset ROOTLESS_DIND_NODES
 
 # --- a mismatched context aborts before anything is deleted ------------------
 

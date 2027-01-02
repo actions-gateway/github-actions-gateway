@@ -40,7 +40,7 @@ Each waits on a real operator need, a measured limit, or a gating release before
   They are believed correct and unproven, which is not the same thing.
   Waits on access to an appliance.
 
-- **[Pod-per-step `container:` and `services:` without Kata](design/appendix-d-alternatives-considered.md#d15-pod-per-step-container-execution-arcs-containermode-kubernetes)** <!-- q:Q998 --> Docker-in-Docker under Kata is the answer today, and Kata needs nested virtualization that GKE Autopilot and most AMD, Arm and GPU instances cannot provide.
+- **[Pod-per-step `container:` and `services:` without Kata](design/appendix-d-alternatives-considered.md#d15-pod-per-step-container-execution-arcs-containermode-kubernetes)** <!-- q:Q998 --> The [`rootless-dind` template](operations/runner-template-library.md#rootless-dind) runs both without Kata, but it needs access to the nodes, which GKE Autopilot restricts.
   ARC's own mechanism is declined permanently: it needs a Kubernetes API token inside the pod running your workflow.
   A broker-mediated design keeps that invariant, and waits on demand.
 

@@ -25,6 +25,7 @@ WIRING=deploy/dogfood-e2e/base/mirror-wiring.yaml
 BASE=deploy/dogfood-e2e/base/kustomization.yaml
 KATA=deploy/dogfood-e2e/overlays/kata/kustomization.yaml
 DIND=deploy/dogfood-e2e/overlays/dind/kustomization.yaml
+ROOTLESS_DIND=deploy/dogfood-e2e/overlays/rootless-dind/kustomization.yaml
 BUILDKIT=deploy/dogfood-e2e/overlays/rootless-buildkit/kustomization.yaml
 
 WORKDIR="$(mktemp -d)"
@@ -85,7 +86,7 @@ expect() {
 
 root="$(fixture)"
 run_checker "${root}"
-expect 'the shipped tree is consistent' 0 'consistent over 5 upstreams and 3 overlays'
+expect 'the shipped tree is consistent' 0 'consistent over 5 upstreams and 4 overlays'
 
 # --- buildkitd's copy of the endpoints ----------------------------------------
 
@@ -214,6 +215,11 @@ root="$(fixture)"
 mutate "${root}/${DIND}" 's = s.replace("mountPath: /etc/docker/daemon.json", "mountPath: /etc/docker/other.json")'
 run_checker "${root}"
 expect 'an overlay that does not mount daemon.json fails' 1 "${DIND}: nothing mounts /etc/docker/daemon.json"
+
+root="$(fixture)"
+mutate "${root}/${ROOTLESS_DIND}" 's = s.replace("mountPath: /home/rootless/.config/docker/daemon.json", "mountPath: /etc/docker/daemon.json")'
+run_checker "${root}"
+expect 'daemon.json mounted where a rootless dockerd does not read it fails' 1 "${ROOTLESS_DIND}: nothing mounts /home/rootless/.config/docker/daemon.json"
 
 root="$(fixture)"
 mutate "${root}/${KATA}" 's = s.replace("key: registry-mirrors", "key: registry-mirror")'

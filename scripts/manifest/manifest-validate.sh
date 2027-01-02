@@ -117,7 +117,9 @@ deploy/dragonfly-node/namespace.yaml
 deploy/dragonfly-node/client.yaml
 deploy/dragonfly-node/scheduler-from-nodes.yaml
 deploy/node-profiles/rootless-buildkit/namespace.yaml
-deploy/node-profiles/rootless-buildkit/daemonset.yaml"
+deploy/node-profiles/rootless-buildkit/daemonset.yaml
+deploy/node-profiles/rootless-dind/namespace.yaml
+deploy/node-profiles/rootless-dind/daemonset.yaml"
 
 echo "==> yamllint (static manifests + chart metadata)"
 # shellcheck disable=SC2086  # path and flag lists word-split intentionally

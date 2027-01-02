@@ -20,6 +20,8 @@ flowchart TD
     kplain["kata-plain<br>no daemon, in a micro-VM"]
     rootless["rootless-buildkit<br>no daemon"]
     kata["kata-dind<br>Docker in a micro-VM"]
+    rdind["rootless-dind<br>Docker without root on the node"]
+    q7(["Does it need kind, or root<br>on the node itself?"])
     priv["privileged-dind<br>on an isolated node pool"]
     q1(["Does the job need<br>a Docker daemon?"])
     q2(["Is the daemon only<br>for building images?"])
@@ -36,9 +38,11 @@ flowchart TD
     q6 -- yes --> kata
     q2 -- "no: kind, compose,<br>container: or services:" --> q3
     q3 -- yes --> q4
-    q3 -- no --> priv
+    q3 -- no --> q7
     q4 -- yes --> kata
-    q4 -- no --> priv
+    q4 -- no --> q7
+    q7 -- no --> rdind
+    q7 -- yes --> priv
     style kata stroke-width:3px
 ```
 
@@ -48,6 +52,7 @@ flowchart TD
 | `kata-plain` | a throwaway guest kernel inside a KVM micro-VM, not the node | nested-virtualization nodes, a Kata install, and the VM's reserved CPU and memory ([below](#what-kata-costs)) | what `plain` cannot run, and what [no VM can](#where-kata-cannot-run) |
 | `rootless-buildkit` | the node's kernel, through a container that may also create user namespaces and mount inside them | two security profiles installed on the nodes, and a builder sidecar per worker | anything but image builds that needs a Docker daemon |
 | `kata-dind` | a throwaway guest kernel inside a KVM micro-VM, not the node | nested-virtualization nodes, a Kata install, a block volume per worker, and a larger pod ([below](#what-kata-costs)) | anything on GKE Autopilot, most AMD and Arm machine families, or most of EC2, and GPU jobs on managed cloud nodes ([below](#where-kata-cannot-run)) |
+| `rootless-dind` | the node's kernel, as an unprivileged user, through a container that may also create user namespaces and mount inside them | Kubernetes 1.35, two security profiles and a device plugin on the nodes, and usually one warm node ([below](#what-rootless-docker-costs)) | `kind`, and anything that needs root on the node |
 | `privileged-dind` | the node, as root: every pod on it, the kubelet's credential, and the node's cloud identity | a node pool sized and locked down on the assumption it will be lost ([below](#what-privileged-dind-costs)) | nothing, which is the reason it exists |
 
 The highlighted path is the one GAG's own end-to-end CI takes: it builds a `kind` cluster inside a `kata-dind` worker on every release candidate, with no `privileged: true` container anywhere in the pod.
@@ -94,7 +99,20 @@ That rules out more clusters than it sounds like:
 - **On EC2 it is Intel only.** AWS listed sixteen families on 2026-08-12, every one of them an Intel family from the 7th and 8th instance generations, with no AMD, Graviton, P or G family among them.
   Anything else means a `.metal` instance.
 
-If your nodes or your jobs fall outside these limits, the honest choice is between `privileged-dind` and dropping the daemon, not between `privileged-dind` and Kata.
+If your nodes or your jobs fall outside these limits, start from `rootless-dind`, and use `privileged-dind` only for the jobs that fail on it.
+
+## What rootless Docker costs
+
+`rootless-dind` runs the Docker daemon as an ordinary user, in a pod whose root is not root on the node.
+In GAG's trial a container the job started with `--privileged` could change a node-wide kernel setting and read the node's kernel log under `privileged-dind`, and could do neither under this shape.
+The kernel is still shared, so a job that exploits a kernel bug reaches the node, and Kata is the stronger boundary wherever it runs.
+
+The cost is in what the nodes have to provide:
+
+- **Kubernetes 1.35 or later.** Older versions refuse the pod.
+- **An installer on the nodes**, for two security profiles looser than the defaults and a device plugin.
+- **One warm node in the pool, on most clusters.** An autoscaler cannot see in advance that a new node will offer the device the worker asks for, so a pool at zero may stay there ([why](operations/runner-template-library.md#a-pool-at-zero-nodes-may-never-start)).
+  Every other shape here can start from an empty pool.
 
 ## What privileged DinD costs
 

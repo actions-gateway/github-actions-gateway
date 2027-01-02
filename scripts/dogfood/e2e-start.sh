@@ -52,8 +52,9 @@
 #                "dind" (privileged DinD — explicit opt-in fallback for
 #                environments without nested virtualization, per the
 #                secure-by-default rule), or "rootless-buildkit" (image builds
-#                with no daemon, at PSA baseline; it cannot run the e2e suite,
-#                and takes rootless-build.yml instead). Selects
+#                with no daemon, at PSA baseline), or "rootless-dind" (Docker
+#                with no root on the node, at PSA baseline). Neither rootless
+#                variant can run the e2e suite; each has its own workflow. Selects
 #                deploy/dogfood-e2e/overlays/<variant>; they share one base,
 #                so switching variants is re-running this script.
 set -euo pipefail
@@ -95,6 +96,33 @@ enforce_mirror_only_egress() {
 	echo "Removing any allow-all e2e-open-egress (${E2E_VARIANT} is mirror-only)..."
 	kubectl delete networkpolicy e2e-open-egress \
 		--namespace gag-dogfood-e2e --ignore-not-found
+}
+
+# warm_tun_node — get one e2e-pool node offering devic.es/tun before a job asks
+# for it. The autoscaler cannot add the first one: on an empty pool it predicts a
+# new node from the instance template, which knows nothing of a device a DaemonSet
+# will register, so the worker would stay Pending.
+warm_tun_node() {
+	local pool=e2e timeout="${TUN_NODE_TIMEOUT:-600}" interval="${TUN_NODE_INTERVAL:-10}"
+	local waited=0 offers
+	if [[ "$(pool_node_count "${pool}")" == 0 ]]; then
+		echo "Starting one ${pool}-pool node for the rootless Docker worker..."
+		gcloud container clusters resize "${CLUSTER}" \
+			--project="${PROJECT}" \
+			--node-pool="${pool}" --num-nodes=1 --zone="${ZONE}" --quiet
+	fi
+	while :; do
+		offers="$(kubectl get nodes -l "${NODEPOOL_LABEL}=${pool}" \
+			-o jsonpath='{.items[*].status.allocatable.devic\.es/tun}')" || offers=""
+		[[ "${offers}" == *[1-9]* ]] && return 0
+		((waited < timeout)) || break
+		echo "  waiting for a node to offer devic.es/tun (${waited}s of ${timeout}s)..."
+		sleep "${interval}"
+		waited=$((waited + interval))
+	done
+	echo "error: no ${pool}-pool node offers devic.es/tun after ${timeout}s; read the" >&2
+	echo "       rootless-dind-node pods in gag-rootless-dind-nodes." >&2
+	return 1
 }
 
 mirror_persistent() {
@@ -221,9 +249,9 @@ main() {
 	: "${REPO:?REPO must be set}"
 
 	case "${E2E_VARIANT}" in
-		dind|kata|rootless-buildkit) ;;
+		dind|kata|rootless-buildkit|rootless-dind) ;;
 		*)
-			echo "error: E2E_VARIANT must be 'dind', 'kata' or 'rootless-buildkit' (got '${E2E_VARIANT}')" >&2
+			echo "error: E2E_VARIANT must be 'dind', 'kata', 'rootless-buildkit' or 'rootless-dind' (got '${E2E_VARIANT}')" >&2
 			exit 1
 			;;
 	esac
@@ -303,6 +331,11 @@ main() {
 	if dragonfly_nodes; then
 		apply_dragonfly_nodes
 	fi
+	# Last of the bring-up, so the autoscaler has the least time to take the idle
+	# node back before a job lands on it.
+	if [[ "${E2E_VARIANT}" == "rootless-dind" ]]; then
+		warm_tun_node
+	fi
 
 	# ScaleSet routing: the v2 RunnerSet declares exactly one
 	# runnerLabel (gag-ci-e2e), which is both the runs-on target and the
@@ -319,7 +352,10 @@ main() {
 	else
 		echo "Tenant is up (${E2E_VARIANT}). Routing left untouched — send a single run:"
 		local workflow=e2e-test.yml
-		[[ "${E2E_VARIANT}" != "rootless-buildkit" ]] || workflow=rootless-build.yml
+		case "${E2E_VARIANT}" in
+			rootless-buildkit) workflow=rootless-build.yml ;;
+			rootless-dind) workflow=rootless-docker.yml ;;
+		esac
 		echo "  gh workflow run ${workflow} --repo ${REPO} --ref main -f runner='\"gag-ci-e2e\"'"
 		echo "(repo-wide routing is an explicit opt-in: re-run with E2E_ROUTE_VAR=1)"
 	fi

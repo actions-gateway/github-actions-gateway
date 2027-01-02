@@ -946,8 +946,8 @@ GAG only registers the tenant's scale sets into the group you named; if the grou
 
 ### Starting from a shipped template
 
-Before hand-authoring a `RunnerTemplate`, check whether one of the five shipped entries already fits.
-`kubectl apply -k deploy/templates/plain` gives a baseline worker, and `kata-plain` the same one in a micro-VM; `rootless-buildkit` builds container images with no daemon, and `kata-dind` and `privileged-dind` cover jobs that need a Docker daemon.
+Before hand-authoring a `RunnerTemplate`, check whether one of the six shipped entries already fits.
+`kubectl apply -k deploy/templates/plain` gives a baseline worker, and `kata-plain` the same one in a micro-VM; `rootless-buildkit` builds container images with no daemon, and `kata-dind`, `rootless-dind` and `privileged-dind` cover jobs that need a Docker daemon.
 A `RunnerSet` then names one with `templateRef: { name: plain, kind: ClusterRunnerTemplate }`.
 They are cluster-scoped and platform-applied, none is marked as the cluster default, and each carries prerequisites the template cannot express: see the [runner template library](runner-template-library.md).
 

@@ -40,10 +40,13 @@ MIRROR_SERVICES = Path("deploy/registry-mirror/base/service.yaml")
 WIRING = Path("deploy/dogfood-e2e/base/mirror-wiring.yaml")
 BASE_KUSTOMIZATION = Path("deploy/dogfood-e2e/base/kustomization.yaml")
 
-# Overlay kustomization -> the E2E_EGRESS_POSTURE it must set (None: must not).
+# Overlay kustomization -> the E2E_EGRESS_POSTURE it must set (None: must not),
+# and where its dockerd reads daemon.json.
 OVERLAYS = {
-    Path("deploy/dogfood-e2e/overlays/kata/kustomization.yaml"): None,
-    Path("deploy/dogfood-e2e/overlays/dind/kustomization.yaml"): "open",
+    Path("deploy/dogfood-e2e/overlays/kata/kustomization.yaml"): (None, "/etc/docker/daemon.json"),
+    Path("deploy/dogfood-e2e/overlays/dind/kustomization.yaml"): ("open", "/etc/docker/daemon.json"),
+    Path("deploy/dogfood-e2e/overlays/rootless-dind/kustomization.yaml"): (
+        None, "/home/rootless/.config/docker/daemon.json"),
 }
 
 # The overlay whose only registry client is buildkitd.
@@ -65,7 +68,6 @@ REMOTEURL_RE = re.compile(r"^\s+- name: REGISTRY_PROXY_REMOTEURL\n\s+value: (\S+
 WIRING_RESOURCE_RE = re.compile(r"^  - mirror-wiring\.yaml$", re.M)
 VOLUME_RE = re.compile(
     r"configMap:\n\s+name: registry-mirror-wiring\n\s+items:\n\s+- key: daemon\.json\n")
-MOUNT_RE = re.compile(r"^\s+mountPath: /etc/docker/daemon\.json$", re.M)
 ENV_RE = re.compile(
     r"name: REGISTRY_MIRRORS\n\s+valueFrom:\n\s+configMapKeyRef:\n"
     r"\s+name: registry-mirror-wiring\n\s+key: registry-mirrors\n")
@@ -80,7 +82,6 @@ TOML_TABLE_RE = re.compile(r'^\[registry\."([^"]+)"\]\n\s+(.+)$', re.M)
 RENDERED_ENV_RE = re.compile(
     r"- name: REGISTRY_MIRRORS\n\s+valueFrom:\n\s+configMapKeyRef:\n"
     r"\s+key: registry-mirrors\n\s+name: registry-mirror-wiring\n")
-RENDERED_MOUNT_RE = re.compile(r"^\s+- mountPath: /etc/docker/daemon\.json$", re.M)
 RENDERED_BUILDKIT_MOUNT_RE = re.compile(rf"^\s+- mountPath: {re.escape(BUILDKIT_CONFIG)}$", re.M)
 RENDERED_POSTURE_RE = re.compile(r"- name: E2E_EGRESS_POSTURE\n\s+value: (\S+)\n")
 
@@ -183,12 +184,12 @@ def overlay_problems():
     problems = []
     if not WIRING_RESOURCE_RE.search(read_text(BASE_KUSTOMIZATION)):
         problems.append(f"{BASE_KUSTOMIZATION}: does not list mirror-wiring.yaml, so no overlay has the ConfigMap")
-    for path, posture in OVERLAYS.items():
+    for path, (posture, config) in OVERLAYS.items():
         text = read_text(path)
         if not VOLUME_RE.search(text):
             problems.append(f"{path}: no volume projecting daemon.json from registry-mirror-wiring")
-        if not MOUNT_RE.search(text):
-            problems.append(f"{path}: nothing mounts /etc/docker/daemon.json, so dockerd pulls Hub direct")
+        if not re.search(rf"^\s+mountPath: {re.escape(config)}$", text, re.M):
+            problems.append(f"{path}: nothing mounts {config}, so dockerd pulls Hub direct")
         if not ENV_RE.search(text):
             problems.append(
                 f"{path}: no REGISTRY_MIRRORS env from registry-mirror-wiring, so the ref rewrite, "
@@ -216,7 +217,7 @@ def rendered_problems(require):
               "so the render checks were skipped")
         return []
     problems = []
-    for path, posture in OVERLAYS.items():
+    for path, (posture, config) in OVERLAYS.items():
         overlay = path.parent
         result = subprocess.run(["kubectl", "kustomize", str(overlay)],
                                 capture_output=True, text=True, check=False)
@@ -224,8 +225,8 @@ def rendered_problems(require):
             problems.append(f"`kubectl kustomize {overlay}` does not render: {result.stderr.strip()}")
             continue
         text = result.stdout
-        if not RENDERED_MOUNT_RE.search(text):
-            problems.append(f"{overlay} renders no /etc/docker/daemon.json mount")
+        if not re.search(rf"^\s+- mountPath: {re.escape(config)}$", text, re.M):
+            problems.append(f"{overlay} renders no {config} mount")
         if not RENDERED_ENV_RE.search(text):
             problems.append(f"{overlay} renders no REGISTRY_MIRRORS env from registry-mirror-wiring")
         have = RENDERED_POSTURE_RE.findall(text)

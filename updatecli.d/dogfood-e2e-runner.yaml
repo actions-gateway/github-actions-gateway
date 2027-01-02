@@ -116,3 +116,12 @@ targets:
       file: deploy/dogfood-e2e/overlays/rootless-buildkit/kustomization.yaml
       matchpattern: '(dogfood-e2e-runner:)\d+\.\d+\.\d+-\d+'
       replacepattern: '${1}{{ source "imageTag" }}'
+  rootlessDindOverlay:
+    name: 'the image tag in deploy/dogfood-e2e/overlays/rootless-dind'
+    kind: file
+    disablesourceinput: true
+    scmid: repo
+    spec:
+      file: deploy/dogfood-e2e/overlays/rootless-dind/kustomization.yaml
+      matchpattern: '(dogfood-e2e-runner:)\d+\.\d+\.\d+-\d+'
+      replacepattern: '${1}{{ source "imageTag" }}'
