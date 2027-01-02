@@ -96,6 +96,17 @@ Q1489 (#2777) and Q1554 (#2780) have landed, so the candidate now waits for Q155
 None of the five is a `2.3-gate` row: they hold the candidate, and the tag follows from the candidate's verdict.
 The candidate pre-flight reads `2.3-gate` labels and does not read this section, so whoever cuts the candidate checks all five.
 
+## The candidate gate gains a rename
+
+Nothing checks Q1344's retirement against GitHub: its tests run against a fake, and no dogfood script, validation workflow or end-to-end spec renames a runner set or waits for a drain.
+Q1562 adds a leg to the candidate gate that renames an idle set, waits for the old scale set to be retired, confirms at GitHub that it is gone, and renames the set back.
+
+The candidate's validation waits for that leg.
+It changes the gate's scripts and nothing the release ships, so it can land after the candidate is cut, and a stable tag is [refused](../operations/release.md#the-gate-records-its-verdict-and-publish-reads-it) until a gate run has passed every leg for the candidate's commit.
+
+The leg covers a rename of an idle set.
+A drain with jobs queued, the deadline and `Cancel` stay unchecked against GitHub, and the release notes say so.
+
 ## Q1369 and Q1370 ride
 
 Each starts with a measurement that can come back negative, and a tag cannot wait on a negative answer nobody controls, the rule [1.8 set](release-ladder.md#why-18-exists-rather-than-cutting-20-next) for its soak readings.
