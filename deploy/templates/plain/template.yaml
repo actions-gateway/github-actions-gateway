@@ -1,7 +1,7 @@
 # Baseline runner: no Docker daemon, no elevated capabilities, no RuntimeClass.
 #
 # The entry to start from. It suits unit tests, linting, deploys and any job
-# that does not build container images, and it is the only library entry that
+# that does not build container images, and like ../kata-plain it
 # COMPOSES with the AGC's applySecurityDefaults gap-fill rather than opting out
 # of it: under the baseline profile the AGC stamps runAsNonRoot + a numeric
 # runAsUser + seccomp RuntimeDefault, and under restricted it additionally
@@ -11,7 +11,7 @@
 #
 # Namespaced RunnerTemplate vs this cluster-scoped kind: nothing here is
 # platform-privileged, so a tenant may equally author this shape themselves as a
-# namespaced RunnerTemplate. It ships cluster-scoped so all three library
+# namespaced RunnerTemplate. It ships cluster-scoped so all the library
 # entries are selected the same way (templateRef.kind: ClusterRunnerTemplate)
 # and an operator can move between them by changing one name.
 apiVersion: actions-gateway.com/v2

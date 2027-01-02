@@ -13,9 +13,14 @@ kind: Kustomization
 # worker here has the GMC-managed default-deny alone, plus the mirrors admitted
 # by ../../../registry-mirror's `e2e-mirror-egress`.
 # scripts/e2e/egress-negatives.sh proves it from inside a job on every run.
+#
+# It also runs ../../../templates/kata-plain, through the RunnerSet in
+# kata-plain.yaml, because both entries need this pool's Kata nodes.
 resources:
   - ../../base
   - ../../../templates/kata-dind
+  - ../../../templates/kata-plain
+  - kata-plain.yaml
 patches:
   # Namespace -> privileged PSA, same four gates as ../dind. NOT because the pod
   # is privileged (it is not — that is the point of this variant) but because
@@ -121,3 +126,21 @@ patches:
             configMapKeyRef:
               name: registry-mirror-wiring
               key: registry-mirrors
+  # Placement only. No workerImage: this entry's job proves it runs on the AGC's
+  # default runner image, and `make template-library-check` fails on one here.
+  - target:
+      group: actions-gateway.com
+      version: v2
+      kind: ClusterRunnerTemplate
+      name: kata-plain
+    patch: |
+      - op: add
+        path: /spec/podTemplate/spec/nodeSelector
+        value:
+          cloud.google.com/gke-nodepool: e2e
+      - op: add
+        path: /spec/podTemplate/spec/tolerations
+        value:
+          - key: dedicated
+            value: e2e
+            effect: NoSchedule

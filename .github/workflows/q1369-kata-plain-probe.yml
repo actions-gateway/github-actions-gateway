@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         profile: [baseline, restricted]
-        delivery: [imgvol, init]
+        delivery: [imgvol]
     env:
       P: ${{ matrix.profile }}
       N: ${{ matrix.profile }}-${{ matrix.delivery }}
@@ -54,14 +54,10 @@ jobs:
           set -euo pipefail
           kubectl apply -f "probe/$N.yaml"
           cat > /tmp/checks.sh <<'S'
-          echo "uname=$(uname -r) nproc=$(nproc) memKiB=$(awk '/MemTotal/{print $2}' /proc/meminfo)"
-          id; grep -E 'Seccomp:|NoNewPrivs|CapBnd' /proc/self/status
-          echo "listener=$(/home/runner/bin/Runner.Listener --version)"
-          sudo -n id 2>&1 | head -1
-          curl -sS -o /dev/null -w 'github=%{http_code}\n' https://github.com
-          touch /home/runner/_w && mkdir -p /home/runner/_work && echo writable=ok
-          cd /tmp && git clone -q --depth 1 https://github.com/actions/checkout c && node20=$(ls /home/runner/externals | tr '\n' ' ') && echo "externals=$node20"
-          /home/runner/externals/node20/bin/node -e 'console.log("node="+process.version)' || /home/runner/externals/node24/bin/node -e 'console.log("node="+process.version)'
+          cat /proc/cmdline; awk '$2=="/"' /proc/mounts
+          cd /tmp && git clone -q --depth 1 -b claude/q1369-kata-probe https://github.com/actions-gateway/github-actions-gateway r && cd r
+          scripts/dogfood/kata-plain-check.sh; echo "check_rc=$?"
+          scripts/ci/check-template-library.sh --no-render; echo "library_rc=$?"
           S
           python3 - "$N" <<'PY'
           import yaml,sys,copy
