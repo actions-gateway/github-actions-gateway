@@ -58,6 +58,11 @@ The ledger takes a row for each other item that merges onto the released surface
 | Q1477 | Count a counter reset between the alert window and an hour | rides | ✅ landed (#2690) |
 | Q1471 | Show a counter's first increment on the dashboards | rides | ✅ landed (#2694) |
 | Q1345 | Pin controllers, proxies and workers to separate pools in the policy samples | rides | ✅ landed (#2708) |
+| Q1554 | Judge the runner image the workers run, and refuse an expired one | rides | ✅ landed (#2780) |
+| Q1544 | Log AGC Secret deletes in the sample audit policy | rides | ✅ landed (#2782) |
+| Q1529 | Repeat a refused record of a job re-run on its own | rides | ✅ landed (#2783) |
+| Q1553 | Keep a working `EgressProxy` off `Degraded` on Calico 3.29 to 3.31 | rides | ✅ landed (#2784) |
+| Q1551 | Read the assigned job count where GitHub sends it | rides | ✅ landed (#2785) |
 | - | RC validated on dogfood | gates | 🔲 no candidate cut; held for [four items](#the-candidate-waits-for-four-items) |
 
 ## Why the gating rows gate
@@ -78,6 +83,7 @@ What was left was GAG's own [design](q1344-scaleset-retirement.md), which made t
 ## The candidate waits for four items
 
 No candidate is cut until Q1489 and Q1554 have landed, and Q1369 and Q1370 have each landed or been moved to a later release.
+Q1489 (#2777) and Q1554 (#2780) have landed, so the candidate now waits for the two templates.
 
 - **Q1554:** its fix changes the Actions Gateway Controller, so a candidate cut before it would not carry it and would have to be cut again.
 - **Q1489:** its fix moves the dogfood e2e runner images to `actions/runner` 2.339.1.
