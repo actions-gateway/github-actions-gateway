@@ -21,6 +21,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Action required if your Helm release stores image digests: clear them once](#action-required-if-your-helm-release-stores-image-digests-clear-them-once)
   - [Action required if you rename or delete runner sets or grant runnersets/status: the AGC drains and deletes the old scale set](#action-required-if-you-rename-or-delete-runner-sets-or-grant-runnersetsstatus-the-agc-drains-and-deletes-the-old-scale-set)
   - [Non-breaking: `RunnerVersionTooOld` judges the image set on the runner container](#non-breaking-runnerversiontooold-judges-the-image-set-on-the-runner-container)
+  - [Non-breaking: the AGC gives up on jobs GitHub has dropped](#non-breaking-the-agc-gives-up-on-jobs-github-has-dropped)
   - [Non-breaking: deleting a gateway releases its RunnerSets](#non-breaking-deleting-a-gateway-releases-its-runnersets)
   - [Action required if fqdnPolicyBackend is calico: open-source Calico pools lose GitHub egress](#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress)
   - [Action required if an EgressProxy filters by hostname: Azure storage narrows to GitHub's own accounts](#action-required-if-an-egressproxy-filters-by-hostname-azure-storage-narrows-to-githubs-own-accounts)
@@ -419,6 +420,21 @@ They described `workerImage` or the default before, which those pods do not run.
 
 **What you will see.** A set whose image is below GitHub's registration minimum turns `True` and counts as impaired, and one whose image names no version can read `Unknown` until the registry read lands.
 Neither changes what the pods run.
+
+### Non-breaking: the AGC gives up on jobs GitHub has dropped
+
+**Who is affected:** `RunnerSet`s on github.com, and any alert or dashboard that reads `actions_gateway_scaleset_jobs_available`.
+
+**What changed.** An assigned job the AGC could not start was meant to be given up once GitHub stopped counting it.
+The AGC read that count from an answer that carries none on github.com, so it went on offering the job for ever.
+It now reads the count where GitHub sends it.
+
+**What you will see.** `AssignmentAbandoned` Warning Events and `actions_gateway_scaleset_jobs_abandoned_total` can appear for the first time, and an alert on that counter can fire.
+Each one is [a workflow run that will not run](troubleshooting.md#scale-set-assignments-abandoned-assignmentabandoned), which GitHub had already dropped.
+A set that reported `JobProvisionStalled` for such a job clears within about three minutes.
+
+**If you alert on `actions_gateway_scaleset_jobs_available`,** stop.
+It reads `0` on github.com with a job queued, and [its description](observability-metrics.md#scale-set-acquisition-tier-q264) now says so.
 
 ### Non-breaking: deleting a gateway releases its RunnerSets
 

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -177,6 +178,58 @@ func TestListener_KeepsAssignmentWhileTheCountsAreMissing(t *testing.T) {
 		"a zero that is reported must still end the hold")
 }
 
+// Reading the counts does not show that the session exists, so a set that holds a job must
+// still check its session.
+func TestListener_HoldingAJobStillChecksTheSession(t *testing.T) {
+	srv := newQuickPollServer(t)
+	m := newCountingMetrics()
+	_, ssID := startListener(t, srv, fixedCapacity(5), &recordingProvisioner{srv: srv}, m,
+		fastDeferredRetry, fastAssignmentCheck, func(c *scalesetlistener.Config) { c.SessionCheckInterval = 500 * time.Millisecond })
+
+	stallJob(t, srv, ssID, m, 1)
+	require.Eventually(t, func() bool { return srv.RefreshSessionCalls() >= 2 }, 10*time.Second, 5*time.Millisecond)
+	assert.Equal(t, 1, m.deferredCount(), "the job must have been held throughout")
+}
+
+// alternateAssigned makes every second fetch of a scale set by id report no assigned job.
+type alternateAssigned struct {
+	next  http.RoundTripper
+	reads *atomic.Int64
+}
+
+func (a alternateAssigned) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := a.next.RoundTrip(req)
+	if err != nil || req.Method != http.MethodGet || !strings.Contains(req.URL.Path, "/runnerscalesets/") || a.reads.Add(1)%2 == 0 {
+		return resp, err
+	}
+	return rewriteBody(resp, `"totalAssignedJobs":1`, `"totalAssignedJobs":0`)
+}
+
+// Two zero readings with an assigned job counted between them are not two in a row.
+func TestListener_ANonZeroReadingRestartsTheGiveUp(t *testing.T) {
+	srv := newQuickPollServer(t)
+	m := newCountingMetrics()
+	var reads atomic.Int64
+	client := newClientVia(t, srv, func(next http.RoundTripper) http.RoundTripper { return alternateAssigned{next, &reads} })
+	_, ssID := startListener(t, srv, fixedCapacity(5), &recordingProvisioner{srv: srv}, m,
+		fastDeferredRetry, fastAssignmentCheck, func(c *scalesetlistener.Config) { c.Client = client })
+
+	stallJob(t, srv, ssID, m, 1)
+	require.Eventually(t, func() bool { return reads.Load() >= 8 }, 10*time.Second, 5*time.Millisecond)
+	assert.Zero(t, m.abandonedCount())
+	assert.Equal(t, 1, m.deferredCount())
+}
+
+// rewriteBody replaces the first old in the body of resp with repl.
+func rewriteBody(resp *http.Response, old, repl string) (*http.Response, error) {
+	body, err := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	body = bytes.Replace(body, []byte(old), []byte(repl), 1)
+	resp.Body, resp.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
+	resp.Header.Del("Content-Length")
+	return resp, err
+}
+
 // countQueuedJobs makes a fetch of a scale set by id report queued jobs as available.
 type countQueuedJobs struct{ next http.RoundTripper }
 
@@ -185,12 +238,7 @@ func (c countQueuedJobs) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err != nil || req.Method != http.MethodGet || !strings.Contains(req.URL.Path, "/runnerscalesets/") {
 		return resp, err
 	}
-	body, err := io.ReadAll(resp.Body)
-	_ = resp.Body.Close()
-	body = bytes.Replace(body, []byte(`"totalAvailableJobs":0`), []byte(`"totalAvailableJobs":3`), 1)
-	resp.Body, resp.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
-	resp.Header.Del("Content-Length")
-	return resp, err
+	return rewriteBody(resp, `"totalAvailableJobs":0`, `"totalAvailableJobs":3`)
 }
 
 // A queued job is not one this Listener holds, so a server that counts them must not keep
