@@ -2850,10 +2850,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-candidate-waits-for-four-items" class="md-nav__link">
+  <a href="#what-the-candidate-waits-for" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The candidate waits for four items
+        What the candidate waits for
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-candidate-gate-gains-a-rename" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The candidate gate gains a rename
       
     </span>
   </a>
@@ -2905,7 +2916,7 @@ So the next release from <code>main</code> is a minor whatever else lands, and m
 <li><strong>The Actions Gateway Controller (AGC) retires a scale set nobody serves any more.</strong> Today a renamed or deleted <code>RunnerSet</code> leaves its scale set at GitHub, and the next tenant to claim the name receives the jobs still queued on it.</li>
 </ul>
 <p>Two hardened worker templates are named beside them.
-<a href="#the-candidate-waits-for-four-items">The candidate waits</a> until each has landed or moved to a later release, and a negative reading never holds the tag, for <a href="#q1369-and-q1370-ride">the reason below</a>.</p>
+<a href="#what-the-candidate-waits-for">The candidate waits</a> until each has landed or moved to a later release, and a negative reading never holds the tag, for <a href="#q1369-and-q1370-ride">the reason below</a>.</p>
 <h2 id="what-this-release-must-not-do">What this release must NOT do<a class="headerlink" href="#what-this-release-must-not-do" title="Permanent link">&para;</a></h2>
 <p><strong>It must not break an upgrade.</strong> A minor removes no field, value or exported Go name, so what Q1439 deprecates here stays until <code>v3.0.0</code>.</p>
 <p><strong>It must not let an unpinned image render.</strong> Baking digests into the published chart leaves <a href="../../design/05-security/#first-party-digests-are-enforced-at-chart-render-time">render-time enforcement</a> as it is: a chart rendered from a checkout still fails while any of the four is empty.</p>
@@ -2940,6 +2951,12 @@ The ledger takes a row for each other item that merges onto the released surface
 <td>Drain, then delete, the scale set a rename or a delete leaves behind</td>
 <td><code>2.3-gate</code></td>
 <td>✅ landed (#2745, #2750, #2751, #2773, #2774)</td>
+</tr>
+<tr>
+<td><a href="../../queue/Q1562/">Q1562</a></td>
+<td>Rename a runner set in the candidate gate</td>
+<td><code>2.3-gate</code></td>
+<td>🔲 open</td>
 </tr>
 <tr>
 <td>Q1369</td>
@@ -3086,10 +3103,46 @@ The ledger takes a row for each other item that merges onto the released surface
 <td>✅ landed (#2708)</td>
 </tr>
 <tr>
+<td>Q1554</td>
+<td>Judge the image set on the <code>runner</code> container in <code>RunnerVersionTooOld</code></td>
+<td>rides</td>
+<td>✅ landed (#2780)</td>
+</tr>
+<tr>
+<td>Q1544</td>
+<td>Log AGC Secret deletes in the sample audit policy</td>
+<td>rides</td>
+<td>✅ landed (#2782)</td>
+</tr>
+<tr>
+<td>Q1529</td>
+<td>Repeat a refused record of a job re-run on its own</td>
+<td>rides</td>
+<td>✅ landed (#2783)</td>
+</tr>
+<tr>
+<td>Q1553</td>
+<td>Keep a working <code>EgressProxy</code> off <code>Degraded</code> on Calico 3.29 to 3.31</td>
+<td>rides</td>
+<td>✅ landed (#2784)</td>
+</tr>
+<tr>
+<td>Q1551</td>
+<td>Read the assigned job count where GitHub sends it</td>
+<td>rides</td>
+<td>✅ landed (#2785)</td>
+</tr>
+<tr>
+<td><a href="../../queue/Q1557/">Q1557</a></td>
+<td>Hold <code>maxWorkers</code> across a renamed set's two listeners</td>
+<td>rides</td>
+<td>✅ landed (#2787); watched as a flake</td>
+</tr>
+<tr>
 <td>-</td>
 <td>RC validated on dogfood</td>
 <td>gates</td>
-<td>🔲 no candidate cut; held for <a href="#the-candidate-waits-for-four-items">four items</a></td>
+<td>🔲 no candidate cut; held for <a href="#what-the-candidate-waits-for">one item</a></td>
 </tr>
 </tbody>
 </table>
@@ -3103,17 +3156,30 @@ The first upgrade is the part to get right: the documented <code>--reset-then-re
 <p>It closes an open residual in <a href="../../design/05-security/#cross-tenant-job-acquisition-via-a-shared-scale-set-name">the threat model</a> that depended on an operator remembering a manual step.
 GitHub's half is <a href="../q1344-scaleset-delete/#the-readings-2026-11-22">measured</a>: it accepts the delete, and a queued job survives it, so only draining protects the queue.
 What was left was GAG's own <a href="../q1344-scaleset-retirement/">design</a>, which made this the row most likely to hold the tag.</p>
-<h2 id="the-candidate-waits-for-four-items">The candidate waits for four items<a class="headerlink" href="#the-candidate-waits-for-four-items" title="Permanent link">&para;</a></h2>
-<p>No candidate is cut until Q1489 and Q1554 have landed, and Q1369 and Q1370 have each landed or been moved to a later release.</p>
+<h2 id="what-the-candidate-waits-for">What the candidate waits for<a class="headerlink" href="#what-the-candidate-waits-for" title="Permanent link">&para;</a></h2>
+<p>No candidate is cut until Q1489, Q1554 and Q1557 have landed, and Q1369 and Q1370 have each landed or been moved to a later release.
+Q1489 (#2777), Q1554 (#2780), Q1557 (#2787) and Q1369 (#2786) have landed, so the candidate now waits for Q1370 alone.</p>
 <ul>
 <li><strong>Q1554:</strong> its fix changes the Actions Gateway Controller, so a candidate cut before it would not carry it and would have to be cut again.</li>
 <li><strong>Q1489:</strong> its fix moves the dogfood e2e runner images to <code>actions/runner</code> 2.339.1.
   A candidate is validated by running jobs on those runners, and GitHub stops sending jobs to a runner version it has retired, so the move comes first.</li>
+<li><strong>Q1557:</strong> a test of the scale-set retirement that Q1344 added failed about one run in 24, with a renamed set assigned more jobs than its <code>maxWorkers</code>.
+  Its fix changes the Actions Gateway Controller, so a candidate cut before it would not carry it and would have to be cut again.</li>
 <li><strong>Q1369 and Q1370:</strong> both templates were started on 2027-01-01, and the candidate waits so they ship in <code>v2.3.0</code> if their readings allow it.
   <a href="#q1369-and-q1370-ride">The rule below</a> still decides a negative reading: that template moves to a later release, and stops holding the candidate.</li>
 </ul>
-<p>None of the four is a <code>2.3-gate</code> row: they hold the candidate, and the tag follows from the candidate's verdict.
-The candidate pre-flight reads <code>2.3-gate</code> labels and does not read this section, so whoever cuts the candidate checks all four.</p>
+<p>None of the five is a <code>2.3-gate</code> row: they hold the candidate, and the tag follows from the candidate's verdict.
+The candidate pre-flight reads <code>2.3-gate</code> labels and does not read this section, so whoever cuts the candidate checks all five.</p>
+<h2 id="the-candidate-gate-gains-a-rename">The candidate gate gains a rename<a class="headerlink" href="#the-candidate-gate-gains-a-rename" title="Permanent link">&para;</a></h2>
+<p>Nothing checks Q1344's retirement against GitHub: its tests run against a fake, and no dogfood script, validation workflow or end-to-end spec renames a runner set or waits for a drain.
+Q1562 adds a leg to the candidate gate that renames an idle set, waits for the old scale set to be retired, confirms at GitHub that it is gone, and renames the set back.</p>
+<p>The candidate's validation waits for that leg.
+It changes the gate's scripts and nothing the release ships, so it can land after the candidate is cut.
+Once it is on <code>main</code>, a stable tag is <a href="../../operations/release/#the-gate-records-its-verdict-and-publish-reads-it">refused</a> until a gate run has passed every leg for the candidate's commit.
+Until then nothing in the publish check asks for it, because the check reads its list of legs from the tagged tree, so Q1562 is a <code>2.3-gate</code> row.
+The candidate pre-flight therefore lists Q1562 beside Q1547, and both may be open when the candidate is cut: each lands between the candidate and the tag.</p>
+<p>The leg covers a rename of an idle set.
+A drain with jobs queued, the deadline and <code>Cancel</code> stay unchecked against GitHub, which the release notes need to say.</p>
 <h2 id="q1369-and-q1370-ride">Q1369 and Q1370 ride<a class="headerlink" href="#q1369-and-q1370-ride" title="Permanent link">&para;</a></h2>
 <p>Each starts with a measurement that can come back negative, and a tag cannot wait on a negative answer nobody controls, the rule <a href="../release-ladder/#why-18-exists-rather-than-cutting-20-next">1.8 set</a> for its soak readings.</p>
 <ul>
@@ -3122,7 +3188,7 @@ The candidate pre-flight reads <code>2.3-gate</code> labels and does not read th
 <li><strong>Q1370:</strong> nobody has run rootless BuildKit on GAG's nodes under the <code>RuntimeDefault</code> seccomp profile.
   If it needs <code>Unconfined</code>, the template loses most of the reason to ship it over <code>kata-dind</code>.</li>
 </ul>
-<p>Either ships in <code>v2.3.0</code> if its reading is positive and its dogfood job lands before the candidate, and <a href="#the-candidate-waits-for-four-items">the candidate waits</a> for that.
+<p>Either ships in <code>v2.3.0</code> if its reading is positive and its dogfood job lands before the candidate, and <a href="#what-the-candidate-waits-for">the candidate waits</a> for that.
 If its reading is negative, it moves to a later release and the tag does not wait.</p>
 
 

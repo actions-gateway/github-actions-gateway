@@ -2918,6 +2918,14 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><code>TestSender_DialsAgainAfterTheAgentGoes</code> failed once: both sends after <code>Serve</code> returned succeeded, where the test expects the second at the …</td>
 </tr>
 <tr>
+<td><a href="Q1562/">Q1562</a></td>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/validate-release.sh">Candidate gate never renames a set, so retirement skips GitHub</a></td>
+<td><code>dogfood</code> <code>tests</code> <code>2.3-gate</code></td>
+<td>🔲</td>
+<td>M</td>
+<td><strong>Nothing checks scale-set retirement against GitHub before <code>v2.3.0</code> ships it.</strong> The tests of drain, delete and <code>Cancel</code> run against the …</td>
+</tr>
+<tr>
 <td><a href="Q1541/">Q1541</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/gmc/internal/controller/integration/v2_egressproxy_fqdn_test.go">FQDNExtraDestinations test reads the Deployment before it exists</a></td>
 <td><code>flake</code> <code>tests</code></td>
