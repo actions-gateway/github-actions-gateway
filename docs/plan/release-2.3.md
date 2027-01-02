@@ -14,7 +14,7 @@ Two changes give an operator a reason to upgrade beyond those fixes:
 - **The Actions Gateway Controller (AGC) retires a scale set nobody serves any more.** Today a renamed or deleted `RunnerSet` leaves its scale set at GitHub, and the next tenant to claim the name receives the jobs still queued on it.
 
 Two hardened worker templates are named beside them.
-[The candidate waits](#the-candidate-waits-for-four-items) until each has landed or moved to a later release, and a negative reading never holds the tag, for [the reason below](#q1369-and-q1370-ride).
+[The candidate waits](#what-the-candidate-waits-for) until each has landed or moved to a later release, and a negative reading never holds the tag, for [the reason below](#q1369-and-q1370-ride).
 
 ## What this release must NOT do
 
@@ -63,7 +63,7 @@ The ledger takes a row for each other item that merges onto the released surface
 | Q1529 | Repeat a refused record of a job re-run on its own | rides | ✅ landed (#2783) |
 | Q1553 | Keep a working `EgressProxy` off `Degraded` on Calico 3.29 to 3.31 | rides | ✅ landed (#2784) |
 | Q1551 | Read the assigned job count where GitHub sends it | rides | ✅ landed (#2785) |
-| - | RC validated on dogfood | gates | 🔲 no candidate cut; held for [four items](#the-candidate-waits-for-four-items) |
+| - | RC validated on dogfood | gates | 🔲 no candidate cut; held for [three items](#what-the-candidate-waits-for) |
 
 ## Why the gating rows gate
 
@@ -80,19 +80,21 @@ It closes an open residual in [the threat model](../design/05-security.md#cross-
 GitHub's half is [measured](q1344-scaleset-delete.md#the-readings-2026-11-22): it accepts the delete, and a queued job survives it, so only draining protects the queue.
 What was left was GAG's own [design](q1344-scaleset-retirement.md), which made this the row most likely to hold the tag.
 
-## The candidate waits for four items
+## What the candidate waits for
 
-No candidate is cut until Q1489 and Q1554 have landed, and Q1369 and Q1370 have each landed or been moved to a later release.
-Q1489 (#2777) and Q1554 (#2780) have landed, so the candidate now waits for the two templates.
+No candidate is cut until Q1489, Q1554 and Q1557 have landed, and Q1369 and Q1370 have each landed or been moved to a later release.
+Q1489 (#2777) and Q1554 (#2780) have landed, so the candidate now waits for Q1557 and the two templates.
 
 - **Q1554:** its fix changes the Actions Gateway Controller, so a candidate cut before it would not carry it and would have to be cut again.
 - **Q1489:** its fix moves the dogfood e2e runner images to `actions/runner` 2.339.1.
   A candidate is validated by running jobs on those runners, and GitHub stops sending jobs to a runner version it has retired, so the move comes first.
+- **Q1557:** a test of the scale-set retirement that Q1344 added fails about one run in 24, with a renamed set assigned more jobs than its `maxWorkers`.
+  The row does not know whether the fault is the test or the controller, and a candidate's dogfood run is the first time a rename runs against GitHub, so the answer comes first.
 - **Q1369 and Q1370:** both templates were started on 2027-01-01, and the candidate waits so they ship in `v2.3.0` if their readings allow it.
   [The rule below](#q1369-and-q1370-ride) still decides a negative reading: that template moves to a later release, and stops holding the candidate.
 
-None of the four is a `2.3-gate` row: they hold the candidate, and the tag follows from the candidate's verdict.
-The candidate pre-flight reads `2.3-gate` labels and does not read this section, so whoever cuts the candidate checks all four.
+None of the five is a `2.3-gate` row: they hold the candidate, and the tag follows from the candidate's verdict.
+The candidate pre-flight reads `2.3-gate` labels and does not read this section, so whoever cuts the candidate checks all five.
 
 ## Q1369 and Q1370 ride
 
@@ -103,5 +105,5 @@ Each starts with a measurement that can come back negative, and a tag cannot wai
 - **Q1370:** nobody has run rootless BuildKit on GAG's nodes under the `RuntimeDefault` seccomp profile.
   If it needs `Unconfined`, the template loses most of the reason to ship it over `kata-dind`.
 
-Either ships in `v2.3.0` if its reading is positive and its dogfood job lands before the candidate, and [the candidate waits](#the-candidate-waits-for-four-items) for that.
+Either ships in `v2.3.0` if its reading is positive and its dogfood job lands before the candidate, and [the candidate waits](#what-the-candidate-waits-for) for that.
 If its reading is negative, it moves to a later release and the tag does not wait.
