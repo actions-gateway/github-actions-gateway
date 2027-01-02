@@ -3165,8 +3165,10 @@ A <code>RunnerSet</code> picks one by name, and moving to your own template late
 <a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">  </span><span class="nt">runnerLabels</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"linux"</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 <h2 id="choosing-an-entry">Choosing an entry<a class="headerlink" href="#choosing-an-entry" title="Permanent link">&para;</a></h2>
-<p>Pick by what your jobs do.
-Workload names are rows in this table, not template names: "kind end-to-end tests" is the Docker-in-Docker shape, delivered as <code>kata-dind</code> or <code>privileged-dind</code> depending on what your nodes can do.</p>
+<p>Pick by what your jobs do, and first by whether they need a Docker daemon.
+A job that sets <code>container:</code> or <code>services:</code>, or runs <code>docker compose</code>, needs one even if it builds no image, so <code>plain</code> and <code>kata-plain</code> cannot run it.
+<a href="../../worker-isolation/#which-shape-fits">Which shape fits</a> has the same choice as a flowchart.</p>
+<p>Workload names are rows in this table, not template names: "kind end-to-end tests" is the Docker-in-Docker shape, delivered as <code>kata-dind</code> or <code>privileged-dind</code> depending on what your nodes can do.</p>
 <table>
 <thead>
 <tr>
@@ -3177,7 +3179,7 @@ Workload names are rows in this table, not template names: "kind end-to-end test
 </thead>
 <tbody>
 <tr>
-<td>Unit tests, lint, deploys, anything that does not build container images</td>
+<td>Unit tests, lint, deploys, anything that needs no Docker daemon</td>
 <td><code>plain</code></td>
 <td>No Docker daemon, no elevated capabilities, and GAG's security gap-fill applies to it rather than being opted out of.</td>
 </tr>
