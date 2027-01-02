@@ -4263,6 +4263,8 @@ On a line older than 2.3, leave out <code>rename</code> for the same reason: tha
 <code>kata</code> includes the <code>kata-plain</code> job and the sizing and capacity checks, because all three use what its overlay leaves up.
 Deploy and teardown run every time, since the cluster is at 0 nodes between runs.</p>
 <p><code>check-validated-candidate.sh</code> names the legs a candidate still needs, and passes once runs have covered them all.</p>
+<p><strong>A new leg gates a stable tag only once it is in the commit that tag points at.</strong> The script reads the leg list from its own checkout, which in <code>publish.yml</code> is the tag being published.
+A leg on an open branch, or merged after the tagged commit, is not asked for, so a leg the release depends on has to merge before the stable tag is cut.</p>
 <h5 id="the-gate-reserves-the-e2e-pools-cpu-budget">The gate reserves the e2e pool's CPU budget<a class="headerlink" href="#the-gate-reserves-the-e2e-pools-cpu-budget" title="Permanent link">&para;</a></h5>
 <p><strong>The gate's two legs compete for one project-wide CPU quota, so it caps the CI side before routing.</strong> Its deploy leg routes CI to GAG, whose <code>workers</code> pool autoscales to 8 <code>e2-standard-4</code> nodes out of the same <code>CPUS_ALL_REGIONS</code> budget the e2e leg then needs 2 <code>n2-standard-8</code> nodes from.
 When the budget cannot cover both, the e2e pool is what loses, and the autoscaler reports it as a bare <code>FailedScaleUp: GCE quota exceeded</code> that names no quota.
