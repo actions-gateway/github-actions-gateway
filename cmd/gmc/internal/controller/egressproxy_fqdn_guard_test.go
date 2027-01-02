@@ -260,6 +260,98 @@ func TestEgressProxyReconcile_RefusedFQDNPolicyStallsNoOtherChild(t *testing.T) 
 		"the ServiceMonitor is the step after the policy")
 }
 
+// Calico's tier check refuses every verb on its policies. Where it runs before the
+// lookup, a refused delete does not show that a policy is stored.
+func TestEgressProxyReconcile_CalicoTierRefusal(t *testing.T) {
+	policies := schema.GroupResource{Group: "projectcalico.org", Resource: "networkpolicies"}
+	isCalico := func(obj client.Object) bool {
+		return obj.GetObjectKind().GroupVersionKind() == calicoNetworkPolicyGVK
+	}
+	for _, tc := range []struct {
+		name    string
+		backend FQDNBackend
+		mode    gmcv2.EgressPolicyMode
+		// checksFirst refuses before looking the policy up, as Calico 3.29 to 3.31 do.
+		checksFirst bool
+		stored      bool
+		// otherErr replaces the refusal of the delete.
+		otherErr error
+		// ciliumRefused refuses the delete of the Cilium policy too.
+		ciliumRefused bool
+
+		wantDegraded bool
+		wantNote     bool
+	}{
+		{name: "checked first, no backend", checksFirst: true, wantNote: true},
+		{name: "checked first, backend none", backend: FQDNBackendNone, checksFirst: true, wantNote: true},
+		{name: "checked first, FQDN pool on cilium", backend: FQDNBackendCilium, mode: gmcv2.EgressPolicyModeFQDN, checksFirst: true, wantNote: true},
+		{name: "checked first, a policy left by an earlier backend", checksFirst: true, stored: true, wantNote: true},
+		{name: "checked first, backend calico", backend: FQDNBackendCalico, checksFirst: true, wantDegraded: true},
+		{name: "looked up first, none stored"},
+		{name: "looked up first, a stored policy that cannot be removed", stored: true, wantDegraded: true},
+		{name: "another failure", checksFirst: true, otherErr: errors.New("timeout"), wantDegraded: true},
+		{name: "another backend's policy refused too", checksFirst: true, ciliumRefused: true, wantDegraded: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ep := newEP("shared", "team-a", func(ep *gmcv2.EgressProxy) { ep.Spec.EgressPolicyMode = tc.mode })
+			builder := fake.NewClientBuilder().WithScheme(egressProxyTestScheme(t)).WithObjects(ep).WithStatusSubresource(ep)
+			if tc.stored {
+				open := buildEgressProxyCalicoNetworkPolicy(ep, nil)
+				dropDomains(t, open)
+				builder = builder.WithObjects(open)
+			}
+			authorize := func(ctx context.Context, w client.WithWatch, key client.ObjectKey) error {
+				if !tc.checksFirst {
+					u := &unstructured.Unstructured{}
+					u.SetGroupVersionKind(calicoNetworkPolicyGVK)
+					if err := w.Get(ctx, key, u); err != nil {
+						return err
+					}
+				}
+				return apierrors.NewForbidden(policies, key.Name, errors.New("user cannot get tier"))
+			}
+			c := builder.WithInterceptorFuncs(interceptor.Funcs{
+				Get: func(ctx context.Context, w client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+					if isCalico(obj) {
+						return authorize(ctx, w, key)
+					}
+					return w.Get(ctx, key, obj, opts...)
+				},
+				Delete: func(ctx context.Context, w client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+					if isCalico(obj) {
+						if tc.otherErr != nil {
+							return tc.otherErr
+						}
+						return authorize(ctx, w, client.ObjectKeyFromObject(obj))
+					}
+					if tc.ciliumRefused && obj.GetObjectKind().GroupVersionKind() == ciliumNetworkPolicyGVK {
+						return apierrors.NewForbidden(schema.GroupResource{Group: "cilium.io", Resource: "ciliumnetworkpolicies"}, obj.GetName(), errors.New("no delete"))
+					}
+					return w.Delete(ctx, obj, opts...)
+				},
+			}).Build()
+			r := &EgressProxyReconciler{Client: c, Scheme: c.Scheme(), IPCache: &IPRangeCache{}, ProxyImage: "proxy:test", FQDNBackend: tc.backend}
+			key := client.ObjectKeyFromObject(ep)
+			_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: key})
+			assert.Equal(t, tc.wantDegraded, err != nil, "reconcile error, got %v", err)
+
+			var got gmcv2.EgressProxy
+			require.NoError(t, c.Get(context.Background(), key, &got))
+			degraded := meta.FindStatusCondition(got.Status.Conditions, gmcv2.ConditionDegraded)
+			require.NotNil(t, degraded)
+			assert.Equal(t, tc.wantDegraded, degraded.Status == metav1.ConditionTrue, "Degraded: %s", degraded.Message)
+			if tc.wantNote {
+				assert.Contains(t, degraded.Message, egressProxyFQDNPolicyName(ep), "a policy that may remain must be named")
+			}
+			if !tc.wantDegraded && !tc.wantNote {
+				assert.Equal(t, "all child resources reconciled", degraded.Message)
+			}
+			assert.Equal(t, !tc.wantDegraded, meta.FindStatusCondition(got.Status.Conditions, gmcv2.ConditionEgressRulesStale) != nil,
+				"the pool's other conditions are written when it is not Degraded")
+		})
+	}
+}
+
 // The message says a pool has no policy only when that is so.
 func TestApplyFQDNPolicy_MessageSaysWhetherAPolicyRemains(t *testing.T) {
 	refused := apierrors.NewBadRequest(`strict decoding error: unknown field "spec.egress[1].toFQDNs"`)

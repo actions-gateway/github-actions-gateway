@@ -196,6 +196,9 @@ That write access is therefore trusted at the level of administering the GMC, no
 > So the GMC writes these policies with strict field validation, reads the stored Calico policy back after every write, and deletes one whose Allow names no destination; the pool reports `Degraded` with reason `FQDNPolicyUnenforceable`.
 > It also deletes another backend's policy before writing its own, and an open Calico one when an earlier step of the reconcile fails, so no unrelated failure keeps an open rule in force.
 > The one exception is a pool whose base NetworkPolicy is missing: there the open rule is all that selects the pods, and removing it would open every port.
+> Calico 3.29 and later also checks a permission on policy tiers, which the chart does not grant: it would let the GMC change any Calico policy in the `default` tier, for a backend most clusters never select.
+> Where that check runs before the policy is looked up (3.29 to 3.31), a refused delete does not show that a policy exists.
+> So with any backend but `calico` the pool is not `Degraded`, and its `Degraded` message says the policy could not be checked; a refusal that does show a stored policy still degrades it.
 > The secure default `--fqdn-policy-backend=none` **rejects** an `FQDN`-intent `EgressProxy` at admission rather than guessing a mechanism.
 >
 > **The `gke` backend is additive-allow, so the base default-deny NetworkPolicy is a required invariant.** Unlike Cilium/Calico FQDN policies (self-default-denying), a GKE `FQDNNetworkPolicy` composes with a NetworkPolicy on the same pod as a **union** — it only *adds* an allow, it denies nothing on its own.

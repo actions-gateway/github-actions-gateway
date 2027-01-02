@@ -1367,11 +1367,18 @@ Then set `fqdnPolicyBackend: none` in the GMC's chart values, so the next `FQDN`
 Do not grant it for an `FQDN` pool on open-source Calico: the pool would only move to `FQDNPolicyUnenforceable`.
 The GMC also cannot read or remove an open policy that an earlier release stored, so [delete it by hand](upgrade.md#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress).
 
-**If a `CIDR` pool reports the same thing with no Calico policy stored,** the cluster runs Calico 3.29 to 3.31.
-Those versions refuse the GMC's delete even when there is nothing to delete, so every pool on them is `Degraded`, including one that never used `FQDN`.
-The pool still reaches GitHub, and only GitHub, and jobs still run through it.
-Its other status conditions stop updating, so do not read them until this clears.
-Upgrading to Calico 3.32 or later clears it.
+**If a `CIDR` pool reports the same thing with no Calico policy stored,** the cluster runs Calico 3.29 to 3.31, which refuse the GMC's delete even when there is nothing to delete.
+The pool still reaches GitHub, and only GitHub, and jobs still run through it, but its other status conditions stop updating.
+Either of these clears it:
+
+- Set `fqdnPolicyBackend: none` in the GMC's chart values, if it is `calico`.
+- Upgrade the GMC to `v2.3.0` or later, if the backend is already something else.
+  Earlier releases report every pool on those Calico versions this way.
+
+**If a healthy pool's `Degraded=False` message says the cluster refuses the GMC access to Calico's policies,** the GMC cannot tell whether an old policy is stored.
+This appears on Calico 3.29 to 3.31 when the backend is not `calico`.
+It needs no action on a cluster that never set `fqdnPolicyBackend: calico`.
+On one that did, [look for an open policy](upgrade.md#action-required-if-fqdnpolicybackend-is-calico-open-source-calico-pools-lose-github-egress) once and delete any you find.
 
 ---
 
