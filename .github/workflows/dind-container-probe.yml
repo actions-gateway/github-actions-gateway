@@ -42,7 +42,7 @@ jobs:
           set -euo pipefail
           T=${V%-before}; F=deploy/templates/$T/template.yaml
           if [[ $V == *-before ]]; then git show origin/main:$F > /tmp/t.yaml; F=/tmp/t.yaml; if grep -q externals $F; then echo "CONTROL IS NOT THE OLD FILE"; exit 1; fi; fi
-          python3 probe/pod.py $T $F > pod.yaml; kubectl -n t apply -f pod.yaml
+          python3 probe/pod.py $T $F > pod.yaml; for _ in $(seq 60); do kubectl -n t get sa default >/dev/null 2>&1 && break; sleep 1; done; kubectl -n t apply -f pod.yaml
           for _ in $(seq 150); do
             s=$(kubectl -n t get pod trial -o jsonpath='{.status.phase} {.status.conditions[?(@.type=="Ready")].status} {.status.initContainerStatuses[*].state.waiting.reason}')
             case "$s" in *" True"*) break;; Failed*|*CrashLoop*|*CreateContainerError*) echo "POD BROKEN: $s"; exit 1;; esac; sleep 2
@@ -50,7 +50,7 @@ jobs:
           echo "externals copy: $(kubectl -n t get pod trial -o jsonpath='{.status.initContainerStatuses[?(@.name=="externals")].state.terminated.startedAt} {.status.initContainerStatuses[?(@.name=="externals")].state.terminated.finishedAt}')"
           kubectl -n t exec trial -c runner -- sh -c 'uname -r; id; du -sh /home/runner/externals; ls -ld /home/runner/_work; grep _work /proc/mounts || true'
           echo "host $(uname -r)"
-          kubectl -n t exec -i trial -c runner -- bash -s < probe/calls.sh | tee r.txt; grep -q '^RESULT' r.txt
+          kubectl -n t exec trial -c runner -- bash -c "$(cat probe/calls.sh)" | tee r.txt; grep -q '^RESULT' r.txt
       - name: Diagnostics
         if: always()
         run: |
