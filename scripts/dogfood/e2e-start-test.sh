@@ -73,6 +73,13 @@ gh() {
 	*runners/deprecations/*) echo "${RUNNER_EXPIRES}" ;;
 	esac
 }
+# The registry: a pull token, then the status of the tag's manifest.
+curl() {
+	case "$*" in
+	*ghcr.io/token*) echo '{"token":"t"}' ;;
+	*) printf '%s' "${IMAGE_STATUS}" ;;
+	esac
+}
 helm() { printf 'helm %s\n' "$*" >>"${CALL_LOG}"; }
 require_cmd() { :; }
 
@@ -85,6 +92,7 @@ reset_stubs() {
 	AGENT_EXIT=0
 	ROLLOUT_EXIT=0
 	RUNNER_EXPIRES=none
+	IMAGE_STATUS=200
 	E2E_VARIANT=kata
 	E2E_MIRROR_BACKEND=distribution
 	E2E_SYSTEM_NODES=2
@@ -559,6 +567,20 @@ for variant in kata dind; do
 	check_contains "${variant}: names the file that pins it" \
 		"overlays/${variant}/kustomization.yaml" "${MAIN_OUT}"
 	check_not_contains "${variant}: fails before any cluster mutation" \
+		"clusters resize" "$(cat "${CALL_LOG}")"
+done
+
+# --- so does an image the registry does not hold -------------------------------
+
+for variant in kata dind; do
+	reset_stubs gag-dogfood
+	E2E_VARIANT="${variant}"
+	IMAGE_STATUS=404
+	run_main
+	check "${variant}: fails on an unpublished image" 1 "${MAIN_RC}"
+	check_contains "${variant}: names the file that pins the missing image" \
+		"overlays/${variant}/kustomization.yaml pins it" "${MAIN_OUT}"
+	check_not_contains "${variant}: a missing image fails before any cluster mutation" \
 		"clusters resize" "$(cat "${CALL_LOG}")"
 done
 

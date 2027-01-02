@@ -101,6 +101,7 @@ The second one's publish then fails on `main`; raise its tag in a follow-up.
 
 Run the same check, or a local build, with `scripts/dogfood/runner-build.sh check` or `build`.
 An overlay names its new tag a few minutes before the publish finishes, so wait for the `dogfood-images` run on `main` before starting the e2e tenant.
+`e2e-start.sh` refuses to start while the pinned tag is missing.
 
 ### License attribution (`/licenses/`)
 
