@@ -3142,7 +3142,7 @@ The ledger takes a row for each other item that merges onto the released surface
 <td>-</td>
 <td>RC validated on dogfood</td>
 <td>gates</td>
-<td>🔲 no candidate cut; held for <a href="#what-the-candidate-waits-for">one item</a></td>
+<td>🔲 no candidate cut; the <a href="#what-the-candidate-waits-for">five items</a> it waited for have landed</td>
 </tr>
 </tbody>
 </table>
@@ -3158,7 +3158,8 @@ GitHub's half is <a href="../q1344-scaleset-delete/#the-readings-2026-11-22">mea
 What was left was GAG's own <a href="../q1344-scaleset-retirement/">design</a>, which made this the row most likely to hold the tag.</p>
 <h2 id="what-the-candidate-waits-for">What the candidate waits for<a class="headerlink" href="#what-the-candidate-waits-for" title="Permanent link">&para;</a></h2>
 <p>No candidate is cut until Q1489, Q1554 and Q1557 have landed, and Q1369 and Q1370 have each landed or been moved to a later release.
-Q1489 (#2777), Q1554 (#2780), Q1557 (#2787) and Q1369 (#2786) have landed, so the candidate now waits for Q1370 alone.</p>
+All five have landed: Q1489 (#2777), Q1554 (#2780), Q1557 (#2787), Q1369 (#2786) and Q1370 (#2792).
+Nothing in this section holds the candidate any more.</p>
 <ul>
 <li><strong>Q1554:</strong> its fix changes the Actions Gateway Controller, so a candidate cut before it would not carry it and would have to be cut again.</li>
 <li><strong>Q1489:</strong> its fix moves the dogfood e2e runner images to <code>actions/runner</code> 2.339.1.
