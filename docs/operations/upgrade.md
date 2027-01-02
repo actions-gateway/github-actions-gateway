@@ -18,6 +18,7 @@ The three independently versioned components — GMC, AGC, and worker image — 
   - [Before upgrading to v2.0.0: no v1alpha1 object is left](#before-upgrading-to-v200-no-v1alpha1-object-is-left)
   - [Before upgrading to v2.0.0: every tenant namespace carries the actions-gateway.com labels](#before-upgrading-to-v200-every-tenant-namespace-carries-the-actions-gatewaycom-labels)
 - [Migration Notes](#migration-notes)
+  - [Action required if you patch volumes onto a DinD library template: append to the list](#action-required-if-you-patch-volumes-onto-a-dind-library-template-append-to-the-list)
   - [Action required if your Helm release stores image digests: clear them once](#action-required-if-your-helm-release-stores-image-digests-clear-them-once)
   - [Action required if you rename or delete runner sets or grant runnersets/status: the AGC drains and deletes the old scale set](#action-required-if-you-rename-or-delete-runner-sets-or-grant-runnersetsstatus-the-agc-drains-and-deletes-the-old-scale-set)
   - [Non-breaking: `RunnerVersionTooOld` judges the image set on the runner container](#non-breaking-runnerversiontooold-judges-the-image-set-on-the-runner-container)
@@ -330,6 +331,32 @@ Also check the release notes for the new version before upgrading, particularly:
 ## Migration Notes
 
 Each note is written as of its release, so one older than `v2.0.0` can name a version or a kind that has since been removed.
+
+### Action required if you patch volumes onto a DinD library template: append to the list
+
+**Who is affected:** operators whose own kustomize overlay adds a volume or a volume mount to the library's `kata-dind` or `privileged-dind` template.
+
+**What changed.** Both templates now share the runner's work directory and its bundled Node.js with the Docker daemon, which is what a job's `container:` needs.
+The `dind` and `runner` containers therefore have a `volumeMounts` list they did not have before, and so does `privileged-dind` for `volumes`.
+
+**What you will see.** A JSON 6902 `add` at the list's own path, such as `/spec/podTemplate/spec/initContainers/0/volumeMounts`, replaces the whole list, and `kubectl kustomize` exits 0.
+With the daemon's mounts gone, `container:` jobs fail as they did before.
+With `privileged-dind`'s `volumes` replaced, the API server refuses the worker pod, because its mounts name volumes that are missing.
+
+**What to do.** End the path in `/-` and give one item instead of a list:
+
+```yaml
+- op: add
+  path: /spec/podTemplate/spec/initContainers/0/volumeMounts/-
+  value:
+    name: docker-config
+    mountPath: /etc/docker/daemon.json
+    subPath: daemon.json
+    readOnly: true
+```
+
+The daemon is still `initContainers/0`, so patches that reach it by position need no other change.
+Render the overlay and confirm the `dind` container still mounts `/home/runner/_work` and `/home/runner/externals`.
 
 ### Action required if your Helm release stores image digests: clear them once
 

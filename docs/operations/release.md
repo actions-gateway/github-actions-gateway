@@ -333,7 +333,7 @@ A local gate and a CI one read the same lease, so whichever starts second refuse
 **One command runs the whole gate**, with nothing to type at it after the first confirmation.
 A green `v1.3.0-rc.4` run took 39 minutes end to end with one e2e leg; the gate now runs three, Kata, then privileged DinD, then Kata on the Dragonfly mirror back end, and a healthy e2e leg takes 25–33 minutes.
 A rootless BuildKit image build and a rootless Docker run follow them, whose durations on GKE are not measured yet.
-`validate-release.sh` bakes in all the env and ordering below — deploy → route CI → on-demand e2e → dispatch the e2e matrix (run-scoped routing) → one job on the `kata-plain` template → sizing → capacity → CRD smoke → soak readings → storage sweep → a runner-set rename → the e2e matrix again on privileged DinD → the e2e matrix on Kata with the Dragonfly back end → a rootless BuildKit image build → container jobs on rootless Docker → teardown — is idempotent, and self-cleans back to 0 nodes on exit (success or failure — and on Ctrl-C, though [not on every ending](#a-killed-gate-is-reclaimed-by-the-next-one)).
+`validate-release.sh` bakes in all the env and ordering below — deploy → route CI → on-demand e2e → dispatch the e2e matrix (run-scoped routing) → one job on the `kata-plain` template → a container job on Kata → sizing → capacity → CRD smoke → soak readings → storage sweep → a runner-set rename → the e2e matrix again, and a container job, on privileged DinD → the e2e matrix on Kata with the Dragonfly back end → a rootless BuildKit image build → container jobs on rootless Docker → teardown — is idempotent, and self-cleans back to 0 nodes on exit (success or failure — and on Ctrl-C, though [not on every ending](#a-killed-gate-is-reclaimed-by-the-next-one)).
 On failure it first dumps a cluster snapshot (nodes, pods, unhealthy-pod detail, events) to the gate's output, because the teardown's scale-to-0 evicts every pod and destroys the evidence — read the `Failure diagnostics` section of a failed run's log (e.g. the `FailedScheduling` events) instead of re-running the gate to watch it fail again.
 Once it is fixed, [re-run only the leg that failed](#re-run-only-the-leg-that-failed).
 The [legs it runs](#the-legs-the-gate-runs) are documented at the end of this section, and are the recovery path if one needs re-running by hand.
@@ -347,7 +347,7 @@ The per-run group is in the workflow file on `main`, so it holds only for a disp
 Past that the gate fails with exit 124, names the run, and tears the cluster back down to 0 nodes as it would for any other e2e failure.
 **The run itself keeps going on GitHub** — the deadline releases the nodes the *gate* is holding, not the ones the run is queued for, so cancel the run by hand if it is genuinely wedged.
 A healthy leg finishes in 25–33 minutes; raise the variable rather than removing the bound if yours is legitimately slower.
-The `kata-plain` job has its own limit, `KATA_PLAIN_WATCH_TIMEOUT` (default 1500 seconds), and each rootless run has `ROOTLESS_WATCH_TIMEOUT` (default 2700 seconds).
+The `kata-plain` job has its own limit, `KATA_PLAIN_WATCH_TIMEOUT` (default 1500 seconds), each container job has `CONTAINER_JOB_WATCH_TIMEOUT` (default 2100 seconds), and each rootless run has `ROOTLESS_WATCH_TIMEOUT` (default 2700 seconds).
 The teardown cancels any of them if it has not passed.
 
 The gate also checks every local tool it needs up front — including the pinned `cosign` the final CRD-smoke leg verifies with (`make cosign` downloads it to `.build/cosign`; `COSIGN=<path>` overrides) — so a missing binary fails the run before it spends anything, not 25 minutes in.
@@ -697,6 +697,15 @@ From a detached checkout of the RC tag (`git switch --detach vX.Y.Z-rc.N`):
     It runs on the stock runner image, which is what an operator applying the template gets.
     It lives in `gag-dogfood` because that namespace is at `baseline`, where the AGC's security gap-fill applies; the e2e tenant is at `privileged`, where it does not.
 
+    **Then run a job in a container.** The e2e matrix sets no `container:`, so it stays green on a template that cannot run one, as both DinD templates did through `v2.2`:
+
+    ```bash
+    gh workflow run container-job.yml --ref main -f runner='"gag-ci-e2e"'
+    ```
+
+    The job runs a JavaScript action and its steps in a Node container beside a Postgres service.
+    Step 9 repeats it on `privileged-dind`.
+
 3. **Assert the sizing profiles actuated.** A profile that silently falls back to `Static` still provisions a healthy pod and still runs the matrix green, so without this leg every other check reports success while the release's headline feature sits inert.
    `sizing_leg` treats the two profiles differently on purpose:
 
@@ -777,7 +786,7 @@ From a detached checkout of the RC tag (`git switch --detach vX.Y.Z-rc.N`):
     Teardown renames the set back if the leg failed part-way.
     The AGC goes down before the second name is retired then, so `gag-ci-rename-next` can stay listed at GitHub until the next time the cluster is up.
     **The leg covers the rename of an idle set.** A drain with jobs queued, the drain deadline, `scaleSetDrainTimeoutAction: Cancel` and a deleted set are not run against GitHub.
-9. **Run the e2e matrix again on privileged DinD (Q1159).** `scripts/dogfood/e2e-stop.sh`, then `E2E_VARIANT=dind scripts/dogfood/e2e-start.sh`, then step 2's dispatch and watch.
+9. **Run the e2e matrix again on privileged DinD (Q1159).** `scripts/dogfood/e2e-stop.sh`, then `E2E_VARIANT=dind scripts/dogfood/e2e-start.sh`, then step 2's dispatch and watch, then its `container-job.yml` dispatch.
    Step 2 runs the Kata variant, the one untrusted pull requests need, so without this the shipped `privileged-dind` template reaches operators with no job ever having run on it; 1.9 moved its daemon from `docker:27-dind` to `docker:28-dind` that way.
    It runs last because the two variants share one namespace, RunnerSet and node pool, and the sizing and capacity legs read the Kata tenant's state.
    The DinD tenant pulls through the mirrors too, so a mirror outage can redden this leg as well as step 2's: the rewritten refs have no fallback to their upstream.
