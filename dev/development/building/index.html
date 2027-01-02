@@ -2991,7 +2991,8 @@ The check is not a required one, so read it before merging: a red pull request c
 <p>Two open pull requests can pick the same next tag without a conflict.
 The second one's publish then fails on <code>main</code>; raise its tag in a follow-up.</p>
 <p>Run the same check, or a local build, with <code>scripts/dogfood/runner-build.sh check</code> or <code>build</code>.
-An overlay names its new tag a few minutes before the publish finishes, so wait for the <code>dogfood-images</code> run on <code>main</code> before starting the e2e tenant.</p>
+An overlay names its new tag a few minutes before the publish finishes, so wait for the <code>dogfood-images</code> run on <code>main</code> before starting the e2e tenant.
+<code>e2e-start.sh</code> refuses to start while the pinned tag is missing.</p>
 <h3 id="license-attribution-licenses">License attribution (<code>/licenses/</code>)<a class="headerlink" href="#license-attribution-licenses" title="Permanent link">&para;</a></h3>
 <p>Each production image <code>COPY</code>s three license files into <code>/licenses/</code> — the Red Hat/OpenShift container-certification convention, paired with the <code>org.opencontainers.image.licenses="Apache-2.0"</code> label every image carries:</p>
 <ul>

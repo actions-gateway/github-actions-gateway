@@ -3236,7 +3236,7 @@ Measured 2026-08-11 by replaying the real file: two branches each appending one 
   That confinement is the safety argument: a conflict anywhere else in the file never reaches the list logic, and gets git's ordinary markers.</li>
 <li><strong>The lists live in their own file so the driver owns the routed path outright.</strong> <code>.gitattributes</code> routes per file, and routing the whole <code>Makefile</code> would make every ordinary change to it count as driver-owned.</li>
 <li><strong>One list is ordered.</strong> Most are sets <code>make</code> expands, merged as the base's order with each side's additions appended, because rebuilding row order would refuse a merge over a difference that means nothing there.
-  <code>CHECK_HEAVY_GATES</code> is not a set: <code>gate-lists-check</code> requires it to match the <code>check:</code> recipe's sequential phases in order, so an entry one side inserted mid-list stays where that side put it, and a reorder on both sides is refused.
+  <code>CHECK_HEAVY_GATES</code> is not a set: <code>gate-lists-check</code> requires it to match the <code>check-gates:</code> recipe's sequential phases in order, so an entry one side inserted mid-list stays where that side put it, and a reorder on both sides is refused.
   Measured 2026-09-30: merged as a set, <code>build-tags-check api-fields-check lint cover-check</code> came out with <code>api-fields-check</code> last, and <code>gate-lists-check</code> failed a correct merge.</li>
 </ul>
 <p>Beyond the shared cases it refuses a managed variable missing from a side or assigned twice on one, an entry listed twice within one side, and a rebuilt block whose entry set, or an ordered list's sequence, does not match the merged one.
