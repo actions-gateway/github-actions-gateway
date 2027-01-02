@@ -312,7 +312,8 @@ Five limits worth stating plainly before you conclude "Kata, therefore safe":
   On an ordinary `runc` container that list is nearly `privileged: true`.
   It is safe here *only* because those capabilities act on the guest kernel.
   There is no defence in depth from the capability set — the entire argument rests on the VM boundary holding.
-- **The pod's seccomp profile does not apply inside the guest.** `RuntimeDefault` is accepted and not enforced there: a guest process reads `Seccomp: 0` from `/proc/self/status`, where the same pod on `runc` reads `2` (Kata 3.32.0).
+- **The pod's seccomp profile does not apply inside the guest by default** (Kata's `disable_guest_seccomp` ships as `true`).
+  `RuntimeDefault` is accepted and not enforced there: a guest process reads `Seccomp: 0` from `/proc/self/status`, where the same pod on `runc` reads `2` (Kata 3.32.0).
   A job can call any syscall the guest kernel offers.
 - **You trade one CVE class for another.** The Linux syscall interface is a large, well-trodden attack surface (`CVE-2019-5736` runc, `CVE-2022-0847` Dirty Pipe, the io_uring family).
   QEMU's device emulation is a much smaller and more exotic one, but it is not empty (`CVE-2019-14378`, the VENOM class).

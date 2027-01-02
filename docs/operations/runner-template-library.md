@@ -180,6 +180,8 @@ That is the trade the library is meant to improve on: you get a vetted capabilit
 
 **The seccomp profile GAG stamps does not filter anything inside the guest.** GAG sets `RuntimeDefault` on a `kata-plain` worker, and that is what admits it under `restricted`, but the job itself runs with no syscall filter.
 On Kata 3.32.0 a process in the guest read `Seccomp: 0` (off) from `/proc/self/status`, where the same pod on the default runtime read `2` (filtering), measured 2027-01-01.
+That is Kata's default: its `disable_guest_seccomp` setting ships as `true`.
+GAG has not measured a guest with the setting turned off.
 The other stamps do hold there: the job runs as uid 1001, and under `restricted` it has no capabilities and cannot use `sudo`.
 What stands between the job and your node is the VM, so count on that and not on the profile.
 
@@ -341,7 +343,7 @@ Only what CI exercises.
 A shipped golden template is an implicit claim that it works, so membership is gated on evidence rather than on plausibility:
 
 - every entry is applied to a real API server on each integration run, which proves it satisfies the CRD schema and the v2 reserved-field validation rules;
-- `kata-plain`, `kata-dind` and `privileged-dind` are additionally the bases GAG's own dogfood cluster runs real jobs on, for every release candidate.
+- `kata-plain`, `kata-dind` and `privileged-dind` are additionally the bases GAG's own dogfood cluster runs real jobs on, for every release candidate (`kata-plain` from `v2.3.0`).
 
 `make template-library-check` reconciles the shipped set against the exercised set on every run of the local gate and in CI, in both directions. gVisor, sysbox and rootless BuildKit are excluded for exactly this reason: they have no template-level coverage here, so shipping them would claim a validation that does not exist.
 

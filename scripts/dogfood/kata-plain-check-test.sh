@@ -34,7 +34,8 @@ expect() {
 expect "the template's shape passes" 0 "ok   the kernel is a Kata guest's" "${KATA_CMDLINE}" 1001 3 ""
 expect "a node's kernel fails" 1 "FAIL the kernel is a Kata guest's" "${NODE_CMDLINE}" 1001 3 ""
 expect "a root runner fails" 1 "FAIL the runner is not root" "${KATA_CMDLINE}" 0 3 ""
-expect "an unsized guest fails" 1 "FAIL the guest has at least 2 vCPUs" "${KATA_CMDLINE}" 1001 1 ""
+expect "an unsized guest fails" 1 "FAIL the guest has at least 3 vCPUs" "${KATA_CMDLINE}" 1001 1 ""
+expect "a smaller CPU limit fails" 1 "FAIL the guest has at least 3 vCPUs" "${KATA_CMDLINE}" 1001 2 ""
 expect "an offered daemon fails" 1 "FAIL no Docker daemon is offered" "${KATA_CMDLINE}" 1001 3 "tcp://localhost:2375"
 
 ((fails == 0)) || {

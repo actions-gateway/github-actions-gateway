@@ -11,9 +11,9 @@ shopt -s inherit_errexit
 PROC_DIR="${PROC_DIR:-/proc}"
 DOCKER_SOCK="${DOCKER_SOCK:-/var/run/docker.sock}"
 
-# The entry's CPU limit (deploy/templates/kata-plain/template.yaml). A guest
-# booted without one has a single vCPU.
-MIN_VCPUS=2
+# The entry's CPU limit (deploy/templates/kata-plain/template.yaml) plus the one
+# vCPU Kata gives every guest (default_vcpus, 3.32.0).
+MIN_VCPUS=3
 
 fails=0
 check() {

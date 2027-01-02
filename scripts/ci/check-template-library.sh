@@ -349,17 +349,20 @@ $(awk '{ print "         " $0 }' <<<"$bad")"
 	fi
 }
 
-# names_template ENTRY OVERLAY_DIR — true when a templateRef in the overlay's own
-# manifests names ENTRY.
+# names_template ENTRY OVERLAY_DIR — true when a templateRef in the overlay's
+# kustomization, or in a manifest it applies, names ClusterRunnerTemplate ENTRY.
 names_template() {
 	local entry="$1" dir="$2" file
-	for file in "$dir"/*.yaml; do
+	for file in kustomization.yaml $(kustomize_resources "$dir/kustomization.yaml"); do
+		[[ "$file" == *.yaml && -f "$dir/$file" ]] || continue
 		awk -v entry="$entry" '
-			/^[[:space:]]+templateRef:[[:space:]]*$/ { in_ref = 1; next }
-			in_ref && /^[[:space:]]+(name|kind): / { if ($1 == "name:" && $2 == entry) found = 1; next }
-			{ in_ref = 0 }
-			END { exit !found }
-		' "$file" && return 0
+			function close_ref() { if (name == entry && kind == "ClusterRunnerTemplate") found = 1; in_ref = 0; name = kind = "" }
+			/^[[:space:]]+templateRef:[[:space:]]*$/ { close_ref(); in_ref = 1; next }
+			in_ref && /^[[:space:]]+name: / { name = $2; next }
+			in_ref && /^[[:space:]]+kind: / { kind = $2; next }
+			in_ref { close_ref() }
+			END { close_ref(); exit !found }
+		' "$dir/$file" && return 0
 	done
 	return 1
 }

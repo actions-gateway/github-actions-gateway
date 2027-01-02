@@ -1508,6 +1508,8 @@ kata_plain_case() {
 			printf 'bash %s %s timeout=%s\n' "${1##*/}" "$2" "${E2E_RUN_WATCH_TIMEOUT:-}" >>"${LEG_LOG}"
 			return "${WATCH_RC:-0}"
 		}
+		# The gate's own shape: the leg's failure ends the process, teardown follows.
+		trap cancel_kata_plain_run EXIT
 		kata_plain_leg
 	) >/dev/null 2>&1 || rc=$?
 	echo "${rc}"
@@ -1525,6 +1527,30 @@ check_not_contains "kata-plain: leaves a green run alone" "run cancel" "${log}"
 
 check "kata-plain: a red run fails the gate" 124 "$(WATCH_RC=124 kata_plain_case)"
 check_contains "kata-plain: cancels a run that did not pass" "gh run cancel 77" "$(cat "${LEG_LOG}")"
+
+# A signal mid-watch must cancel too: the leg never returns to do it itself.
+: >"${LEG_LOG}"
+signal_rc=0
+(
+	set -e
+	gke_get_credentials_and_verify() { :; }
+	kubectl() { :; }
+	gh() {
+		printf 'gh %s\n' "$*" >>"${LEG_LOG}"
+		[[ "$1 $2" != "workflow run" ]] || echo "https://github.com/o/r/actions/runs/78"
+	}
+	bash() { kill -TERM "${BASHPID}"; }
+	trap cancel_kata_plain_run EXIT
+	trap 'exit 143' TERM
+	kata_plain_leg
+) >/dev/null 2>&1 || signal_rc=$?
+check "kata-plain: a signal ends the gate" 143 "${signal_rc}"
+check_contains "kata-plain: a signal cancels the run" "gh run cancel 78" "$(cat "${LEG_LOG}")"
+
+check_contains "kata-plain: teardown cancels before the stop scripts" "yes" \
+	"$([[ "$(declare -f teardown)" == *cancel_kata_plain_run*e2e-stop.sh* ]] && echo yes)"
+check_contains "kata-plain: the kata leg runs it before recording evidence" "yes" \
+	"$([[ "$(declare -f main)" == *kata_plain_leg\;*"evidence_leg kata"* ]] && echo yes)"
 
 check "kata-plain: an unregistered set fails the gate" 1 "$(READY_RC=1 kata_plain_case)"
 check_not_contains "kata-plain: queues nothing on an unregistered set" "workflow run" "$(cat "${LEG_LOG}")"

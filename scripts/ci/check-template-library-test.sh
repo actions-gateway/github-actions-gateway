@@ -322,6 +322,18 @@ expect_red "an entry no RunnerSet names is not exercised" "$F" "no RunnerSet in 
 
 build_fixture "$F"
 add_second_entry "$F"
+sed '/^  - kata-plain.yaml$/d' "$F/overlays/kata/kustomization.yaml" >"$F/t" &&
+	mv "$F/t" "$F/overlays/kata/kustomization.yaml"
+expect_red "a RunnerSet the overlay never applies" "$F" "applies 'kata-plain', but no RunnerSet"
+
+build_fixture "$F"
+add_second_entry "$F"
+sed 's/^    kind: ClusterRunnerTemplate$/    kind: RunnerTemplate/' "$F/overlays/kata/kata-plain.yaml" >"$F/t" &&
+	mv "$F/t" "$F/overlays/kata/kata-plain.yaml"
+expect_red "a templateRef of another kind" "$F" "applies 'kata-plain', but no RunnerSet"
+
+build_fixture "$F"
+add_second_entry "$F"
 patch_second_entry "$F" '- op: replace' '  path: /spec/workerImage' \
 	'  value: ghcr.io/actions-gateway/dogfood-e2e-runner:1'
 expect_red "a stock-image entry keeps the stock image" "$F" "on 'kata-plain', want none"

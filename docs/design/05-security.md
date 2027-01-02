@@ -1292,7 +1292,8 @@ The hardening scales to the namespace's PSA profile (propagated to the AGC via t
 | `restricted` | The above, plus the per-container PSA-restricted floor: `allowPrivilegeEscalation: false` and `capabilities.drop: [ALL]`. Without these the namespace's PodSecurity admission would reject the pod, so the AGC stamps them to make the profile usable rather than self-blocking. |
 | `privileged` | None — this profile exists precisely so DinD / host-capability workloads can opt in via their own `PodTemplate`. |
 
-**Under a Kata `runtimeClassName` the seccomp stamp satisfies admission and filters nothing.** The guest's processes run with seccomp off (`Seccomp: 0` in `/proc/self/status`, against `2` for the same pod on `runc`; Kata 3.32.0), so the syscall surface they meet is the whole guest kernel and the VM is the boundary.
+**Under a Kata `runtimeClassName` the seccomp stamp satisfies admission and filters nothing by default.** Kata ships `disable_guest_seccomp = true`, so the guest's processes run with seccomp off (`Seccomp: 0` in `/proc/self/status`, against `2` for the same pod on `runc`; Kata 3.32.0).
+The syscall surface they meet is the whole guest kernel and the VM is the boundary.
 The non-root user, the capability drop and `no_new_privs` do apply inside the guest.
 
 **Why `runAsUser: 1001` accompanies `runAsNonRoot: true`.** kubelet's `runAsNonRoot` enforcement can only *prove* a container is non-root against a **numeric** UID.
