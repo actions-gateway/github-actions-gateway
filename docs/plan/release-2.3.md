@@ -13,7 +13,8 @@ Two changes give an operator a reason to upgrade beyond those fixes:
 - **The published chart carries its own image digests.** Today an operator copies four digests from the docs into the install command, and a version bump that misses them installs the new chart with the previous release's images.
 - **The Actions Gateway Controller (AGC) retires a scale set nobody serves any more.** Today a renamed or deleted `RunnerSet` leaves its scale set at GitHub, and the next tenant to claim the name receives the jobs still queued on it.
 
-Two hardened worker templates are named beside them and do not hold the tag, for [the reason below](#q1369-and-q1370-ride).
+Two hardened worker templates are named beside them.
+[The candidate waits](#the-candidate-waits-for-four-items) until each has landed or moved to a later release, and a negative reading never holds the tag, for [the reason below](#q1369-and-q1370-ride).
 
 ## What this release must NOT do
 
@@ -57,7 +58,7 @@ The ledger takes a row for each other item that merges onto the released surface
 | Q1477 | Count a counter reset between the alert window and an hour | rides | ✅ landed (#2690) |
 | Q1471 | Show a counter's first increment on the dashboards | rides | ✅ landed (#2694) |
 | Q1345 | Pin controllers, proxies and workers to separate pools in the policy samples | rides | ✅ landed (#2708) |
-| - | RC validated on dogfood | gates | 🔲 no candidate cut |
+| - | RC validated on dogfood | gates | 🔲 no candidate cut; held for [four items](#the-candidate-waits-for-four-items) |
 
 ## Why the gating rows gate
 
@@ -74,13 +75,26 @@ It closes an open residual in [the threat model](../design/05-security.md#cross-
 GitHub's half is [measured](q1344-scaleset-delete.md#the-readings-2026-11-22): it accepts the delete, and a queued job survives it, so only draining protects the queue.
 What was left was GAG's own [design](q1344-scaleset-retirement.md), which made this the row most likely to hold the tag.
 
+## The candidate waits for four items
+
+No candidate is cut until Q1489 and Q1554 have landed, and Q1369 and Q1370 have each landed or been moved to a later release.
+
+- **Q1554:** its fix changes the Actions Gateway Controller, so a candidate cut before it would not carry it and would have to be cut again.
+- **Q1489:** its fix moves the dogfood e2e runner images to `actions/runner` 2.339.1.
+  A candidate is validated by running jobs on those runners, and GitHub stops sending jobs to a runner version it has retired, so the move comes first.
+- **Q1369 and Q1370:** both templates were started on 2027-01-01, and the candidate waits so they ship in `v2.3.0` if their readings allow it.
+  [The rule below](#q1369-and-q1370-ride) still decides a negative reading: that template moves to a later release, and stops holding the candidate.
+
+None of the four is a `2.3-gate` row: they hold the candidate, and the tag follows from the candidate's verdict.
+The candidate pre-flight reads `2.3-gate` labels and does not read this section, so whoever cuts the candidate checks all four.
+
 ## Q1369 and Q1370 ride
 
-Each starts with a measurement that can come back negative, and a tag cannot wait on an answer nobody controls, the rule [1.8 set](release-ladder.md#why-18-exists-rather-than-cutting-20-next) for its soak readings.
+Each starts with a measurement that can come back negative, and a tag cannot wait on a negative answer nobody controls, the rule [1.8 set](release-ladder.md#why-18-exists-rather-than-cutting-20-next) for its soak readings.
 
 - **Q1369:** nobody has run the stock runner image under Kata without the Docker sidecar, nor checked that the pod shape is admitted under Pod Security Admission (PSA) `baseline`.
 - **Q1370:** nobody has run rootless BuildKit on GAG's nodes under the `RuntimeDefault` seccomp profile.
   If it needs `Unconfined`, the template loses most of the reason to ship it over `kata-dind`.
 
-Either ships in `v2.3.0` if its reading is positive and its dogfood job lands before the candidate.
-If not, it moves to a later release and the tag does not wait.
+Either ships in `v2.3.0` if its reading is positive and its dogfood job lands before the candidate, and [the candidate waits](#the-candidate-waits-for-four-items) for that.
+If its reading is negative, it moves to a later release and the tag does not wait.
