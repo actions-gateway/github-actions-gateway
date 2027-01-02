@@ -400,7 +400,7 @@ Three things are specific to it:
   That confinement is the safety argument: a conflict anywhere else in the file never reaches the list logic, and gets git's ordinary markers.
 - **The lists live in their own file so the driver owns the routed path outright.** `.gitattributes` routes per file, and routing the whole `Makefile` would make every ordinary change to it count as driver-owned.
 - **One list is ordered.** Most are sets `make` expands, merged as the base's order with each side's additions appended, because rebuilding row order would refuse a merge over a difference that means nothing there.
-  `CHECK_HEAVY_GATES` is not a set: `gate-lists-check` requires it to match the `check:` recipe's sequential phases in order, so an entry one side inserted mid-list stays where that side put it, and a reorder on both sides is refused.
+  `CHECK_HEAVY_GATES` is not a set: `gate-lists-check` requires it to match the `check-gates:` recipe's sequential phases in order, so an entry one side inserted mid-list stays where that side put it, and a reorder on both sides is refused.
   Measured 2026-09-30: merged as a set, `build-tags-check api-fields-check lint cover-check` came out with `api-fields-check` last, and `gate-lists-check` failed a correct merge.
 
 Beyond the shared cases it refuses a managed variable missing from a side or assigned twice on one, an entry listed twice within one side, and a rebuilt block whose entry set, or an ordered list's sequence, does not match the merged one.
