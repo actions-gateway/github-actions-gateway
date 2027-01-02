@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: [ctl-privileged, pm-userns-tun-plus, pm-userns-tun-plus-sgag, pm-userns-tun-plus-sgag-ub, pm-userns-tun-plus-k134, dk-userns-tun-plus, dk-userns-tun-plus-sgag, dk-userns-tun-plus-sgag-ub]
+        v: [ctl-privileged, dk-userns-tun-plus-skey, dk-userns-tun-plus-skey-ub, dk-userns-none-plus-skey, dk-userns-tun-plus-skey-nosys, dk-userns-tun-plus-skey-nosig, dk-userns-tun-plus-skey-k135, pm-userns-tun-plus-sgag-k135, pm-userns-tun-plus-sgag]
     env: {V: "${{ matrix.v }}", KUBECONFIG: /etc/rancher/k3s/k3s.yaml}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ $V != *-ub ]]; then sudo aa-teardown; sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
-          curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=$([[ $V == *-k134 ]] && echo v1.34 || echo v1.36) sh -s - --write-kubeconfig-mode 644 --disable traefik,metrics-server,servicelb
+          curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=$([[ $V == *-k135 ]] && echo v1.35 || echo v1.36) sh -s - --write-kubeconfig-mode 644 --disable traefik,metrics-server,servicelb
           until kubectl get node -o name | grep -q node; do sleep 2; done
           kubectl wait --for=condition=Ready node --all --timeout=90s
           kubectl get node -o wide; sudo k3s crictl info | grep -iE '"?(runtimeVersion|version)' | head -3 || true
@@ -30,9 +30,11 @@ jobs:
           p=json.load(open("probe/seccomp-gag.json"))
           p["syscalls"].append({"names":["fsopen","fsconfig","fsmount","fspick","open_tree","move_mount","mount_setattr","setdomainname","keyctl","bpf","umount","chroot"],"action":"SCMP_ACT_ALLOW"})
           json.dump(p,open("probe/seccomp-plus.json","w"))
+          p["syscalls"][-1]["names"]=["keyctl"]; json.dump(p,open("probe/seccomp-key.json","w"))
           PY
           sudo install -D -m644 probe/seccomp-gag.json /var/lib/kubelet/seccomp/gag.json
           sudo install -D -m644 probe/seccomp-plus.json /var/lib/kubelet/seccomp/gag-plus.json
+          sudo install -D -m644 probe/seccomp-key.json /var/lib/kubelet/seccomp/gag-key.json
           sudo apparmor_parser -r probe/apparmor.profile
           sed -e 's/^profile gag-rootless-buildkit/profile gag-plus/' -e '/sys\/\[^k\]/d' -e 's#^  file,#  /{,**} rwlkm,\n  /{,**} ix,#' -e '/deny \/sys\/\[^f\]/d' -e 's/^}/  userns,\n  signal,\n  ptrace,\n}/' probe/apparmor.profile > /tmp/plus.profile
           { echo 'abi <abi/4.0>,'; cat /tmp/plus.profile; } > /tmp/plus2.profile; sudo apparmor_parser -r /tmp/plus2.profile
@@ -76,6 +78,18 @@ jobs:
           done
           for _ in $(seq 60); do kubectl -n t exec trial -c runner -- docker info >/dev/null 2>&1 && break; sleep 1; done
           kubectl -n t exec -i trial -c runner -- bash -s < probe/calls.sh | tee r.txt; grep -q '^RESULT' r.txt
+      - name: kind and memory (informational)
+        if: always()
+        run: |
+          kubectl -n t exec -i trial -c runner -- bash -s <<'K' || true
+          exec </dev/null
+          curl -fsSL -o /tmp/kind https://github.com/kubernetes-sigs/kind/releases/latest/download/kind-linux-amd64 && chmod +x /tmp/kind && /tmp/kind version
+          timeout 240 /tmp/kind create cluster --wait 120s > /tmp/k.log 2>&1; echo "KIND rc=$?"; tail -12 /tmp/k.log | cut -c1-300; timeout 60 /tmp/kind delete cluster
+          docker run -d --name bystander alpine:3.22 sleep 600
+          timeout 60 docker run --rm alpine:3.22 sh -c 'tail -c 6G /dev/zero >/dev/null'; echo "OOM rc=$?"
+          sleep 5; echo "ENGINE after oom: $(docker info --format '{{.ServerVersion}}' 2>&1 | tail -1)"; echo "BYSTANDER: $(docker ps --filter name=bystander --format '{{.Status}}' 2>&1 | tail -1)"
+          K
+          kubectl -n t get pod trial -o jsonpath='ENGINE restarts={.status.initContainerStatuses[?(@.name=="engine")].restartCount} last={.status.initContainerStatuses[?(@.name=="engine")].lastState}{"\n"}'
       - name: Diagnostics
         if: always()
         run: |

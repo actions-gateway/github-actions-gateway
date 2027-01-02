@@ -12,6 +12,7 @@ else:
     prof = "gag-plus.json" if "-plus" in V and "-sgag" not in V else "gag.json"
     sec["seccompProfile"] = {"type": "Localhost", "localhostProfile": prof}
     sec["appArmorProfile"] = {"type": "Localhost", "localhostProfile": "gag-nosys" if "-nosys" in V else "gag-nosig" if "-nosig" in V else "gag-plus" if "-plus" in V else "gag-rootless-buildkit"}
+if "-skey" in V: sec["seccompProfile"] = {"type": "Localhost", "localhostProfile": "gag-key.json"}
 if "-sdef" in V: sec["seccompProfile"] = {"type": "RuntimeDefault"}
 if userns: sec["procMount"] = "Unmasked"
 mounts = [{"name": "work", "mountPath": "/home/runner/_work"}, {"name": "ext", "mountPath": "/home/runner/externals"}]
@@ -51,7 +52,7 @@ if mknod:
     init.append({"name": "tun", "image": "busybox", "command": ["sh", "-c", "mknod /n/tun c 10 200 && chmod 666 /n/tun && ls -l /n"],
                  "securityContext": {"runAsUser": 0}, "volumeMounts": [{"name": "net", "mountPath": "/n"}]})
     mounts.append({"name": "net", "mountPath": "/dev/net"})
-if plugin: side["resources"] = {"limits": {"devic.es/tun": "1"}}
+side["resources"] = {"limits": {"memory": "3Gi", **({"devic.es/tun": "1"} if plugin else {})}}
 side["volumeMounts"] = mounts
 spec = {"automountServiceAccountToken": False, "restartPolicy": "Never", "securityContext": {"fsGroup": 1000},
         "initContainers": init + [side],
