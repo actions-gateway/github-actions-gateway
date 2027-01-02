@@ -34,7 +34,7 @@ The ledger takes a row for each other item that merges onto the released surface
 | Q1354 | Bake the image digests into the published charts | `2.3-gate` | ✅ landed (#2738) |
 | [Q1547](../queue/Q1547.md) | Delete the image digests from the install commands, in the pin bump | `2.3-gate` | 🔲 open; waits for the bump |
 | Q1344 | Drain, then delete, the scale set a rename or a delete leaves behind | `2.3-gate` | ✅ landed (#2745, #2750, #2751, #2773, #2774) |
-| [Q1562](../queue/Q1562.md) | Rename a runner set in the candidate gate | `2.3-gate` | 🔲 open |
+| [Q1562](../queue/Q1562.md) | Rename a runner set in the candidate gate | `2.3-gate` | 🔲 open; the leg is in the gate and waits for its first run against a candidate |
 | Q1369 | Ship a CI-validated `kata-plain` template | rides | ✅ landed; its first job on dogfood runs with the candidate |
 | Q1370 | Ship a CI-validated rootless BuildKit template | rides | ✅ landed; it needs two profiles on the nodes, and its dogfood job first runs on the next candidate |
 | Q1134 | Keep GitHub's `latest` on the highest stable version | rides | ✅ landed (#2733) |
@@ -100,7 +100,7 @@ The candidate pre-flight reads `2.3-gate` labels and does not read this section,
 
 ## The candidate gate gains a rename
 
-Nothing checks Q1344's retirement against GitHub: its tests run against a fake, and no dogfood script, validation workflow or end-to-end spec renames a runner set or waits for a drain.
+Q1344's tests run against a fake GitHub, and no end-to-end spec renames a runner set or waits for a drain.
 Q1562 adds a leg to the candidate gate that renames an idle set, waits for the old scale set to be retired, confirms at GitHub that it is gone, and renames the set back.
 
 The candidate's validation waits for that leg.
