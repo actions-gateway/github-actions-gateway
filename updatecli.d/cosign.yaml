@@ -85,9 +85,16 @@ sources:
         - name: HOME
 
 targets:
+  # Every target waits for all four digests: one missing would leave its platform
+  # on the old release while the rest moved.
   makefileVersion:
     name: 'COSIGN_VERSION in the Makefile (the local verifier)'
     kind: file
+    dependson:
+      - 'source#shaDarwinAmd64'
+      - 'source#shaDarwinArm64'
+      - 'source#shaLinuxAmd64'
+      - 'source#shaLinuxArm64'
     disablesourceinput: true
     scmid: workflow
     spec:
@@ -97,6 +104,11 @@ targets:
   pinsVersion:
     name: 'COSIGN_VERSION in scripts/ci/pins.env'
     kind: file
+    dependson:
+      - 'source#shaDarwinAmd64'
+      - 'source#shaDarwinArm64'
+      - 'source#shaLinuxAmd64'
+      - 'source#shaLinuxArm64'
     disablesourceinput: true
     scmid: workflow
     spec:
@@ -108,6 +120,11 @@ targets:
   pinDarwinAmd64:
     name: 'darwin-amd64 digest in download-cosign.sh'
     kind: file
+    dependson:
+      - 'source#shaDarwinAmd64'
+      - 'source#shaDarwinArm64'
+      - 'source#shaLinuxAmd64'
+      - 'source#shaLinuxArm64'
     disablesourceinput: true
     scmid: workflow
     spec:
@@ -117,6 +134,11 @@ targets:
   pinDarwinArm64:
     name: 'darwin-arm64 digest in download-cosign.sh'
     kind: file
+    dependson:
+      - 'source#shaDarwinAmd64'
+      - 'source#shaDarwinArm64'
+      - 'source#shaLinuxAmd64'
+      - 'source#shaLinuxArm64'
     disablesourceinput: true
     scmid: workflow
     spec:
@@ -126,6 +148,11 @@ targets:
   pinLinuxAmd64:
     name: 'linux-amd64 digest in download-cosign.sh'
     kind: file
+    dependson:
+      - 'source#shaDarwinAmd64'
+      - 'source#shaDarwinArm64'
+      - 'source#shaLinuxAmd64'
+      - 'source#shaLinuxArm64'
     disablesourceinput: true
     scmid: workflow
     spec:
@@ -135,6 +162,11 @@ targets:
   pinLinuxArm64:
     name: 'linux-arm64 digest in download-cosign.sh'
     kind: file
+    dependson:
+      - 'source#shaDarwinAmd64'
+      - 'source#shaDarwinArm64'
+      - 'source#shaLinuxAmd64'
+      - 'source#shaLinuxArm64'
     disablesourceinput: true
     scmid: workflow
     spec:

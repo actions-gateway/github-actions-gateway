@@ -91,6 +91,8 @@ They share a shape:
      It reads the signature from one Sigstore bundle, `cosign_checksums.txt.sigstore.json`: v3 releases ship only that and v2 releases only a detached pair, so a v2 tag 404s and fails closed too.
      The pinned v3.1.4 verifies the bundle with `--new-bundle-format`, which v3 accepts as deprecated; passing it names the format rather than leaving it to detection.
 3. **File targets** — regex-replace each pin in place and open one PR.
+   When a manifest's targets read more than one source, give each target a `dependson: ['source#<id>']` for every source it does not read itself but must not move without, such as a version target waiting on its checksum.
+   Otherwise updatecli may edit the version first, and if the checksum lookup then fails it still pushes that half-finished edit to the bump branch, where a PR may already be open.
 
 Not every source is a `githubrelease`: `yamllint.yaml` reads git tags, the three test-image manifests read the registry's tag list, and four manifests need more explanation.
 [`buildkit.yaml`](../../updatecli.d/buildkit.yaml) pins a Docker image *digest*, not a release tarball, so its source is a `dockerdigest` (resolving the current digest of the floating `buildx-stable-1` tag); it still ends in a file target, rewriting the `@sha256:…` suffix of `BUILDKIT_IMAGE` in `pins.env`.
