@@ -414,8 +414,9 @@ It runs the named legs, in the gate's own order, between the usual deploy and te
 `validate-release.sh --legs dragonfly vX.Y.Z-rc.N` does the same locally, for diagnosis.
 
 The legs are `kata`, `crd-smoke`, `soak`, `storage`, `rename`, `dind`, `dragonfly`, `rootless-buildkit` and `rootless-dind`.
-For a candidate on a line older than 1.10, pass `legs` without `storage`: that line's `gag-migrate` has no `storage-version` command, so the leg fails there, and its own tag's leg list never requires it.
-On a line older than 2.3, leave out `rename` for the same reason: that line's AGC retires nothing.
+With `legs` empty, the gate runs the ones listed in the candidate tag's own [`gate-legs.sh`](../../scripts/dogfood/lib/gate-legs.sh), which are the ones its stable tag needs.
+So a patch candidate on an older line skips any leg added after that line branched, such as `rename` before 2.3.
+Tags before 1.9 carry no list, so the gate stops before it touches the cluster and asks for `legs`.
 `kata` includes the `kata-plain` job and the sizing and capacity checks, because all three use what its overlay leaves up.
 Deploy and teardown run every time, since the cluster is at 0 nodes between runs.
 

@@ -2241,8 +2241,53 @@ check "readings: a killed gate's lanes do not hold its output open" "closed" \
 
 # --- --legs: run one leg alone, record each leg, mark the candidate once all pass ---
 
-select_legs ""
-check "legs: no --legs selects every leg in order" "kata crd-smoke soak storage rename dind dragonfly rootless-buildkit rootless-dind" "${GATE_LEGS[*]}"
+# One tag per shape of leg list a candidate can carry.
+LEGS_REPO="${SCRATCH}/legs-repo"
+git init -q "${LEGS_REPO}"
+git -C "${LEGS_REPO}" config maintenance.auto false
+mkdir -p "${LEGS_REPO}/scripts/dogfood/lib"
+# legs_tag TAG LINE — commit LINE as the tag's gate-legs.sh.
+legs_tag() {
+	printf '%s\n' "$2" >"${LEGS_REPO}/scripts/dogfood/lib/gate-legs.sh"
+	git -C "${LEGS_REPO}" add scripts
+	git -C "${LEGS_REPO}" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \
+		commit -q --allow-empty -m "$1"
+	git -C "${LEGS_REPO}" -c tag.gpgsign=false tag "$1"
+}
+# The `exit` proves the list is read, not run.
+legs_tag v2.2.9-rc.1 $'GATE_LEGS_ALL=(kata crd-smoke soak storage dind dragonfly)\nexit 9'
+legs_tag v2.3.0-rc.1 "$(grep '^GATE_LEGS_ALL=' "${REPO_ROOT}/scripts/dogfood/lib/gate-legs.sh")"
+legs_tag v9.0.0-rc.1 "GATE_LEGS_ALL=(kata retired-leg)"
+legs_tag v1.8.0-rc.1 "# no list"
+# legs_main ARG... — the legs main settles on, read before it touches anything.
+legs_main() (
+	REPO_ROOT="${LEGS_REPO}"
+	PROJECT=p CLUSTER=c ZONE=z REPO=o/r
+	# shellcheck disable=SC2329  # main calls it
+	require_cmd() {
+		echo "${GATE_LEGS[*]}"
+		exit 0
+	}
+	main "$@" 2>&1
+)
+check "legs: an older line's candidate runs only the legs its tag lists" \
+	"kata crd-smoke soak storage dind dragonfly" "$(legs_main v2.2.9-rc.1)"
+check "legs: an empty --legs, as CI passes it, does the same" \
+	"kata crd-smoke soak storage dind dragonfly" "$(legs_main --legs "" v2.2.9-rc.1)"
+check "legs: --legs still names a leg the tag does not list" "rename" "$(legs_main --legs rename v2.2.9-rc.1)"
+check "legs: this tree's own list selects every leg in order" "${GATE_LEGS_ALL[*]}" "$(legs_main v2.3.0-rc.1)"
+rc=0
+got="$(legs_main v9.0.0-rc.1)" || rc=$?
+check "legs: a listed leg the gate no longer runs is refused" "2" "${rc}"
+check_contains "  ...naming it" "unknown leg 'retired-leg'" "${got}"
+rc=0
+got="$(legs_main v1.8.0-rc.1)" || rc=$?
+check "legs: a tag with no list is refused" "2" "${rc}"
+check_contains "  ...pointing at --legs" "name the ones to run with --legs" "${got}"
+rc=0
+got="$(legs_main v3.0.0-rc.1)" || rc=$?
+check "legs: a tag this checkout lacks is refused" "2" "${rc}"
+check_contains "  ...saying how to fetch it" "git fetch origin tag v3.0.0-rc.1" "${got}"
 select_legs all
 check "legs: 'all' selects every leg" "kata crd-smoke soak storage rename dind dragonfly rootless-buildkit rootless-dind" "${GATE_LEGS[*]}"
 # Order is the gate's, never the caller's: dind and dragonfly each take down the
