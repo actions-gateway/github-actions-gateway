@@ -24,7 +24,7 @@ spec:
     spec:
       containers:
         - name: exporter
-          image: python:3.12-alpine
+          image: python:3.15-alpine
           command: ["python3", "/app/exporter.py"]
           ports:
             - { name: metrics, containerPort: 9100 }
