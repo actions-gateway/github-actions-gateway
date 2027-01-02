@@ -4571,6 +4571,8 @@ Message: holding 1 scale-set name(s) this RunnerSet gave up: "ci" on
 **Likely cause.** The set's first `runnerLabel` changed, the set moved to a gateway on another GitHub organization, or it is being deleted.
 The AGC is running the jobs left on the old scale set, and deletes it at GitHub once none is left.
 Meanwhile the old name is refused to other gateways, and a renamed set runs normally under its new name.
+Until the drain ends, GitHub can at times show more jobs assigned across the two scale sets than `maxWorkers`.
+The set still runs at most `maxWorkers` workers, and the extra jobs start as workers finish.
 An idle scale set takes a little over a minute, because the AGC checks twice, 60 seconds apart.
 
 The reason says what is holding it:

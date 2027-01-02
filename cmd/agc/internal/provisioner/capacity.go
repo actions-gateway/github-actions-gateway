@@ -10,7 +10,6 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/actions-gateway/github-actions-gateway/githubapp/heartbeat"
 )
@@ -76,23 +75,21 @@ func isQuotaError(err error) bool {
 	return apierrors.IsForbidden(err) && strings.Contains(err.Error(), "exceeded quota")
 }
 
-// activePodCount returns the number of Running or Pending worker pods matching
-// the owner's pod-identity label selector.
-func (p *Provisioner) activePodCount(ctx context.Context, namespace string, selector map[string]string) (int32, error) {
-	var podList corev1.PodList
-	if err := p.Client.List(ctx, &podList,
-		client.InNamespace(namespace),
-		client.MatchingLabels(selector),
-	); err != nil {
-		return 0, err
-	}
+// activePodCount returns the number of Running or Pending worker pods target owns, as the
+// informer cache has them.
+func (p *Provisioner) activePodCount(ctx context.Context, target Target) (int32, error) {
+	pods, err := listWorkerPods(ctx, p.Client, target)
+	return countActive(pods), err
+}
+
+func countActive(pods []corev1.Pod) int32 {
 	var count int32
-	for _, pod := range podList.Items {
-		if pod.Status.Phase == corev1.PodRunning || pod.Status.Phase == corev1.PodPending {
+	for i := range pods {
+		if phase := pods[i].Status.Phase; phase == corev1.PodRunning || phase == corev1.PodPending {
 			count++
 		}
 	}
-	return count, nil
+	return count
 }
 
 // CeilingReachedError reports that an owner is already running as many worker pods as
@@ -127,12 +124,11 @@ func IsCeilingReached(err error) bool {
 // An error other than *CeilingReachedError means the check itself could not be made, and
 // the caller is expected to provision anyway and let the authoritative check decide.
 func (p *Provisioner) CheckScaleSetCapacity(ctx context.Context, target Target) error {
-	key := target.Key()
 	spec, err := target.Resolve(ctx)
 	if err != nil {
 		return fmt.Errorf("provisioner: resolve provisioning spec: %w", err)
 	}
-	count, err := p.activePodCount(ctx, key.Namespace, target.PodOwnerLabels())
+	count, err := p.activePodCount(ctx, target)
 	if err != nil {
 		return fmt.Errorf("provisioner: count active pods: %w", err)
 	}
