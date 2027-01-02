@@ -95,7 +95,7 @@ patches:
 **Only what CI exercises.** A shipped golden template is an implicit claim that it works, so membership is gated on evidence, in two layers:
 
 1. Every entry is applied to a real apiserver on every integration run (`TestTemplateLibrary_Admitted` in [`cmd/agc/internal/controller/integration`](../../cmd/agc/internal/controller/integration)), which proves it satisfies the CRD schema and the v2 reserved-field CEL rules.
-2. Every entry but `plain` is additionally a base GAG's own dogfood cluster runs real jobs on for every release candidate (`kata-plain` and `rootless-buildkit` from `v2.3.0`, `rootless-dind` from `v2.4.0`), which is what makes its pod shape a validated claim rather than a plausible one.
+2. Every entry but `plain` is additionally a base GAG's own dogfood cluster runs real jobs on for every release candidate (`kata-plain`, `rootless-buildkit` and `rootless-dind` from `v2.3.0`), which is what makes its pod shape a validated claim rather than a plausible one.
 
 [`scripts/ci/check-template-library.sh`](../../scripts/ci/check-template-library.sh) reconciles the two sets on every `make check`: an entry added here without a dogfood overlay consuming it fails the gate unless it is declared inert in that script, with the reason.
 An overlay that stops consuming the library fails it too.

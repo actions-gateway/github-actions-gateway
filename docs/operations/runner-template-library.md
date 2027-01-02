@@ -236,9 +236,12 @@ An autoscaler sizing up from zero has no node to look at, so it may conclude tha
 
 ### `kata-dind` and `privileged-dind`
 
-**`container:` jobs and container actions fail on these two entries today.** The runner hands the daemon paths on its own disk, and neither entry shares them with the sidecar, so the job stops at `/__e/node24/bin/node: no such file or directory`.
-Measured on `privileged-dind`; `kata-dind` has the same gap by reading, and [Q1566](../queue/Q1566.md) tracks the fix.
-`services:`, `docker run` and image builds are unaffected, and [`rootless-dind`](#rootless-dind) runs all of them.
+**`container:` jobs and container actions work from `v2.3.0`.** Before that they stopped at `/__e/node24/bin/node: no such file or directory`.
+The runner hands the daemon paths on its own disk, so both containers now mount the work directory and the runner's Node.js at the same paths.
+Two things can undo that:
+
+- **Your own kustomize patch.** One that adds a volume or a mount has to [append to the list](upgrade.md#action-required-if-you-patch-volumes-onto-a-dind-library-template-append-to-the-list), not replace it.
+- **A `workerImage` with another runner version.** The `externals` init container copies Node.js from the default runner image, so point its `image` at your own image if your runner is on a different version.
 
 **No runner image of your own, unless your jobs need one.** Neither of these entries sets `spec.workerImage`, so the AGC gap-fills its digest-pinned default.
 That image installs the Docker static bundle into `/usr/bin` and ships a buildx plugin, so the runner container already has the *client* that the entry's dockerd sidecar is the *daemon* for.
@@ -484,7 +487,7 @@ Only what CI exercises.
 A shipped golden template is an implicit claim that it works, so membership is gated on evidence rather than on plausibility:
 
 - every entry is applied to a real API server on each integration run, which proves it satisfies the CRD schema and the v2 reserved-field validation rules;
-- every entry but `plain` is additionally a base GAG's own dogfood cluster runs real jobs on, for every release candidate (`kata-plain` and `rootless-buildkit` from `v2.3.0`, `rootless-dind` from `v2.4.0`).
+- every entry but `plain` is additionally a base GAG's own dogfood cluster runs real jobs on, for every release candidate (`kata-plain`, `rootless-buildkit` and `rootless-dind` from `v2.3.0`).
 
 `make template-library-check` reconciles the shipped set against the exercised set on every run of the local gate and in CI, in both directions. gVisor and sysbox are excluded for exactly this reason: they have no template-level coverage here, so shipping them would claim a validation that does not exist.
 

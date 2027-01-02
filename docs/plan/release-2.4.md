@@ -27,7 +27,6 @@ No row carries `2.4-gate`, and there are no rows yet for cost attribution or per
 |---|---|---|---|
 | [Q1308](../queue/Q1308.md) | Measure what running GAG costs a single team against ARC | undecided | 🔲 open |
 | [Q198](../queue/Q198.md) | Publish a quantified benchmark or case study | undecided | 💤 deferred until a scale run is funded or real-cluster data exists |
-| Q1564 | Ship a rootless Docker template for jobs that need Docker without Kata | rides | ✅ landed; its dogfood job first runs on the next candidate |
 | - | RC validated on dogfood | gates | 🔲 no candidate cut |
 
 ## What the groom has to answer
