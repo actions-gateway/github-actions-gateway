@@ -2826,7 +2826,7 @@ Nothing was run to learn what a stale pair does when the next gate brings the ru
 <p>Record both run ids at dispatch, read their conclusions before teardown, and report them.
 Cancel any that are still queued at teardown.
 Whether a red one fails the gate or only prints is the choice to make: failing needs Q967 and Q1507 fixed first, or every candidate fails on them.</p>
-<p>This is separate from <a href="../Q1189/">Q1189</a>, which is about the gate's own legs on a backport line, and from <code>check-gates-green.sh</code>, which reads GitHub's required checks for a commit and not these dispatched runs.</p>
+<p>This is separate from <code>check-gates-green.sh</code>, which reads GitHub's required checks for a commit and not these dispatched runs.</p>
 
 
 
