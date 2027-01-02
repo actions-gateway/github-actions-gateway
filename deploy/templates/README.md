@@ -17,11 +17,13 @@ deploy/templates/
 ## Which entry
 
 Pick by what the job does, not by what the template is called.
+A job that sets `container:` or `services:` needs a Docker daemon even if it builds no image, so `plain` and `kata-plain` cannot run it.
+
 "kind e2e" is not a template name: it is the DinD shape, delivered as `kata-dind` or `privileged-dind` depending on what the cluster can do.
 
 | Your jobs | Entry | Why |
 |---|---|---|
-| Unit tests, lint, deploys, anything that does not build images | `plain` | No daemon, no capabilities. Composes with the AGC's security gap-fill instead of opting out of it. |
+| Unit tests, lint, deploys, anything that needs no Docker daemon | `plain` | No daemon, no capabilities. Composes with the AGC's security gap-fill instead of opting out of it. |
 | The same jobs, from code you do not trust | `kata-plain` | `plain` with a guest kernel around every job, so an escape reaches a throwaway VM. Needs nested virtualisation and a Kata runtime on the nodes. |
 | Build container images, run a nested cluster (kind) | `kata-dind` | A real Docker daemon whose blast radius is a throwaway guest kernel. Needs nested virtualisation and a Kata runtime on the nodes. (`docker compose` needs a `workerImage` that ships the plugin — see below.) |
 | The same, where Kata is not available | `privileged-dind` | Same daemon, no isolation. Assume a job escapes to the node, whoever wrote it, and [make the node hold little](../../docs/operations/runner-template-library.md#running-privileged-dind-assume-the-node-is-lost). |

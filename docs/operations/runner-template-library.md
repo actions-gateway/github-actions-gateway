@@ -25,12 +25,15 @@ spec:
 
 ## Choosing an entry
 
-Pick by what your jobs do.
+Pick by what your jobs do, and first by whether they need a Docker daemon.
+A job that sets `container:` or `services:`, or runs `docker compose`, needs one even if it builds no image, so `plain` and `kata-plain` cannot run it.
+[Which shape fits](../worker-isolation.md#which-shape-fits) has the same choice as a flowchart.
+
 Workload names are rows in this table, not template names: "kind end-to-end tests" is the Docker-in-Docker shape, delivered as `kata-dind` or `privileged-dind` depending on what your nodes can do.
 
 | Your jobs | Entry | What you get |
 |---|---|---|
-| Unit tests, lint, deploys, anything that does not build container images | `plain` | No Docker daemon, no elevated capabilities, and GAG's security gap-fill applies to it rather than being opted out of. |
+| Unit tests, lint, deploys, anything that needs no Docker daemon | `plain` | No Docker daemon, no elevated capabilities, and GAG's security gap-fill applies to it rather than being opted out of. |
 | The same jobs, where you want a kernel boundary around each one | `kata-plain` | `plain` inside a KVM micro-VM. An escape reaches a throwaway guest kernel, and the namespace can stay at `baseline` or `restricted`. |
 | Build container images, run a nested cluster | `kata-dind` | A real Docker daemon inside a KVM micro-VM. An escape reaches a throwaway guest kernel, not your node. |
 | The same, where Kata is not an option (see below) | `privileged-dind` | The same daemon with no isolation. Plan for a job escaping to the node, [whoever wrote it](#running-privileged-dind-assume-the-node-is-lost). |
