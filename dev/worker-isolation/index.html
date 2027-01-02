@@ -2987,6 +2987,7 @@ GitHub Actions Gateway (GAG) ships one worker shape for each answer, as entries 
 <pre class="mermaid"><code>%%{init: {"flowchart": {"rankSpacing": 26, "nodeSpacing": 24, "wrappingWidth": 280}}}%%
 flowchart TD
     plain["plain&lt;br&gt;no daemon"]
+    kplain["kata-plain&lt;br&gt;no daemon, in a micro-VM"]
     rootless["rootless BuildKit&lt;br&gt;no daemon"]
     kata["kata-dind&lt;br&gt;Docker in a micro-VM"]
     priv["privileged-dind&lt;br&gt;on an isolated node pool"]
@@ -2994,7 +2995,10 @@ flowchart TD
     q2(["Is the daemon only&lt;br&gt;for building images?"])
     q3(["Can the job run in a VM?&lt;br&gt;no host kernel modules or devices,&lt;br&gt;GPUs passed through whole"])
     q4(["Can your nodes boot one?&lt;br&gt;nested virtualization or bare metal"])
-    q1 -- no --&gt; plain
+    q5(["Can your nodes boot a VM,&lt;br&gt;and can the job run in one?"])
+    q1 -- no --&gt; q5
+    q5 -- yes --&gt; kplain
+    q5 -- no --&gt; plain
     q1 -- yes --&gt; q2
     q2 -- yes --&gt; rootless
     q2 -- "no: kind, compose,&lt;br&gt;container: or services:" --&gt; q3
@@ -3020,6 +3024,12 @@ flowchart TD
 <td>anything that needs a Docker daemon: <code>kind</code>, <code>docker compose</code>, and a job's <code>container:</code> or <code>services:</code></td>
 </tr>
 <tr>
+<td><code>kata-plain</code></td>
+<td>a throwaway guest kernel inside a KVM micro-VM, not the node</td>
+<td>nested-virtualization nodes, a Kata install, and the VM's reserved CPU and memory (<a href="#what-kata-costs">below</a>)</td>
+<td>what <code>plain</code> cannot run, and what <a href="#where-kata-cannot-run">no VM can</a></td>
+</tr>
+<tr>
 <td><code>kata-dind</code></td>
 <td>a throwaway guest kernel inside a KVM micro-VM, not the node</td>
 <td>nested-virtualization nodes, a Kata install, a block volume per worker, and a larger pod (<a href="#what-kata-costs">below</a>)</td>
@@ -3038,16 +3048,20 @@ flowchart TD
 <p>Kata Containers runs each worker pod in its own lightweight virtual machine, so the job gets a kernel of its own.
 The boot is the small part of the cost.
 On GAG's dogfood nodes (GKE <code>c2-standard-4</code> with nested virtualization, Kata 3.32.0 on QEMU), a Kata pod reached <code>Ready</code> in about 3 seconds against about 1 for the default runtime, and <code>kind create cluster</code> took 58 seconds from a cold image cache and 43 warm (<a href="../operations/kata-dind-workloads/#caveats-and-limitations">measured setup</a>).</p>
-<p>The larger costs are in capacity and setup:</p>
+<p>The larger costs are in capacity and setup.
+Either Kata shape pays these:</p>
 <ul>
 <li><strong>Every pod reserves 250m CPU and 160Mi of memory</strong> for the VM itself, on top of what its containers ask for.
   The scheduler and the namespace <code>ResourceQuota</code> both charge it, and so does GAG's own quota gate.</li>
 <li><strong>The guest gets only what its limits allow.</strong> A VM cannot burst into the node's spare capacity the way a container can, so the shipped <code>kata-dind</code> sizes the guest at 8 vCPU and 12Gi across the runner and the daemon, which fits one worker on an 8-vCPU node.
   Those numbers come from GAG's own end-to-end suite, so <a href="../operations/worker-rightsizing/">re-measure them for yours</a>.</li>
-<li><strong>Every worker gets a 100Gi block volume</strong> for Docker's storage, created and deleted with the pod.
-  Docker cannot use its normal storage driver on the filesystem Kata hands a guest, so the volume is not optional, and your default StorageClass has to support <code>volumeMode: Block</code>.</li>
 <li><strong>Nested virtualization costs CPU.</strong> Google <a href="https://docs.cloud.google.com/compute/docs/instances/nested-virtualization/overview">documents</a> a penalty of 10% or more for CPU-bound work, and potentially more for I/O-bound work.
   GAG has not measured what the micro-VM adds to a full job on its own suite against the same job under <code>privileged-dind</code>, so treat the 10% as the vendor's figure, not ours.</li>
+</ul>
+<p><code>kata-dind</code> pays two more, for the Docker daemon:</p>
+<ul>
+<li><strong>Every worker gets a 100Gi block volume</strong> for Docker's storage, created and deleted with the pod.
+  Docker cannot use its normal storage driver on the filesystem Kata hands a guest, so the volume is not optional, and your default StorageClass has to support <code>volumeMode: Block</code>.</li>
 <li><strong>The namespace still needs the <code>privileged</code> Pod Security level.</strong> The daemon needs capabilities that only act on the guest kernel, but Pod Security Admission cannot see the VM, so it rejects the pod at <code>baseline</code>.
   Tenants can write their own worker templates, but GAG's admission check holds a tenant's template to <code>baseline</code> whatever the namespace allows, so this shape can only come from a cluster-wide template the platform team owns.</li>
 </ul>
@@ -3078,10 +3092,11 @@ So the cost is a node pool built to hold as little as possible: a minimal node s
 A <code>pull_request</code> run uses the fork's copy of the workflow file, so a fork can name any runner label it likes, and GitHub has no setting that refuses a job because it came from a fork.
 GAG refuses fork jobs on every runner set by default, and that default should never be relaxed on a privileged set (<a href="../operations/security-operations/#fork-pull-requests-choose-their-own-runner-label">why</a>).</p>
 <h2 id="what-running-without-a-daemon-costs">What running without a daemon costs<a class="headerlink" href="#what-running-without-a-daemon-costs" title="Permanent link">&para;</a></h2>
-<p><code>plain</code> is the only shape that keeps the security defaults the Actions Gateway Controller (AGC) stamps on every worker: non-root, a numeric user, the default seccomp profile, and under the <code>restricted</code> profile no privilege escalation and no capabilities at all.
-It costs nothing to run.</p>
+<p><code>plain</code> and <code>kata-plain</code> are the shapes that keep the security defaults the Actions Gateway Controller (AGC) stamps on every worker: non-root, a numeric user, the default seccomp profile, and under the <code>restricted</code> profile no privilege escalation and no capabilities at all.
+<code>plain</code> costs nothing to run.
+Inside a Kata guest the seccomp profile is set but <a href="../operations/runner-template-library/#kata-plain-and-kata-dind">filters nothing</a>, so <code>kata-plain</code> rests on the VM there.</p>
 <p>The cost is in what the jobs give up.
-Nothing under <code>plain</code> can start a container.
+Nothing under either can start a container.
 That excludes <code>kind</code>, <code>docker compose</code>, and every job that uses <code>container:</code> or <code>services:</code>, because GAG runs one pod per job and those steps need a daemon inside it.
 Rootless BuildKit can still build images without a daemon, though it is not a library entry yet and on many kernels it needs a looser seccomp profile than <code>plain</code> allows (<a href="../operations/in-runner-image-builds/">in-runner image builds</a>).
 If most of your jobs are tests, lint and deploys, that trade is free, and the daemon shapes only need to exist for the jobs that build or test containers.</p>

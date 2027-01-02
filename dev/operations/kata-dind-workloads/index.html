@@ -3298,7 +3298,8 @@ Rootless BuildKit and Kaniko avoid the daemon entirely; Sysbox runs the daemon b
 Kata runs the whole pod — daemon included — inside a per-pod micro-VM, so a container escape lands in a throwaway guest kernel, not on the node.
 This page is the cluster-side how-to: the node prerequisites, the runtime install, and the worker <code>podTemplate</code> field that selects it.</p>
 <p><strong>You do not have to transcribe the pod shape from this page.</strong> GAG ships it as <code>kata-dind</code> in the <a href="../runner-template-library/">runner template library</a>, applied with a single <code>kubectl apply -k deploy/templates/kata-dind</code>.
-Read this page for the node and runtime prerequisites the template cannot express, and for why each line of it is the way it is; apply the shipped base rather than retyping it.</p>
+Read this page for the node and runtime prerequisites the template cannot express, and for why each line of it is the way it is; apply the shipped base rather than retyping it.
+For jobs that need no Docker daemon, <code>kata-plain</code> in the same library is the smaller shape: the node and runtime prerequisites here apply to it, and everything about <code>dockerd</code> does not.</p>
 <p>It is operator-focused.
 For <em>why</em> GAG chose Kata over Sysbox/rootless and the provider-agnostic design, see <a href="../../plan/archive/kata-on-gke/">Kata Containers on GKE</a>; for the executable go/no-go validation steps, see the <a href="../kata-ci-spike-runbook/">Kata-on-GKE spike runbook</a>.</p>
 <h2 id="table-of-contents">Table of Contents<a class="headerlink" href="#table-of-contents" title="Permanent link">&para;</a></h2>
@@ -3515,6 +3516,7 @@ It is a platform-owned, cluster-scoped <code>ClusterRunnerTemplate</code>: the c
 GAG's own e2e tenant consumes that same base and patches only its cluster specifics (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/dogfood-e2e/README.md"><code>deploy/dogfood-e2e/overlays/kata/</code></a>), so what you apply is what CI runs jobs on.
 The single-pod (non-GAG) reference the spike validated is <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/kata-ci/runner-pod.yaml"><code>deploy/kata-ci/runner-pod.yaml</code></a>.</p>
 <p><strong>Size the template by its limits, because under Kata the limits are the guest's whole world.</strong> The guest's vCPUs come from the CPU limits and its RAM, page cache included, from the memory limits, with no burst into the node's spare capacity.
+A container with no CPU limit gets a guest with a single vCPU, whatever it requests (Kata 3.32.0).
 The template splits CPU evenly between the runner and the <code>dind</code> sidecar and gives the sidecar the larger memory share, because a job's nested kind cluster lives inside that sidecar; a 3/5 split carried over from the DinD template starved it.
 Add the RuntimeClass overhead (250m and 160Mi) when sizing nodes: the guest total, 4+4 CPU and 12Gi of memory plus overhead, fits one worker per 8-vCPU node.
 Re-measure for your own workload (<a href="../worker-rightsizing/">worker-rightsizing.md</a>).</p>
@@ -3616,12 +3618,15 @@ The namespace's PSA <em>label</em> stays <code>privileged</code> (the capability
 Privileged DinD remains documented as a last resort — and even then it should be <em>paired</em> with a sandbox runtime, which is the same mechanism described here applied on top of <code>privileged</code>; see <a href="../in-runner-image-builds/#approach-4--plain-privileged-dind-avoid-where-possible">In-runner image builds — privileged DinD</a>.</p>
 <h3 id="what-kata-does-not-buy-you">What Kata does not buy you<a class="headerlink" href="#what-kata-does-not-buy-you" title="Permanent link">&para;</a></h3>
 <p>Kata is one layer, not a security posture.
-Four limits worth stating plainly before you conclude "Kata, therefore safe":</p>
+Five limits worth stating plainly before you conclude "Kata, therefore safe":</p>
 <ul>
 <li><strong>The capability set is close to privileged-equivalent.</strong> An unprivileged Kata DinD runner still needs <code>SYS_ADMIN</code>, <code>NET_ADMIN</code>, <code>SYS_PTRACE</code>, <code>SYS_CHROOT</code>, and read-write remounts of <code>/sys/fs/cgroup</code> and <code>/proc/sys</code>.
   On an ordinary <code>runc</code> container that list is nearly <code>privileged: true</code>.
   It is safe here <em>only</em> because those capabilities act on the guest kernel.
   There is no defence in depth from the capability set — the entire argument rests on the VM boundary holding.</li>
+<li><strong>The pod's seccomp profile does not apply inside the guest by default</strong> (Kata's <code>disable_guest_seccomp</code> ships as <code>true</code>).
+  <code>RuntimeDefault</code> is accepted and not enforced there: a guest process reads <code>Seccomp: 0</code> from <code>/proc/self/status</code>, where the same pod on <code>runc</code> reads <code>2</code> (Kata 3.32.0).
+  A job can call any syscall the guest kernel offers.</li>
 <li><strong>You trade one CVE class for another.</strong> The Linux syscall interface is a large, well-trodden attack surface (<code>CVE-2019-5736</code> runc, <code>CVE-2022-0847</code> Dirty Pipe, the io_uring family).
   QEMU's device emulation is a much smaller and more exotic one, but it is not empty (<code>CVE-2019-14378</code>, the VENOM class).
   Kata makes escape <em>much harder</em>, not impossible.
@@ -3853,7 +3858,7 @@ Whether support was withdrawn or the observation above was of a pool created wit
 <ul>
 <li><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/registry-mirror/README.md"><code>deploy/registry-mirror/</code></a>: the pull-through cache manifests behind <a href="#untrusted-pull-requests--the-tight-egress-posture">the tight-egress posture</a>, with the storage options and the values to retarget.</li>
 <li><a href="../reference-architectures/">Reference architectures</a>: the supported profiles this posture belongs to, and how each was tested.</li>
-<li><a href="../runner-template-library/">Runner template library</a>: the shipped <code>kata-dind</code> entry this page describes, plus its two siblings and how to fork one.</li>
+<li><a href="../runner-template-library/">Runner template library</a>: the shipped <code>kata-dind</code> entry this page describes, plus the other entries and how to fork one.</li>
 <li><a href="../in-runner-image-builds/">In-runner image builds</a> — pick a build approach (BuildKit rootless, Kaniko, Sysbox, Kata, privileged DinD) and the security profile each needs.</li>
 <li><a href="../kata-ci-spike-runbook/">Kata-on-GKE spike runbook</a> — executable go/no-go steps for the unprivileged <code>dockerd</code> + <code>kind</code> runner.</li>
 <li><a href="../../plan/archive/kata-on-gke/">Kata Containers on GKE</a> — design rationale, the options rejected (Sysbox, rootless, kindbox), and the provider-agnostic reference architecture.</li>

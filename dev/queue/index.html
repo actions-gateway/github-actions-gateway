@@ -2887,9 +2887,9 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td><a href="Q1557/">Q1557</a></td>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/cmd/agc/internal/controller/runnerset_scaleset_retire_test.go">TestRetire_BothListenersShareTheCeiling fails about one run in 24</a></td>
 <td><code>tests</code> <code>flake</code></td>
-<td>🔲</td>
+<td>💤</td>
 <td>S</td>
-<td><strong>Top of queue per <a href="../development/maintaining-backlog/#flake-fixes-go-first">flakes-first rule</a>.</strong> The test, from #2773, failed under …</td>
+<td><strong>Event:</strong> <code>TestRetire_BothListenersShareTheCeiling</code> or <code>TestRetire_JobsPastTheCeilingWaitForAWorker</code> fails on <code>main</code> after the fix.</td>
 </tr>
 <tr>
 <td><a href="Q1552/">Q1552</a></td>
@@ -3714,14 +3714,6 @@ Each waits on an explicit trigger, tagged by source: <strong>Demand:</strong> an
 <td>💤</td>
 <td>S</td>
 <td><strong>Demand:</strong> an operator wants lightweight (non-VM) syscall-filtering for compute-only, non-DinD CI jobs — likeliest on GKE, where gVisor is …</td>
-</tr>
-<tr>
-<td><a href="Q1369/">Q1369</a></td>
-<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/deploy/templates/README.md">Ship a CI-validated kata-plain template: Kata isolation without DinD</a></td>
-<td><code>feature</code> <code>security</code></td>
-<td>🔲</td>
-<td>M</td>
-<td>The template library has no entry that puts a job in a Kata micro-VM without also giving it a Docker daemon, so an operator who wants "Kata …</td>
 </tr>
 <tr>
 <td><a href="Q1370/">Q1370</a></td>

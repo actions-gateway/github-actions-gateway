@@ -2780,13 +2780,14 @@
 
 
 <h1 id="testretire_bothlistenerssharetheceiling-fails-about-one-run-in-24">TestRetire_BothListenersShareTheCeiling fails about one run in 24<a class="headerlink" href="#testretire_bothlistenerssharetheceiling-fails-about-one-run-in-24" title="Permanent link">&para;</a></h1>
-<p><strong>Top of queue per <a href="../../development/maintaining-backlog/#flake-fixes-go-first">flakes-first rule</a>.</strong> The test, from #2773, failed under <code>-race</code> in the dogfood <code>unit-test</code> run 53215209060 on 2027-01-01, at <code>b4e35627d</code> on <code>main</code>.
-Reproduced the same day: 5 failures in 120 repeats of <code>go test -race ./internal/controller/ -run 'TestRetire_BothListenersShareTheCeiling$' -count=60 -cpu 1,4</code> from <code>cmd/agc</code>, on a loaded Mac.
-All six failed on the last assertion: a set with <code>maxWorkers: 3</code> had more than 3 jobs assigned across its old and new scale sets.</p>
-<p><strong>The cause is not known, and it may be the product and not the test.</strong> In the dogfood log the old scale set's job was assigned, the listener restarted for the rename before its worker was provisioned, and the draining listener was then given the same job again and provisioned it again.
-Whether that second delivery is what lets a fourth job through is unmeasured.
-If it is, a set can run more workers than its ceiling during a rename.</p>
-<p><strong>Done when</strong> the cause is measured and fixed, and the same 120 repeats pass.</p>
+<p><strong>Event:</strong> <code>TestRetire_BothListenersShareTheCeiling</code> or <code>TestRetire_JobsPastTheCeilingWaitForAWorker</code> fails on <code>main</code> after the fix.</p>
+<p>The test gave the old scale set a job as soon as the new one had two, while the old one's poll could still be offering the slots those two had taken.
+GitHub then assigned a fourth job against <code>maxWorkers: 3</code>, which <a href="../../design/04-operational-flows/#the-ladder-as-an-integer-scale-set-tier-q443">the design allows</a>: the extra job waits for a worker.
+The test now waits for the old scale set to offer one slot before it queues that job.
+The second delivery of the first job, which the row first suspected, happens in passing runs too and takes no extra slot.</p>
+<p>The worker ceiling itself had a gap beside it: two listeners could each count the pods before the other had created one, and start a worker too many.
+A worker start now claims its slot first, and <code>TestWorkerStarts_*</code> in <code>cmd/agc/internal/provisioner</code> holds that.
+A recurrence with more than three worker pods is that gap again; one with more than three assigned jobs is the test.</p>
 
 
 

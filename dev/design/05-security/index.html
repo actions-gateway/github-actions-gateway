@@ -5218,7 +5218,7 @@ Kata is one layer, not a posture; the capabilities a DinD workload still needs i
 See <a href="../../operations/kata-dind-workloads/#what-kata-does-not-buy-you">Running DinD workloads under Kata § What Kata does not buy you</a>.</p>
 <p><strong>The platform can enforce this pairing, and no longer only recommend it.</strong> <code>runtimeClassName</code> lives in the <code>PodTemplate</code>, but in v2 the <code>PodTemplate</code> need not be tenant-owned: a cluster-scoped <code>ClusterRunnerTemplate</code> is platform-authored, and the Q172 resolution ladder (<code>templateRef</code> → <code>ActionsGateway.spec.defaultTemplateRef</code> → the annotated cluster-default <code>ClusterRunnerTemplate</code>, then fail closed) means a <code>RunnerSet</code> that names no template of its own resolves to one the platform wrote.
 Marking a sandbox-runtime template as the cluster default makes the pairing the outcome a tenant gets by default rather than one they have to choose.
-GAG ships the pod shape for this as <code>kata-dind</code> in the <a href="../../operations/runner-template-library/">runner template library</a>, which deliberately does <strong>not</strong> ship marked as a default: which template a cluster defaults to is the platform team's decision to make, not the project's.</p>
+GAG ships the pod shape for this as <code>kata-plain</code>, or <code>kata-dind</code> for jobs that need a Docker daemon, in the <a href="../../operations/runner-template-library/">runner template library</a>, which deliberately does <strong>not</strong> ship marked as a default: which template a cluster defaults to is the platform team's decision to make, not the project's.</p>
 <p>What remains tenant-owned is a <code>RunnerSet</code> that authors its own namespaced <code>RunnerTemplate</code> and names it explicitly.
 The GMC webhook holds that template to the Pod Security Standards <code>baseline</code> level on every profile, and to the volume types the <code>restricted</code> level allows (Q1322), so the escape hatch it offers is a weaker pod shape, not a more privileged one.
 The webhook runs the upstream checks (<code>k8s.io/pod-security-admission/policy</code>), not a list of its own, at a pinned Pod Security Standards version (1.37).
@@ -5290,6 +5290,9 @@ These defaults <strong>gap-fill only</strong> — an explicit value in the tenan
 </tr>
 </tbody>
 </table>
+<p><strong>Under a Kata <code>runtimeClassName</code> the seccomp stamp satisfies admission and filters nothing by default.</strong> Kata ships <code>disable_guest_seccomp = true</code>, so the guest's processes run with seccomp off (<code>Seccomp: 0</code> in <code>/proc/self/status</code>, against <code>2</code> for the same pod on <code>runc</code>; Kata 3.32.0).
+The syscall surface they meet is the whole guest kernel and the VM is the boundary.
+The non-root user, the capability drop and <code>no_new_privs</code> do apply inside the guest.</p>
 <p><strong>Why <code>runAsUser: 1001</code> accompanies <code>runAsNonRoot: true</code>.</strong> kubelet's <code>runAsNonRoot</code> enforcement can only <em>prove</em> a container is non-root against a <strong>numeric</strong> UID.
 The default worker image (<code>ghcr.io/actions/actions-runner</code>, and the <code>cmd/worker</code> image built from it) declares its user <strong>by name</strong> — <code>USER runner</code> — which kubelet cannot resolve to a UID at admission.
 With <code>runAsNonRoot: true</code> but no numeric UID, kubelet rejects the pod outright (<code>CreateContainerConfigError: container has runAsNonRoot and image has non-numeric user</code>), so an unmodified RunnerGroup would fail <em>every</em> job.

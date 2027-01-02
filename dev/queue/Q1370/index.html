@@ -2791,8 +2791,8 @@ So the first step is to run <code>moby/buildkit:*-rootless</code> on GAG's e2e n
 <li>it needs <code>Unconfined</code>: a platform-owned <code>ClusterRunnerTemplate</code> on the <code>privileged</code> profile, which loses most of the reason to ship it over <code>kata-dind</code>.</li>
 </ul>
 <p>That measurement is also what Q1332 lacks to correct the image-build guide's recommendation, so closing this answers the open half of Q1332.</p>
-<p><strong>Like Q1369, the library gate sets the size.</strong> <code>scripts/ci/check-template-library.sh</code> fails an entry no dogfood overlay consumes, so the deliverable includes a dogfood RunnerSet whose job builds and pushes an image through the template on every release candidate, to the in-cluster registry mirror or a throwaway repository.
-This row is separate from Q1369: that one adds Kata isolation to a no-daemon job, this one adds image builds to a no-daemon job, and they share only the gate.</p>
+<p><strong>The library gate sets the size.</strong> <code>scripts/ci/check-template-library.sh</code> fails an entry no dogfood overlay consumes, so the deliverable includes a dogfood RunnerSet whose job builds and pushes an image through the template on every release candidate, to the in-cluster registry mirror or a throwaway repository.
+The <code>kata-plain</code> entry is the worked example: a second RunnerSet in <code>deploy/dogfood-e2e/overlays/kata/</code>, a dispatch-only workflow, and a step in <code>validate-release.sh</code>'s Kata leg.</p>
 <p><strong>Kaniko is out of scope.</strong> <code>GoogleContainerTools/kaniko</code> is archived (<code>archived: true</code>, last push 2025-06-03, read 2026-11-18 from the GitHub API), and <a href="../../operations/in-runner-image-builds/">in-runner-image-builds.md</a> still presents it as Approach 2 without saying so.
 Correcting that page belongs with Q1332's edit of the same page.</p>
 

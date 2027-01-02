@@ -3537,7 +3537,8 @@ Today everything about a listener is keyed by <code>RunnerSet</code>, so five th
   The recovery that reads in-flight jobs from this ConfigMap has to read every key.
   The live listener always owns <code>guards.json</code>, which is the only key an older AGC reads.</li>
 <li><strong>Worker capacity.</strong> The live listener's advertised capacity drops by the number of jobs assigned to the old name.
-  The old queue is finite and holds up the name, so it goes first.</li>
+  The old queue is finite and holds up the name, so it goes first.
+  For up to one long poll either listener can act on an old count, so the two can be assigned more jobs than the ceiling; <a href="../../design/04-operational-flows/#the-ladder-as-an-integer-scale-set-tier-q443">the worker ceiling still holds</a>.</li>
 <li><strong>Conditions and gauges.</strong> A listener publishes a healthy baseline when it starts, which would overwrite the live listener's state.
   The draining one reports through the <a href="#what-an-operator-sees">retirement signals</a> only.</li>
 <li><strong>Runner records.</strong> The worker reaper removes a runner's record at GitHub only if the one listener it knows created the name (<code>deregisterScaleSetRunner</code>).

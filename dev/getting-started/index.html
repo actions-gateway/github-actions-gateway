@@ -3101,7 +3101,7 @@ See <a href="../operations/resourcequota-sizing/#only-constrain-keys-every-pod-d
 <h2 id="4-create-your-gateway-and-runner-set">4. Create your gateway and runner set<a class="headerlink" href="#4-create-your-gateway-and-runner-set" title="Permanent link">&para;</a></h2>
 <p>The <strong>v2 API</strong> (<code>actions-gateway.com/v2</code>) is a set of small, composable kinds: an <code>ActionsGateway</code> (identity + GitHub binding), a <code>RunnerTemplate</code> (a reusable pod shape), a <code>RunnerSet</code> per runner type, and an optional <code>EgressProxy</code>.
 The set below is a proxied gateway with a GPU runner set (priority tiers) and a Linux runner set.</p>
-<p><strong>You can skip authoring the template.</strong> GAG ships three validated worker pod shapes; <code>kubectl apply -k deploy/templates/plain</code> gives you the baseline one, and a <code>RunnerSet</code> then points at it with <code>templateRef: { name: plain, kind: ClusterRunnerTemplate }</code> in place of the inline <code>RunnerTemplate</code> below.
+<p><strong>You can skip authoring the template.</strong> GAG ships four validated worker pod shapes; <code>kubectl apply -k deploy/templates/plain</code> gives you the baseline one, and a <code>RunnerSet</code> then points at it with <code>templateRef: { name: plain, kind: ClusterRunnerTemplate }</code> in place of the inline <code>RunnerTemplate</code> below.
 If your jobs build container images, start from <code>kata-dind</code> instead.
 See the <a href="../operations/runner-template-library/">runner template library</a>.</p>
 <!-- gag:verify id=v2-gateway-set mode=apply needs=tenant-namespace,github-app-secret teardown=object -->

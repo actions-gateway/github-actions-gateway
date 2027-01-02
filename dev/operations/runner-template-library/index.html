@@ -1940,10 +1940,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#all-three" class="md-nav__link">
+  <a href="#every-entry" class="md-nav__link">
     <span class="md-ellipsis">
       
-        All three
+        Every entry
       
     </span>
   </a>
@@ -1962,10 +1962,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#kata-dind-only" class="md-nav__link">
+  <a href="#kata-plain-and-kata-dind" class="md-nav__link">
     <span class="md-ellipsis">
       
-        kata-dind only
+        kata-plain and kata-dind
       
     </span>
   </a>
@@ -3007,10 +3007,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#all-three" class="md-nav__link">
+  <a href="#every-entry" class="md-nav__link">
     <span class="md-ellipsis">
       
-        All three
+        Every entry
       
     </span>
   </a>
@@ -3029,10 +3029,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#kata-dind-only" class="md-nav__link">
+  <a href="#kata-plain-and-kata-dind" class="md-nav__link">
     <span class="md-ellipsis">
       
-        kata-dind only
+        kata-plain and kata-dind
       
     </span>
   </a>
@@ -3137,7 +3137,7 @@
 
 
 <h1 id="runner-template-library">Runner template library<a class="headerlink" href="#runner-template-library" title="Permanent link">&para;</a></h1>
-<p>GAG ships three ready-to-apply worker pod shapes under <a href="https://github.com/actions-gateway/github-actions-gateway/tree/main/deploy/templates"><code>deploy/templates/</code></a>, so you can start from a validated template instead of hand-authoring one.
+<p>GAG ships four ready-to-apply worker pod shapes under <a href="https://github.com/actions-gateway/github-actions-gateway/tree/main/deploy/templates"><code>deploy/templates/</code></a>, so you can start from a validated template instead of hand-authoring one.
 A <code>RunnerSet</code> picks one by name, and moving to your own template later is the same field pointing somewhere else.</p>
 <p>Apply one, point a <code>RunnerSet</code> at it, done:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-k<span class="w"> </span>deploy/templates/plain
@@ -3169,7 +3169,12 @@ Workload names are rows in this table, not template names: "kind end-to-end test
 <tr>
 <td>Unit tests, lint, deploys, anything that does not build container images</td>
 <td><code>plain</code></td>
-<td>No Docker daemon, no elevated capabilities. The only entry that composes with GAG's security gap-fill rather than opting out of it.</td>
+<td>No Docker daemon, no elevated capabilities, and GAG's security gap-fill applies to it rather than being opted out of.</td>
+</tr>
+<tr>
+<td>The same jobs, where you want a kernel boundary around each one</td>
+<td><code>kata-plain</code></td>
+<td><code>plain</code> inside a KVM micro-VM. An escape reaches a throwaway guest kernel, and the namespace can stay at <code>baseline</code> or <code>restricted</code>.</td>
 </tr>
 <tr>
 <td>Build container images, run a nested cluster</td>
@@ -3188,7 +3193,8 @@ Workload names are rows in this table, not template names: "kind end-to-end test
 </tr>
 </tbody>
 </table>
-<p>Prefer <code>kata-dind</code> when you can have it, and a rootless builder before either.
+<p>For jobs that need Docker, prefer <code>kata-dind</code> when you can have it, and a rootless builder before either DinD entry.
+Where your nodes run Kata, <code>kata-plain</code> is the entry to mark as <a href="#nothing-ships-as-a-cluster-default">your cluster default</a>, with <code>kata-dind</code> named only by the sets whose jobs need Docker.
 A privileged dockerd exposes the host kernel to every job that lands on that template, so a container escape from any one job reaches the node.</p>
 <p><strong>But "when you can have it" excludes more than it sounds like.</strong> Kata needs a KVM-capable host, which on a cloud provider means nested virtualisation or bare metal, and that is not universally available:</p>
 <ul>
@@ -3238,7 +3244,7 @@ So make the node hold as little as possible:</p>
 <p>GAG never installs runtime handlers, <code>RuntimeClass</code> objects, or node pools.
 That is deliberate and unchanged by the library (<a href="../kata-dind-workloads/">Running DinD workloads under Kata</a> covers the split in full).
 Each entry needs a different amount of groundwork.</p>
-<h3 id="all-three">All three<a class="headerlink" href="#all-three" title="Permanent link">&para;</a></h3>
+<h3 id="every-entry">Every entry<a class="headerlink" href="#every-entry" title="Permanent link">&para;</a></h3>
 <p>The v2 CRDs must be installed (the opt-in <code>actions-gateway-crds-v2</code> chart), and the namespace must be a marked tenant namespace per <a href="../tenant-onboarding/">Tenant onboarding</a>.</p>
 <h3 id="kata-dind-and-privileged-dind"><code>kata-dind</code> and <code>privileged-dind</code><a class="headerlink" href="#kata-dind-and-privileged-dind" title="Permanent link">&para;</a></h3>
 <p><strong>No runner image of your own, unless your jobs need one.</strong> Neither DinD entry sets <code>spec.workerImage</code>, so the AGC gap-fills its digest-pinned default.
@@ -3305,20 +3311,26 @@ Tenants cannot self-elevate: the namespace needs all four settings in one object
 <p>Understand what this costs before you set it.
 Under the <code>privileged</code> profile GAG's <code>applySecurityDefaults</code> gap-fill becomes a no-op by design, so the template carries the entire security posture of its workers.
 That is the trade the library is meant to improve on: you get a vetted capability set instead of a hand-rolled one, not an exemption from thinking about it.</p>
-<h3 id="kata-dind-only"><code>kata-dind</code> only<a class="headerlink" href="#kata-dind-only" title="Permanent link">&para;</a></h3>
+<h3 id="kata-plain-and-kata-dind"><code>kata-plain</code> and <code>kata-dind</code><a class="headerlink" href="#kata-plain-and-kata-dind" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Nodes with nested virtualisation, and a Kata runtime installed on them (kata-deploy or your distribution's equivalent).</li>
 <li>A <code>RuntimeClass</code> named <strong><code>kata</code></strong>. kata-deploy registers handler-named classes (<code>kata-qemu</code>, <code>kata-clh</code>, and so on); either register <code>kata</code> as an alias or patch <code>runtimeClassName</code> to the handler you have.</li>
-<li>A default <code>StorageClass</code> that supports <code>volumeMode: Block</code>.
+<li>For <code>kata-dind</code> only, a default <code>StorageClass</code> that supports <code>volumeMode: Block</code>.
   The template leaves <code>storageClassName</code> unset so your cluster default applies; most CSI block drivers qualify, most file and NFS drivers do not.
   Set it explicitly if yours does not.</li>
 <li>A metadata control: Workload Identity, IMDSv2 with hop limit 1, or a <code>NetworkPolicy</code> denying <code>169.254.169.254/32</code>.
   Kata bounds the kernel, not the pod network.
   GAG measured GKE's service-account token endpoint answering <code>HTTP 200</code> from inside a Kata guest, so the metadata server stays reachable even though the container escape path does not.</li>
 </ul>
+<p><strong>The seccomp profile GAG stamps does not filter anything inside the guest.</strong> GAG sets <code>RuntimeDefault</code> on a <code>kata-plain</code> worker, and that is what admits it under <code>restricted</code>, but the job itself runs with no syscall filter.
+On Kata 3.32.0 a process in the guest read <code>Seccomp: 0</code> (off) from <code>/proc/self/status</code>, where the same pod on the default runtime read <code>2</code> (filtering), measured 2027-01-01.
+That is Kata's default: its <code>disable_guest_seccomp</code> setting ships as <code>true</code>.
+GAG has not measured a guest with the setting turned off.
+The other stamps do hold there: the job runs as uid 1001, and under <code>restricted</code> it has no capabilities and cannot use <code>sudo</code>.
+What stands between the job and your node is the VM, so count on that and not on the profile.</p>
 <h2 id="nothing-ships-as-a-cluster-default">Nothing ships as a cluster default<a class="headerlink" href="#nothing-ships-as-a-cluster-default" title="Permanent link">&para;</a></h2>
 <p>Every entry is opt-in and applied on its own.
-There is no aggregate kustomization that applies all three, and no entry carries the <code>actions-gateway.com/is-default-template</code> annotation.</p>
+There is no aggregate kustomization that applies all four, and no entry carries the <code>actions-gateway.com/is-default-template</code> annotation.</p>
 <p>That is a deliberate line rather than an oversight.
 A <code>ClusterRunnerTemplate</code> marked as the cluster default applies to every <code>RunnerSet</code> that names no template, so shipping one as a default would silently hand a privileged pod shape to sets that never asked for it.
 Marking a default is your decision; the resolution order is <code>templateRef</code>, then the gateway default, then the cluster-default annotation.</p>
@@ -3427,7 +3439,8 @@ Declare the merge keys inline on the paths you patch, as above, and confirm by r
 <h2 id="sizing">Sizing<a class="headerlink" href="#sizing" title="Permanent link">&para;</a></h2>
 <p>The resource requests and limits in <code>kata-dind</code> and <code>privileged-dind</code> are measured, not guessed, but they are measured on <strong>GAG's own end-to-end suite</strong>: a compile-heavy runner driving a nested Kubernetes cluster inside the sidecar.
 That is a plausible starting point for an image-building runner and a poor one for a job with a different shape.</p>
-<p>Two things about the Kata entry that do not transfer from ordinary pod sizing: CPU limits become the guest's vCPU count, and memory limits become the guest's entire RAM including page cache.
+<p>Two things about the Kata entries do not transfer from ordinary pod sizing: CPU limits become the guest's vCPU count, and memory limits become the guest's entire RAM including page cache.
+So keep a CPU limit on a Kata entry: <code>kata-plain</code> with its limit of 2 booted a guest with 3 vCPUs, and with the limit removed it booted one with 1, whatever the request said (Kata 3.32.0).
 There is none of the burst-to-node headroom the privileged variant's requests-only CPU gets.
 Add the <code>RuntimeClass</code> overhead (250m CPU, 160Mi) when you size nodes.</p>
 <p>Re-measure for your workload: <a href="../worker-rightsizing/">Worker rightsizing</a>.</p>
@@ -3436,7 +3449,7 @@ Add the <code>RuntimeClass</code> overhead (250m CPU, 160Mi) when you size nodes
 A shipped golden template is an implicit claim that it works, so membership is gated on evidence rather than on plausibility:</p>
 <ul>
 <li>every entry is applied to a real API server on each integration run, which proves it satisfies the CRD schema and the v2 reserved-field validation rules;</li>
-<li><code>kata-dind</code> and <code>privileged-dind</code> are additionally the bases GAG's own dogfood tenant runs real end-to-end jobs on.</li>
+<li><code>kata-plain</code>, <code>kata-dind</code> and <code>privileged-dind</code> are additionally the bases GAG's own dogfood cluster runs real jobs on, for every release candidate (<code>kata-plain</code> from <code>v2.3.0</code>).</li>
 </ul>
 <p><code>make template-library-check</code> reconciles the shipped set against the exercised set on every run of the local gate and in CI, in both directions. gVisor, sysbox and rootless BuildKit are excluded for exactly this reason: they have no template-level coverage here, so shipping them would claim a validation that does not exist.</p>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>

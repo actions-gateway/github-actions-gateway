@@ -2932,10 +2932,10 @@ The ledger takes a row for each other item that merges onto the released surface
 <td>✅ landed (#2745, #2750, #2751, #2773, #2774)</td>
 </tr>
 <tr>
-<td><a href="../../queue/Q1369/">Q1369</a></td>
+<td>Q1369</td>
 <td>Ship a CI-validated <code>kata-plain</code> template</td>
 <td>rides</td>
-<td>🔲 open; whether the runner starts under it is unmeasured</td>
+<td>✅ landed; its first job on dogfood runs with the candidate</td>
 </tr>
 <tr>
 <td><a href="../../queue/Q1370/">Q1370</a></td>
@@ -3107,7 +3107,8 @@ The candidate pre-flight reads <code>2.3-gate</code> labels and does not read th
 <h2 id="q1369-and-q1370-ride">Q1369 and Q1370 ride<a class="headerlink" href="#q1369-and-q1370-ride" title="Permanent link">&para;</a></h2>
 <p>Each starts with a measurement that can come back negative, and a tag cannot wait on a negative answer nobody controls, the rule <a href="../release-ladder/#why-18-exists-rather-than-cutting-20-next">1.8 set</a> for its soak readings.</p>
 <ul>
-<li><strong>Q1369:</strong> nobody has run the stock runner image under Kata without the Docker sidecar, nor checked that the pod shape is admitted under Pod Security Admission (PSA) <code>baseline</code>.</li>
+<li><strong>Q1369:</strong> measured 2027-01-01, and positive: under Kata 3.32.0 the stock runner image starts without the Docker sidecar, and the pod is admitted under Pod Security Admission (PSA) <code>baseline</code> and <code>restricted</code>.
+  The reading was taken on k3s on a GitHub-hosted runner, not on the dogfood cluster's nodes.</li>
 <li><strong>Q1370:</strong> nobody has run rootless BuildKit on GAG's nodes under the <code>RuntimeDefault</code> seccomp profile.
   If it needs <code>Unconfined</code>, the template loses most of the reason to ship it over <code>kata-dind</code>.</li>
 </ul>

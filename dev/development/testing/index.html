@@ -9047,13 +9047,15 @@ Each rule is there for a consequence:</p>
 <ul>
 <li>An entry is one <code>ClusterRunnerTemplate</code> whose <code>metadata.name</code> is its directory name, because that is what an operator's <code>templateRef</code> points at.</li>
 <li>No entry carries the cluster-default annotation: a shipped default would apply a privileged pod shape to sets that named no template.</li>
-<li>Shipped equals exercised: an entry counts only when a dogfood e2e overlay consumes it as a kustomize base <strong>and</strong> that overlay is a variant <code>scripts/dogfood/e2e-start.sh</code> will actually select.</li>
+<li>Shipped equals exercised: an entry counts only when a dogfood e2e overlay consumes it as a kustomize base, a RunnerSet in that overlay names it, <strong>and</strong> that overlay is a variant <code>scripts/dogfood/e2e-start.sh</code> will actually select.</li>
 <li>No overlay declares its own <code>ClusterRunnerTemplate</code>, because a parallel copy drifts silently while both render fine.</li>
 <li>A patch against a <code>ClusterRunnerTemplate</code> is JSON 6902, never a strategic merge, which kustomize degrades to replacing a list wholesale at exit 0.
-  The render rule is the direct catch for that failure mode: each overlay's render must be a superset of its base's load-bearing lines.</li>
+  The render rule is the direct catch for that failure mode: each entry's document in the overlay's render must be a superset of the base's load-bearing lines.
+  It compares per entry, because two entries in one overlay share lines such as <code>runtimeClassName: kata</code>, and either could hide the other losing it.</li>
 <li>Every patch <code>target:</code> must select a resource the overlay's render holds, because kustomize skips a patch whose selector matches nothing and exits 0 (measured on kubectl v1.36.3), so a template moved to a new apiVersion would leave the superset rule holding.</li>
-<li>Every overlay sets its own <code>workerImage</code> to the build-capable e2e runner, because without it the overlay gap-fills the AGC's default runner, which has no helm, kubectl or jq.
-  It is read twice: from the overlay's patches, which needs no kubectl but is blind to an entry that sets the image itself, and from the render, which is what applies.</li>
+<li>Every overlay sets <code>workerImage</code> to the build-capable e2e runner on each DinD entry, because without it the overlay gap-fills the AGC's default runner, which has no helm, kubectl or jq.
+  It is read twice: from the overlay's patches, which needs no kubectl but is blind to an entry that sets the image itself, and from the render, which is what applies.
+  <code>kata-plain</code> is the exception and must have none, because its job proves the entry works on the image an operator gets by default.</li>
 </ul>
 <p>The render rules need kubectl, which is <code>e2e</code>-tier in <code>check-tools.sh</code>, so without it they are skipped with a notice.</p>
 <h3 id="the-registry-mirror-gates">The registry-mirror gates<a class="headerlink" href="#the-registry-mirror-gates" title="Permanent link">&para;</a></h3>
