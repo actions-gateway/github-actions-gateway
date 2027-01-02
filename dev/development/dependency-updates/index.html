@@ -3019,9 +3019,14 @@ This doc is the map of those channels: what is automated, by what, and where the
 <td><strong>updatecli</strong> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/updatecli.yaml"><code>updatecli.d/updatecli.yaml</code></a>, weekly). The bump PR runs <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/workflows/updatecli-dry-run.yml"><code>updatecli-dry-run.yml</code></a> with the new version</td>
 </tr>
 <tr>
-<td>BuildKit Dockerfile frontend (2 files)</td>
-<td>the <code># syntax=docker/dockerfile:…</code> line of the root <code>Dockerfile</code> and <code>scripts/dogfood/runner/Dockerfile</code></td>
+<td>BuildKit Dockerfile frontend (3 files)</td>
+<td>the <code># syntax=docker/dockerfile:…</code> line of the root <code>Dockerfile</code> and both <code>scripts/dogfood/</code> runner Dockerfiles</td>
 <td><strong>updatecli</strong> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/dockerfile-frontend.yaml"><code>updatecli.d/dockerfile-frontend.yaml</code></a>, weekly)</td>
+</tr>
+<tr>
+<td>Helm and kubectl in the dogfood e2e runner image</td>
+<td><code>HELM_VERSION</code> / <code>KUBECTL_VERSION</code> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/e2e-runner/Dockerfile"><code>scripts/dogfood/e2e-runner/Dockerfile</code></a>, and the image's tag in both <code>deploy/dogfood-e2e/overlays/</code></td>
+<td><strong>updatecli</strong> (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/dogfood-e2e-runner.yaml"><code>updatecli.d/dogfood-e2e-runner.yaml</code></a>, weekly)</td>
 </tr>
 <tr>
 <td>buildkit builder image digest</td>
@@ -3103,7 +3108,7 @@ They share a shape:</p>
      The pinned v3.1.4 verifies the bundle with <code>--new-bundle-format</code>, which v3 accepts as deprecated; passing it names the format rather than leaving it to detection.</li>
 <li><strong>File targets</strong> — regex-replace each pin in place and open one PR.</li>
 </ol>
-<p>Not every source is a <code>githubrelease</code>: <code>yamllint.yaml</code> reads git tags, the three test-image manifests read the registry's tag list, and three manifests need more explanation.
+<p>Not every source is a <code>githubrelease</code>: <code>yamllint.yaml</code> reads git tags, the three test-image manifests read the registry's tag list, and four manifests need more explanation.
 <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/buildkit.yaml"><code>buildkit.yaml</code></a> pins a Docker image <em>digest</em>, not a release tarball, so its source is a <code>dockerdigest</code> (resolving the current digest of the floating <code>buildx-stable-1</code> tag); it still ends in a file target, rewriting the <code>@sha256:…</code> suffix of <code>BUILDKIT_IMAGE</code> in <code>pins.env</code>.
 <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/envtest.yaml"><code>envtest.yaml</code></a> has no GitHub release to track (envtest binaries are an index, not tagged releases), so its source is a <code>shell</code> script (<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/updatecli/latest-envtest-version.sh"><code>scripts/updatecli/latest-envtest-version.sh</code></a>) that reads controller-tools' <code>envtest-releases.yaml</code> and prints the latest stable <code>1.&lt;minor&gt;.x</code> — guaranteeing the chosen minor has published binaries — then rewrites <code>ENVTEST_K8S_VERSION</code> in <code>pins.env</code> and both controller Makefiles.</p>
 <p><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/cluster-autoscaler.yaml"><code>cluster-autoscaler.yaml</code></a> is the only manifest that resolves a version <strong>relative to the pin it is replacing</strong>.
@@ -3111,6 +3116,10 @@ It reads the current <code>CA_VERSION</code> out of <a href="https://github.com/
 The minor belongs to the kind bump (cluster-autoscaler ships one series per Kubernetes minor, and the harness runs kind's default node image), so letting this manifest cross one would manufacture exactly the version skew the drift gate exists to report.
 Both invariants are asserted by <code>scripts/updatecli/latest-cluster-autoscaler-patch-test.sh</code> under <code>make scripts-test</code>.
 Its source is the registry's own OCI tag list rather than GitHub releases: the harness pulls <code>registry.k8s.io/autoscaling/cluster-autoscaler</code>, a git tag exists before its image is published, and the release tags (<code>cluster-autoscaler-1.36.1</code>) are not semver anyway.</p>
+<p><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/dogfood-e2e-runner.yaml"><code>dogfood-e2e-runner.yaml</code></a> also raises a tag, because an edit to that Dockerfile needs a new one (<a href="../building/#dogfood-runner-images">Dogfood runner images</a>).
+<a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/updatecli/next-e2e-runner-tag.sh"><code>next-e2e-runner-tag.sh</code></a> works the tag out from <code>main</code>, not from an open bump PR, so a PR left unmerged for weeks is not raised again each week.
+Its kubectl takes the newest patch of <code>KIND_NODE_IMAGE</code>'s Kubernetes minor, so a new node image moves it on the next run.
+Helm takes the newest release, majors included.</p>
 <table>
 <thead>
 <tr>
@@ -3192,8 +3201,13 @@ Its source is the registry's own OCI tag list rather than GitHub releases: the h
 </tr>
 <tr>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/dockerfile-frontend.yaml"><code>dockerfile-frontend.yaml</code></a></td>
-<td>the <code>docker/dockerfile</code> tag and digest in two Dockerfiles</td>
+<td>the <code>docker/dockerfile</code> tag and digest in three Dockerfiles</td>
 <td>none (<code>dockerimage</code> picks the tag, then <code>dockerdigest</code> resolves its digest)</td>
+</tr>
+<tr>
+<td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/dogfood-e2e-runner.yaml"><code>dogfood-e2e-runner.yaml</code></a></td>
+<td><code>HELM_VERSION</code> + <code>KUBECTL_VERSION</code> in <code>scripts/dogfood/e2e-runner/Dockerfile</code>, and the image's tag in both e2e overlays</td>
+<td>none (version-only; <code>shell</code> sources pick the kubectl patch and the next tag)</td>
 </tr>
 <tr>
 <td><a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/updatecli.d/buildkit.yaml"><code>buildkit.yaml</code></a></td>
@@ -3251,7 +3265,7 @@ Give the pin one of these:</p>
 <ul>
 <li>an <code>updatecli.d/</code> file target whose <code>matchpattern</code> matches the pin's line, in every file that repeats it</li>
 <li>a directory in the matching <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/.github/dependabot.yml"><code>.github/dependabot.yml</code></a> entry</li>
-<li>a name in backticks under <a href="#deliberately-manual-pins">Deliberately manual pins</a>, with the reason</li>
+<li>a name in backticks under <a href="#deliberately-manual-pins">Deliberately manual pins</a>, with the reason: the pin's key, its file, or the untagged image of a <code>FROM</code> line</li>
 </ul>
 <p>It also fails when a <code>matchpattern</code> stops matching its file.</p>
 <p>It finds a pin by its shape, so give a new one a name it reads.
@@ -3297,8 +3311,8 @@ It does not see a version held in a Go constant, a workflow <code>with:</code> i
   A bump is worth taking when the worker pod's volume or security handling changes, and only alongside a <code>make test-rwx-storage</code> run in the same PR.</li>
 <li><strong><code>COSIGN_COMPAT_VERSION</code></strong> and its four digests (<code>COSIGN_COMPAT_DARWIN_AMD64_SHA256</code>, <code>COSIGN_COMPAT_DARWIN_ARM64_SHA256</code>, <code>COSIGN_COMPAT_LINUX_AMD64_SHA256</code>, <code>COSIGN_COMPAT_LINUX_ARM64_SHA256</code>) in <code>pins.env</code>: the old cosign that a release is checked against, because operators still run it.
   Moving it forward would drop the version it exists to test.</li>
-<li><strong><code>scripts/dogfood/e2e-runner/Dockerfile</code></strong>, every pin in it: a bump has to move the image's tag in both e2e overlays too, which no updater here does (<a href="../building/#dogfood-runner-images">Dogfood runner images</a>).
-  Its kubectl follows <code>KIND_NODE_IMAGE</code>'s Kubernetes minor.</li>
+<li><strong><code>ghcr.io/actions-gateway/dogfood-runner</code></strong>, the base image of the dogfood e2e runner: this project builds it, so its tag moves in the pull request that changes it (<a href="../building/#dogfood-runner-images">Dogfood runner images</a>).
+  The <code>dogfood-images</code> workflow fails when that tag is missed.</li>
 <li><strong><code>OOM_REPORTER_VERSION</code></strong> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/dogfood/lib/oom-reporter.sh"><code>scripts/dogfood/lib/oom-reporter.sh</code></a>: this project's own release, moved after the release it names is published.</li>
 <li><strong><code>MANIFEST_K8S_VERSION</code></strong> in <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main/scripts/manifest/manifest-validate.sh"><code>scripts/manifest/manifest-validate.sh</code></a>: the oldest Kubernetes version the charts support, so it moves with their <code>kubeVersion</code> floor.</li>
 </ul>

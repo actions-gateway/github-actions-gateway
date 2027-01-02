@@ -2982,7 +2982,8 @@ The <a href="https://github.com/actions-gateway/github-actions-gateway/blob/main
 </tbody>
 </table>
 <p><strong>To change either image, edit its Dockerfile and give it a new tag in the same pull request.</strong> A tag is <code>&lt;runner version&gt;-&lt;n&gt;</code>: raise <code>&lt;n&gt;</code> for any edit, and restart it at 1 when the runner version moves.
-A new <code>dogfood-runner</code> tag edits the e2e Dockerfile, so that image needs a new tag too.</p>
+A new <code>dogfood-runner</code> tag edits the e2e Dockerfile, so that image needs a new tag too.
+The weekly updatecli run does this for the e2e image's Helm and kubectl (<a href="../dependency-updates/#the-manifests">Automated dependency updates</a>).</p>
 <p>A published tag is never overwritten.
 Each image carries a hash of its Dockerfile, comments and the <code># syntax=</code> line left out, and the workflow fails when a tag is already published from a different one.
 It also fails when the two images and the overlays name different runner versions, so a Dependabot bump of <code>actions-runner</code> stays red until the other files follow.
