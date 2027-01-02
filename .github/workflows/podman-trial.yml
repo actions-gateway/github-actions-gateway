@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: [ctl-privileged, pm-userns-tun-default, pm-host-none, pm-host-mknod, pm-userns-none, pm-userns-tun, pm-userns-tun-plus, dk-userns-tun, dk-userns-tun-plus, dk-host-mknod, dk-host-mknod-plus, pm-host-mknod-plus]
+        v: [ctl-privileged, pm-userns-tun-default, pm-userns-tun, pm-userns-tun-plus, pm-userns-tun-plus-ub, pm-userns-none-plus, pm-host-none-plus, pm-host-mknod-plus, pm-host-mknod-plus-ub, dk-userns-tun, dk-userns-tun-plus, dk-userns-tun-plus-ub, dk-host-mknod-plus]
     env: {V: "${{ matrix.v }}", KUBECONFIG: /etc/rancher/k3s/k3s.yaml}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -19,6 +19,7 @@ jobs:
       - name: Node
         run: |
           set -euo pipefail
+          if [[ $V != *-ub ]]; then sudo aa-teardown; sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
           curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=v1.36 sh -s - --write-kubeconfig-mode 644 --disable traefik,metrics-server,servicelb
           until kubectl get node -o name | grep -q node; do sleep 2; done
           kubectl wait --for=condition=Ready node --all --timeout=90s
@@ -33,7 +34,7 @@ jobs:
           sudo install -D -m644 probe/seccomp-gag.json /var/lib/kubelet/seccomp/gag.json
           sudo install -D -m644 probe/seccomp-plus.json /var/lib/kubelet/seccomp/gag-plus.json
           sudo apparmor_parser -r probe/apparmor.profile
-          sed -e 's/^profile gag-rootless-buildkit/profile gag-plus/' -e '/sys\/\[^k\]/d' -e 's/^}/  userns,\n  signal,\n  ptrace,\n}/' probe/apparmor.profile > /tmp/plus.profile
+          sed -e 's/^profile gag-rootless-buildkit/profile gag-plus/' -e '/sys\/\[^k\]/d' -e 's#^  file,#  /** rwlkm,\n  /** ix,#' -e 's/^}/  userns,\n  signal,\n  ptrace,\n}/' probe/apparmor.profile > /tmp/plus.profile
           { echo 'abi <abi/4.0>,'; cat /tmp/plus.profile; } > /tmp/plus2.profile; sudo apparmor_parser -r /tmp/plus2.profile; sudo aa-status | grep gag
           NS=baseline; [[ $V == ctl-privileged ]] && NS=privileged
           kubectl create ns t && kubectl -n t create configmap subid --from-literal=s=$'rootless:1:999\nrootless:1001:64535\n' && kubectl label ns t pod-security.kubernetes.io/enforce=$NS
