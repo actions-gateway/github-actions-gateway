@@ -4756,6 +4756,23 @@ Each rule is there for a consequence:
 
 The render rules need kubectl, which is `e2e`-tier in `check-tools.sh`, so without it they are skipped with a notice.
 
+#### Before you add a template
+
+The release gate shows that a template works in GAG's own setup.
+An operator's setup differs: the dogfood overlays add registry mirrors that a default install lacks, and the release gate runs only the kinds of job someone wired into it.
+Before a template ships, do what the gate cannot, and put the results in the pull request:
+
+1. **Run it with the default network policy.** Use a managed tenant namespace on a cluster that enforces NetworkPolicy, with no mirrors and no extra egress rule.
+   Pull and push an image if the template is for that.
+   Document each route the operator has to add.
+2. **Run every kind of job the docs say it handles,** such as `container:`, `services:`, `docker run` or an image build.
+   Remove the claim for any kind you did not run, or say there that it is untested.
+3. **Say when to choose it** over each neighbouring template, including for code the operator does not trust, in [Choosing an entry](../operations/runner-template-library.md#choosing-an-entry) and [the library README](../../deploy/templates/README.md#which-entry).
+
+Two templates show the cost of skipping this.
+`rootless-buildkit` passed CI while its docs promised a build that times out under the default policy, and review caught it.
+`privileged-dind` was documented as the answer for `container:` jobs while they failed on it, because no gate job used one.
+
 ### The registry-mirror gates
 
 Three gates hold `deploy/registry-mirror/` together, because its posture is spread over files that cannot see each other.
