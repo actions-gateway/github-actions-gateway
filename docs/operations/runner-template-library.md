@@ -37,11 +37,12 @@ Workload names are rows in this table, not template names: "kind end-to-end test
 | The same jobs, where you want a kernel boundary around each one | `kata-plain` | `plain` inside a KVM micro-VM. An escape reaches a throwaway guest kernel, and the namespace can stay at `baseline` or `restricted`. |
 | Build container images from code you trust, and nothing else needs Docker | `rootless-buildkit` | No Docker daemon, no privileged container, and a namespace at Pod Security `baseline`. Needs [two profiles installed on the nodes](#rootless-buildkit). |
 | Run a nested cluster, build images with a Docker daemon, or build images from strangers' pull requests | `kata-dind` | A real Docker daemon inside a KVM micro-VM. An escape reaches a throwaway guest kernel, not your node. |
-| The same, where Kata is not an option (see below) | `privileged-dind` | The same daemon with no isolation. Plan for a job escaping to the node, [whoever wrote it](#running-privileged-dind-assume-the-node-is-lost). |
+| Use `container:`, `services:` or `docker run`, or build with a Docker daemon, where Kata is not an option (see below) | `rootless-dind` | A Docker daemon that is not root on your node, with no privileged container, in a namespace at `baseline`. Needs [Kubernetes 1.35 and some node setup](#rootless-dind), and cannot run `kind`. |
+| What neither of those can run, such as `kind` without Kata | `privileged-dind` | A Docker daemon with no isolation. Plan for a job escaping to the node, [whoever wrote it](#running-privileged-dind-assume-the-node-is-lost). |
 
-For jobs that need Docker, prefer `rootless-buildkit` when building images is all they need it for, and `kata-dind` over `privileged-dind` when you can have it.
-**For pull requests from strangers, prefer `kata-dind` even for image builds.** A build in `rootless-buildkit` shares the node's kernel, so one that exploits a kernel bug reaches the node.
-Where Kata is not an option, `rootless-buildkit` is still a much stronger boundary than `privileged-dind`.
+For jobs that need Docker, prefer `rootless-buildkit` when building images is all they need it for, `kata-dind` next, and `rootless-dind` over `privileged-dind` where you cannot have Kata.
+**For pull requests from strangers, prefer `kata-dind` even for image builds.** A job in `rootless-buildkit` or `rootless-dind` shares the node's kernel, so one that exploits a kernel bug reaches the node.
+Where Kata is not an option, both are still much stronger boundaries than `privileged-dind`.
 Where your nodes run Kata, `kata-plain` is the entry to mark as [your cluster default](#nothing-ships-as-a-cluster-default), with `kata-dind` named only by the sets whose jobs need Docker.
 A privileged dockerd exposes the host kernel to every job that lands on that template, so a container escape from any one job reaches the node.
 
@@ -54,7 +55,7 @@ A privileged dockerd exposes the host kernel to every job that lands on that tem
 - Where nested virtualisation does work, expect a measured performance cost: GCE documents 10% or more for CPU-bound work, potentially more for I/O-bound.
 
 So treat this as a real choice rather than a fallback with a bad reputation.
-If Kata is unavailable to you, the meaningful comparison is `privileged-dind` against `rootless-buildkit`, and the question is whether your jobs genuinely need a Docker daemon.
+If Kata is unavailable to you, start from `rootless-buildkit` for image builds and [`rootless-dind`](#rootless-dind) for jobs that need a Docker daemon, and keep `privileged-dind` for the jobs that fail on both.
 Where you land on `privileged-dind`, read the next section before you apply it.
 
 ## Running `privileged-dind`: assume the node is lost
@@ -175,9 +176,69 @@ The `apparmor profile not found` text is read from containerd 2.2.7's source, no
 **Its sizes are a starting point.** The sidecar asks for 1 CPU and 2Gi with a 4Gi memory limit.
 Compiling this repository's Go dependencies inside it filled the limit with page cache and was never killed for memory (one run on kind); [re-measure for your builds](worker-rightsizing.md).
 
+### `rootless-dind`
+
+This entry runs a real Docker daemon as a sidecar, as an unprivileged user inside a pod that has a user namespace of its own.
+Root in that pod is an ordinary user on your node.
+No container in it is privileged, and its namespace stays at `baseline`, GAG's default profile.
+
+**Check your cluster first:**
+
+| Requirement | Why |
+|---|---|
+| Kubernetes 1.35 or later | Earlier versions refuse the pod at `baseline`: it mounts `/proc` unmasked, which 1.35 began to allow for a pod with its own user namespace. 1.34 was measured refusing the same setting. |
+| A kernel and container runtime with [user namespace support for pods](https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/) | The pod sets `hostUsers: false`. |
+| One warm node in an autoscaled pool, on most clusters | See [below](#a-pool-at-zero-nodes-may-never-start). |
+
+**Then set up the nodes.** As a cluster admin, scope the DaemonSet to your worker pool ([how](../../deploy/node-profiles/rootless-dind/README.md)), then:
+
+```bash
+kubectl apply -k deploy/node-profiles/rootless-dind
+```
+
+It installs a seccomp and an AppArmor profile, and a device plugin that lets a worker use `/dev/net/tun`, which the daemon's network needs.
+[What they loosen](../../deploy/node-profiles/rootless-dind/README.md#what-this-loosens) is worth reading before you apply them.
+
+**Give the sidecar a route to your registries**, as for [`rootless-buildkit`](#rootless-buildkit): the daemon does the pulling, and GAG's proxy settings do not reach it.
+Mount a mirror configuration at `/home/rootless/.config/docker/daemon.json`, as [the dogfood overlay](../../deploy/dogfood-e2e/overlays/rootless-dind/kustomization.yaml) does; a rootless daemon does not read `/etc/docker`.
+
+**Jobs need no change.** `container:`, `services:`, container actions, `docker run`, `docker build` and `docker buildx build` work as they do on a GitHub-hosted runner.
+
+#### A pool at zero nodes may never start
+
+A worker asks the scheduler for one `devic.es/tun`, which a node offers only once the device plugin runs on it.
+An autoscaler sizing up from zero has no node to look at, so it may conclude that no new node would help, and the worker stays `Pending`.
+
+- **On GKE, keep the pool at one node or more.** The autoscaler's Google Cloud provider learns of such a resource only from the node pool's startup settings, which GKE manages.
+  This is read from the autoscaler's source, not reproduced.
+- **On a self-managed Cluster Autoscaler**, check whether your provider lets you declare the resource on the node group.
+
+#### Limits
+
+- **`kind` does not run here.** It needs to manage cgroups, which this daemon cannot.
+- **Per-container limits are ignored.** `docker run --memory 64m` is accepted and has no effect.
+- **The sidecar's memory limit covers the daemon and everything it runs.** Reaching it kills all of them at once, and the job fails.
+  The entry allows 4Gi; [size it for your jobs](worker-rightsizing.md).
+- **Files a container writes as root belong to user 1000** on the runner, which runs as 1001, so a later step outside the container may be unable to change them.
+- **It is not for `restricted` namespaces**, for the same reason as `rootless-buildkit`.
+- **The kernel is still shared.** A job that exploits a kernel bug reaches the node.
+  For pull requests from strangers, `kata-dind` is the stronger boundary.
+
+**If a worker does not start:**
+
+| The pod shows | Cause | Fix |
+|---|---|---|
+| `Pending`, with `Insufficient devic.es/tun` | No node in reach runs the device plugin | Check the `rootless-dind-node` pods in `gag-rootless-dind-nodes`, and [the pool's size](#a-pool-at-zero-nodes-may-never-start). |
+| Refused, with `procMount` in the message | Kubernetes is older than 1.35 | Upgrade, or use another entry. |
+| Status `AppArmor`, `AppArmor is not enabled on the host` | The node runs no AppArmor | Remove `appArmorProfile` from the `dind` container, with [the same kind of patch](#rootless-buildkit) at `/spec/podTemplate/spec/initContainers/2/securityContext/appArmorProfile`. Not tested on an SELinux node. |
+
 ### `kata-dind` and `privileged-dind`
 
-**No runner image of your own, unless your jobs need one.** Neither DinD entry sets `spec.workerImage`, so the AGC gap-fills its digest-pinned default.
+**`container:` jobs and container actions fail on these two entries today.** The runner hands the daemon paths on its own disk, and neither entry shares them with the sidecar, so the job stops at `/__e/node24/bin/node: no such file or directory`.
+Measured on `privileged-dind`; `kata-dind` has the same gap by reading, and [Q1566](../queue/Q1566.md) tracks the fix.
+`services:`, `docker run` and image builds are unaffected, and [`rootless-dind`](#rootless-dind) runs all of them.
+
+**No runner image of your own, unless your jobs need one.** Neither of these entries sets `spec.workerImage`, so the AGC gap-fills its digest-pinned default.
 That image installs the Docker static bundle into `/usr/bin` and ships a buildx plugin, so the runner container already has the *client* that the entry's dockerd sidecar is the *daemon* for.
 Both entries run a job as applied.
 
@@ -421,7 +482,7 @@ Only what CI exercises.
 A shipped golden template is an implicit claim that it works, so membership is gated on evidence rather than on plausibility:
 
 - every entry is applied to a real API server on each integration run, which proves it satisfies the CRD schema and the v2 reserved-field validation rules;
-- `kata-plain`, `rootless-buildkit`, `kata-dind` and `privileged-dind` are additionally the bases GAG's own dogfood cluster runs real jobs on, for every release candidate (the first two from `v2.3.0`).
+- every entry but `plain` is additionally a base GAG's own dogfood cluster runs real jobs on, for every release candidate (`kata-plain` and `rootless-buildkit` from `v2.3.0`, `rootless-dind` from `v2.4.0`).
 
 `make template-library-check` reconciles the shipped set against the exercised set on every run of the local gate and in CI, in both directions. gVisor and sysbox are excluded for exactly this reason: they have no template-level coverage here, so shipping them would claim a validation that does not exist.
 

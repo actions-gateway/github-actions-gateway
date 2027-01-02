@@ -1,6 +1,6 @@
 # GAG dogfood e2e — worker-isolation reference architectures
 
-Two ways to run GAG's own e2e suite (`kind`-in-Docker-in-Docker) **on GAG itself**, sharing one base and differing only in the **worker isolation** mechanism, and a third overlay for a job that builds images with no Docker daemon.
+Two ways to run GAG's own e2e suite (`kind`-in-Docker-in-Docker) **on GAG itself**, sharing one base and differing only in the **worker isolation** mechanism, and two more overlays whose jobs need neither `kind` nor a privileged namespace.
 Deploy one at a time; the overlay directory *is* the architectural diff.
 
 ```
@@ -10,6 +10,7 @@ deploy/dogfood-e2e/
     dind/               # privileged DinD  — simple, NO isolation (trusted CI only)   ← opt-in fallback
     kata/               # Kata micro-VM    — strong isolation (untrusted PRs)          ← the default (live-validated, Q286)
     rootless-buildkit/  # image builds, no daemon, PSA baseline; cannot run the e2e suite
+    rootless-dind/      # Docker without root on the node, PSA baseline; cannot run the e2e suite
 ```
 
 **The worker pod shape is not here.** Each overlay consumes a [shipped library entry](../templates/README.md) as a second base (`../../../templates/kata-dind`, `../../../templates/privileged-dind`) and patches in only this cluster's specifics: the build-capable runner image, the GKE node pool and taint, and (kata) the block StorageClass.
@@ -39,6 +40,18 @@ It differs from the other two in three ways:
 
 ```bash
 E2E_VARIANT=rootless-buildkit scripts/dogfood/e2e-start.sh
+```
+
+## The rootless Docker overlay
+
+`overlays/rootless-dind` does the same for the `rootless-dind` library entry, with [`rootless-docker.yml`](../../.github/workflows/rootless-docker.yml).
+`kind` refuses a rootless daemon that manages no cgroup, so this overlay cannot run the e2e suite either.
+
+It is at Pod Security `baseline` and applies its own [node setup](../node-profiles/rootless-dind/README.md), which `e2e-stop.sh` deletes.
+`e2e-start.sh` also starts one e2e node for it: the worker asks for a device that the autoscaler does not know a new node will offer.
+
+```bash
+E2E_VARIANT=rootless-dind scripts/dogfood/e2e-start.sh
 ```
 
 ## The two e2e variants

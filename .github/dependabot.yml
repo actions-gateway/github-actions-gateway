@@ -106,10 +106,12 @@ updates:
       - "/deploy/kata-ci"
       - "/deploy/monitoring/preview"
       - "/deploy/node-profiles/rootless-buildkit"
+      - "/deploy/node-profiles/rootless-dind"
       - "/deploy/registry-mirror/base"
       - "/deploy/templates/kata-dind"
       - "/deploy/templates/privileged-dind"
       - "/deploy/templates/rootless-buildkit"
+      - "/deploy/templates/rootless-dind"
     schedule:
       interval: "weekly"
     groups:

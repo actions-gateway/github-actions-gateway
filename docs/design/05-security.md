@@ -1101,6 +1101,12 @@ Three things bound it: the profiles exist only on nodes where a cluster admin [i
 Two of AppArmor's other rules come out weaker, and [the profiles' README](../../deploy/node-profiles/rootless-buildkit/README.md#what-the-profiles-loosen) says which.
 The shape is opt-in, and for untrusted pull requests `kata-dind` remains the stronger choice.
 
+**Rootless Docker at `baseline` widens it further, behind a user namespace.** `rootless-dind` runs a Docker daemon under profiles looser than rootless BuildKit's, and mounts `/proc` unmasked.
+What makes that acceptable is `hostUsers: false`: every user in the pod, root included, is unprivileged on the node, so the kernel refuses writes to node-wide settings by ownership and not by a profile.
+Pod Security applies the same reasoning, allowing an unmasked `/proc` at `baseline` only for such a pod, from Kubernetes 1.35.
+Removing that one field from the template would leave its loosened profiles with nothing behind them.
+[The node setup's README](../../deploy/node-profiles/rootless-dind/README.md#what-this-loosens) lists each change.
+
 ### Privileged eligibility is a platform decision
 
 The tenant owns the `ActionsGateway` CR, so a tenant can *self-select* `securityProfile: privileged` at create — only *downgrades* of an existing CR are otherwise gated (see [No silent profile downgrades](#no-silent-profile-downgrades) below).
@@ -1214,7 +1220,8 @@ Privileged-inside-Kata grants the workload full control of a microVM kernel, not
 See [Appendix B](appendix-b-worker-isolation.md) for the full tradeoff between `runc`, `gvisor`, and `kata-containers`.
 (The `RuntimeClass` name is whatever the platform admin registered; the Q226 reference architecture registers `kata` → handler `kata-qemu`.)
 
-Where no sandbox runtime is possible (GPU builds, machine families without nested virtualisation), a privileged worker's escape lands on the node, and fork refusal and egress limits lower its likelihood without containing it.
+Where no sandbox runtime is possible (GPU builds, machine families without nested virtualisation), [`rootless-dind`](../operations/runner-template-library.md#rootless-dind) runs most Docker jobs without a privileged container.
+Where that is not enough either, a privileged worker's escape lands on the node, and fork refusal and egress limits lower its likelihood without containing it.
 The operator then limits what the node holds: [Running `privileged-dind`: assume the node is lost](../operations/runner-template-library.md#running-privileged-dind-assume-the-node-is-lost) lists the node identity, Workload Identity, and taint requirements.
 
 **Kata bounds the kernel, not the pod network.** A micro-VM does not isolate the cloud metadata server: Q226 measured the node's GCE service-account token endpoint returning `HTTP 200` from *inside* a Kata guest on GKE.

@@ -320,6 +320,7 @@ func TestTemplateLibrary_PodShape(t *testing.T) {
 		"plain":             "",
 		"kata-plain":        "",
 		"rootless-buildkit": "",
+		"rootless-dind":     "",
 		"kata-dind":         errBaseline,
 		"privileged-dind":   "privileged containers are not permitted",
 	}

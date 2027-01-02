@@ -104,7 +104,7 @@ Six things GAG does not have today, who does, and where GAG stands on each.
 |---|---|---|
 | A large install base | ARC 6,703 stars, ForgeMT 216, GAG 7 (2026-12-06) | an evidence trail, described below |
 | Commercial support | ARC, and every managed service | none planned, by design |
-| `container:`/`services:` without privilege | ARC, via `containerMode: kubernetes` | Docker-in-Docker inside a Kata micro-VM, which runs them with no privileged container and needs nested virtualization. ARC's mechanism was [declined 2026-08-25](design/appendix-d-alternatives-considered.md#d15-pod-per-step-container-execution-arcs-containermode-kubernetes) |
+| `container:`/`services:` without privilege | ARC, via `containerMode: kubernetes` | The [`rootless-dind` template](operations/runner-template-library.md#rootless-dind), from `v2.4.0`: an unprivileged Docker daemon, on Kubernetes 1.35 or later with some node setup. ARC's mechanism was [declined 2026-08-25](design/appendix-d-alternatives-considered.md#d15-pod-per-step-container-execution-arcs-containermode-kubernetes) |
 | GHES tested on a real appliance | ARC | GHES gateways are served and [flagged untested](features.md); testing needs an operator with an appliance |
 | Per-build speed | managed runner services | not claimed in either direction; a [benchmark](roadmap.md) is on the roadmap and not done |
 | Flaky-job retry | several CI systems ([G.17](design/appendix-g-future-enhancements.md#g17-opt-in-auto-retry-for-flaky-jobs-beyond-disruptions)) | detection ships; retry is [on the roadmap](roadmap.md). Auto re-run covers a job the cluster disrupted, never one that failed |

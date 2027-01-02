@@ -53,9 +53,9 @@ func TestTemplateLibrary_Admitted(t *testing.T) {
 	paths, err := filepath.Glob(filepath.Join(templateLibraryDir, "*", "template.yaml"))
 	require.NoError(t, err)
 	// An empty glob admits every entry vacuously, which reads exactly like a
-	// pass. The library ships five entries; require the floor rather than the
+	// pass. The library ships six entries; require the floor rather than the
 	// exact count, so adding one does not fail here for the wrong reason.
-	require.GreaterOrEqualf(t, len(paths), 5, "found %d templates under %s; the glob is not reaching the library", len(paths), templateLibraryDir)
+	require.GreaterOrEqualf(t, len(paths), 6, "found %d templates under %s; the glob is not reaching the library", len(paths), templateLibraryDir)
 
 	for _, path := range paths {
 		entry := filepath.Base(filepath.Dir(path))

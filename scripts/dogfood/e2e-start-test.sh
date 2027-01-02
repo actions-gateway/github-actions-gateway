@@ -58,6 +58,8 @@ kubectl() {
 	logs\ --namespace\ gag-dragonfly*) printf '%s\n' "${SEED_LOG}" ;;
 	get\ secret*) ((SECRET_EXISTS)) || return 1 ;;
 	get\ actionsgateways*) cat "${GATEWAYS_FILE}" ;;
+	get\ nodes*devic*) printf '%s' "${TUN_OFFERS}" ;;
+	get\ nodes*gke-nodepool=e2e*) printf '%s' "${E2E_NODES}" ;;
 	config\ current-context) echo "gke_${PROJECT}_${ZONE}_${CLUSTER}" ;;
 	wait*konnectivity-agent*) return "${AGENT_EXIT}" ;;
 	wait*) return "${WAIT_EXIT}" ;;
@@ -99,6 +101,9 @@ reset_stubs() {
 	SECRET_EXISTS=0
 	SECRET_CERT_B64="$(printf -- '-----BEGIN CERTIFICATE-----\nx\n' | base64)"
 	SEED_LOG='INFO dragonfly-client/src/proxy/mod.rs:119: load registry cert success'
+	E2E_NODES=""
+	TUN_OFFERS=100
+	TUN_NODE_TIMEOUT=0
 	unset E2E_ROUTE_VAR
 	unset REGISTRY_MIRROR_PERSISTENT
 	unset E2E_DRAGONFLY_NODES
@@ -347,6 +352,38 @@ check_contains "deletes the allow-all egress policy on the rootless-buildkit lan
 	"delete networkpolicy e2e-open-egress" "$(cat "${CALL_LOG}")"
 check_contains "points the operator at the workflow that variant can run" \
 	"gh workflow run rootless-build.yml" "${MAIN_OUT}"
+
+check_not_contains "leaves the e2e pool to the autoscaler on a variant that needs no device" \
+	"--node-pool=e2e" "$(cat "${CALL_LOG}")"
+
+reset_stubs gag-dogfood gag-dogfood-ci
+E2E_VARIANT=rootless-dind
+run_main
+check "a rootless-dind window starts" 0 "${MAIN_RC}"
+check_contains "applies the rootless-dind overlay when asked" \
+	"deploy/dogfood-e2e/overlays/rootless-dind" "$(call_line 'apply -k')"
+check_contains "deletes the allow-all egress policy on the rootless-dind lane" \
+	"delete networkpolicy e2e-open-egress" "$(cat "${CALL_LOG}")"
+check_contains "starts the first e2e node, which the autoscaler cannot" \
+	"--node-pool=e2e --num-nodes=1" "$(cat "${CALL_LOG}")"
+check_before "applies the device plugin before waiting for the device" \
+	"overlays/rootless-dind" "devic"
+check_contains "points the operator at the rootless-dind workflow" \
+	"gh workflow run rootless-docker.yml" "${MAIN_OUT}"
+
+reset_stubs gag-dogfood gag-dogfood-ci
+E2E_VARIANT=rootless-dind
+E2E_NODES=$'node/a\nnode/b'
+run_main
+check_not_contains "never shrinks an e2e pool that has nodes" \
+	"--node-pool=e2e" "$(cat "${CALL_LOG}")"
+
+reset_stubs gag-dogfood gag-dogfood-ci
+E2E_VARIANT=rootless-dind
+TUN_OFFERS=0
+run_main
+check "a node that never offers the device fails the start" 1 "${MAIN_RC}"
+check_contains "  ...and says where to look" "gag-rootless-dind-nodes" "${MAIN_OUT}"
 
 reset_stubs gag-dogfood gag-dogfood-ci
 E2E_VARIANT=bogus
