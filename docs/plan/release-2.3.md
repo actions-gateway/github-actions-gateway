@@ -65,7 +65,7 @@ The ledger takes a row for each other item that merges onto the released surface
 | Q1553 | Keep a working `EgressProxy` off `Degraded` on Calico 3.29 to 3.31 | rides | ✅ landed (#2784) |
 | Q1551 | Read the assigned job count where GitHub sends it | rides | ✅ landed (#2785) |
 | [Q1557](../queue/Q1557.md) | Hold `maxWorkers` across a renamed set's two listeners | rides | ✅ landed (#2787); watched as a flake |
-| - | RC validated on dogfood | gates | 🔲 no candidate cut; held for [one item](#what-the-candidate-waits-for) |
+| - | RC validated on dogfood | gates | 🔲 no candidate cut; the [five items](#what-the-candidate-waits-for) it waited for have landed |
 
 ## Why the gating rows gate
 
@@ -85,7 +85,8 @@ What was left was GAG's own [design](q1344-scaleset-retirement.md), which made t
 ## What the candidate waits for
 
 No candidate is cut until Q1489, Q1554 and Q1557 have landed, and Q1369 and Q1370 have each landed or been moved to a later release.
-Q1489 (#2777), Q1554 (#2780), Q1557 (#2787) and Q1369 (#2786) have landed, so the candidate now waits for Q1370 alone.
+All five have landed: Q1489 (#2777), Q1554 (#2780), Q1557 (#2787), Q1369 (#2786) and Q1370 (#2792).
+Nothing in this section holds the candidate any more.
 
 - **Q1554:** its fix changes the Actions Gateway Controller, so a candidate cut before it would not carry it and would have to be cut again.
 - **Q1489:** its fix moves the dogfood e2e runner images to `actions/runner` 2.339.1.
