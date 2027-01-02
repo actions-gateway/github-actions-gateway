@@ -70,7 +70,7 @@ spec:
           # docker:28-dind is what the single-pod spike validated. The image's own
           # entrypoint is replaced because Kata needs six setup steps before
           # dockerd (each discovered by running it — see the numbered comments).
-          image: docker:28-dind
+          image: docker:29-dind
           restartPolicy: Always
           env:
             - name: DOCKER_TLS_CERTDIR
