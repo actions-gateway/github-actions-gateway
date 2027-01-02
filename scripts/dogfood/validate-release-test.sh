@@ -1631,7 +1631,8 @@ rn_tick() { # one read; the retirement ends once the reads run out
 	not-deleted) echo "ScaleSetNotDeleted: the name of scale set \"${gone#* }\" (id ${gone% *} on u) was released without deleting it" >>"${RN_DIR}/events" ;;
 	*) echo "ScaleSetRetired: no job was left on scale set \"${gone#* }\" (id ${gone% *}), so it was deleted at GitHub" >>"${RN_DIR}/events" ;;
 	esac
-	if [[ "${RN_FAULT:-}" != not-deleted && "${RN_FAULT:-}" != left-at-github ]]; then
+	if [[ "${RN_FAULT:-}" != not-deleted && "${RN_FAULT:-}" != left-at-github ]] &&
+		[[ "${RN_FAULT:-}" != next-left-at-github || "${gone#* }" != "${RENAME_LABEL_NEXT}" ]]; then
 		grep -vxF "${gone}" "${RN_DIR}/github" >"${RN_DIR}/github.next" || true
 		mv "${RN_DIR}/github.next" "${RN_DIR}/github"
 	fi
@@ -1643,7 +1644,8 @@ rn_kubectl() {
 	"apply -f -")
 		manifest="$(cat)"
 		label="$(awk -F'"' '/runnerLabels/ { print $2 }' <<<"${manifest}")"
-		echo "apply ${label}" >>"${RN_DIR}/log"
+		jq -r --arg l "${label}" '"apply " + $l + (if any(.status.scaleSets[]; .retiringSince) then " mid-retirement" else "" end)' \
+			"${RN_DIR}/set.json" >>"${RN_DIR}/log"
 		rn_rename "${label}"
 		;;
 	"get runnerset ci-rename -n gag-dogfood -o json")
@@ -1663,11 +1665,13 @@ rn_kubectl() {
 	esac
 }
 
-# rename_case — run the leg in the gate's own shape, teardown's restore
+RN_NO_SET='{"status":{"scaleSets":[]}}'
+
+# rename_case [SET] — from the RunnerSet state SET, or none, run the leg in the gate's own shape, teardown's restore
 # included, and print its exit status.
 rename_case() {
 	local rc=0
-	echo '{"status":{"scaleSets":[]}}' >"${RN_DIR}/set.json"
+	printf '%s\n' "${1:-${RN_NO_SET}}" >"${RN_DIR}/set.json"
 	echo 100 >"${RN_DIR}/next-id"
 	echo 0 >"${RN_DIR}/reads-left"
 	: >"${RN_DIR}/github"
@@ -1699,12 +1703,30 @@ check "rename: lists the gateway's own scope, dry, with the key from the Secret"
 	"url=https://github.com/octo/repo app=12 inst=34 dry=true cleanup=true key=pem-bytes" \
 	"$(sort -u "${RN_DIR}/probe.log")"
 
+# A killed run leaves the set under its second name. Renaming it again before that
+# name has retired would take the name back instead of registering it.
+check "rename: a set an earlier run left renamed passes" 0 \
+	"$(rename_case '{"spec":{"label":"gag-ci-rename-next"},"status":{"scaleSets":[{"name":"gag-ci-rename-next","id":90}]}}')"
+check "rename: waits for the earlier run's name to retire" "apply gag-ci-rename|apply gag-ci-rename-next|apply gag-ci-rename" \
+	"$(paste -sd'|' "${RN_DIR}/log")"
+
+rn_ask() ( # SET — what the live-id and retiring conditions each print for it
+	set_json="$1"
+	kubectl() { printf '%s\n' "${set_json}"; }
+	echo "live=$(rename_live_id gag-ci-rename) retiring=$(rename_retiring 7)"
+)
+RN_RETIRING='{"status":{"scaleSets":[{"name":"gag-ci-rename","id":7,"retiringSince":"t"}],"conditions":[{"type":"ScaleSetRetiring","status":"False"}]}}'
+check "rename: a retiring record is not live, and needs the condition to count" "live= retiring=" \
+	"$(rn_ask "${RN_RETIRING}")"
+check "rename: the record and the condition together count" "live= retiring=retiring" \
+	"$(rn_ask "${RN_RETIRING/False/True}")"
+
 # rename_red NAME FAULT WHAT — FAULT fails the leg at the wait WHAT names, and
 # the set still ends with its first name.
 rename_red() {
 	check "rename: $1 fails the gate" 1 "$(RN_FAULT="$2" rename_case)"
 	check_contains "  ...at the wait for it" "error: not seen within 1000s: $3" "$(cat "${RN_DIR}/out")"
-	check "  ...with the set renamed back" "apply gag-ci-rename" "$(tail -n 1 "${RN_DIR}/log")"
+	check "  ...with the set renamed back" "apply gag-ci-rename" "$(awk 'END { print $1, $2 }' "${RN_DIR}/log")"
 }
 rename_red "a missing ScaleSetRetired Event" no-event "a ScaleSetRetired Event for gag-ci-rename (id 101)"
 rename_red "a set the AGC never renamed" rename-ignored "ScaleSetRetiring=True for gag-ci-rename (id 101)"
@@ -1712,6 +1734,7 @@ rename_red "a retirement that never ends" never-retires "a ScaleSetRetired Event
 rename_red "a name released without a delete" not-deleted "a ScaleSetRetired Event for gag-ci-rename (id 101)"
 check_contains "  ...and prints the Event that came instead" "Event ScaleSetNotDeleted:" "$(cat "${RN_DIR}/out")"
 rename_red "a scale set GitHub still lists" left-at-github "GitHub listing gag-ci-rename-next (id 102) and no gag-ci-rename"
+rename_red "a second name GitHub still lists" next-left-at-github "GitHub listing gag-ci-rename (id 103) and no gag-ci-rename-next"
 rename_red "a listing that names nothing" empty-listing "GitHub listing gag-ci-rename (id 101)"
 rename_red "a probe that cannot reach GitHub" probe-fails "GitHub listing gag-ci-rename (id 101)"
 check_contains "  ...and says why" "401 Unauthorized" "$(cat "${RN_DIR}/out")"

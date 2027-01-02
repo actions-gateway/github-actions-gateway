@@ -1843,7 +1843,8 @@ github_scale_sets() {
 
 # github_serves ID NAME [GONE] — GitHub lists scale set ID as NAME, and none
 # named GONE. Requiring NAME is what keeps an empty or unreadable listing, or
-# one of the wrong scope, from reading as a deletion.
+# one of the wrong scope, from reading as a deletion. A cut-off one still could:
+# the listing is newest first, and whether GitHub limits it is unmeasured.
 github_serves() {
 	local list
 	list="$(github_scale_sets)" || return 1

@@ -771,6 +771,7 @@ From a detached checkout of the RC tag (`git switch --detach vX.Y.Z-rc.N`):
     Each wait may take `RENAME_TIMEOUT` seconds (default 600); an idle scale set takes [a little over a minute](troubleshooting.md#runnerset-reports-scalesetretiring).
 
     Both readings of GitHub require the name that should be there, so a listing that fails, comes back empty or covers the wrong repository cannot pass as a deletion.
+    A cut-off list could: GitHub returns the newest scale sets first, and whether it limits how many is unmeasured, so a limit would drop the old name and keep the new one.
     The list comes from `cmd/probe`'s [cleanup mode](security-operations.md#retire-a-scale-set-when-its-runner-set-is-renamed-or-deleted) as a dry run, against the gateway's own `githubURL`.
 
     Teardown renames the set back if the leg failed part-way.
