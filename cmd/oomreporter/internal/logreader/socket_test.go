@@ -41,9 +41,10 @@ func serve(t *testing.T, path string, g *got) {
 	done := make(chan error, 1)
 	go func() { done <- Serve(ctx, path, g.add, slog.New(slog.DiscardHandler)) }()
 	t.Cleanup(func() { cancel(); assert.NoError(t, <-done) })
+	// The socket's file exists before it takes a connection, so dial it.
 	require.Eventually(t, func() bool {
-		info, err := os.Stat(path)
-		return err == nil && info.Mode()&os.ModeSocket != 0
+		conn, err := net.Dial("unix", path)
+		return err == nil && conn.Close() == nil
 	}, 5*time.Second, 10*time.Millisecond)
 }
 
@@ -95,10 +96,11 @@ func TestSender_DialsAgainAfterTheAgentGoes(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- Serve(ctx, path, g.add, slog.New(slog.DiscardHandler)) }()
-	require.Eventually(t, func() bool { _, err := os.Stat(path); return err == nil }, 5*time.Second, 10*time.Millisecond)
 	s := &Sender{Path: path}
 	l := report.Line{Pod: uid, Container: runner, Level: cgroup.InPod, At: 1}
-	require.NoError(t, s.Send(l))
+	require.Eventually(t, func() bool { return s.Send(l) == nil }, 5*time.Second, 10*time.Millisecond)
+	// Serve closes only a connection it has accepted, and a send can succeed before that.
+	require.Eventually(t, func() bool { return g.len() == 1 }, 5*time.Second, 10*time.Millisecond)
 	cancel()
 	require.NoError(t, <-done)
 	// A write to a connection the agent closed fails at the latest on the second.
