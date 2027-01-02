@@ -158,6 +158,15 @@ type pendingSets struct {
 	// releasing is the runs a release is in flight for, by set and run ID: GitHub takes one
 	// re-run of a run at a time.
 	releasing map[string]bool
+	// lost is the record each entry's last refused write gave up on while another killed job
+	// was parked, keyed by pendingEntryKey. What it costs is known at the siblings' turn.
+	lost map[string]lostRecord
+}
+
+// lostRecord is a single-job re-run the failure ledger could not record.
+type lostRecord struct {
+	job string
+	err error
 }
 
 type pendingSet struct {
@@ -297,7 +306,27 @@ func (s *pendingSets) settle(entry, run string, dropped bool) {
 	delete(s.releasing, run)
 	if dropped {
 		delete(s.lastRead, entry)
+		delete(s.lost, entry)
 	}
+}
+
+// loseRecord keeps rec for entry's siblings' turn.
+func (s *pendingSets) loseRecord(entry string, rec lostRecord) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.lost == nil {
+		s.lost = map[string]lostRecord{}
+	}
+	s.lost[entry] = rec
+}
+
+// takeLostRecord returns the record kept for entry, once.
+func (s *pendingSets) takeLostRecord(entry string) (lostRecord, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rec, ok := s.lost[entry]
+	delete(s.lost, entry)
+	return rec, ok
 }
 
 // sweepPendingReruns is one pass over every parked re-run of every watched set: expire
@@ -481,6 +510,11 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 	if siblings && alone == "" && (run.conclusion == runConclusionSuccess || !onlyCancelledLeft(jobs, dependents, own)) {
 		log.Info("the jobs cancelled beside a killed one are not re-run: none is left, or another job of the run failed on its own",
 			"runID", e.RunID, "runAttempt", run.attempt, "cause", e.Cause)
+		if run.conclusion != runConclusionSuccess && cancelledBeside(jobs, nil) {
+			if rec, ok := p.pendingSets.takeLostRecord(entry); ok {
+				p.reportLostRecord(target, e, rec)
+			}
+		}
 		drop()
 		return nil, false
 	}
@@ -541,16 +575,11 @@ func (p *Provisioner) sweepPendingRerun(ctx context.Context, target Target, key 
 		}
 		// Dropped only once the release has finished, so a restart mid-release releases
 		// it again and the reservation resumes rather than reserving a second slot.
-		for {
-			gone, err := p.finishPendingRerun(context.WithoutCancel(ctx), target, key, e, rest, started, releaseReadings{ownNames, dependentNames, forced}, log)
-			if !errors.Is(err, errLedgerTimedOut) {
-				p.pendingSets.settle(entry, runKey, gone)
-				return
-			}
-			// Unrecorded, the attempt this release started reads as somebody else's re-run at
-			// the next sweep, which drops the jobs cancelled beside the killed one.
-			<-p.rerunRetryTick()
+		gone, err := p.recordRelease(context.WithoutCancel(ctx), target, key, e, rest, started, releaseReadings{ownNames, dependentNames, forced}, log)
+		if err != nil && started.attempt > 0 && cancelledStillWaiting(jobs, workers, run, forced, alone) {
+			p.recordLost(target, entry, e, lostRecord{started.job, err}, len(rest) > 0, log)
 		}
+		p.pendingSets.settle(entry, runKey, gone)
 	}()
 	return done, true
 }
@@ -604,14 +633,76 @@ func notReRun(workers []killedWorker, jobs []workflowJobSummary, run runState) [
 	})
 }
 
+// cancelledStillWaiting reports whether the single-job re-run of a killed worker's job, or of
+// the force-cancelled job alone, leaves a cancelled job for a later turn.
+func cancelledStillWaiting(jobs []workflowJobSummary, workers []killedWorker, run runState, forced []string, alone string) bool {
+	if alone == "" {
+		return cancelledBeside(jobs, workers)
+	}
+	others := slices.DeleteFunc(slices.Clone(forced), func(name string) bool { return name == alone })
+	return nextForceCancelled(others, run, jobs) != ""
+}
+
+// recordLost reports rec, or keeps it for entry's siblings' turn where another killed job is
+// parked: that job's own re-run can bring the turn back.
+func (p *Provisioner) recordLost(target Target, entry string, e pendingRerun, rec lostRecord, parked bool, log *slog.Logger) {
+	log.Error("could not record a parked re-run's single-job re-run in the failure ledger, so the jobs cancelled beside it may not be re-run; manual rerun may be required",
+		"runID", e.RunID, "job", rec.job, "cause", e.Cause, "error", rec.err)
+	if parked {
+		p.pendingSets.loseRecord(entry, rec)
+		return
+	}
+	p.reportLostRecord(target, e, rec)
+}
+
+func (p *Provisioner) reportLostRecord(target Target, e pendingRerun, rec lostRecord) {
+	p.recordRerunFailed(target, e.Cause, rerunFailureReasonBudgetUnrecorded, fmt.Sprintf("job %q of run %s was re-run after %s, but the failure ledger could not record it (%v), so the jobs cancelled beside it are not re-run; re-run the run's failed jobs by hand once it concludes", rec.job, e.RunID, e.Cause, rec.err))
+}
+
+// recordRelease is finishPendingRerun, asked again until the single-job re-run started is
+// recorded: unrecorded, it reads as somebody else's at the next sweep, which then drops the
+// jobs cancelled beside the killed one. A write that times out is repeated without limit, one
+// refused is repeated for rerunWindow, and one the ledger itself refuses is not repeated. The
+// returned error is the one it gave up on.
+func (p *Provisioner) recordRelease(ctx context.Context, target Target, key string, e pendingRerun, rest []killedWorker, started startedJob, read releaseReadings, log *slog.Logger) (gone bool, err error) {
+	var window <-chan time.Time
+	closed := false
+	for {
+		gone, err = p.finishPendingRerun(ctx, target, key, e, rest, started, read, log)
+		if err == nil {
+			return gone, nil
+		}
+		if !errors.Is(err, errLedgerTimedOut) {
+			// With nothing started, the next sweep settles the entry.
+			if closed || started.attempt == 0 || errors.Is(err, errRerunLedgerFull) || errors.Is(err, errRerunLedgerReadOnly) {
+				return gone, err
+			}
+			if window == nil {
+				c, stop := p.startRerunWindow()
+				defer stop()
+				window = c
+			}
+		}
+		select {
+		case <-window:
+			closed = true
+		case <-p.rerunRetryTick():
+		}
+	}
+}
+
 // finishPendingRerun leaves rest parked of the entry at key, e as its turn read it, and
 // records the single-job re-run started and what the turn read. It deletes the entry where
 // rest is empty and started is zero, reporting whether the entry is gone. A call that
-// timed out can be repeated: the entry ends the same whether or not that call was recorded.
+// failed can be repeated: the entry ends the same whether or not that call was recorded.
 func (p *Provisioner) finishPendingRerun(ctx context.Context, target Target, key string, e pendingRerun, rest []killedWorker, started startedJob, read releaseReadings, log *slog.Logger) (gone bool, err error) {
 	err = p.updateRerunLedger(ctx, target, func(l *rerunLedger, _ time.Time) bool {
 		r := l.Pending[key]
 		if gone = r == nil || r.Disruption != e.Disruption; gone {
+			return false
+		}
+		if started.attempt > 0 && r.StartedAttempt == started.attempt {
+			// Recorded by a write whose answer was an error.
 			return false
 		}
 		if gone = len(rest) == 0 && started.attempt == 0; gone {

@@ -162,7 +162,7 @@ func NewMetrics() *Metrics {
 
 		EvictionRerunFailures: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "actions_gateway_eviction_rerun_failures_total",
-			Help: "Disruption recoveries whose re-run was never accepted by GitHub, so the job requires a manual re-run despite the spent retry slot, by cause (eviction, preemption, node_shutdown, deletion, abandoned, vanished, oom) and reason (run_never_concluded, api_error, conclusion_unknown, budget_unrecorded). reason=conclusion_unknown is a run read that never reached a verdict inside the window, on the deletion arm's cancel check or the read before the budget is reserved; reason=budget_unrecorded is a budget decision the failure ledger could not record, so the re-run was withheld, or for cause=oom a raised memory limit it could not record.",
+			Help: "Disruption recoveries whose re-run was never accepted by GitHub, so the job requires a manual re-run despite the spent retry slot, by cause (eviction, preemption, node_shutdown, deletion, abandoned, vanished, oom) and reason (run_never_concluded, api_error, conclusion_unknown, budget_unrecorded). reason=conclusion_unknown is a run read that never reached a verdict inside the window, on the deletion arm's cancel check or the read before the budget is reserved; reason=budget_unrecorded is a budget decision the failure ledger could not record, so the re-run was withheld, or the record of a job re-run alone it could not hold, so the jobs cancelled beside it were not re-run, or for cause=oom a raised memory limit it could not record.",
 		}, []string{"namespace", "runner_group", "cause", "reason"}),
 
 		EvictionRerunWithheld: prometheus.NewCounterVec(prometheus.CounterOpts{
